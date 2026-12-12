@@ -18,7 +18,7 @@ function scaleInterval(z: number) {
 
 function legend(
   { layer, growthMetric, trafficMetric, catchment, mapMinutes }: View,
-  { aggregate, zoning }: Overlays,
+  { aggregate, zoning, movement }: Overlays,
 ): readonly (readonly [string, string])[] {
   if (catchment) return catchment.legend
   if (layer === 'speed' && trafficMetric === 'signals') return signalBands
@@ -31,6 +31,7 @@ function legend(
   if (layer === 'flow') return flows
   if (aggregate)
     return [
+      ...(movement ? [['#99a2a8', 'Moving sample'] as const] : []),
       ['#d9a540', 'Queued ≥4%'],
       ['#da7027', '>18%'],
       ['#bd3a20', '>40% of directional storage'],
@@ -179,6 +180,7 @@ export function updateGuides(game: Game, v: View, layers: Overlays) {
     v.catchment?.minutes,
     v.trafficMetric,
     layers.aggregate,
+    layers.movement,
     layers.zoning,
     v.mapMinutes,
     samples,

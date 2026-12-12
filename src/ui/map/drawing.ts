@@ -32,12 +32,14 @@ export function overlays(v: View, navigating = false) {
   const muted =
     !!v.catchment ||
     (v.tool === 'transit' && v.muteRoads && (v.layer === 'network' || v.layer === 'zones'))
+  const aggregate = !muted && v.vehicles && !individual(v.zoom, v.detail) && v.layer === 'network'
   return {
     muted,
     navigating,
     thematic: !v.catchment && (v.layer === 'speed' || v.layer === 'flow'),
     zoning: v.layer === 'growth' || v.layer === 'zones' || v.tool === 'zone',
-    aggregate: !muted && v.vehicles && !individual(v.zoom, v.detail) && v.layer === 'network',
+    aggregate,
+    movement: aggregate && v.detail === 'auto',
     labels: v.labels && (v.tool !== 'transit' || v.zoom > 1.5),
   }
 }

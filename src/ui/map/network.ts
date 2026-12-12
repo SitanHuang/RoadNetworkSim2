@@ -77,7 +77,7 @@ export function drawZones(
   ctx: Context,
   game: Game,
   v: View,
-  { zoning, thematic, navigating }: Overlays,
+  { zoning, thematic, navigating, muted }: Overlays,
 ) {
   const z = v.zoom
   const growth = v.layer === 'growth' ? growthPaint(game, v.growthMetric) : undefined
@@ -97,14 +97,18 @@ export function drawZones(
     }
     if (!v.lots) continue
     if (!growth && !thematic && drawLandmark(ctx, zone, z)) continue
-    if (navigating && z < 0.3 && !selected) {
-      if (!zoning && zone.occupied) {
-        path(ctx, zone.polygon)
-        ctx.fillStyle = color + '23'
-        ctx.fill()
-      }
-      continue
+    // Below street scale the individual rooftops can be subpixel. Keep
+    // the same district tint during and after camera movement.
+    if (!zoning && !selected && !thematic && !muted && zone.occupied && z < 0.3) {
+      const fade = Math.min(1, (0.3 - z) / 0.18)
+      const occupancy = Math.min(1, zone.occupied / zone.capacity)
+      path(ctx, zone.polygon)
+      ctx.globalAlpha = fade * occupancy * 0.22
+      ctx.fillStyle = color
+      ctx.fill()
+      ctx.globalAlpha = 1
     }
+    if (navigating && z < 0.3 && !selected) continue
     for (const lot of game.sim.demand.lots.get(zone.id)!) {
       if (lot.rank > (zone.occupied * (zone.floorRatio ?? 1)) / zone.capacity) continue
       if (

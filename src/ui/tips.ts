@@ -34,7 +34,7 @@ const fields: Record<string, string> = {
   vehicles:
     'Hide moving traffic to examine the layout. Travel continues while the overlay is hidden.',
   detail:
-    'Switch between individual road vehicles and queue lengths. Automatic detail uses the current zoom.',
+    'By scale shows queues and a sample of moving traffic at city scale. Zoom in for individual vehicles.',
   nodes: 'Mark junctions and road ends so you can see where roads connect.',
   lots: 'Show occupied properties along road frontages.',
   lanesVisible:

@@ -18,6 +18,7 @@ import { drawZones, visibleRoads, drawRoads } from './map/network.ts'
 import { drawCatchment } from './map/catchment.ts'
 import { drawLabels } from './map/labels.ts'
 import { drawRulers, updateGuides, updateScale } from './map/guides.ts'
+import { drawMovement } from './map/movement.ts'
 import { drawTraffic } from './map/traffic.ts'
 import { drawPreview, drawSelection } from './map/interaction.ts'
 import { drawPlacePreview } from './preview.ts'
@@ -43,6 +44,7 @@ export function backgroundSettings(v: View, highlighted?: string) {
     v.nodes,
     v.lanesVisible,
     v.vehicles,
+    v.detail,
     individual(v.zoom, v.detail),
     v.follow,
     v.selection?.type,
@@ -246,12 +248,13 @@ export class MapRenderer {
       ? target.id + '/' + target.changed + '/' + target.path.length
       : undefined
     if (v.follow && target) v.center(v.locate(game, target, fraction))
-    const { muted, aggregate, thematic } = overlays(v)
+    const { muted, aggregate, thematic, movement } = overlays(v)
     const dots = !muted && v.vehicles && individual(z, v.detail)
     this.drawBackground(game, aggregate || thematic, highlighted)
     const gpu = dots && z < 1.25 ? this.gpu : undefined
     this.traffic.hidden = !gpu
     gpu?.draw(sim, v, fraction, this.ratio)
+    if (movement) drawMovement(ctx, game, v)
     if (!muted) drawTraffic(ctx, game, v, gpu ? 'gpu' : dots ? 'canvas' : 'none')
     drawSelection(ctx, game, v)
     if (!muted && v.vehicles) drawWalkers(ctx, sim.walk, sim.time + fraction, z)
