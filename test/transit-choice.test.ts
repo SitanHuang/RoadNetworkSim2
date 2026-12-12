@@ -44,6 +44,20 @@ test('a disruption on the road makes transit more competitive for the same journ
   assert.ok(transitShare(sim.network,trip,plan)>before)
 })
 
+test('the mode comparison uses partial roads at each end of an external trip',()=>{
+  const city=parallel()
+  const sim=new TransitSystem(city,new Graph(city))
+  const plan=planJourney(sim.network,sim.state,{},trip)!
+  const both=transitShare(sim.network,trip,plan)
+  const entry={edge:city.roads[0].id,x:200}
+  const exit={edge:city.roads[2].id,x:200}
+  const fromDoor=transitShare(sim.network,{...trip,entry},plan)
+  const toDoor=transitShare(sim.network,{...trip,exit},plan)
+  assert.ok(fromDoor<both)
+  assert.ok(toDoor<both)
+  assert.ok(transitShare(sim.network,{...trip,entry,exit},plan)<toDoor)
+})
+
 test('a water barrier cuts nearby access to a station',()=>{
   const city=parallel()
   const [stop]=city.transit!.stops
@@ -65,7 +79,8 @@ test('driveway access determines the actual walk, including the visible approach
   const source=city.zones[0].id
   const entry={edge:city.roads[0].id,x:90}
   const route=sim.network.walkRoutes(source,entry).get(stop.id)!
-  assert.equal(route.metres,90)
+  assert.ok(route.metres>=90&&route.metres<91)
+  assert.ok(route.points[0].y>0)
   const rng={state:0,draw:()=>0}
   assert.deepEqual(sim.assign([{...trip,source,entry}],rng),[])
   sim.step(trip.start+20,[])

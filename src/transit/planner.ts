@@ -23,23 +23,22 @@ function improve(labels:Map<number,Label>, stop:number, label:Label) {
   if((labels.get(stop)?.cost??Infinity)>label.cost) labels.set(stop,label)
 }
 
-export function carDuration(network:TransitNetwork, origin:number,target:number) {
-  const {graph}=network
-  if(!graph.nodes.has(origin)||!graph.nodes.has(target)) return Infinity
-  const path=graph.route(origin,target)
-  return path ? roadTime(graph,path) : Infinity
-}
-
 function drivingTime(network:TransitNetwork,trip:Trip) {
-  const {entry,exit,vehicle='car'}=trip, {graph}=network
+  const {origin,target,entry,exit,vehicle='car'}=trip, {graph}=network
   const a=entry&&graph.edges.get(entry.edge), b=exit&&graph.edges.get(exit.edge)
-  if(a && b && entry && exit && !((a.forbidden|b.forbidden)&bits[vehicle])) {
-    if(a===b && entry.x+6<exit.x) return roadTime(graph,[a.id])*(exit.x-entry.x)/a.length
-    const path=graph.route(a.to.id,b.to.id,0,a.id,b.id,vehicle)
-    if(path) return roadTime(graph,[a.id,...path])-roadTime(graph,[a.id])*entry.x/a.length-
-      roadTime(graph,[b.id])*(1-exit.x/b.length)
+  if(!graph.nodes.has(origin)||!graph.nodes.has(target)) return Infinity
+  if((a||b) && !(((a?.forbidden??0)|(b?.forbidden??0))&bits[vehicle])) {
+    if(a===b && a && entry && exit && entry.x+6<exit.x)
+      return roadTime(graph,[a.id])*(exit.x-entry.x)/a.length
+    const path=graph.route(a?.to.id??origin,b?.to.id??target,0,a?.id??0,b?.id??0,vehicle)
+    if(path) {
+      const skipped=a&&entry?roadTime(graph,[a.id])*entry.x/a.length:0
+      const remaining=b&&exit?roadTime(graph,[b.id])*(1-exit.x/b.length):0
+      return roadTime(graph,a?[a.id,...path]:path)-skipped-remaining
+    }
   }
-  return carDuration(network,trip.origin,trip.target)
+  const path=graph.route(origin,target,0,0,0,vehicle)
+  return path ? roadTime(graph,path) : Infinity
 }
 
 // Door-to-door comparison. Parking and retrieval add time even on a free-flow road.
@@ -64,7 +63,7 @@ function access(network:TransitNetwork,trip:Trip,occupied:Record<number,number>,
     const node=network.nodes.get(lot.id)!
     if((occupied[lot.id]??0)>=lot.parking || node===trip.origin || first.has(lot.id)) continue
     if(distance(start,lot)>7500) continue
-    const drive=carDuration(network,trip.origin,node)
+    const drive=drivingTime(network,{...trip,target:node,exit:undefined})
     const walk=90+network.parkingAccess.get(lot.id)!.seconds+walking(distance(lot.entrance??lot,lot))
     improve(first,lot.id,{cost:drive+pref.walk*walk,arrival:trip.start+drive+walk,walk,legs:[],parkingNode:node})
   }

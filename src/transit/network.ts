@@ -1,4 +1,4 @@
-import { at, distance, length } from '../core/geometry.ts'
+import { distance, length } from '../core/geometry.ts'
 import type { Driveway } from '../core/frontage.ts'
 import type { WalkRoute } from '../walk/model.ts'
 import { WalkNetwork, speed } from '../walk/network.ts'
@@ -88,7 +88,7 @@ export class TransitNetwork {
         const link=foot.route(node,gate,240)
         if(link) {
           this.lots.push(stop)
-          this.parkingAccess.set(stop.id,link)
+          this.parkingAccess.set(stop.id,foot.sidewalk(link))
         }
       }
     }
@@ -113,8 +113,9 @@ export class TransitNetwork {
           continue
         }
         const a=stop.entrance??stop, b=other.entrance??other
-        const link=foot.route(a,b,220)
-        if(!link) continue
+        const path=foot.route(a,b,220)
+        if(!path) continue
+        const link=foot.sidewalk(path)
         const metres=link.metres+distance(a,stop)+distance(b,other)
         nearby.set(other.id,45+walking(metres))
         paths.set(other.id,[stop,...link.points,other])
@@ -176,15 +177,16 @@ export class TransitNetwork {
     cached=new Map()
     if(this.access.size>=8192) this.access.delete(this.access.keys().next().value!)
     this.access.set(key,cached)
-    const edge=door&&this.graph.edges.get(door.edge)
-    const end=edge&&door?at(edge.road.points,edge.id>0?door.x:edge.length-door.x):this.endpoint(id)
+    const end=(door&&this.foot.doorway(door))??this.endpoint(id)
     if(!end) return cached
     const area=bounds('polygon' in end?end.polygon:[end],830)
     for(const stop of this.stationIndex.within(area)) {
       const gate=stop.entrance??stop
       const internal=distance(gate,stop)
-      const link=this.foot.approach(end,gate,800-internal)
-      if(link) cached.set(stop.id,{points:[...link.points,stop],metres:link.metres+internal,
+      const route=this.foot.approach(end,gate,800-internal)
+      if(!route)continue
+      const link=this.foot.sidewalk(route)
+      if(link.metres+internal<=800)cached.set(stop.id,{points:[...link.points,stop],metres:link.metres+internal,
         seconds:link.seconds+walking(internal)})
     }
     return cached
