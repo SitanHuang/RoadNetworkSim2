@@ -1,6 +1,10 @@
 // The same keys are used by the editors and the dialog controls. Form names
 // used only by the comparison worker are kept under trial/.
 const fields: Record<string, string> = {
+  'section/metres':
+    'Distance along the road from the selected junction. Leave at least 6 m at each end.',
+  'section/lanes':
+    'Keep the current lane count for a plain split or change the width of the highlighted section.',
   rate: 'Simulated seconds per real second. Choosing a speed also resumes a paused city.',
   trend: 'Set the visible history for the three charts in the network panel.',
   cityName: 'This name appears on the map toolbar and in new snapshots.',

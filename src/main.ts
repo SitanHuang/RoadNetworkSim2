@@ -86,9 +86,11 @@ function updateToolbar() {
   el('mode').textContent = studying ? 'Walk access' : tools[v.tool]
   el('hint').textContent = studying
     ? 'Click an entrance to trace the walk   ·   Esc returns to the stop'
-    : v.catchment
-      ? 'Select an origin to compare travel costs   ·   Esc returns to the district'
-      : hints[v.tool]
+    : v.section
+      ? 'Click the road to move the cut   ·   Enter applies   ·   Esc cancels'
+      : v.catchment
+        ? 'Select an origin to compare travel costs   ·   Esc returns to the district'
+        : hints[v.tool]
   document
     .querySelectorAll<HTMLButtonElement>('#tools button,#layers button,#edit button')
     .forEach((b) => {
@@ -107,7 +109,7 @@ function render() {
   runtime.watchDistrict(v.districtMinutes ? undefined : districtId(game, v.selection))
   if (v.timeline !== undefined && v.tool === 'inspect') updateTimelinePanel(game, v)
   else el('panel').innerHTML = panel(game, v)
-  if (v.timeline === undefined && !v.catchment && v.selection && editor.trail.length)
+  if (v.timeline === undefined && !v.section && !v.catchment && v.selection && editor.trail.length)
     el('panel')
       .querySelector('.head')
       ?.insertAdjacentHTML(
@@ -441,6 +443,9 @@ async function action(command: string) {
       show('corridor-view', corridor!.html())
       corridor!.center(el('modal'))
       break
+    case 'section':
+      editor.sectionAction(arg)
+      break
     case 'reverse':
     case 'corridor':
       editor.roadAction(key)
@@ -456,6 +461,7 @@ async function action(command: string) {
       editor.plan()
       break
     case 'timeline':
+      v.section = undefined
       if (arg === 'open' && (v.tool !== 'inspect' || (v.selection && v.selection.type !== 'road')))
         editor.tool('inspect')
       setTimeline(game, v, arg)
@@ -685,7 +691,7 @@ async function change(target: HTMLInputElement) {
     }
     return
   }
-  if (!key) return
+  if (!key || key.startsWith('section/')) return
   if (!target.reportValidity() || (target.type === 'number' && !target.value)) return
   const value =
     target.type === 'checkbox'
@@ -773,6 +779,7 @@ function bind() {
   document.addEventListener('change', (e) => change(e.target as HTMLInputElement).catch(report))
   document.addEventListener('input', (e) => {
     const target = e.target as HTMLInputElement
+    if (target.dataset.field?.startsWith('section/')) v.section?.update(game)
     if (target.id === 'query') el('results').innerHTML = search(game.city, target.value)
   })
   dialog.addEventListener('close', () => {

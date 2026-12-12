@@ -144,6 +144,14 @@ export function bindShortcuts(
       execute('help/' + helpTopic(editor))
       return
     }
+    if (v.section && !dialog.open) {
+      if (key === 'escape' || (key === 'enter' && !(e.target instanceof HTMLButtonElement))) {
+        e.preventDefault()
+        execute(key === 'escape' ? 'section/cancel' : 'section/apply')
+        return
+      }
+      if (key === 'delete' || key === 'backspace') return
+    }
     if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) {
       if (key === 'enter' || key === 'escape') e.target.blur()
       return

@@ -42,6 +42,7 @@ export class View {
   dirty = true
   layer: keyof typeof layers = 'network'
   growthMetric: import('../city/growth-report.ts').GrowthMetric = 'forecast'
+  section?: import('./roads/section.ts').SectionDraft
   catchment?: import('./catchment.ts').Catchment
   districtMinutes = 0
   trafficMetric: 'speed' | 'queue' | 'frequency' | 'signals' | 'spillback' = 'speed'
@@ -219,6 +220,7 @@ export class View {
   reset() {
     this.stopMotion()
     this.stationWalk = undefined
+    this.section = undefined
     this.catchment = undefined
     this.intent = 'off'
     this.points = []
@@ -366,6 +368,7 @@ export class View {
       }
     }
     if (
+      this.section ||
       this.dragging ||
       this.tool === 'walk' ||
       this.tool === 'terrain' ||

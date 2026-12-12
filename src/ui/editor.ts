@@ -1,4 +1,5 @@
 import { selectEntrance, accessHint } from '../transit/access-map.ts'
+import { SectionDraft } from './roads/section.ts'
 import { growthHint } from './development-overview.ts'
 import { controls, Flick, wheelFactor } from './navigation.ts'
 import { roadHint } from './map/network.ts'
@@ -211,6 +212,10 @@ export class Editor {
   private click(p: Point) {
     const { game, v } = this
     const hit = v.hover
+    if (v.section) {
+      if (v.section.pick(p, v)) this.render()
+      return
+    }
     if (v.catchment) {
       if (hit?.type === 'zone' && hit.id !== v.catchment.target) {
         v.catchment.origin = hit.id
@@ -297,6 +302,28 @@ export class Editor {
     bg.y = a.y + (bg.y - a.y) * ratio
     this.tool('trace')
     notify('Scale calibrated. The first point stayed fixed.')
+  }
+
+  sectionAction(action: string) {
+    const { v, game } = this
+    if (action === 'open') {
+      v.section = new SectionDraft(
+        game,
+        game.city.roads.find((r) => r.id === v.selection!.id)!,
+      )
+      v.section.frame(v)
+      v.intent = 'off'
+      el('panel').scrollTop = 0
+    } else if (action === 'cancel') v.section = undefined
+    else if (action === 'apply') {
+      if (!v.section?.update(game)) return
+      const id = v.section.apply(game)
+      this.inspect({ type: 'road', id })
+      notify('Section ' + id + ' selected. Ctrl+Z restores the original road.')
+      return
+    } else if (v.section && (action === 'a' || action === 'b')) v.section.from = action
+    v.dirty = true
+    this.render()
   }
 
   roadAction(action: string) {
@@ -543,7 +570,8 @@ export class Editor {
         } else if (dragging) {
           if (v.tool === 'trace') this.render()
           else v.releasePan(flick.shift(e.timeStamp, controls.momentum))
-        } else if (button === 2 && v.stationWalk && v.tool === 'walk') {
+        } else if (button === 2 && v.section) this.sectionAction('cancel')
+        else if (button === 2 && v.stationWalk && v.tool === 'walk') {
           v.points = []
           this.render()
         } else if (button === 2) this.tool(v.points.length ? v.tool : 'inspect')

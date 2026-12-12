@@ -1,3 +1,4 @@
+import { sectionTool } from './roads/section.ts'
 import { catchmentPanel } from './catchment.ts'
 import { connectionsPanel } from './market.ts'
 import { growthPanel } from './growth.ts'
@@ -98,6 +99,7 @@ export function search(city: City, q: string) {
 
 export function panel(game: Game, v: View) {
   const { city, sim } = game
+  if (v.section) return v.section.panel(game)
   if (v.catchment) return catchmentPanel(v.catchment)
   if (v.tool === 'walk') return walkPanel(game, v)
   if (v.tool === 'terrain') return terrainPanel(game, v)
@@ -162,7 +164,7 @@ export function panel(game: Game, v: View) {
       ${intentPanel(game, v)}
       <section>${input('name', 'Name', r.name, 'maxlength="80"')}
       <div class="buttons">${btn('corridor', 'Use name on ' + n + ' sections')}</div></section>
-      <section>${roadFields(r)}${input('closed', 'Close to traffic', r.closed)}
+      <section>${sectionTool(r)}${roadFields(r)}${input('closed', 'Close to traffic', r.closed)}
       <div class="buttons">${btn('reverse', 'Reverse direction')}${remove}</div></section>
       ${incidentTools(game, r)}
       ${profileChart(sim.graph.edges.get(r.id)?.profile)}

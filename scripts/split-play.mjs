@@ -1,0 +1,77 @@
+import assert from 'node:assert/strict'
+import { resolve } from 'node:path'
+import { pathToFileURL } from 'node:url'
+const { chromium } = await import(process.env.PLAYWRIGHT_MODULE ?? 'playwright')
+const browser = await chromium.launch({ executablePath: process.env.CHROME })
+try {
+  const page = await browser.newPage({ offline: true, viewport: { width: 1366, height: 768 } })
+  const errors = []
+  page.on('pageerror', (e) => errors.push(e.message))
+  page.setDefaultTimeout(7000)
+  const click = (key) => page.locator(`[data-action="${key}"]`).first().click()
+  const panel = page.locator('#panel')
+  const shot = async (name, selector = '#panel') => {
+    await page.waitForTimeout(170)
+    if (process.env.SCREENSHOTS)
+      await page.screenshot({ path: resolve(process.env.SCREENSHOTS, name + '.png') })
+    assert.ok(
+      await page.locator(selector).evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
+      name + ' overflow',
+    )
+  }
+  await page.goto(pathToFileURL(resolve('index.html')).href)
+  await page.waitForSelector('#panel .values')
+  await click('pause')
+  await click('files')
+  await click('new/chicago-rush')
+  await page.waitForFunction(() => document.querySelector('#name').textContent === 'Chicago')
+  async function selectRoad(id) {
+    await page.keyboard.press('Control+f')
+    await page.fill('#query', 'Road ' + id)
+    await click('focus/' + id)
+  }
+  const field = (key) => page.locator('[data-field="' + key + '"]')
+  await selectRoad(4410)
+  const original = await field('lanes').inputValue()
+  await click('section/open')
+  await click('section/a')
+  const distance = field('section/metres')
+  const lanes = field('section/lanes')
+  const map = await page.locator('#map').boundingBox()
+  await shot("section-pick")
+  await page.mouse.click(map.x + 0.406 * map.width, map.y + 0.81 * map.height)
+  const picked = Number(await distance.inputValue())
+  assert.ok(picked >= 7 && picked < 30, 'Ramp click measured ' + picked + ' m from A')
+  await distance.fill('4')
+  await distance.press('Enter')
+  assert.equal(await distance.inputValue(), '4')
+  await distance.fill('46')
+  await lanes.fill('2')
+  await shot('section-rush')
+  await lanes.press('Escape')
+  assert.equal(await field('lanes').inputValue(), original)
+  await click('section/open')
+  await distance.fill('46')
+  await lanes.fill('2')
+  await lanes.press('Enter')
+  assert.equal(await field('lanes').inputValue(), '2')
+  await shot('section-built')
+  await click('undo')
+  await selectRoad(4410)
+  assert.equal(await field('lanes').inputValue(), original)
+  await click('redo')
+  await click('rate/1')
+  await page.waitForTimeout(1300)
+  await click('pause')
+  await page.setViewportSize({ width: 1024, height: 720 })
+  await click('city')
+  await field('theme').selectOption('dark')
+  await page.locator('dialog [data-action=close]').click()
+  await selectRoad(3282)
+  await click('section/open')
+  await distance.fill('10')
+  await shot('section-dark')
+  assert.deepEqual(errors, [])
+} finally {
+  await browser.close()
+}
