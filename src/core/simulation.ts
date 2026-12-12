@@ -394,6 +394,7 @@ export class Simulation {
           }
         this.pending.push(...this.transit.assign(this.walk.assign(fresh, this.rng), this.rng))
       }
+      this.admission.beginPass()
       if (this.pending.length) this.pending = this.pending.filter((trip) => !this.spawn(trip))
     }
     // Stagger decisions over five ticks so a platoon does not switch at once.
@@ -462,6 +463,7 @@ export class Simulation {
     })
     this.graph.refresh()
     for (const trip of this.pending) {
+      delete trip.entryWait
       if (trip.entry) trip.entry = relocate(trip.entry)
       if (trip.exit) trip.exit = relocate(trip.exit)
     }
@@ -533,7 +535,6 @@ export class Simulation {
     this.transit.restore(state.transit)
     this.walk.restore(state.walk)
     this.pending = state.pending
-    this.admission.restore(this.pending, state.plans)
     this.junctions.restore(state.busy)
     this.demand.events = state.events
     if (state.attendance) this.demand.calendar.attendance = state.attendance
@@ -551,6 +552,7 @@ export class Simulation {
       this.traffic.get(car.path[0])!.lanes[car.lane].push(car)
     }
     this.sortLanes()
+    this.admission.restore(this.traffic, this.pending, state.plans)
     for (const [
       id,
       delay,

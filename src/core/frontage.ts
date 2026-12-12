@@ -16,6 +16,12 @@ export interface Lot extends Point {
 
 export type Driveway = { edge: number; x: number }
 
+// Projection during edits can change the last few digits of an entrance
+// position. Group requests at the same millimetre on the directed edge.
+export function drivewayId(edge: number, x: number) {
+  return edge + '/' + Math.round(x * 1000)
+}
+
 function hash(id: number) {
   let n = Math.imul(id ^ (id >>> 16), 0x45d9f3b)
   n = Math.imul(n ^ (n >>> 16), 0x45d9f3b)

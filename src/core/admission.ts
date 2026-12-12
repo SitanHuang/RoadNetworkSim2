@@ -1,8 +1,9 @@
+import { DrivewayGaps } from './driveway-gaps.ts'
 import type { TrafficState } from '../junctions/priority.ts'
 import type { Random, Trip } from './demand.ts'
 import { chooseLane } from './driving.ts'
-import type { Car } from './driving.ts'
-import { bits, size, vehicleFor } from './vehicles.ts'
+import type { Car, Traffic } from './driving.ts'
+import { bits, vehicleFor } from './vehicles.ts'
 
 interface AdmissionState extends TrafficState {
   readonly rng: Random
@@ -24,24 +25,19 @@ function assignDriver(trip: Trip, rng: Random) {
   }
 }
 
-// Front positions decrease along the queue. A vehicle entering mid-block
-// needs room ahead and enough time for the approaching driver to brake.
-function insertionSlot(queue: Car[], front: number, length: number) {
-  let slot = queue.length
-  while (slot && queue[slot - 1].x < front) slot--
-  const leader = queue[slot - 1]
-  const follower = queue[slot]
-  if (leader && leader.x - front < size(leader.vehicle) + 4) return
-  if (follower && front - follower.x < length + 3 + follower.speed * 1.5) return
-  return slot
-}
-
 export class Admission {
+  private gaps = new DrivewayGaps()
   private plans = new Map<Trip, EntryPlan>()
 
+  beginPass() {
+    this.gaps.begin()
+  }
+
   invalidate(edge?: number) {
-    if (edge === undefined) this.plans.clear()
-    else
+    if (edge === undefined) {
+      this.plans.clear()
+      this.gaps.begin()
+    } else
       for (const [trip, plan] of this.plans) if (plan.path.includes(edge)) this.plans.delete(trip)
   }
 
@@ -49,7 +45,8 @@ export class Admission {
     return queue.map((trip) => this.plans.get(trip) ?? null)
   }
 
-  restore(queue: Trip[], plans?: (EntryPlan | null)[]) {
+  restore(traffic: Map<number, Traffic>, queue: Trip[], plans?: (EntryPlan | null)[]) {
+    this.gaps.restore(traffic, queue)
     this.plans.clear()
     plans?.forEach((plan, i) => {
       if (plan) this.plans.set(queue[i], plan)
@@ -124,7 +121,7 @@ export class Admission {
     const lane = chooseLane(link, graph.edges.get(path[1]))
     const x = entry?.x ?? 0,
       line = link.lanes[lane]
-    const slot = insertionSlot(line, x, size(vehicle))
+    const slot = this.gaps.slot(link, lane, trip, x, time)
     if (slot === undefined) {
       this.plans.set(trip, plan)
       return 'waiting'

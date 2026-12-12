@@ -93,6 +93,13 @@ function constraints(
     gap = remaining - stopDistance + 2
     speed = 0
   }
+  const courtesy = link.courtesy?.get(car.id)
+  if (courtesy && courtesy.lane === car.lane && courtesy.at >= car.x && courtesy.at - car.x < gap) {
+    car.hold = 'yield'
+    gap = courtesy.at - car.x
+    speed = 0
+    admitted = false
+  }
   const block = link.block
   if (block && block.lane === car.lane && car.x <= block.x && block.x - car.x < gap) {
     car.hold = 'closure'

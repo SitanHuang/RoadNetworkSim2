@@ -23,6 +23,7 @@ export class Random {
 }
 
 export interface Trip {
+  entryWait?: import('./driveway-gaps.ts').EntryWait
   commute?: import('./commutes.ts').CommuteMatch
   driver?: { profile: number; style: number; perception: number }
   trial?: { id: number; profile: number; style: number }

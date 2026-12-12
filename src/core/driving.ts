@@ -26,6 +26,7 @@ export interface Car extends Trip {
   approachLane?: number
   previousLane?: number
   lastLaneChange?: number
+  lastCourtesy?: number
   x: number
   speed: number
   standstill: number
@@ -40,6 +41,7 @@ export interface Car extends Trip {
   lastCheck: number
 }
 export interface Traffic {
+  courtesy?: Map<number, { lane: number; at: number }>
   block?: import('./incidents.ts').Incident
   opposite?: number
   edge: Edge
