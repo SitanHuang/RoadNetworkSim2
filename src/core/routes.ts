@@ -21,6 +21,7 @@ export interface Edge {
   seconds: number
   profile?: RoadProfile
   alignment?: ReturnType<typeof alignment>['alignment']
+  setback:number
   limit: number
   start: number
   end: number
@@ -48,6 +49,19 @@ export function green(edge: Edge, time: number) {
   const {cycle, split, offset} = edge.to
   const phase = (time + offset) % cycle
   return edge.primary ? phase < cycle*split - 3 : phase >= cycle*split && phase < cycle - 3
+}
+
+function setback(edge:Edge,arms:Road[]) {
+  if(arms.length<3||edge.road.roundabout)return 2
+  let depth=0
+  for(const road of arms) {
+    if(road===edge.road)continue
+    const sine=Math.abs(Math.sin(angle(road,road.b===edge.to.id)-edge.end))
+    if(sine<.3)continue
+    const halfWidth=road.lanes*(road.oneWay?1.75:3.5)+.6
+    depth=Math.max(depth,halfWidth/sine)
+  }
+  return depth?Math.min(depth+4,edge.length*.45):2
 }
 
 function penalty(a: Edge, b: Edge) {
@@ -93,7 +107,7 @@ export class Graph {
           index: this.edges.size,forbidden:0,disruption:0,
           id: reverse ? -road.id : road.id, road, from, to, length:total,
           profile:grade,...alignment(road,total,reverse,grade),
-          limit:road.speed/3.6, start: angle(road,reverse), end: angle(road,!reverse)+Math.PI,
+          setback:2,limit:road.speed/3.6, start: angle(road,reverse), end: angle(road,!reverse)+Math.PI,
           control:'free', primary:true, delay:0, next:[], penalty:[]
         }
         this.edges.set(edge.id,edge)
@@ -113,6 +127,7 @@ export class Graph {
       for (const edge of incoming) {
         edge.control = node.control === 'auto' ? automatic : node.control
         edge.primary = Math.abs(Math.cos(edge.end-axis)) > Math.SQRT1_2
+        edge.setback=setback(edge,roads)
         applyRules(edge)
         for (const exit of this.outgoing.get(id)!) {
           if (edge.road === exit.road || reverseRamp(edge,exit) || node.banned.some(([a,b]) => a === edge.road.id && b === exit.road.id)) continue

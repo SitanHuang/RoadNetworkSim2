@@ -217,6 +217,15 @@ export class Simulation {
     return true
   }
 
+  private reserve(edge:Edge,exit:Edge,lane:number,car:Car) {
+    if(edge.control==='free')return
+    const held=this.busy.get(edge.to.id)?.filter(r=>r.until>this.time)??[]
+    const duration=Math.max(edge.control==='stop'?1.6:.7,Math.min(4,edge.setback/Math.max(3,car.speed)))
+    held.push({until:this.time+duration,approach:edge.end,exit:exit.id,lane,
+      through:edge.control!=='stop'&&turn(edge,exit)==='straight'})
+    this.busy.set(edge.to.id,held)
+  }
+
   private move(t: Traffic, lane: Car[],controlled:boolean) {
     const edge = t.edge
     let leader: Car | undefined
@@ -227,23 +236,33 @@ export class Simulation {
       let gap = front-car.x-(leader?size(leader.vehicle):0)
       let speed = leader?.speed ?? 0
       const remaining = edge.length-car.x
+      const line=Math.min(edge.length*.6,edge.setback+(size(car.vehicle)-5)/2)
       let next: Traffic | undefined
+      let admitted=false
       let index = 0
       if (!leader && car.path.length>1) {
-        if (this.time-car.lastCheck > 140+car.id%90 && remaining < 120 && car.profile !== 2) this.reroute(car,edge)
+        if (car.committed===undefined && this.time-car.lastCheck > 140+car.id%90 && remaining < 120 && car.profile !== 2) this.reroute(car,edge)
         next = this.traffic.get(car.path[1])!
         const merge=mergeLane(edge,next.edge)
         const same=turn(edge,next.edge)==='straight'&&edge.road.kind===next.edge.road.kind
-        if(next.block)index=chooseLane(next)
+        if(car.committed!==undefined)index=car.committed
+        else if(next.block)index=chooseLane(next)
         else if(merge!==undefined&&next.edge.road.kind==='highway')index=merge
         else if(same)index=Math.min(car.lane,next.lanes.length-1)
         else index=chooseLane(next,this.graph.edges.get(car.path[2]))
         const tail = next.lanes[index].at(-1)
-        if ((tail && tail.x < size(tail.vehicle)+3) || !this.mayEnter(car,edge,next.edge,index)) gap = remaining
-        else if (tail) {
-          gap = remaining+tail.x-size(tail.vehicle)
-          speed = tail.speed
+        const obstruction=next.block?.lane===index?next.block.x:Infinity
+        const space=Math.min(tail?tail.x-size(tail.vehicle):Infinity,obstruction)
+        const need=Math.min(next.edge.length*.7,line+size(car.vehicle)/2)
+        admitted=car.committed!==undefined || (space>=need && this.mayEnter(car,edge,next.edge,index))
+        if(!admitted)gap=Math.max(0,remaining-line+2)
+        else if(space<Infinity) {
+          gap=Math.max(0,remaining+space)
+          speed=space<obstruction?tail!.speed:0
         }
+      } else if(leader&&car.committed===undefined&&car.path.length>1&&remaining>=line&&remaining-line+2<gap) {
+        gap=remaining-line+2
+        speed=0
       }
       const block=t.block
       if(block&&block.lane===car.lane&&car.x<=block.x&&block.x-car.x<gap) {
@@ -261,6 +280,10 @@ export class Simulation {
       if(block&&Math.abs(block.x-before)<90)limit*=.7
       const rain=controlled?0:this.conditions.rain
       advance(car,dt,limit,gap,speed,gradeAt(edge.profile,before,edge.id<0),rain)
+      if(next&&admitted&&car.committed===undefined&&edge.length-car.x<line) {
+        car.committed=index
+        this.reserve(edge,next.edge,index,car)
+      }
       if(!controlled&&!block&&this.conditions.frequency&&car.x>before&&car.x<edge.length) {
         const radius=radiusAt(edge,before),ramp=edge.road.kind==='ramp'
         const crossing=remaining<40 && edge.control!=='free'
@@ -288,12 +311,7 @@ export class Simulation {
         t.exits++
         lane.splice(i--,1)
         if (next) {
-          if (edge.control !== 'free') {
-            const held=this.busy.get(edge.to.id)?.filter(r=>r.until>this.time)??[]
-            held.push({until:this.time+(edge.control==='stop'?1.6:.7),approach:edge.end,exit:next.edge.id,
-              lane:index,through:edge.control!=='stop'&&turn(edge,next.edge)==='straight'})
-            this.busy.set(edge.to.id,held)
-          }
+          delete car.committed
           car.x -= edge.length
           car.approach=edge.id
           car.approachLane=car.lane
@@ -466,6 +484,7 @@ export class Simulation {
         }
         car.path=[t.edge.id,...remaining]
       }
+      if(!valid||car.committed!==undefined&&car.committed>=(this.traffic.get(car.path[1])?.lanes.length??0))delete car.committed
       car.lane = Math.min(car.lane,t.lanes.length-1)
       t.lanes[car.lane].push(car)
     }
