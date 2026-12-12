@@ -1,0 +1,108 @@
+import type { Game } from '../../city/game.ts'
+import type { City, Road, Point, Zone } from '../../core/model.ts'
+import type { View } from '../view.ts'
+import { drawLandmark, drawLot } from '../landmarks.ts'
+import { joinRamp, markings } from '../markings.ts'
+import { bridgeCasing, pavement } from '../roadways.ts'
+import { width } from '../scale.ts'
+import type { Context, Overlays } from './drawing.ts'
+import { accent, colors, dot, flows, speeds, path, stroke } from './drawing.ts'
+
+export function roadMetrics(game:Game,road:Road) {
+  const a=game.sim.traffic.get(road.id), b=game.sim.traffic.get(-road.id)
+  const count=(a?.count??0)+(b?.count??0)
+  const queue=(a?.queue??0)+(b?.queue??0)
+  const flow=(a?.flow??0)+(b?.flow??0)
+  const ratio=count?((a?a.speed*a.count:0)+(b?b.speed*b.count:0))*3.6/count/road.speed:1
+  return {count,queue,flow,ratio,speed:ratio*road.speed}
+}
+
+export function drawZones(ctx:Context,game:Game,v:View,{zoning,thematic}:Overlays) {
+  const z=v.zoom
+  for(const zone of game.city.zones) {
+    const selected=v.selection?.type==='zone'&&v.selection.id===zone.id
+    const color=colors[zone.use]
+    if(zoning||selected) {
+      path(ctx,zone.polygon)
+      ctx.closePath()
+      ctx.fillStyle=color+'45'
+      ctx.fill()
+      ctx.lineWidth=.85/z
+      ctx.strokeStyle=color+'ba'
+      ctx.stroke()
+    }
+    if(!v.lots) continue
+    if(!thematic&&drawLandmark(ctx,zone,z))continue
+    for(const lot of game.sim.demand.lots.get(zone.id)!) {
+      if(lot.rank>zone.occupied/zone.capacity)continue
+      if(Math.abs(lot.x-v.x)>v.width/2/z+60||Math.abs(lot.y-v.y)>v.height/2/z+60) continue
+      const active=selected||v.selection?.type==='road'&&lot.road===v.selection.id
+      drawLot(ctx,lot,zone.use,z,active?'#85b2c5':zoning?color+'ac':thematic?'#e7eaec':undefined)
+    }
+  }
+}
+
+export function drawZoneAccess(ctx:Context,game:Game,zone:Zone,p:Point,z:number) {
+  stroke(ctx,[...zone.polygon,zone.polygon[0]],2/z,accent)
+  for(const id of game.sim.demand.gates.get(zone.id)!) {
+    const n=game.sim.graph.nodes.get(id)!
+    ctx.setLineDash([4/z,4/z])
+    stroke(ctx,[p,n],1.4/z,accent)
+    ctx.setLineDash([])
+    dot(ctx,n,5/z,accent)
+  }
+}
+
+// Preserve construction order so adjoining roads and bridges overlap consistently.
+export function visibleRoads(city:City,v:View) {
+  if(city.roads.length<=500)return city.roads
+  const visible=v.nearby(city,v,Math.max(v.width,v.height)*.7/v.zoom+40).roads
+  return city.roads.filter(r=>visible.has(r))
+}
+
+function roadColor(game:Game,r:Road,layer:View['layer']) {
+  if(r.closed)return '#b94a33'
+  if(layer==='speed') {
+    const {count,ratio}=roadMetrics(game,r)
+    return count?speeds[ratio<.2?0:ratio<.45?1:ratio<.7?2:3][0]:'#c5cbcd'
+  }
+  if(layer==='flow') {
+    const {flow}=roadMetrics(game,r)
+    return flows[flow<5?0:flow<15?1:flow<30?2:3][0]
+  }
+  return r.kind==='street'?'#353a3f':'#171b20'
+}
+
+export function drawRoads(ctx:Context,game:Game,v:View,roads:Road[],{thematic}:Overlays) {
+  const z=v.zoom,chosen=v.selection
+  const target=chosen?.type==='car'?game.sim.cars.get(chosen.id):undefined
+  const highlight=new Set((target?.path??v.path).map(Math.abs))
+  const ramps=new Map<Road,string>()
+  for(const bridge of [false,true]) {
+    for(const r of roads) {
+      if (bridge!==r.bridge) continue
+      const w=width(r,z,v.lanesVisible)
+      if(bridge) {
+        if(r.kind==='ramp') ctx.lineCap='butt'
+        stroke(ctx,bridgeCasing(game.sim.graph,r,z),(w+Math.min(5,w*.55))/z,'#fff')
+        ctx.lineCap='round'
+      }
+      if(highlight.has(r.id)||chosen?.type==='road'&&chosen.id===r.id)
+        stroke(ctx,pavement(game.sim.graph,r),(w+6)/z,accent)
+    }
+    for(const r of roads) {
+      if (bridge!==r.bridge) continue
+      const color=roadColor(game,r,v.layer)
+      const w=width(r,z,v.lanesVisible)
+      if(r.closed)ctx.setLineDash([6/z,6/z])
+      stroke(ctx,pavement(game.sim.graph,r),w/z,color)
+      if(r.kind==='ramp'&&!r.closed)ramps.set(r,color)
+      if(r.closed) ctx.setLineDash([])
+    }
+    // The casing of a raised road can cover a ramp on either level.
+    if(bridge)for(const [road,color] of ramps)
+      joinRamp(ctx,game.sim.graph,road,z,color,v.lanesVisible)
+    for(const road of roads) if(bridge===road.bridge)
+      markings(ctx,game.sim.graph,road,z,v.lanesVisible,thematic)
+  }
+}
