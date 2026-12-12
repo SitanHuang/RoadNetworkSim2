@@ -51,6 +51,7 @@ export interface City {
   nodes: Junction[]
   roads: Road[]
   zones: Zone[]
+  regional?: { pairs:number[], hourly:number }
 }
 export function emptyCity(name = 'New town'): City {
   return { name, next: 1, nodes: [], roads: [], zones: [] }

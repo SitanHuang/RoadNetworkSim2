@@ -34,3 +34,13 @@ test('large developments use bounded destination samples while retaining remote 
   const trips=d.generate(600,20,1,new Random(62))
   assert.ok(trips.some(t=>t.destination===c.zones.at(-1)!.id))
 })
+
+test('an imported sample of regional trips is drawn in proportion to its OD frequency',()=>{
+  const c=corridor()
+  c.zones=[]
+  c.regional={hourly:3600,pairs:[1,4,1,4,3,1]}
+  const rng=new Random(1)
+  const trips=new Demand(c,new Graph(c)).generate(100,1000,1,rng)
+  const share=trips.filter(t=>t.origin===1&&t.target===4).length/trips.length
+  assert.ok(share>.6&&share<.72)
+})

@@ -27,6 +27,12 @@ export class External {
   }
 
   generate(trips:Trip[],start:number,scale:number,rng:Random,count:(rate:number)=>number) {
+    const table=this.city.regional
+    if(table) for(let n=count(table.hourly*scale/3600);n>0;n--) {
+      const i=Math.floor(rng.draw()*table.pairs.length/2)*2
+      const origin=table.pairs[i],target=table.pairs[i+1]
+      trips.push({origin,target,source:-origin,destination:-target,start,purpose:'Regional'})
+    }
     const hour=start/3600%24
     const am=morning(hour),pm=evening(hour)
     const day=.05+.17*Math.exp(-.5*((hour-13)/5)**2)
