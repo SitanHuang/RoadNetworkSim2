@@ -257,6 +257,7 @@ async function change(target:HTMLInputElement) {
     if(key==='mode') {game.policy.mode=value as typeof game.policy.mode;await action('city')}
     if(key==='pace') game.policy.pace=Number(value)
     if(key==='scale') game.scale=Number(value)
+    if(key==='detail') {v.detail=value as typeof v.detail;v.dirty=true}
     if(key==='labels'||key==='vehicles'||key==='nodes'||key==='lots'||key==='lanesVisible') {v[key]=!!value;v.dirty=true}
     return
   }

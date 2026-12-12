@@ -1,3 +1,4 @@
+import { individual, corridorShade } from './scale.ts'
 import { lateralPosition } from '../core/driving.ts'
 import { Vehicles, baseWidth } from './vehicles.ts'
 import type { Game } from '../city/game.ts'
@@ -50,7 +51,7 @@ function width(road:Road,z:number,lanesVisible=false) {
   const overview=w*Math.min(1.45,Math.pow(z/.3,.42))
   if(lanesVisible) return Math.max(metric,w*1.85)
   const detail=Math.min(1,Math.max(0,(z-.46)/.8))
-  return overview+(metric-overview)*detail
+  return Math.max(road.kind==='highway'?1.3:road.kind==='avenue'?.8:.42,overview+(metric-overview)*detail)
 }
 
 export class MapRenderer {
@@ -187,6 +188,17 @@ export class MapRenderer {
         }
       }
     }
+    const aggregate=v.vehicles&&!individual(z,v.detail)&&v.layer==='network'
+    if(aggregate) {
+      for(const {edge,queue} of game.sim.traffic.values()) {
+        const color=corridorShade(queue,edge.length,edge.road.lanes)
+        if(!color)continue
+        const extent=Math.min(edge.length,Math.max(3/z,queue*7/edge.road.lanes))
+        const f=edge.id>0
+        const q=at(edge.road.points,f?edge.length-extent:extent)
+        stroke(ctx,[q,edge.to],Math.max(1.4,width(edge.road,z)*.8)/z,color)
+      }
+    }
     const tags:{x:number,y:number,w:number,h:number}[]=[]
     function room(p:Point,w:number,h:number) {
       if(tags.some(t=>Math.abs(t.x-p.x)*z<(t.w+w)/2 && Math.abs(t.y-p.y)*z<(t.h+h)/2)) return false
@@ -290,6 +302,7 @@ export class MapRenderer {
     el('scale').innerHTML=`<span>${metres(d)}</span>`
     const legend = v.layer==='speed'?speeds.map((c,i)=>[c,['<20%','20–45%','45–70%','>70% of limit'][i]]):
       v.layer==='flow'?flows.map((c,i)=>[c,['0–4','5–14','15–29','30+ veh/min'][i]]):
+      aggregate ? [['#d9a540','Queue >4%'],['#da7027','>18%'],['#bd3a20','>40% of link storage']]:
       zoning ? Object.entries(uses).map(([k,l])=>[colors[k as Use],l]):[]
     el('legend').innerHTML=legend.map(([color,title])=>`<span><i class="dot" style="background:${color}"></i>${title}</span>`).join('')
     el('extent').textContent=(v.width/z/1000).toFixed(2)+' × '+(v.height/z/1000).toFixed(2)+' km'
@@ -346,6 +359,7 @@ export class MapRenderer {
       const car=sim.cars.get(selected.id)
       if(car) v.center(v.locate(game,car,fraction))
     }
+    const dots=v.vehicles&&individual(z,v.detail)
     const period=Math.floor(sim.time/10)
     const now=performance.now()
     if(this.lastX!==v.x || this.lastY!==v.y || this.lastZoom!==z) this.moving=now
@@ -355,7 +369,7 @@ export class MapRenderer {
     const base=this.cached
     const moving=now-this.moving<90 && base && z/base.zoom<1.65 && z/base.zoom>.76 &&
       Math.abs(base.x-v.x)*z<v.width*.15 && Math.abs(base.y-v.y)*z<v.height*.15
-    if(!base || v.dirty&&!moving || period!==this.period && (v.layer!=='network'||period%30===0)) this.renderBase(game)
+    if(!base || v.dirty&&!moving || period!==this.period && (!dots||v.layer!=='network'||period%30===0)) this.renderBase(game)
     this.period=period
     ctx.resetTransform()
     ctx.clearRect(0,0,this.canvas.width,this.canvas.height)
@@ -367,7 +381,7 @@ export class MapRenderer {
     this.transform(ctx)
     const x0=v.x-v.width/2/z-20, y0=v.y-v.height/2/z-20
     const x1=v.x+v.width/2/z+20, y1=v.y+v.height/2/z+20
-    const useGpu=this.gpu && v.vehicles && (z<1.25||sim.cars.size>5000)
+    const useGpu=this.gpu && dots && (z<1.25||sim.cars.size>5000)
     this.traffic.hidden=!useGpu
     if(useGpu) {
       this.gpu!.draw(sim,v,fraction,this.ratio)
@@ -379,7 +393,7 @@ export class MapRenderer {
           dot(ctx,p,5/z,'white')
         }
       }
-    } else if(v.vehicles) for(const car of sim.cars.values()) {
+    } else if(dots) for(const car of sim.cars.values()) {
       const edge=sim.graph.edges.get(car.path[0])!
       const road=edge.road
       const p=v.locate(game,car,fraction)

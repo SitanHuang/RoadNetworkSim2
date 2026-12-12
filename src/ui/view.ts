@@ -1,6 +1,8 @@
 import type { Point, Kind, Use } from '../core/model.ts'
 import type { Game } from '../city/game.ts'
 import { at, curve, distance, inside, length, project } from '../core/geometry.ts'
+import { individual } from './scale.ts'
+import type { Detail } from './scale.ts'
 import type { Car } from '../core/driving.ts'
 
 export const tools = { inspect:'Inspect', road:'Build roads', zone:'Land use', erase:'Demolish',
@@ -25,6 +27,7 @@ export class View {
   lots = true
   lanesVisible = false
   vehicles = true
+  detail:Detail = 'auto'
   nodes = false
   pointer?: Point
   snap?: Point
@@ -121,7 +124,7 @@ export class View {
       if (d<best) { hit={type:'node',id:n.id}; best=d }
     }
     if (this.tool==='route' || this.tool==='road' && hit) return hit
-    if (cars && this.vehicles && this.tool==='inspect') {
+    if (cars && this.vehicles && individual(this.zoom,this.detail) && this.tool==='inspect') {
       let gap = Math.min(best,6/this.zoom+3)
       for (const car of sim.cars.values()) {
         const d = distance(this.locate(game,car),p)
