@@ -1,7 +1,8 @@
 // Repeat the last Chicago checkpoint with one change at a time.
-import { readFile } from 'node:fs/promises'
+import { readFile, writeFile } from 'node:fs/promises'
 import assert from 'node:assert/strict'
 import { checkpoint } from '../src/city/checkpoint.ts'
+import { recordRoadStats } from '../src/city/road-history.ts'
 import { service } from '../src/transit/model.ts'
 import { dt } from '../src/core/simulation.ts'
 
@@ -46,6 +47,7 @@ async function run(plan) {
     forecast: Math.round(venue.volume),
     arrived: 0,
     failed: 0,
+    beforeEntry: 0,
     pending: 0,
     peakPending: 0,
   }
@@ -55,21 +57,50 @@ async function run(plan) {
   const { totals } = sim.transit.state
   const transitStart = totals.chosen,
     transitLosses = totals.lost
+  // Entry measurements include station parking legs and requests still
+  // pending at 20:45. Keep the road trip comparison on its own cohort.
+  let rejected = 0,
+    peak = 0,
+    vehicleSeconds = 0
   sim.observeTrip = (trip, arrival) => {
-    if (trip.busRun || trip.parkRide || trip.start < start || trip.source !== site.id) return
-    if (arrival === undefined) counts.failed++
-    else counts.arrived++
+    if (trip.busRun !== undefined || trip.source !== site.id) return
+    if (arrival === undefined && !trip.path) rejected++
+    if (trip.parkRide !== undefined || trip.start < start) return
+    if (arrival === undefined) {
+      counts.failed++
+      if (!trip.path) counts.beforeEntry++
+    } else counts.arrived++
   }
   for (let i = 0; i < (105 * 60) / dt; i++) {
     game.step()
+    if (process.argv[2] && plan === 'original' && sim.tick % (60 / dt) === 0) recordRoadStats(game)
     if (i % 5 === 4) {
-      counts.pending = sim.pending.filter((t) => t.source === site.id && !t.parkRide).length
+      const waiting = sim.pending.filter((t) => t.source === site.id && t.busRun === undefined)
+      counts.pending = waiting.filter((t) => t.parkRide === undefined && t.start >= start).length
+      vehicleSeconds += waiting.length * 2
+      peak = Math.max(peak, waiting.length)
       counts.peakPending = Math.max(counts.peakPending, counts.pending)
     }
   }
+  const { totals: entry, groups } = sim.entryHistory.report(105, { origin: site.id })
+  assert.equal(entry.peak, peak)
+  assert.equal(entry.seconds, vehicleSeconds)
+  assert.equal(entry.entry + entry.route + entry.access, rejected)
+  const busiest = [...groups].sort((a, b) => b[1].seconds - a[1].seconds)[0]
   const riders = sim.transit.state.counts[bus]
+  if (process.argv[2] && plan === 'original')
+    await writeFile(process.argv[2], JSON.stringify({ state: game.save() }))
   return {
     ...counts,
+    admitted: entry.admitted,
+    entryTimeouts: entry.entry,
+    noRoute: entry.route,
+    noAccess: entry.access,
+    vehicleMinutes: Math.round(entry.seconds / 60),
+    peakWithParking: peak,
+    peakTime: entry.peakTime,
+    busiestEdge: busiest[0],
+    busiestTimeouts: busiest[1].entry,
     inTraffic: [...sim.cars.values()].filter(
       (t) => t.start >= start && t.source === site.id && !t.parkRide,
     ).length,

@@ -38,6 +38,18 @@ The three plans below start from the same 20:45 checkpoint. The [experiment](../
 
 There were 91 boardings on the shuttle. No requests remained at the venue by 22:30 in any plan. The failure counts explain why the empty entrance alone gives a misleading impression of service. The expected match volume was held at 1,506 in all three plans. Ordinary departures are included in the trip counts and individual requests vary between runs.
 
+### Entry outcomes
+
+In the same runs, all the failed road trips from the venue exceeded the entry wait limit. The **Road entry** report also includes drives to and from station parking. Its counts below cover 20:45 to 22:30. In all three plans, requests for Museum Campus Drive towards junction 4371 accounted for the most time waiting. The peak was measured across all entrances at the same instant.
+
+| Plan | Vehicles admitted | Timeouts | Timeouts towards 4371 | Peak waiting | Vehicle-minutes waiting |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| No change | 959 | 712 | 420 | 545 | 13,583 |
+| Two lanes per direction | 1,307 | 371 | 204 | 380 | 9,137 |
+| Four-minute shuttle | 951 | 646 | 342 | 543 | 12,867 |
+
+No requests were rejected for missing access or an unavailable route. The 712 timeouts in the first row include five station parking legs in addition to the 707 direct road trips. To find the same peak in the game, choose **Statistics → 3h** at 22:30 and select **Soldier Field** under **Road entry**. This window also includes the 75 minutes before the checkpoint.
+
 ## Junction and event changes
 
 At revision `ffe0b90`, all four arms of a skew crossing could receive the same green. In [the revised control](../src/core/routes.ts), opposite arms are paired in clockwise order at four-arm signals. A [following driver](../src/core/motion.ts) can now enter behind a moving leader from the same lane when enough room is expected on the far side. Conflicting movements are held while the platoon crosses.

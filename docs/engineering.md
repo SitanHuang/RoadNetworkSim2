@@ -49,6 +49,10 @@ The time selected under **Demand time** is stored in `policy.demandMinute` as mi
 
 [District history](../src/core/district-trips.ts) is collected in the worker. The entries for each nonempty minute are sorted pairs of a numeric key and a count. The key combines the signed endpoint ID, the mode and the direction. Keep mode positions stable in saved data. Both the completed minutes and pending counts are saved. On an ordinary frame only new minute records are sent. A full refresh after an edit replaces the visible history. For a selected district or gateway, [active journeys](../src/city/active-journeys.ts) are counted in the worker so that the passenger lists can remain there. Changing the selection while paused requests a frame with no simulation steps.
 
+[Road entry](../src/core/entry-history.ts) is measured at each admission pass. Outcomes are grouped by journey origin and requested direction in the minute of the decision. [Queue changes](../src/core/entry-queues.ts) are stored as signed differences within each closed minute. A queue of constant length needs one record per minute. Each difference contributes its value times the seconds left in the minute to the waiting total. Changes at the same time are applied together before measuring a peak. The open minute is saved with its original two-second readings so it can be resumed between passes. Closed minutes are sent to the display with the other history updates.
+
+After a section is split, observations through the last closed minute are treated as belonging to a former direction. Earlier requests in the open minute are marked separately. Both remain in district and city totals. After undo, the next available identifier is kept at least as high as it was before undo so that an unrelated object cannot inherit trips from the discarded layout.
+
 [Road history](../src/city/road-history.ts) is recorded once a minute during preparation and from incoming frames during play. Each time the worker completes a minute, a frame is sent before the next minute starts. This keeps the exit count and all six ten-second measurements together even during fast forward. The rings are kept on the display side. On save, the packed history is attached to the worker snapshot. It is restored before new observations are recorded. Per direction, one ring holds 181 minute samples and another holds 96 quarter-hour sums. Storage is allocated on first use. The extra minute is needed to subtract the oldest sample as the three-hour map average advances. Results for visible roads are cached until a new sample, period change or graph revision. If either endpoint changes, old measurements for that direction are discarded.
 
 [Queue observations](road-statistics.md#queue-frequency) are kept separately from the minute and quarter-hour means. A compact row per occupied direction contains a signed road ID, a weighted speed, the number of readings and vehicle observations, and counts for each nonzero constraint. In the first ten minutes of the 18:30 save at `8e3811d`, about 26 kB per minute were needed for these rows. The open minute is restored with the simulation state. Completed minutes are restored with the road history.
@@ -73,6 +77,7 @@ Browser tests are optional development tools. Set `PLAYWRIGHT_MODULE` to an inst
 
 | Command | Evidence |
 | --- | --- |
+| `node scripts/entry-play.mjs save.json` | Check the 22:30 save from `chicago-match.mjs` in an offline browser. Follow an origin to a requested road and back in both themes. |
 | `node scripts/playtest.mjs` | Offline editing, selection, events, disruptions, charts, comparisons, sample cities and reload. Screenshots are written to `SCREENSHOTS` or /tmp. |
 | `node scripts/inspections.mjs` | Held demand, rolling map periods, road and district mode tables, right-click navigation and persistence |
 | `node scripts/urban-play.mjs` | Preparation of both urban starters, district capacity edits, undo, map overlays and corridor measurements |
@@ -82,7 +87,7 @@ Browser tests are optional development tools. Set `PLAYWRIGHT_MODULE` to an inst
 | `node scripts/themes.mjs` | Button and input contrast in both themes, including active and hovered transit controls |
 | `node scripts/chicago-play.mjs` | Offline Chicago startup, transfers, line choices and loads, map visibility, service colour edits and reload |
 | `STADIUM=1 node scripts/chicago-play.mjs` | Run the stadium checkpoint to 21:30, inspect the waiting vehicles and open the busiest requested exit |
-| `node --experimental-strip-types scripts/chicago-match.mjs` | Replay Soldier Field departures with two interventions |
+| `node --experimental-strip-types scripts/chicago-match.mjs [save.json]` | Replay stadium departures, verify the entry history against the live queue and optionally save the original plan at 22:30 |
 | `node --experimental-strip-types scripts/inspect-walk.mjs` | Pedestrian inspection and tracking |
 | `node --experimental-strip-types scripts/soak.mjs` | A day of lane occupancy checks and an independent 72 s replay from each hourly save |
 | `node scripts/recovery.mjs` | Unreadable saves, blocked storage and repeated saves over an accelerated hour |
