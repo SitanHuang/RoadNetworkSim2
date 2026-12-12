@@ -1,8 +1,14 @@
+import { drawPaths, drawWalkers } from '../walk/render.ts'
+import { drawIncidents } from './incidents.ts'
+import { transitHighlight } from '../transit/inspect.ts'
 import { drawIntent } from './intent.ts'
 import { drawTransit } from '../transit/ui.ts'
 import { drawTerrain } from '../terrain/render.ts'
 import { drawJunction } from '../junctions/ui.ts'
-import { individual, corridorShade } from './scale.ts'
+import { individual } from './scale.ts'
+import { drawQueues } from './queues.ts'
+import { bridgeCasing, pavement } from './roadways.ts'
+import { joinRamp, markings, signalPosition } from './markings.ts'
 import { Vehicles, width } from './vehicles.ts'
 import type { Game } from '../city/game.ts'
 import type { Point, Road, Use } from '../core/model.ts'
@@ -143,15 +149,22 @@ export class MapRenderer {
     const chosen=v.selection, hover=v.hover
     const target=chosen?.type==='car'?game.sim.cars.get(chosen.id):undefined
     const highlight=new Set((target?.path??v.path).map(Math.abs))
+    const visible=city.roads.length>500 ? v.nearby(city,v,Math.max(v.width,v.height)*.7/z+40).roads : undefined
+    const roads=visible ? city.roads.filter(r=>visible.has(r)) : city.roads
+    const ramps=new Map<Road,string>()
     for(const bridge of [false,true]) {
-      for(const r of city.roads) {
+      for(const r of roads) {
         if (bridge!==r.bridge) continue
         const w=width(r,z,v.lanesVisible)
-        if(bridge) stroke(ctx,r.points,(w+Math.min(5,w*.55))/z,'#fff')
+        if(bridge) {
+          if(r.kind==='ramp') ctx.lineCap='butt'
+          stroke(ctx,bridgeCasing(game.sim.graph,r,z),(w+Math.min(5,w*.55))/z,'#fff')
+          ctx.lineCap='round'
+        }
         if(highlight.has(r.id)||chosen?.type==='road'&&chosen.id===r.id)
-          stroke(ctx,r.points,(w+6)/z,accent)
+          stroke(ctx,pavement(game.sim.graph,r),(w+6)/z,accent)
       }
-      for(const r of city.roads) {
+      for(const r of roads) {
         if (bridge!==r.bridge) continue
         let color=r.kind==='street'?'#353a3f':'#171b20'
         const w=width(r,z,v.lanesVisible)
@@ -161,39 +174,18 @@ export class MapRenderer {
           else color=flows[m.flow<5?0:m.flow<15?1:m.flow<30?2:3]
         }
         if(r.closed) {ctx.setLineDash([6/z,6/z]);color='#b94a33'}
-        stroke(ctx,r.points,w/z,color)
+        stroke(ctx,pavement(game.sim.graph,r),w/z,color)
+        if(r.kind==='ramp'&&!r.closed)ramps.set(r,color)
         if(r.closed) ctx.setLineDash([])
-        if(!r.oneWay && !r.closed && w>7 && !thematic) {
-          stroke(ctx,r.points,Math.min(1.1,.7/z),'#c8cfd388')
-        }
-        if(z>1.4 && r.lanes>1 && !r.closed) {
-          ctx.setLineDash([3,6])
-          const lanes=r.oneWay?r.lanes:2*r.lanes
-          for(let lane=1;lane<lanes;lane++) {
-            if(lane*2===lanes&&!r.oneWay)continue
-            const off=(lane-lanes/2)*3.5
-            const points=r.points.map((p,i)=>{
-              const a=r.points[Math.max(0,i-1)],b=r.points[Math.min(r.points.length-1,i+1)]
-              const d=distance(a,b)
-              return {x:p.x-off*(b.y-a.y)/d,y:p.y+off*(b.x-a.x)/d}
-            })
-            stroke(ctx,points,.22,'#bbc5cb')
-          }
-          ctx.setLineDash([])
-        }
       }
+      if(bridge)for(const [road,color] of ramps)
+        joinRamp(ctx,game.sim.graph,road,z,color,v.lanesVisible)
+      for(const road of roads) if(bridge===road.bridge)
+        markings(ctx,game.sim.graph,road,z,v.lanesVisible,thematic)
     }
+    drawPaths(ctx,city,z)
     const aggregate=v.vehicles&&!individual(z,v.detail)&&v.layer==='network'
-    if(aggregate) {
-      for(const {edge,queue} of game.sim.traffic.values()) {
-        const color=corridorShade(queue,edge.length,edge.road.lanes)
-        if(!color)continue
-        const extent=Math.min(edge.length,Math.max(3/z,queue*7/edge.road.lanes))
-        const f=edge.id>0
-        const q=at(edge.road.points,f?edge.length-extent:extent)
-        stroke(ctx,[q,edge.to],Math.max(1.4,width(edge.road,z)*.8)/z,color)
-      }
-    }
+    if(aggregate) drawQueues(ctx,game,v)
     const labels=v.labels && (v.tool!=='transit'||z>1.5)
     const tags:{x:number,y:number,w:number,h:number}[]=[]
     function room(p:Point,w:number,h:number) {
@@ -247,28 +239,44 @@ export class MapRenderer {
         ctx.fillText(uses[zone.use],label.x,label.y+13/z)
       }
     }
-    for(const road of city.roads) {
-      const len=length(road.points), w=width(road,z,v.lanesVisible)
+    for(const road of roads) {
+      const line=pavement(game.sim.graph,road)
+      const len=length(line), w=width(road,z,v.lanesVisible)
       if (len*z<25) continue
-      const p=at(road.points,len/2), q=at(road.points,len/2+1)
+      const p=at(line,len/2), q=at(line,len/2+1)
       const a=Math.atan2(q.y-p.y,q.x-p.x)
       ctx.save()
       ctx.translate(p.x,p.y)
       ctx.rotate(a)
-      if(road.oneWay && (z>.45||v.tool==='road') && len*z>32) {
+      if(road.oneWay && !road.closed && (z>.45||v.tool==='road') && (z<=1.4||thematic) && len*z>32) {
         stroke(ctx,[{x:-3/z,y:-2/z},{x:0,y:0},{x:-3/z,y:2/z}],1.3/z,'white')
       }
       const name=road.name
-      if(labels && name && len*z>name.length*6+28 && (z>.55||road.kind!=='street')
-          && room(p,name.length*6+24,42)) {
+      if(labels && name && len*z>name.length*6+28 && (z>.55||road.kind!=='street')) {
         if(Math.cos(a)<0) ctx.rotate(Math.PI)
         const y=-(w/2+9)/z
-        ctx.font=`${11/z}px Arial`
-        ctx.lineWidth=3/z
-        ctx.strokeStyle='#f8f9f9'
-        ctx.strokeText(name,0,y)
-        ctx.fillStyle='#596064'
-        ctx.fillText(name,0,y)
+        const sign=Math.cos(a)<0?-1:1
+        const label={x:p.x-Math.sin(a)*y*sign,y:p.y+Math.cos(a)*y*sign}
+        const half=name.length*3/z
+        const nearby=v.nearby(city,label,half+24+8/z)
+        let clear=true
+        for(const other of nearby.roads) {
+          if(other===road)continue
+          const line=pavement(game.sim.graph,other)
+          for(let d=-half;d<=half;d+=7/z) {
+            const q={x:label.x+Math.cos(a)*d,y:label.y+Math.sin(a)*d}
+            if(project(line,q).distance*z<width(other,z,v.lanesVisible)/2+7) {clear=false;break}
+          }
+          if(!clear)break
+        }
+        if(clear && room(label,name.length*6+24,32)) {
+          ctx.font=`${11/z}px Arial`
+          ctx.lineWidth=3/z
+          ctx.strokeStyle='#f8f9f9'
+          ctx.strokeText(name,0,y)
+          ctx.fillStyle='#596064'
+          ctx.fillText(name,0,y)
+        }
       }
       ctx.restore()
     }
@@ -298,7 +306,7 @@ export class MapRenderer {
     el('scale').innerHTML=`<span>${metres(d)}</span>`
     const legend = v.layer==='speed'?speeds.map((c,i)=>[c,['<20%','20–45%','45–70%','>70% of limit'][i]]):
       v.layer==='flow'?flows.map((c,i)=>[c,['0–4','5–14','15–29','30+ veh/min'][i]]):
-      aggregate ? [['#d9a540','Queue >4%'],['#da7027','>18%'],['#bd3a20','>40% of link storage']]:
+      aggregate ? [['#d9a540','Queued ≥4%'],['#da7027','>18%'],['#bd3a20','>40% of directional storage']]:
       zoning ? Object.entries(uses).map(([k,l])=>[colors[k as Use],l]):[]
     el('legend').innerHTML=legend.map(([color,title])=>`<span><i class="dot" style="background:${color}"></i>${title}</span>`).join('')
     el('extent').textContent=(v.width/z/1000).toFixed(2)+' × '+(v.height/z/1000).toFixed(2)+' km'
@@ -364,7 +372,7 @@ export class MapRenderer {
     this.lastY=v.y
     this.lastZoom=z
     const base=this.cached
-    const moving=now-this.moving<90 && base && z/base.zoom<1.65 && z/base.zoom>.76 &&
+    const moving=now-this.moving<90 && base && individual(base.zoom,v.detail)===individual(z,v.detail) && z/base.zoom<1.65 && z/base.zoom>.76 &&
       Math.abs(base.x-v.x)*z<v.width*.15 && Math.abs(base.y-v.y)*z<v.height*.15
     if(!base || v.dirty&&!moving || period!==this.period && (!dots||v.layer!=='network'||period%30===0)) this.renderBase(game)
     this.period=period
@@ -378,7 +386,9 @@ export class MapRenderer {
     this.transform(ctx)
     const x0=v.x-v.width/2/z-20, y0=v.y-v.height/2/z-20
     const x1=v.x+v.width/2/z+20, y1=v.y+v.height/2/z+20
-    const useGpu=this.gpu && dots && (z<1.25||sim.cars.size>5000)
+    const useGpu=this.gpu && dots && z<1.25
+    const visible=dots&&!useGpu&&sim.cars.size>1500 ?
+      v.nearby(game.city,v,Math.max(v.width,v.height)/(2*z)+30).roads : undefined
     this.traffic.hidden=!useGpu
     if(useGpu) {
       this.gpu!.draw(sim,v,fraction,this.ratio)
@@ -391,8 +401,10 @@ export class MapRenderer {
         }
       }
     } else if(dots) for(const car of sim.cars.values()) {
+      if(visible&&!visible.has(sim.graph.edges.get(car.path[0])!.road))continue
       const pt=v.pose(game,car,fraction)
       if(pt.x<x0||pt.y<y0||pt.x>x1||pt.y>y1) continue
+      if(v.underDeck(game,sim.graph.edges.get(car.path[0])!.road,pt))continue
       const {a,w,spacing,detailed}=pt
       const r=(detailed?Math.max(1.15,Math.min(spacing*.45,1.6+z*.5)):Math.min(2.3,1.2+z*1.85))/z
       const embedded=detailed||w>4.8
@@ -416,8 +428,7 @@ export class MapRenderer {
     for(const edge of signals) {
       if(edge.to.x<x0||edge.to.x>x1||edge.to.y<y0||edge.to.y>y1)continue
       if(edge.control==='signal') {
-        const back=(6+width(edge.road,z,v.lanesVisible)/2)/z
-        const p=at(edge.road.points,edge.id>0?edge.length-back:back)
+        const p=signalPosition(sim.graph,edge,z,v.lanesVisible)
         dot(ctx,p,3.4/z,'#1f2729')
         dot(ctx,p,2.3/z,green(edge,sim.time)?'#6cdea0':'#ff715e')
       }
@@ -430,14 +441,20 @@ export class MapRenderer {
         if(p) {dot(ctx,p,6/z,color);dot(ctx,p,3/z,'white')}
       } else if(hit.type==='road' && hit!==selected) {
         const r=game.city.roads.find(r=>r.id===hit.id)
-        if(r) stroke(ctx,r.points,(width(r,z,v.lanesVisible)+3)/z,color+'66')
+        if(r) stroke(ctx,pavement(sim.graph,r),(width(r,z,v.lanesVisible)+3)/z,color+'66')
       } else if(hit.type==='zone' && hit!==selected) {
         const zone=game.city.zones.find(s=>s.id===hit.id)
         if(zone) stroke(ctx,[...zone.polygon,zone.polygon[0]],1.5/z,color)
       }
     }
+    drawWalkers(ctx,sim.walk,sim.time+fraction,z)
     drawTransit(ctx,game,v,fraction)
     drawIntent(ctx,game,v)
+    if(selected?.type==='car'){
+      const car=sim.cars.get(selected.id)
+      if(car)transitHighlight(ctx,game,v,car)
+    }
+    drawIncidents(ctx,game,z)
     drawJunction(ctx,game,v)
     if(v.routeStart) dot(ctx,sim.graph.nodes.get(v.routeStart)!,6/z,accent)
     if(v.routeEnd) dot(ctx,sim.graph.nodes.get(v.routeEnd)!,6/z,'#ba4d25')

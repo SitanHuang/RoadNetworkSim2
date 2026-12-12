@@ -1,4 +1,5 @@
-import { lateralPosition } from '../core/driving.ts'
+import { vehiclePose } from './trajectory.ts'
+import { pavement } from './roadways.ts'
 import { width } from './vehicles.ts'
 import { bounds, SpatialIndex } from '../core/space.ts'
 import type { Road, Junction, City, Point, Kind, Use } from '../core/model.ts'
@@ -9,7 +10,7 @@ import type { Detail } from './scale.ts'
 import type { Car } from '../core/driving.ts'
 
 export const tools = { inspect:'Inspect', road:'Build roads', zone:'Land use', erase:'Demolish',
-  route:'Route planner', measure:'Measure', transit:'Public transport', terrain:'Terrain', trace:'Reference image', search:'Find' }
+  route:'Route planner', measure:'Measure', walk:'Walking',transit:'Public transport', terrain:'Terrain', trace:'Reference image', search:'Find' }
 export const layers = { network:'Network', speed:'Traffic', flow:'Volume', zones:'Land use' }
 export type Tool = keyof typeof tools
 export type Selection = { type:'node'|'road'|'zone'|'car', id:number }
@@ -63,6 +64,7 @@ export class View {
   private indexed?:City
   private roads=new SpatialIndex<Road>(180)
   private junctions=new SpatialIndex<Junction>(180)
+  private decks=new Map<Road,Road[]>()
 
   stopMotion() {
     this.destination=this.targetZoom=undefined
@@ -158,18 +160,7 @@ export class View {
   }
 
   pose(game:Game,car:Car,fraction=this.fraction) {
-    const edge=game.sim.graph.edges.get(car.path[0])!
-    const road=edge.road,z=this.zoom
-    const d=Math.min(edge.length,car.x+fraction*car.speed)
-    const p=at(road.points,edge.id>0?d:edge.length-d)
-    const q=at(road.points,edge.id>0?d-1:edge.length-d+1)
-    const a=d>0?Math.atan2(p.y-q.y,p.x-q.x):edge.start
-    const w=width(road,z,this.lanesVisible)
-    const spacing=w/(road.lanes*(road.oneWay?1:2))
-    const lane=lateralPosition(car,game.sim.time+fraction)+.5-(road.oneWay?road.lanes/2:0)
-    const detailed=this.lanesVisible||z>.8
-    const offset=lane*spacing/z*(detailed?1:road.kind==='street'?.26:.68)
-    return {x:p.x-Math.sin(a)*offset,y:p.y+Math.cos(a)*offset,a,w,spacing,detailed}
+    return vehiclePose(game.sim.graph,car,game.sim.time,fraction,this.zoom,this.lanesVisible)
   }
 
   locate(game:Game,car:Car,fraction=this.fraction):Point {
@@ -177,14 +168,38 @@ export class View {
     return {x,y}
   }
 
-  nearby(city:City,p:Point,margin:number) {
+  private index(city:City) {
     if(this.indexed!==city) {
       this.indexed=city
+      this.decks.clear()
       this.roads=new SpatialIndex(180)
       this.junctions=new SpatialIndex(180)
       for(const n of city.nodes)this.junctions.insert(n,bounds([n]))
       for(const r of city.roads)this.roads.insert(r,bounds(r.points))
     }
+  }
+
+  underDeck(game:Game,road:Road,p:Point) {
+    if(road.bridge || this.zoom<1.25)return false
+    this.index(game.city)
+    let decks=this.decks.get(road)
+    if(!decks) {
+      decks=[]
+      for(const other of this.roads.within(bounds(road.points,45))) {
+        if(!other.bridge||other.closed||other.a===road.a||other.a===road.b||other.b===road.a||other.b===road.b)continue
+        decks.push(other)
+      }
+      this.decks.set(road,decks)
+    }
+    for(const deck of decks) {
+      const covered=width(deck,this.zoom,this.lanesVisible)/(2*this.zoom)
+      if(project(pavement(game.sim.graph,deck),p).distance<covered)return true
+    }
+    return false
+  }
+
+  nearby(city:City,p:Point,margin:number) {
+    this.index(city)
     const box=bounds([p],margin)
     return {roads:this.roads.within(box),nodes:this.junctions.within(box)}
   }
@@ -203,14 +218,18 @@ export class View {
       let gap = Math.min(best,Math.max(4/this.zoom,2.25))
       for (const car of sim.cars.values()) {
         if(sim.cars.size>1500&&!nearby.roads.has(sim.graph.edges.get(car.path[0])!.road))continue
-        const d = distance(this.locate(game,car),p)
-        if (d<gap) { hit={type:'car',id:car.id}; gap=d }
+        const pos=this.locate(game,car)
+        const d=distance(pos,p)
+        if (d<gap && !this.underDeck(game,sim.graph.edges.get(car.path[0])!.road,pos)) {
+          hit={type:'car',id:car.id}
+          gap=d
+        }
       }
     }
     if (hit && this.tool!=='erase' && this.tool!=='zone') return hit
     best = (this.tool==='zone'?45:9)/this.zoom
     for (const r of nearby.roads) {
-      const d=project(r.points,p).distance
+      const d=project(this.tool==='road'?r.points:pavement(sim.graph,r),p).distance
       const tolerance=Math.max(best,(width(r,this.zoom,this.lanesVisible)/2+2)/this.zoom)
       if (d < (hit?.type==='road'?best:tolerance)) { hit={type:'road',id:r.id}; best=d }
     }
@@ -226,7 +245,7 @@ export class View {
     this.snap=p
     this.snapName=''
     this.hover=undefined
-    if (this.dragging || this.tool==='terrain' || this.tool==='transit' || this.tool==='trace' || this.tool==='measure') return
+    if (this.dragging || this.tool==='walk' || this.tool==='terrain' || this.tool==='transit' || this.tool==='trace' || this.tool==='measure') return
     if (this.tool==='zone' && this.zoneStyle==='district') {
       if (this.points.length>=3 && distance(p,this.points[0])*this.zoom<12) {
         this.snap=this.points[0]
