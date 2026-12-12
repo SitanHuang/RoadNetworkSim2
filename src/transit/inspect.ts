@@ -280,7 +280,10 @@ export function manifest(game: Game, intent: Intent | undefined, scope: 'stop' |
     switcher +=
       '<p class="tx-note">Each boarding ' +
       where +
-      ' counts once, including transfers. Alighting stops and onward trips follow the plan at boarding.' +
+      ' counts once, including transfers. ' +
+      (group === 'origins'
+        ? 'A marks the origin and + marks the boarding stop.'
+        : 'B marks the destination. Alighting stops and transfers follow the plan at boarding.') +
       partial +
       '</p>'
   }

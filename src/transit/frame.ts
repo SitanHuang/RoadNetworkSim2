@@ -1,5 +1,5 @@
 import { activityFrame } from './activity.ts'
-import type { Intent, PassengerView, TransitFrame, TransitState } from './model.ts'
+import type { Rider, Intent, PassengerView, TransitFrame, TransitState } from './model.ts'
 import type { TransitNetwork } from './network.ts'
 import { pedestrian } from './walking.ts'
 import { intents } from './intent.ts'
@@ -15,6 +15,19 @@ export function transitFrame(
     waiting: Record<number, number> = {}
   const lineQueues: Record<number, Record<number, number>> = {}
   const platforms: Record<number, Intent> = {}
+  const approaching: TransitFrame['approaching'] = {}
+  // Each remaining leg is a prospective boarding. Once passengers have
+  // reached a platform, their next boarding is already in the queue.
+  function beforeBoarding(rider: Rider, phase?: 'driving' | 'onFoot') {
+    for (let i = rider.leg + (phase ? 0 : 1); i < rider.legs.length; i++) {
+      const id = rider.legs[i].line
+      const counts = (approaching[id] ??= { onFoot: 0, driving: 0, transfer: 0 })
+      if (i === rider.leg && phase) counts[phase]++
+      else counts.transfer++
+    }
+  }
+  for (const rider of Object.values(driving)) beforeBoarding(rider, 'driving')
+  for (const run of runs) for (const rider of run.riders) beforeBoarding(rider)
   let walking = state.walking.length
   const positions: number[] = [],
     ids: number[] = []
@@ -23,6 +36,7 @@ export function transitFrame(
     queues[+stop] = 0
     if (queue.length) platforms[+stop] = intents(queue, now)
     for (const rider of queue) {
+      beforeBoarding(rider, rider.ready > now ? 'onFoot' : undefined)
       if (rider.ready > now) {
         walking++
         pedestrian(network, rider, now, positions, ids)
@@ -54,6 +68,7 @@ export function transitFrame(
     walkers: new Float32Array(positions),
     parking,
     waiting,
+    approaching,
     samples: recent,
     history: state.history,
     activity: activityFrame(state),

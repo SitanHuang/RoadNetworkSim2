@@ -71,7 +71,7 @@ function report(game: Game, line: Line, frame: TransitFrame) {
     : frame.survey
   const range =
     period && survey
-      ? 'From ' + clock(survey.start) + ' · includes the current minute and earlier layouts.'
+      ? 'From ' + clock(survey.start) + ' to now, including earlier layouts.'
       : 'Route choices and loads since the last network edit.'
   return {
     period,
@@ -168,12 +168,17 @@ function evidence(game: Game, line: Line, survey: Survey | undefined) {
     bar('Boarding considered', examined),
     bar('Best transit route uses line', best),
     bar('Chose that route', chosen),
-    row('Best routes with a transfer', num(changes)),
-    paragraph('Each request counts once per line. A trip may use several lines.'),
+    row('Chose driving instead', num(best - chosen)),
+    paragraph(
+      num(changes) +
+        ' of the ' +
+        num(best) +
+        ' best transit routes required a transfer. A trip can appear on several lines.',
+    ),
   )
   const comparison = paired
     ? block(
-        'Mean cost · ' + num(paired) + ' paired trips',
+        'Mean cost · ' + num(paired) + ' with a driving option',
         section(
           row('Drive + parking', minutes(sample.driving / paired)),
           row('Transit · weighted', minutes(sample.transit / paired)),
@@ -197,6 +202,7 @@ function evidence(game: Game, line: Line, survey: Survey | undefined) {
 
 export function demand(game: Game, line: Line, frame: TransitFrame) {
   const { period, controls, survey } = report(game, line, frame)
+  const pending = frame.approaching[line.id]
   const lifetime = frame.counts[line.id] ?? counts()
   const recent = period ? frame.activity[line.id]?.[period] : undefined
   const stats = period ? recent : lifetime
@@ -210,7 +216,6 @@ export function demand(game: Game, line: Line, frame: TransitFrame) {
           ['Boardings', num(stats.boarded)],
           ['Denied', num(stats.denied)],
           ['Mean wait', stats.boarded ? minutes(stats.wait / stats.boarded) : '—'],
-          ['Waiting now', num(frame.waiting[line.id] ?? 0)],
         ])
   const totals: [string, string][] = [
     ['Departures', num(lifetime.departures)],
@@ -223,6 +228,16 @@ export function demand(game: Game, line: Line, frame: TransitFrame) {
       coverage,
       records +
         '<p class="tx-note">Wait is averaged over passengers who boarded. Each missed boarding at a full vehicle counts as a denial.</p>',
+    ) +
+    block(
+      'Before boarding · now',
+      values([
+        ['On foot', num(pending?.onFoot ?? 0)],
+        ['Driving', num(pending?.driving ?? 0)],
+        ['Earlier legs', num(pending?.transfer ?? 0)],
+        ['Waiting', num(frame.waiting[line.id] ?? 0)],
+      ]) +
+        '<p class="tx-note">These passengers chose this line and have yet to board. They can arrive in a later period.</p>',
     ) +
     evidence(game, line, survey) +
     block(

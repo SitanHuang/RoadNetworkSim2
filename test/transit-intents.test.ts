@@ -228,7 +228,7 @@ test('the services table identifies clock rates, current waits and accumulated b
   assert.match(partial, /Boardings/)
   assert.match(partial, /Denied/)
   assert.match(partial, /Mean wait/)
-  assert.match(partial, /No history/)
+  assert.match(partial, /no history/i)
   frame.activity[metro.id][60] = { seconds: 1230, boarded: 50, denied: 7, wait: 6000 }
   const recent = transitPanel(game, v)
   assert.match(recent, /20m 30s/)

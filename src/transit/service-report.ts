@@ -81,7 +81,7 @@ export function serviceReport(game: Game, frame: TransitFrame, lineButton: (line
       ? 'Headway is the scheduled gap between departures in each direction. Waiting and aboard include both directions.'
       : period === 'all'
         ? 'Every boarding since the line opened counts, including transfers.'
-        : 'Counts include transfers. Shorter coverage appears below boardings. No history is marked —.'
+        : 'Counts include transfers. Shorter coverage appears below boardings. A dash means no history for the period.'
   return block(
     'Services · both directions',
     periodButtons(period, true) +

@@ -25,3 +25,17 @@ test('Friday starts include earlier traffic history and resume from the same run
     assert.equal(sim.history.samples.at(-1)?.active, sim.cars.size)
   }
 })
+
+test('every outstanding Chicago boarding can be traced to an approaching or waiting passenger', async () => {
+  const data = await readFile('src/presets/chicago-rush.json.gz', 'base64')
+  const game = await checkpoint(data)
+  const frame = game.sim.transit.frame()
+  assert.equal(frame.totals.lost, 0)
+  for (const line of game.city.transit!.lines) {
+    const { id } = line
+    const pending = frame.approaching[id]
+    const waiting = frame.waiting[id] ?? 0
+    const expected = frame.survey!.lines[id].chosen - frame.counts[id].boarded
+    assert.equal(pending.onFoot + pending.driving + pending.transfer + waiting, expected, line.name)
+  }
+})
