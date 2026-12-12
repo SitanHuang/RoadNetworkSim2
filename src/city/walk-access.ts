@@ -2,6 +2,7 @@ import { distance } from '../core/geometry.ts'
 import type { Point } from '../core/model.ts'
 import { bounds, SpatialIndex } from '../core/space.ts'
 import { speed, type WalkNetwork } from '../walk/network.ts'
+import type { WalkPlan } from '../walk/model.ts'
 
 type Target = { id: number; point: Point; penalty: number }
 const metresPerSecond = speed / 1.7
@@ -11,10 +12,12 @@ const distances = new WeakMap<WalkNetwork, Map<string, number>>()
 // The pedestrian network is replaced on layout edits. Only route lengths
 // are cached, so changing occupancy or traffic cannot leave old scores.
 export function walkAccess(
+  plan: WalkPlan | undefined,
   foot: WalkNetwork,
   centres: Map<number, Point>,
   penalties: Map<number, number>,
 ) {
+  if (!plan?.enabled || (plan.share ?? 1) <= 0) return
   const targets = new SpatialIndex<Target>()
   for (const [id, penalty] of penalties) {
     if (id < 0) continue

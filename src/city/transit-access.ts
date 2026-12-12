@@ -77,11 +77,15 @@ function scan(
 
 // One round for direct rides and two more for transfers. Walk costs and
 // expected waits are generalised seconds, while windows use clock time.
-export function transitTimes(sim: Simulation, penalties: Map<number, number>, origins: Zone[]) {
+export function transitTimes(
+  sim: Simulation,
+  penalties: Map<number, number>,
+  origins: Zone[],
+  patterns: Pattern[],
+) {
   const network = sim.transit.network
   const result = new Map<number, number>()
-  if (!network.patterns.size) return result
-  network.refresh(sim.time)
+  if (!patterns.length) return result
   const railExits: StopOptions = new Map(),
     busExits: StopOptions = new Map()
   for (const [id, penalty] of penalties) {
@@ -97,7 +101,7 @@ export function transitTimes(sim: Simulation, penalties: Map<number, number>, or
   let transfers: StopOptions = new Map()
   for (let round = 0; round < 3; round++) {
     const next: StopOptions = new Map()
-    for (const pattern of network.patterns.values()) {
+    for (const pattern of patterns) {
       const local = pattern.line.mode === 'bus'
       const exits = round ? transfers : local ? busExits : railExits
       scan(pattern, sim.time, exits, (id, ride) => {

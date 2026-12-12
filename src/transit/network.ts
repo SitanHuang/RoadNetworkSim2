@@ -42,11 +42,23 @@ export function walking(metres: number) {
 
 // Round a circuit up to whole headways and distribute the recovery time
 // among the stops so through passengers avoid a long wait at stop one.
-export function circuit(p: Pattern) {
+export function circuit(p: Pick<Pattern, 'line' | 'duration'>) {
   const duration = p.duration.reduce((sum, run) => sum + run + p.line.dwell, 0)
   const fleet = Math.ceil(duration / p.line.headway)
   const period = fleet * p.line.headway
   return { fleet, period, recovery: period - duration }
+}
+
+function runningTimes(graph: Graph, p: Pattern) {
+  const { line } = p
+  const duration =
+    line.mode === 'bus' ? p.paths.map((path) => roadTime(graph, path, 50 / 3.6)) : p.duration
+  const cycle = line.loop ? circuit({ line, duration }) : undefined
+  const dwell = line.dwell + (cycle ? cycle.recovery / duration.length : 0)
+  const offsets = [0]
+  for (const run of duration) offsets.push(offsets[offsets.length - 1] + run + dwell)
+  if (cycle) offsets[duration.length] = cycle.period
+  return { duration, offsets }
 }
 
 export class TransitNetwork {
@@ -107,8 +119,8 @@ export class TransitNetwork {
     }
     for (const line of plan.lines) {
       this.lines.set(line.id, line)
-      const forward = this.pattern(line, 1),
-        backward = this.pattern(line, -1)
+      const forward = this.pattern(line, 1, this.issues),
+        backward = this.pattern(line, -1, this.issues)
       if (forward && line.mode !== 'bus') {
         const stops = line.stops.map((id) => this.stops.get(id)!)
         const exceptions = railIssues(line.mode, stops, forward.tracks)
@@ -147,7 +159,7 @@ export class TransitNetwork {
     this.refresh(0)
   }
 
-  private pattern(line: Line, direction: Direction) {
+  private pattern(line: Line, direction: Direction, issues?: Map<number, string>) {
     const sequence = line.loop ? [...line.stops, line.stops[0]] : line.stops
     const stops = direction === 1 ? sequence : [...sequence].reverse()
     const pattern: Pattern = {
@@ -178,7 +190,7 @@ export class TransitNetwork {
             : origin === target
               ? 'Same junction'
               : 'No bus route'
-        this.issues.set(line.id, `${reason} · ${a.name} → ${b.name}`)
+        issues?.set(line.id, `${reason} · ${a.name} → ${b.name}`)
         return
       }
       pattern.paths.push(path)
@@ -189,14 +201,28 @@ export class TransitNetwork {
   refresh(time: number) {
     if (time - this.refreshed < 30) return
     this.refreshed = time
-    for (const p of this.patterns.values()) {
-      if (p.line.mode === 'bus')
-        p.duration = p.paths.map((path) => roadTime(this.graph, path, 50 / 3.6))
-      const dwell = p.line.dwell + (p.line.loop ? circuit(p).recovery / p.duration.length : 0)
-      for (let i = 0; i < p.duration.length; i++)
-        p.offsets[i + 1] = p.offsets[i] + p.duration[i] + dwell
-      if (p.line.loop) p.offsets[p.duration.length] = circuit(p).period
+    for (const p of this.patterns.values()) Object.assign(p, runningTimes(this.graph, p))
+  }
+
+  // The display receives hourly road restrictions and delays from the worker.
+  // Its bus routes may still refer to the hour when the city was loaded.
+  inspectionPatterns() {
+    const patterns: Pattern[] = []
+    for (const line of this.lines.values()) {
+      if (!line.enabled) continue
+      if (line.mode !== 'bus') {
+        for (const id of [line.id, -line.id]) {
+          const p = this.patterns.get(id)
+          if (p) patterns.push(p)
+        }
+        continue
+      }
+      const forward = this.pattern(line, 1)
+      const reverse = this.pattern(line, -1)
+      if (forward && reverse)
+        for (const p of [forward, reverse]) patterns.push({ ...p, ...runningTimes(this.graph, p) })
     }
+    return patterns
   }
 
   endpoint(id: number) {

@@ -1,5 +1,6 @@
 import { roadTime } from '../core/travel-time.ts'
 import type { Random, Trip } from '../core/demand.ts'
+import type { Zone } from '../core/model.ts'
 import { bits } from '../core/vehicles.ts'
 import { center, distance } from '../core/geometry.ts'
 import type { Journey, Leg, TransitState } from './model.ts'
@@ -55,12 +56,16 @@ function drivingTime(network: TransitNetwork, trip: Trip) {
   return path ? roadTime(graph, path) : Infinity
 }
 
+export function districtParking(zone: Zone) {
+  return zone.parkingSeconds ?? (zone.use === 'airport' ? 420 : 210)
+}
+
 function parkingCost(network: TransitNetwork, trip: Trip) {
   if (trip.vehicle === 'taxi') return 60
   if (trip.destination < 0) return 90
   const end = network.endpoint(trip.destination)
   if (!end || !('use' in end)) return 210
-  return end.parkingSeconds ?? (end.use === 'airport' ? 420 : 210)
+  return districtParking(end)
 }
 
 // Compare the costs of the two alternatives without delaying actual arrivals.
