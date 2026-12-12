@@ -149,3 +149,20 @@ test('junction history separates red waits from other queued vehicle minutes', (
   v.roadMinutes = 60
   assert.match(panel(), /<td>2\.5<\/td>/)
 })
+
+test('advance green shows the two starts and survives switching to detection and back', () => {
+  const { game, id, panel, change } = inspect()
+  const first = game.sim.graph.incoming.get(id)!.find((e) => e.primary)!
+  change('first', String(first.road.id))
+  change('lead', 4)
+  assert.equal(game.sim.graph.nodes.get(id)!.advanceGreen?.seconds, 4)
+  assert.match(panel(), /data-field="junction\/lead"/)
+  assert.match(panel(), /Advance green.*4 s/)
+  change('timing', 'actuated')
+  assert.doesNotMatch(panel(), /data-field="junction\/lead"/)
+  change('timing', 'fixed')
+  assert.match(panel(), /data-field="junction\/lead"/)
+  change('first', 0)
+  assert.doesNotMatch(panel(), /data-field="junction\/lead"/)
+  assert.ok(game.sim.graph.incoming.get(id)!.every((e) => !e.greenDelay))
+})

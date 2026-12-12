@@ -1,3 +1,5 @@
+import { bearing } from '../ui/roads/direction.ts'
+import { maximumLead } from './advance-green.ts'
 import { approachHistory } from './history.ts'
 import { districtModesPanel } from '../ui/district-modes.ts'
 import type { Game } from '../city/game.ts'
@@ -121,7 +123,41 @@ function turns(node: Junction, arms: Arm[], from: Edge, priority: boolean) {
     </div></section>`
 }
 
-function signalFields(node: Junction) {
+function advanceFields(node: Junction, arms: Arm[]) {
+  const incoming = arms.flatMap((arm) => (arm.arrival ? [arm.arrival] : []))
+  const options: Record<string, string> = { 0: 'Together' }
+  for (const { arrival, road, key, label } of arms) {
+    if (!arrival || !maximumLead(arrival)) continue
+    if (incoming.some((e) => e !== arrival && e.primary === arrival.primary))
+      options[road.id] = key + ' · ' + bearing(arrival) + ' → ' + label
+  }
+  const plan = node.advanceGreen
+  if (!plan && Object.keys(options).length === 1) return ''
+  const active = plan && options[plan.road] && incoming.find((e) => e.road.id === plan.road)
+  if (plan && !active) options[plan.road] = 'Inactive · Road ' + plan.road
+  const pick = select('junction/first', 'Advance green', plan?.road ?? 0, options)
+  if (!plan) return pick
+  if (!active)
+    return (
+      pick +
+      '<p>No opposing approach or too little green. Select Together to remove the setting.</p>'
+    )
+  const max = maximumLead(active)
+  const seconds = Math.min(plan.seconds, max)
+  const note =
+    plan.seconds > max
+      ? 'Limited to ' + seconds + ' s of the requested ' + plan.seconds + ' s. '
+      : ''
+  return (
+    pick +
+    numberField('junction/lead', 'Head start (s)', seconds, 1, max) +
+    '<p>' +
+    note +
+    'The selected approach starts at the usual time. Others on this axis start later and all finish together.</p>'
+  )
+}
+
+function signalFields(node: Junction, arms: Arm[]) {
   const limits = node.actuated
   const mode = select('junction/timing', 'Timing', limits ? 'actuated' : 'fixed', {
     fixed: 'Fixed time',
@@ -138,7 +174,8 @@ function signalFields(node: Junction) {
     mode +
     numberField('cycle', 'Cycle (s)', node.cycle, 30, 240) +
     numberField('split', 'Main share (%)', Math.round(node.split * 100), 20, 80) +
-    numberField('offset', 'Offset (s)', node.offset, 0, 240)
+    numberField('offset', 'Offset (s)', node.offset, 0, 240) +
+    advanceFields(node, arms)
   )
 }
 
@@ -171,7 +208,7 @@ export function junctionPanel(game: Game, v: View) {
     ${input('name', 'Name', node.name ?? '', 'maxlength="80"')}
     ${select('control', 'Control', node.control, { auto, ...options })}
     ${control === 'signal' || control === 'priority' ? select('priority', 'Main axis', node.priority ?? 0, { 0: 'Automatic', ...axis }) : ''}
-    ${control === 'signal' ? signalFields(node) : ''}
+    ${control === 'signal' ? signalFields(node, arms) : ''}
     ${ring ? row('Roundabout', ring) : arms.length >= 3 ? `<div class="buttons">${btn('junction/preview', 'Design roundabout…')}</div>` : ''}
     </section>
     ${from ? turns(node, arms, from, control === 'priority') : ''}
@@ -189,7 +226,7 @@ export function junctionDetail(game: Game, v: View) {
   const modes = node.gateway ? districtModesPanel(game, -id, v.districtMinutes) : ''
   if (!from) return modes
   const signal = effective(node, ins) === 'signal'
-  return `${from.phase ? detectorTiming(node, from.phase, time) : signal ? timing(node, time) : ''}
+  return `${from.phase ? detectorTiming(node, from.phase, time) : signal ? timing(node, time, arms) : ''}
     <table><thead><tr><th>From</th><th>Rule</th><th title="Mean vehicle speed at the last 10-second sample">km/h</th><th title="Vehicles below 5 km/h at the last 10-second sample">Queue</th></tr></thead>
     <tbody>${arms
       .map(({ arrival: e, label, key }) => {
@@ -256,7 +293,19 @@ export function junctionChange(
   render: () => void,
 ) {
   const id = v.selection!.id
-  if (key === 'timing' || key === 'main' || key === 'cross') {
+  if (key === 'first' || key === 'lead') {
+    const road = key === 'first' ? Number(value) : game.sim.graph.nodes.get(id)!.advanceGreen!.road
+    const edge = game.sim.graph.incoming.get(id)!.find((e) => e.road.id === road)
+    if (edge) v.approach = edge.id
+    game.edit((c) => {
+      const node = c.nodes.find((n) => n.id === id)!
+      if (!edge) delete node.advanceGreen
+      else {
+        const seconds = key === 'first' ? (node.advanceGreen?.seconds ?? 8) : Number(value)
+        node.advanceGreen = { road, seconds: Math.min(seconds, maximumLead(edge)) }
+      }
+    })
+  } else if (key === 'timing' || key === 'main' || key === 'cross') {
     game.edit((c) => {
       const node = c.nodes.find((n) => n.id === id)!
       if (key === 'timing') {

@@ -93,6 +93,10 @@ const fields: Record<string, string> = {
     'Outside diameter in metres. A larger ring needs longer approaches and allows a higher circulating speed.',
   'junction/resetTurns':
     'Clear the old turn restrictions when replacing this junction with separate entries and exits.',
+  'junction/first':
+    'Give one approach green first so drivers can turn across opposing traffic. All its permitted movements can start. Together restores the shared start.',
+  'junction/lead':
+    'Seconds of green before opposing traffic can start. The other approach retains at least seven seconds of green.',
   'junction/timing':
     'Use a fixed offset for a corridor or change green when traffic reaches the detectors.',
   'junction/main':

@@ -90,25 +90,54 @@ export function diagram(arms: Arm[], selected: Edge) {
 }
 
 const seconds = (n: number) => Number(n.toFixed(1))
-export function timing(node: Junction, time: number) {
+export function timing(node: Junction, time: number, arms: Arm[]) {
   const { phase, boundary, active, remaining } = signalState(node, time)
   const x = (s: number) => 46 + (222 * s) / node.cycle
-  const group = (label: string, y: number, start: number, end: number) => `
-    <text x="0" y="${y + 9}">${label}</text>
+  const delayed = arms.find((a) => a.arrival?.greenDelay)?.arrival
+  const first = arms.find((a) => a.road.id === node.advanceGreen?.road)
+  const delay = delayed?.greenDelay ?? 0
+  const bands = [true, false].flatMap((main) => {
+    const label = main ? 'Main' : 'Cross'
+    const start = main ? 0 : boundary
+    const end = (main ? boundary : node.cycle) - clearance
+    if (!first || delayed?.primary !== main) return [{ label, start, end }]
+    const later = arms
+      .filter((a) => a.arrival?.greenDelay)
+      .map((a) => a.key)
+      .join(' ')
+    return [
+      { label: first.key, start, end },
+      { label: later, start: start + delay, end },
+    ]
+  })
+  const bars = bands.map(({ label, start, end }, i) => {
+    const y = 5 + 14 * i
+    const caption = label.length === 1 ? label + ' ' + seconds(end - start) + 's' : label
+    return `<g><title>${label} green ${seconds(end - start)} s</title>
+    <text x="0" y="${y + 9}">${caption}</text>
     <rect x="46" y="${y}" width="222" height="11" fill="#e8ebed"/>
-    <rect x="${x(start)}" y="${y}" width="${x(end) - x(start)}" height="11" fill="#2b7468"/>
-    <title>${label} green ${seconds(end - start)} s</title>`
-  const phaseName = { main: 'Main green', cross: 'Cross green', clear: 'Clearance' }[active]
-  return `${row(phaseName, Math.ceil(remaining) + ' s left')}
-    <svg width="100%" viewBox="0 0 274 52" style="font:10px var(--mono);fill:#313940"
-      role="img" aria-label="Main green ${seconds(boundary - 3)} seconds. Cross green ${seconds(node.cycle - boundary - 3)} seconds. Clearance 3 seconds per change.">
-      ${group('Main', 5, 0, boundary - 3)}${group('Cross', 19, boundary, node.cycle - 3)}
-      ${[boundary, node.cycle].map((end) => `<rect x="${x(end - 3)}" y="5" width="${x(3) - 46}" height="25" fill="#dbad5e"/>`).join('')}
-      <path d="M${x(phase)} 2V34" stroke="white" stroke-width="3"/>
-      <path d="M${x(phase)} 2V34" stroke="#20272d" stroke-width="1.5"/>
-      <path d="M46 33v4M${x(boundary)} 33v4M268 33v4" stroke="#667279"/>
-      <text x="46" y="47">0</text><text x="${x(boundary)}" y="47" text-anchor="middle">${seconds(boundary)}</text>
-      <text x="268" y="47" text-anchor="end">${node.cycle} s</text>
+    <rect x="${x(start)}" y="${y}" width="${x(end) - x(start)}" height="11" fill="#2b7468"/></g>`
+  })
+  const bottom = 5 + 14 * bands.length
+  const elapsed = phase - (delayed?.primary ? 0 : boundary)
+  const leading = elapsed >= 0 && elapsed < delay
+  const name = { main: 'Main green', cross: 'Cross green', clear: 'Clearance' }[active]
+  const title = delay ? 'Advance green · ' + first!.key + ' · ' + seconds(delay) + ' s. ' : ''
+  const status = leading ? first!.key + ' only' : name
+  const until = leading ? delay - elapsed : remaining
+  const description = bands
+    .map((b) => b.label + ' green ' + seconds(b.end - b.start) + ' s. ')
+    .join('')
+  return `${row(status, Math.ceil(until) + ' s left')}
+    <svg width="100%" viewBox="0 0 274 ${bottom + 19}" style="font:10px var(--mono);fill:#313940"
+      role="img" aria-label="${title}${description}Clearance ${clearance} seconds per change.">
+      ${bars.join('')}
+      ${[boundary, node.cycle].map((end) => `<rect x="${x(end - clearance)}" y="5" width="${x(clearance) - 46}" height="${bottom - 8}" fill="#dbad5e"/>`).join('')}
+      <path d="M${x(phase)} 2V${bottom + 1}" stroke="white" stroke-width="3"/>
+      <path d="M${x(phase)} 2V${bottom + 1}" stroke="#20272d" stroke-width="1.5"/>
+      <path d="M46 ${bottom}v4M${x(boundary)} ${bottom}v4M268 ${bottom}v4" stroke="#667279"/>
+      <text x="46" y="${bottom + 14}">0</text><text x="${x(boundary)}" y="${bottom + 14}" text-anchor="middle">${seconds(boundary)}</text>
+      <text x="268" y="${bottom + 14}" text-anchor="end">${node.cycle} s</text>
     </svg>`
 }
 
