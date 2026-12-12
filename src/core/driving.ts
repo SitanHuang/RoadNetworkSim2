@@ -4,7 +4,11 @@ import { turn } from './routes.ts'
 import type { Edge } from './routes.ts'
 import type { Trip } from './demand.ts'
 
+export const holds=['clear','signal','conflict','stop','yield','leader','storage','closure'] as const
+export type Hold=typeof holds[number]
+
 export interface Car extends Trip {
+  hold?:Hold
   id: number
   path: number[]
   lane: number

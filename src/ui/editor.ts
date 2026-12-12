@@ -77,7 +77,8 @@ export class Editor {
     el('map').style.cursor='default'
     if(hit&&focus){
       let p
-      if(hit.type==='road') {
+      if(hit.type==='car')p=v.locate(this.game,this.game.sim.cars.get(hit.id)!)
+      else if(hit.type==='road') {
         const r=c.roads.find(r=>r.id===hit.id)!
         p=at(r.points,length(r.points)/2)
       } else if(hit.type==='zone') p=center(c.zones.find(z=>z.id===hit.id)!.polygon)

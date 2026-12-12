@@ -1,12 +1,10 @@
 import { Walking } from '../walk/system.ts'
-import { mergeLane } from './ramps.ts'
+import { RightOfWay, exitLane } from '../junctions/priority.ts'
 import { risk, cause, baseline } from './incidents.ts'
 import type { Incident, IncidentLog } from './incidents.ts'
 import { speedAt, approachSpeed, radiusAt } from './alignment.ts'
 import { gradeAt } from '../terrain/model.ts'
 import { TransitSystem } from '../transit/system.ts'
-import { conflicts } from '../junctions/conflicts.ts'
-import { canJoinRing } from '../junctions/control.ts'
 import { size, bits, vehicleFor } from './vehicles.ts'
 import { Demand, Random } from './demand.ts'
 import type { Trip } from './demand.ts'
@@ -16,14 +14,13 @@ import { lossLog, recordLoss } from './losses.ts'
 import type { Reason } from './losses.ts'
 import { History } from './history.ts'
 import type { City } from './model.ts'
-import { Graph, green, turn } from './routes.ts'
+import { Graph, green } from './routes.ts'
 import type { Edge } from './routes.ts'
 import type { Driveway } from './frontage.ts'
 import { at, project } from './geometry.ts'
 
 export const dt = .4
 type EntryPlan={path:number[],curb:boolean,reconsider:number}
-type Reservation={until:number, from:number, incoming:number, exit:number, lane:number}
 const perMinute = 60/dt
 
 export class Simulation {
@@ -45,7 +42,7 @@ export class Simulation {
   completed = 0
   failed = 0
   losses = lossLog()
-  private busy = new Map<number,Reservation[]>()
+  private junctions = new RightOfWay()
 
   constructor(city: City, start = 7*3600, seed = Math.random()*2**32) {
     this.graph = new Graph(city)
@@ -229,55 +226,6 @@ export class Simulation {
     }
   }
 
-  private exitLane(car:Car,edge:Edge,next:Traffic) {
-    if(car.committed!==undefined)return car.committed
-    if(next.block)return chooseLane(next)
-    const exit=next.edge
-    const merge=mergeLane(edge,exit)
-    if(merge!==undefined&&exit.road.kind==='highway')return merge
-    const movement=turn(edge,exit)
-    if(movement==='right')return next.lanes.length-1
-    if(movement==='left')return 0
-    if(edge.road.kind===exit.road.kind)return Math.min(car.lane,next.lanes.length-1)
-    return chooseLane(next,this.graph.edges.get(car.path[2]))
-  }
-
-  private mayEnter(car: Car, edge: Edge, exit: Edge, laneIndex:number) {
-    if (!green(edge,this.time)) return false
-    const held=this.busy.get(edge.to.id)
-    if(held)for(const movement of held) {
-      if(movement.until<=this.time)continue
-      const from=this.graph.edges.get(movement.from),to=this.graph.edges.get(movement.exit)
-      if(from&&to&&conflicts(edge,exit,laneIndex,from,to,movement.lane,car.lane,movement.incoming))return false
-    }
-    if(edge.control==='free')return true
-    if(edge.road.roundabout && edge.road.kind==='ramp' && !edge.primary && edge.control==='priority')
-      return canJoinRing(car,edge,this.graph.incoming,this.traffic)
-    if(edge.control==='stop' && (edge.to.rules?.[edge.road.id]!=='stop'||car.standstill<1))return car.standstill>=1
-    const left = turn(edge,exit) === 'left'
-    if ((edge.primary && !left) || car.standstill > 30) return true
-    for (const other of this.graph.incoming.get(edge.to.id)!) {
-      if (other === edge || !green(other,this.time)) continue
-      if (!other.primary && !left) continue
-      for (const lane of this.traffic.get(other.id)!.lanes) {
-        const head = lane[0]
-        if(!head||head.speed<=1||other.length-head.x>=head.speed*3)continue
-        const next=this.traffic.get(head.path[1])
-        if(next&&conflicts(edge,exit,laneIndex,other,next.edge,this.exitLane(head,other,next),car.lane,head.lane))return false
-      }
-    }
-    return true
-  }
-
-  private reserve(edge:Edge,exit:Edge,lane:number,car:Car) {
-    if(edge.control==='free'&&edge.road.lanes<=exit.road.lanes&&edge.next.length===1&&
-      this.graph.incoming.get(edge.to.id)!.every(e=>e===edge||e.road===exit.road))return
-    const held=this.busy.get(edge.to.id)?.filter(r=>r.until>this.time)??[]
-    const duration=Math.max(edge.control==='stop'?1.6:.7,Math.min(4,edge.setback/Math.max(3,car.speed)))
-    held.push({until:this.time+duration,from:edge.id,incoming:car.lane,exit:exit.id,lane})
-    this.busy.set(edge.to.id,held)
-  }
-
   private move(t: Traffic, lane: Car[],controlled:boolean) {
     const edge = t.edge
     let leader: Car | undefined
@@ -285,6 +233,7 @@ export class Simulation {
     for (let i=0; i<lane.length; i++) {
       const car = lane[i]
       if (this.moved.has(car)) break
+      car.hold=leader?'leader':'clear'
       let gap = front-car.x-(leader?size(leader.vehicle):0)
       let speed = leader?.speed ?? 0
       const remaining = edge.length-car.x
@@ -295,20 +244,25 @@ export class Simulation {
       if (!leader && car.path.length>1) {
         if (car.committed===undefined && this.time-car.lastCheck > 140+car.id%90 && remaining < 120 && car.profile !== 2) this.reroute(car,edge)
         next = this.traffic.get(car.path[1])!
-        index=this.exitLane(car,edge,next)
+        index=exitLane(car,edge,next,this.graph)
         const tail = next.lanes[index].at(-1)
         const obstruction=next.block?.lane===index?next.block.x:Infinity
         const space=Math.min(tail?tail.x-size(tail.vehicle):Infinity,obstruction)
         const need=Math.min(next.edge.length*.7,line+size(car.vehicle)/2)
-        const clear=car.committed!==undefined||this.mayEnter(car,edge,next.edge,index)
+        if(car.committed===undefined) car.hold=this.junctions.hold(this,car,edge,next.edge,index)
+        const clear=car.hold==='clear'
         admitted=car.committed!==undefined || clear&&space>=need
         // A moving tail can clear the box before this car arrives. Follow
         // it at its measured speed but withhold entry until space is free.
         const clearing=tail && space<obstruction && tail.speed>1 && remaining-line>car.speed*dt+1
-        if(!clear || !admitted&&!clearing)gap=Math.max(0,remaining-line+2)
+        if(!clear || !admitted&&!clearing) {
+          gap=Math.max(0,remaining-line+2)
+          if(clear)car.hold='storage'
+        }
         else if(space<Infinity) {
           gap=Math.max(0,remaining+space)
           speed=space<obstruction?tail!.speed:0
+          if(speed<1.4)car.hold='storage'
         }
       } else if(leader&&car.committed===undefined&&car.path.length>1&&remaining>=line&&remaining-line+2<gap&&(!green(edge,this.time)||remaining-line<=car.speed*dt+1)) {
         gap=remaining-line+2
@@ -316,6 +270,7 @@ export class Simulation {
       }
       const block=t.block
       if(block&&block.lane===car.lane&&car.x<=block.x&&block.x-car.x<gap) {
+        car.hold='closure'
         gap=block.x-car.x
         speed=0
       }
@@ -332,7 +287,7 @@ export class Simulation {
       advance(car,dt,limit,gap,speed,gradeAt(edge.profile,before,edge.id<0),rain)
       if(next&&admitted&&car.committed===undefined&&edge.length-car.x<line) {
         car.committed=index
-        this.reserve(edge,next.edge,index,car)
+        this.junctions.reserve(this,edge,next.edge,index,car)
       }
       if(!controlled&&!block&&this.conditions.frequency&&car.x>before&&car.x<edge.length) {
         const radius=radiusAt(edge,before),ramp=edge.road.kind==='ramp'
@@ -465,6 +420,7 @@ export class Simulation {
 
   replace(city: City) {
     this.plans.clear()
+    this.junctions=new RightOfWay()
     const previous = this.traffic
     this.traffic = new Map()
     this.graph = new Graph(city)
@@ -563,7 +519,7 @@ export class Simulation {
       tick:this.tick,next:this.next,seed:this.rng.state,completed:this.completed,failed:this.failed,losses:this.losses,
       cars:[...this.cars.values()],pending:this.pending,plans:this.pending.map(t=>this.plans.get(t)??null),events:this.demand.events,history:this.history,
       walk:this.walk.state,transit:this.transit.state,
-      busy:[...this.busy],traffic:[...this.traffic].map(([id,t]) =>
+      busy:this.junctions.snapshot(),traffic:[...this.traffic].map(([id,t]) =>
         [id,t.edge.delay,t.flow,t.exits,t.count,t.speed,t.queue])
     }
   }
@@ -582,7 +538,7 @@ export class Simulation {
     this.pending = state.pending
     this.plans.clear()
     state.plans?.forEach((plan,i)=>{if(plan)this.plans.set(this.pending[i],plan)})
-    this.busy = new Map(state.busy.filter(([,value])=>Array.isArray(value)))
+    this.junctions.restore(state.busy)
     this.demand.events = state.events
     this.init()
     if(state.incidents) {

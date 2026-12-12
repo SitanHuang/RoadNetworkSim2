@@ -5,6 +5,7 @@ import { green, turn } from '../core/routes.ts'
 import type { Edge } from '../core/routes.ts'
 import type { Selection, View } from '../ui/view.ts'
 import { btn, esc, head, input, num, row, select } from '../ui/html.ts'
+import { approaching } from './queues.ts'
 import { approaches, diagram, timing } from './diagram.ts'
 import type { Arm } from './diagram.ts'
 import { drawMovements, drawPlan } from './overlay.ts'
@@ -147,7 +148,7 @@ export function junctionDetail(game:Game,v:View) {
       return `<tr data-action="junction/from-${e.id}" style="cursor:pointer">
         <td class="${e===from?'approach':''}">${btn('focus/'+e.road.id,`<span class="ell">${key} · ${esc(label)}</span>`,'ref','Inspect '+label)}</td>
         <td>${dot}${rule}</td><td>${t.count?Math.round(t.speed*3.6):'—'}</td><td>${t.queue}</td></tr>`
-    }).join('')}</tbody></table>`
+    }).join('')}</tbody></table>${from?approaching(game,from):''}`
 }
 
 export function junctionAction(arg:string,game:Game,v:View,render:()=>void) {

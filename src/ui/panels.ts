@@ -10,6 +10,7 @@ import { classes, uses } from '../core/model.ts'
 import type { Road, City } from '../core/model.ts'
 import type { Game } from '../city/game.ts'
 import { area, length } from '../core/geometry.ts'
+import { waitReason } from '../junctions/queues.ts'
 import { junctionPanel, junctionDetail } from '../junctions/ui.ts'
 import { transitPanel } from '../transit/ui.ts'
 import { terrainPanel, profileChart } from '../terrain/ui.ts'
@@ -151,6 +152,7 @@ export function detail(game:Game,hit:Selection,v:View) {
     return `<h3>${esc(c.purpose)}</h3>${row('A · From',zone(c.source))}${row('B · To',zone(c.destination))}
       ${row('Vehicle',names[c.vehicle??'car'])}${row('Departed',clock(c.start))}${row('Elapsed',num(sim.time-c.start)+' s')}
       ${row('Distance',metres(c.distance))}${row('Speed',num(c.speed*3.6)+' km/h')}
+      ${waitReason(c)?row('Waiting',waitReason(c)):''}
       ${row('Delay',num(c.delay)+' s')}${row('Route changes',c.changed)}
       ${row('Preference',['Travel time','Main roads','Familiar route'][c.profile])}
       ${transitItinerary(game,c)}

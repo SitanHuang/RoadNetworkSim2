@@ -198,6 +198,10 @@ async function action(command:string) {
     case 'window':windowSize=id;update();break
     case 'undo':case 'redo':game.undo(key==='redo');editor.tool(v.tool);break
     case 'follow':v.follow=!v.follow;render();break
+    case 'vehicle':
+      if(game.sim.cars.has(id))editor.inspect({type:'car',id},true)
+      else notify('This vehicle has left the network.')
+      break
     case 'previous':editor.back();break
     case 'focus':case 'node-id':case 'zone-id':
       dialog.close()

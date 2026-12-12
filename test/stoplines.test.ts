@@ -46,3 +46,16 @@ test('the exit must have space for the vehicle before entering on green',()=>{
   for(let j=0;j<40;j++)sim.step(0)
   assert.ok(car.x<edge.length-10&&car.path[0]===edge.id)
 })
+
+test('the wait reason distinguishes a red phase from a full receiving lane',()=>{
+  const {sim,n,car}=crossing(1)
+  assert.equal(car.hold,'signal')
+  n.offset=0
+  const exit=sim.traffic.get(car.path[1])!
+  for(let i=0;i<exit.lanes.length;i++)exit.lanes[i].push({...car,id:40+i,x:6,lane:i,path:[exit.edge.id],speed:0})
+  sim.step(0)
+  assert.equal(car.hold,'storage')
+  for(const lane of exit.lanes)lane.length=0
+  sim.step(0)
+  assert.equal(car.hold,'clear')
+})
