@@ -1,5 +1,6 @@
-import type { City, Point, Zone } from '../core/model.ts'
-import { center, distance, inside, length, mix, project } from '../core/geometry.ts'
+import type { City, Point, Road, Zone } from '../core/model.ts'
+import type { Driveway } from '../core/frontage.ts'
+import { at, center, distance, inside, length, mix, project } from '../core/geometry.ts'
 import { bounds, SpatialIndex } from '../core/space.ts'
 import { OpenSet } from '../core/search.ts'
 import { dryConnection } from '../terrain/model.ts'
@@ -31,6 +32,8 @@ function join(a:Vertex,b:Vertex) {
 
 export class WalkNetwork {
   private city:City
+  private roads?:Map<number,Road>
+  private curbs=new WeakMap<Point,number>()
   private barriers?:SpatialIndex<Barrier>
   private index=new SpatialIndex<Vertex>(120)
   private nodes:Vertex[]=[]
@@ -38,6 +41,31 @@ export class WalkNetwork {
 
   constructor(city:City) {
     this.city=city
+  }
+
+  doorway(door:Driveway):Point|undefined {
+    this.roads??=new Map(this.city.roads.map(r=>[r.id,r]))
+    const r=this.roads.get(Math.abs(door.edge))
+    if(!r)return
+    const d=door.edge>0?door.x:length(r.points)-door.x
+    const p=at(r.points,d)
+    return this.offset(p,at(r.points,d-.5),at(r.points,d+.5),
+      ((r.oneWay?1:2)*r.lanes*1.75+1.5)*Math.sign(door.edge))
+  }
+
+  private offset(p:Point,a:Point,b:Point,metres:number) {
+    const span=distance(a,b)
+    if(!span)return p
+    const q={x:p.x-(b.y-a.y)*metres/span,y:p.y+(b.x-a.x)*metres/span}
+    return this.clear(p,q)?q:p
+  }
+
+  sidewalk(walk:WalkRoute) {
+    const points=walk.points.map((p,i,all)=>{
+      const width=this.curbs.get(p)
+      return width&&i&&i<all.length-1?this.offset(p,all[i-1],all[i+1],width):p
+    })
+    return route(points)
   }
 
   clear(a:Point,b:Point) {
@@ -77,7 +105,7 @@ export class WalkNetwork {
       if(endpoint)endpoints.set(key,node)
       return node
     }
-    const add=(points:Point[],bridge:boolean,manual:boolean)=>{
+    const add=(points:Point[],bridge:boolean,manual:boolean,curb=0)=>{
       let previous=vertex(points[0],true,true)
       const first=previous
       for(let i=1;i<points.length;i++) {
@@ -87,6 +115,7 @@ export class WalkNetwork {
           const p=j===count?b:mix(a,b,j/count)
           const end=i===points.length-1&&j===count
           const node=vertex(p,end,!bridge||end)
+          if(curb&&!end&&!bridge)this.curbs.set(p,curb)
           if(bridge||this.clear(previous.p,node.p))join(previous,node)
           previous=node
         }
@@ -94,7 +123,8 @@ export class WalkNetwork {
       if(manual)for(const node of [first,previous])
         for(const {v} of this.nearby(node.p,35))join(node,v)
     }
-    for(const r of this.city.roads)if(r.kind==='street'||r.kind==='avenue')add(r.points,r.bridge,false)
+    for(const r of this.city.roads)if(r.kind==='street'||r.kind==='avenue')
+      add(r.points,r.bridge,false,(r.oneWay?1:2)*r.lanes*1.75+1.5)
     for(const path of this.city.walk?.paths??[])add(path.points,path.bridge,true)
     this.open=new OpenSet(this.nodes.length)
     return this.open

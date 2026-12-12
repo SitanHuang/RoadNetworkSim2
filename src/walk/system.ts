@@ -57,22 +57,24 @@ export class Walking {
     if(!plan?.enabled||!this.centres.size||!trips.length)return trips
     const remaining:Trip[]=[],multiplier=plan.share??1
     for(const trip of trips) {
-      const {source,destination,start,purpose}=trip
-      const a=this.centres.get(source),b=this.centres.get(destination)
-      if(!a||!b||trip.trial||trip.busRun||trip.parkRide||trip.vehicle&&trip.vehicle!=='car') {
+      const {source,destination,start,purpose,entry,exit}=trip
+      if(!this.centres.has(source)||!this.centres.has(destination)||trip.trial||trip.busRun||trip.parkRide||trip.vehicle&&trip.vehicle!=='car') {
         remaining.push(trip)
         continue
       }
+      const a=(entry&&this.network.doorway(entry))??this.centres.get(source)!
+      const b=(exit&&this.network.doorway(exit))??this.centres.get(destination)!
       const gap=distance(a,b)
       if(gap>limit){remaining.push(trip);continue}
       const draw=rng.draw()
       // Euclidean distance bounds a possible walk from below. Most long
       // journeys can be rejected before a path search.
       if(draw>=share(gap)*multiplier){remaining.push(trip);continue}
-      const key=source+'/'+destination
+      const key=a.x+','+a.y+'/'+b.x+','+b.y
       if(!this.routes.has(key)) {
         if(this.routes.size>=16384)this.routes.clear()
-        this.routes.set(key,this.network.route(a,b,limit))
+        const path=this.network.route(a,b,limit)
+        this.routes.set(key,path&&this.network.sidewalk(path))
       }
       const route=this.routes.get(key)
       if(!route||draw>=share(route.metres)*multiplier){remaining.push(trip);continue}

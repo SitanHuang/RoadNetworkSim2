@@ -57,3 +57,17 @@ test('a completed walker finishes the original route even if a path is removed i
   a.step(2500)
   assert.equal(a.totals.completed,1)
 })
+
+test('door-to-door trips follow the selected driveway pair instead of district centroids',()=>{
+  const c=corridor()
+  c.walk={enabled:true,share:2,paths:[]}
+  const walk=new Walking(c,new WalkNetwork(c))
+  const access={...trip,entry:{edge:5,x:150},exit:{edge:-7,x:200}}
+  walk.assign([access,{...access,entry:{edge:5,x:320}}],new Random(7))
+  assert.equal(walk.active,2)
+  const [first,second]=walk.state.walkers
+  assert.equal(first.points[0].x,150)
+  assert.equal(first.points.at(-1)!.x,1000)
+  assert.ok(first.metres>second.metres+120)
+  assert.ok(first.points.some(q=>Math.abs(q.y)>2))
+})
