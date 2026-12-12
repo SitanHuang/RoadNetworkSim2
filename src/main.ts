@@ -32,7 +32,7 @@ import { analytics, updateOverview, strip, track } from './ui/stats.ts'
 import type { Series, JourneyMode } from './ui/stats.ts'
 import { manual, ManualReader } from './ui/manual.ts'
 import { citySettings, files, events } from './ui/dialogs.ts'
-import { btn, clock, el, notify, report } from './ui/html.ts'
+import { btn, clock, el, esc, notify, report } from './ui/html.ts'
 import {
   restoreAuto,
   onStorageWarning,
@@ -180,13 +180,13 @@ function layer(key: typeof v.layer) {
 }
 
 async function startExample(key: string) {
-  if (key.startsWith('chicago-') && key !== 'chicago-terrain')
+  if (['chicago-noon', 'chicago-rush', 'chicago-match'].includes(key))
     return checkpoint(el(key).textContent!)
-  if (key !== 'chicago') return example(key)
+  if (key !== 'chicago' && !key.endsWith('-urban')) return example(key)
   const setup = scenario(key)
   show(
     'prepare',
-    `<div class="head"><h1>Chicago</h1></div>
+    `<div class="head"><h1>${esc(setup.city.name)}</h1></div>
   <section><p>Running the morning commute from 07:15 to 07:45.</p>
   <label class="row"><progress max="${setup.minutes}" value="0"></progress><span id="preparing">07:15</span></label>
   <div class="buttons">${btn('close', 'Cancel')}</div></section>`,

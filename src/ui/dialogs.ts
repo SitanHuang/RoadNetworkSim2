@@ -18,6 +18,9 @@ export function files(game: Game, saves: Entry[]) {
     <div class="buttons">${btn('new/empty', 'Blank map')}${btn('new/linton', 'Linton')}${btn('new/beijing', 'Beijing · original')}</div>
     <div class="buttons">${btn('new/millbrook', 'Millbrook')}${btn('new/northmoor', 'Northmoor')}</div>
     <p>Your current city will be saved before switching.</p>
+  </section><section><h3>Urban morning · 07:45</h3>
+    <div class="buttons">${btn('new/beijing-urban', 'Beijing · Urban', '', 'Inspect the Second Ring interchanges and regional traffic')}${btn('new/chicago-urban', 'Chicago · Urban', '', 'Compare seven metro services with travel by road')}</div>
+    <p>Beijing starts with about 97,000 residents and regional connections. Chicago starts with over 180,000 residents and new neighbourhoods around stations. The first half hour is simulated before the map opens.</p>
   </section><section><h3>Geographic maps · offline</h3>
     ${Object.entries({
       sf: 'San Francisco',

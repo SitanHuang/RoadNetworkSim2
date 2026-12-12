@@ -1,0 +1,50 @@
+import assert from 'node:assert/strict'
+import { resolve } from 'node:path'
+import { pathToFileURL } from 'node:url'
+
+const { chromium } = await import(process.env.PLAYWRIGHT_MODULE ?? 'playwright')
+const browser = await chromium.launch({ executablePath: process.env.CHROME })
+try {
+  const page = await browser.newPage({ offline: true, viewport: { width: 1366, height: 768 } })
+  const errors = []
+  page.on('pageerror', (e) => errors.push(e.message))
+  const click = (key) => page.locator(`[data-action="${key}"]`).first().click()
+  const panel = page.locator('#panel')
+  async function shot(name) {
+    if (process.env.SCREENSHOTS)
+      await page.screenshot({ path: resolve(process.env.SCREENSHOTS, name + '.png') })
+    assert.ok(
+      await panel.evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
+      name + ' panel overflow',
+    )
+  }
+  await page.goto(pathToFileURL(resolve('index.html')).href)
+  await page.waitForSelector('#panel .values')
+  await click('pause')
+  for (const key of ['beijing', 'chicago']) {
+    await click('files')
+    const start = performance.now()
+    await click('new/' + key + '-urban')
+    await page.waitForFunction(
+      () =>
+        document.querySelector('#name').textContent.endsWith(' · Urban') &&
+        !document.querySelector('dialog').open,
+      undefined,
+      { timeout: 120000 },
+    )
+    assert.match(await page.locator('#name').innerText(), new RegExp(key, 'i'))
+    console.log(
+      key,
+      Math.round((performance.now() - start) / 1000) + 's',
+      await panel.locator('[data-live="network"]').innerText(),
+    )
+    await page.waitForTimeout(350)
+    await shot(key + '-urban')
+    await click('layer/zones')
+    await shot(key + '-zones')
+    await click('layer/network')
+  }
+  assert.deepEqual(errors, [])
+} finally {
+  await browser.close()
+}

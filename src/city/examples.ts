@@ -1,5 +1,7 @@
 import { prepare } from './prepare.ts'
 import { linton } from './linton.ts'
+import { populatedBeijing } from './beijing-urban.ts'
+import { populatedChicago } from './chicago-urban.ts'
 import { beijing } from './beijing.ts'
 import { metropolis, starter } from './scenarios.ts'
 import { emptyCity } from '../core/model.ts'
@@ -14,16 +16,18 @@ export function scenario(key: string) {
   const layouts: Record<string, () => ReturnType<typeof emptyCity>> = {
     linton,
     beijing,
+    'beijing-urban': populatedBeijing,
+    'chicago-urban': populatedChicago,
     millbrook: starter,
     northmoor: () => installTransit(metropolis()),
     empty: emptyCity,
   }
-  const city = geographic ? preset(region, terrainOnly) : layouts[key]()
+  const city = geographic && kind !== 'urban' ? preset(region, terrainOnly) : layouts[key]()
   if (key !== 'beijing') city.boundary = 1
   city.naming = region === 'capital' || region === 'beijing' ? 'zh' : 'en'
   city.walk = { enabled: true, share: 0.6, paths: [] }
 
-  const rates: Record<string, number> = { linton: 1.45, northmoor: 0.4 }
+  const rates: Record<string, number> = { linton: 1.45, northmoor: 0.4, 'beijing-urban': 0.6 }
   const minutes = key === 'empty' || terrainOnly ? 0 : 30
   return { city, scale: geographic ? 0.7 : (rates[key] ?? 1), minutes }
 }
