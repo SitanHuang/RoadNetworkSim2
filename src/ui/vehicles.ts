@@ -1,3 +1,4 @@
+import { lateralPosition } from '../core/driving.ts'
 import { at } from '../core/geometry.ts'
 import type { Simulation } from '../core/simulation.ts'
 import type { View } from './view.ts'
@@ -102,7 +103,7 @@ export class Vehicles {
       data[i++]=dy/norm
       data[i++]=lanes
       data[i++]=baseWidth(r.kind,lanes)
-      data[i++]=car.lane+.5-(r.oneWay?r.lanes/2:0)
+      data[i++]=lateralPosition(car,sim.time)+.5-(r.oneWay?r.lanes/2:0)
       data[i++]=car.purpose==='Event'?-Math.max(.001,car.speed):car.speed
     }
     if(size) gl.bufferData(gl.ARRAY_BUFFER,data.subarray(0,size),gl.DYNAMIC_DRAW)

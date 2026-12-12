@@ -1,3 +1,4 @@
+import { lateralPosition } from '../core/driving.ts'
 import { Vehicles, baseWidth } from './vehicles.ts'
 import type { Game } from '../city/game.ts'
 import type { Point, Road, Use } from '../core/model.ts'
@@ -387,7 +388,7 @@ export class MapRenderer {
       const count=road.lanes*(road.oneWay?1:2)
       const spacing=w/count
       const detailed=v.lanesVisible||z>.8
-      const offset=(car.lane+.5-(road.oneWay?road.lanes/2:0))*spacing/z*(detailed?1:road.kind==='street'?.26:.68)
+      const offset=(lateralPosition(car,sim.time+fraction)+.5-(road.oneWay?road.lanes/2:0))*spacing/z*(detailed?1:road.kind==='street'?.26:.68)
       const d=Math.min(edge.length,car.x+fraction*car.speed)
       const q=at(road.points,edge.id>0?Math.max(0,d-1):Math.min(edge.length,edge.length-d+1))
       const l=distance(p,q)

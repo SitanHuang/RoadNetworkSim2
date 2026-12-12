@@ -6,6 +6,8 @@ export interface Car extends Trip {
   id: number
   path: number[]
   lane: number
+  previousLane?: number
+  lastLaneChange?: number
   x: number
   speed: number
   standstill: number
@@ -59,4 +61,52 @@ export function chooseLane(traffic: Traffic, exit?: Edge) {
     if ((lanes[i].at(-1)?.x ?? Infinity) > (lanes[best].at(-1)?.x ?? Infinity)) best = i
   }
   return best
+}
+
+function following(car:Car,leader:Car|undefined,limit:number) {
+  return acceleration(car.speed,limit*car.factor,leader?leader.x-car.x-5:Infinity,leader?.speed??0,car.gap,car.power)
+}
+
+// Simplified MOBIL uses the incentive of the driver and the braking imposed
+// on the new follower. A planned turn takes precedence over overtaking.
+export function changeLane(t:Traffic,car:Car,index:number,time:number,exit?:Edge) {
+  const {edge,lanes}=t
+  const current=lanes[car.lane]
+  if(car.x<15 || edge.length-car.x<35 || (car.lastLaneChange??-10)>time-5) return
+  if(exit && turn(edge,exit)!=='straight') return
+  const leader=current[index-1]
+  if(!leader || leader.x-car.x>100)return
+  const before=following(car,leader,edge.limit)
+  const politeness=.1+.35*(car.gap-.9)/.9
+  let best=.2, to=car.lane, at=0
+  for(let side=-1;side<=1;side+=2) {
+    const lane=lanes[car.lane+side]
+    if(!lane)continue
+    let low=0,high=lane.length
+    while(low<high) {
+      const mid=(low+high)>>1
+      if(lane[mid].x>car.x)low=mid+1
+      else high=mid
+    }
+    const ahead=lane[low-1],rear=lane[low]
+    if(ahead && ahead.x-car.x<7 || rear && car.x-rear.x<7)continue
+    const after=following(car,ahead,edge.limit)
+    if(after< -4)continue
+    const braking=rear?following(rear,car,edge.limit):0
+    if(braking< -4)continue
+    const gain=after-before+(rear?politeness*(braking-following(rear,ahead,edge.limit)):0)
+    if(gain>best) {best=gain;to=car.lane+side;at=low}
+  }
+  if(to===car.lane)return
+  current.splice(index,1)
+  lanes[to].splice(at,0,car)
+  car.previousLane=car.lane
+  car.lane=to
+  car.lastLaneChange=time
+}
+
+export function lateralPosition(car:Car,time:number) {
+  if(car.lastLaneChange===undefined || car.previousLane===undefined)return car.lane
+  const t=Math.min(1,Math.max(0,(time-car.lastLaneChange)/2.5))
+  return car.previousLane+(car.lane-car.previousLane)*t*t*(3-2*t)
 }

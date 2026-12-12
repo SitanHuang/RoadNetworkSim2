@@ -1,6 +1,6 @@
 import { Demand, Random } from './demand.ts'
 import type { Trip } from './demand.ts'
-import { advance, chooseLane } from './driving.ts'
+import { advance, chooseLane, changeLane } from './driving.ts'
 import type { Car, Traffic } from './driving.ts'
 import { History } from './history.ts'
 import type { City } from './model.ts'
@@ -170,6 +170,7 @@ export class Simulation {
           car.x -= edge.length
           car.path.shift()
           car.lane = index
+          if(car.lastLaneChange!==undefined) car.previousLane=index
           next.lanes[index].push(car)
           this.moved.add(car)
         } else {
@@ -208,6 +209,15 @@ export class Simulation {
     if (this.tick%5 === 0) {
       this.pending.push(...this.demand.generate(this.time,dt*5,scale,this.rng))
       if (this.pending.length) this.pending = this.pending.filter(trip => !this.spawn(trip))
+    }
+    // Stagger decisions over five ticks so a platoon does not switch at once.
+    for(const t of this.traffic.values()) {
+      if(t.lanes.length===1)continue
+      for(const lane of t.lanes) for(let i=lane.length-1;i>0;i--) {
+        const car=lane[i]
+        if((car.id+this.tick)%5===0)
+          changeLane(t,car,i,this.time,this.graph.edges.get(car.path[1]))
+      }
     }
     this.moved.clear()
     for (const t of this.traffic.values()) {

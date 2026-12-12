@@ -2,7 +2,7 @@ import type { Game } from '../city/game.ts'
 import type { Car } from '../core/driving.ts'
 import { History } from '../core/history.ts'
 
-const columns=9
+const columns=11
 
 // Paths and trip attributes change less often than positions. Send them only
 // on admission or rerouting. The consumer returns the packed buffer for reuse.
@@ -31,6 +31,8 @@ export class FrameWriter {
       positions[i++]=car.distance
       positions[i++]=car.standstill
       positions[i++]=car.lastCheck
+      positions[i++]=car.previousLane??-1
+      positions[i++]=car.lastLaneChange??-1
     }
     for(const id of this.previous.keys()) if(!sim.cars.has(id)) {
       removed.push(id)
@@ -85,6 +87,7 @@ export function applyFrame(game:Game,frame:Frame) {
     car.distance=positions[i+6]
     car.standstill=positions[i+7]
     car.lastCheck=positions[i+8]
+    if(positions[i+9]>=0) {car.previousLane=positions[i+9];car.lastLaneChange=positions[i+10]}
   }
   if(links) {
     let i=0
