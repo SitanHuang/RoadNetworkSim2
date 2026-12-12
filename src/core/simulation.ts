@@ -6,6 +6,7 @@ import { History } from './history.ts'
 import type { City } from './model.ts'
 import { Graph, green, turn } from './routes.ts'
 import type { Edge } from './routes.ts'
+import type { Driveway } from './frontage.ts'
 import { at, project } from './geometry.ts'
 
 export const dt = .4
@@ -233,35 +234,60 @@ export class Simulation {
         t.exits = old.exits
       }
     }
-    for (const car of this.cars.values()) {
-      const old = previous.get(car.path[0])!.edge
-      let t = this.traffic.get(old.id)
-      if (t && old.from.id === t.edge.from.id && old.to.id === t.edge.to.id) {
-        car.x *= t.edge.length/old.length
-      } else {
-        const point = at(old.road.points, old.id > 0 ? car.x : old.length-car.x)
-        let best = 1
-        t = undefined
-        for (const candidate of this.traffic.values()) {
-          if (Math.sign(candidate.edge.id) !== Math.sign(old.id)) continue
-          const snap = project(candidate.edge.road.points,point)
-          if (snap.distance < best) {
-            best = snap.distance
-            t = candidate
-            car.x = old.id > 0 ? snap.along : candidate.edge.length-snap.along
-          }
+    const relocate=(location:Driveway) => {
+      const old=previous.get(location.edge)?.edge
+      if(!old)return
+      const current=this.graph.edges.get(old.id)
+      if(current && old.from.id===current.from.id && old.to.id===current.to.id)
+        return {edge:current.id,x:location.x*current.length/old.length}
+      const point=at(old.road.points,old.id>0?location.x:old.length-location.x)
+      let best=1, found
+      for(const candidate of this.graph.edges.values()) {
+        if(Math.sign(candidate.id)!==Math.sign(old.id))continue
+        const snap=project(candidate.road.points,point)
+        if(snap.distance<best) {
+          best=snap.distance
+          found={edge:candidate.id,x:old.id>0?snap.along:candidate.length-snap.along}
         }
       }
-      if(car.exit && this.graph.edges.get(car.exit.edge)?.to.id!==car.target) car.exit=undefined
-      const atExit=car.exit && car.exit.edge===t?.edge.id && car.exit.x>=car.x
-      const remaining = t && this.graph.nodes.has(car.target) &&
-        (atExit?[]:this.graph.route(t.edge.to.id,car.target,car.profile,t.edge.id,car.exit?.edge))
-      if (!t || !remaining) {
+      return found
+    }
+    for(const trip of this.pending) {
+      if(trip.entry)trip.entry=relocate(trip.entry)
+      if(trip.exit)trip.exit=relocate(trip.exit)
+    }
+    for (const car of this.cars.values()) {
+      const where=relocate({edge:car.path[0],x:car.x})
+      const t=where && this.traffic.get(where.edge)
+      if(car.exit) {
+        car.exit=relocate(car.exit)
+        if(car.exit) car.target=this.graph.edges.get(car.exit.edge)!.to.id
+      }
+      if(!t || !this.graph.nodes.has(car.target)) {
         this.fail()
         this.cars.delete(car.id)
         continue
       }
-      car.path = [t.edge.id,...remaining]
+      car.x=where!.x
+      // Keep a driver's planned route if every remaining movement is legal.
+      // A local edit should only trigger searches for the affected drivers.
+      let valid=car.path[0]===t.edge.id
+      let last=t.edge
+      for(let i=1;valid && i<car.path.length;i++) {
+        const next=this.graph.edges.get(car.path[i])
+        if(!next || !last.next.includes(next))valid=false
+        else last=next
+      }
+      if(!valid || last.to.id!==car.target || car.exit && car.exit.edge!==last.id) {
+        const atExit=car.exit && car.exit.edge===t.edge.id && car.exit.x>=car.x
+        const remaining=atExit?[]:this.graph.route(t.edge.to.id,car.target,car.profile,t.edge.id,car.exit?.edge)
+        if(!remaining) {
+          this.fail()
+          this.cars.delete(car.id)
+          continue
+        }
+        car.path=[t.edge.id,...remaining]
+      }
       car.lane = Math.min(car.lane,t.lanes.length-1)
       t.lanes[car.lane].push(car)
     }

@@ -49,3 +49,26 @@ test('saving and resuming preserves active cars and the stream of future trips',
   for(let i=0;i<200;i++) {a.step(2); b.step(2)}
   assert.deepEqual(a.save(),b.save())
 })
+
+test('drivers keep a valid route across unrelated edits',()=>{
+  const c=corridor(),sim=new Simulation(c,0,4)
+  sim.request(trip)
+  run(sim,5)
+  const first=[...sim.cars.values()][0], original=first.path
+  const next=structuredClone(c)
+  next.roads[0].name='Church Street'
+  sim.replace(next)
+  assert.equal(first.path,original)
+})
+test('splitting a street preserves distance to the destination driveway',async()=>{
+  const {addRoad}=await import('../src/core/network.ts')
+  const c=corridor(),sim=new Simulation(c,0,4)
+  sim.request({...trip,entry:{edge:5,x:100},exit:{edge:7,x:300}})
+  run(sim,5)
+  const next=structuredClone(c)
+  addRoad(next,[{x:950,y:0},{x:950,y:200}],'street')
+  sim.replace(next)
+  run(sim,180)
+  assert.equal(sim.completed,1)
+  assert.ok(Math.abs(sim.history.samples.reduce((n,s)=>n+s.distance*s.arrivals,0)-1000)<.01)
+})
