@@ -1,0 +1,29 @@
+# Chicago rail services
+
+Choose the Chicago starter and open **Transit** with **U**. The 20 km square covers the Loop and parts of the North, West and South Sides. Six routes follow portions of the Chicago ‘L’. The **Loop Local** is an additional service for the game. It runs in both directions around the eight downtown stops so that the Brown, Pink and Orange lines can turn back at different stations.
+
+| Service    | Terminals in the game         | Headway | Passengers per train |
+| ---------- | ----------------------------- | ------: | -------------------: |
+| Red        | Argyle – 47th/Dan Ryan        |   5 min |                  520 |
+| Blue       | Jefferson Park – Austin/Blue  |   6 min |                  520 |
+| Green      | Austin/Lake – 51st            |   8 min |                  400 |
+| Brown      | Kimball – Quincy/Wells        |   7 min |                  440 |
+| Pink       | 54th/Cermak – Clark/Lake      |   9 min |                  320 |
+| Orange     | Pulaski/Orange – Adams/Wabash |   8 min |                  400 |
+| Loop Local | Circuit from Clark/Lake       |   4 min |                  290 |
+
+Red and Blue trains run around the clock. On the other five services departures are scheduled between 05:00 and 01:00. The minimum dwell is 20 seconds on the Loop Local and 25 seconds elsewhere. A train can be held longer for boarding, a signal or recovery time on the loop.
+
+## Experiments
+
+- **Interchange at Roosevelt.** A rider from Addison/Red to 35th/Archer can take the Red Line south and walk from Roosevelt/State to the Orange Line. Select an arriving train and compare the counts for alighting stops with the passengers' final destinations. A transfer adds a second boarding, but the passenger journey is counted once in **Statistics**.
+- **West Side service.** Green and Pink trains serve the same stops between Ashland/Lake and Clark/Lake. Increase the Pink headway and compare queues on the shared section with those at 18th and Polk, where only the Pink Line runs.
+- **Commuter parking.** At Jefferson Park, compare the effect of doubling parking capacity with that of running more Blue trains. Use the same morning save for both trials and inspect occupied spaces, waiting time and traffic on the Kennedy Expressway.
+
+## Sources and simplifications
+
+Data provided by Chicago Transit Authority. Station positions are based on the [list of ‘L’ stops on the Chicago Data Portal](https://data.cityofchicago.org/Transportation/CTA-System-Information-List-of-L-Stops/8pix-ypme), with route order from the [system map](https://www.transitchicago.com/assets/1/6/ctamap_SystemMap.pdf). This independent scenario promotes exploration of public transportation and has no agency endorsement. See the [developer terms](https://www.transitchicago.com/downloads/sch_data/developers_license_agreement.htm).
+
+The two directions at each station are represented by a single platform. The Clark/Lake subway platform is offset about 80 m west of the elevated stop to allow room for the curve. At Jackson, Roosevelt, State/Lake and Clark/Lake the platforms are joined by a common entrance. Other entrances are placed near the simplified street network. Track geometry, walking links and parking lots are estimates. On shared sections, signals are modelled separately for each line.
+
+The [Red](https://www.transitchicago.com/assets/1/6/rail-tt_red.pdf) and [Blue](https://www.transitchicago.com/assets/1/6/rail-tt_blue.pdf) timetables provide examples of 24-hour service and daytime frequency. For this scenario, fixed headways and train capacities are used throughout the service day. Demand is generated from the simulated districts and gateways, without calibration to station counts. See [public transport](transit.md) for passenger behaviour and [rail alignment](rail.md) for running times.
