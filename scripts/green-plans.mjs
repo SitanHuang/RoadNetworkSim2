@@ -6,7 +6,10 @@ const game = await checkpoint(await readFile('src/presets/chicago-rush.json.gz',
 const before = game.city,
   after = structuredClone(before)
 const id = 3275
-after.nodes.find((node) => node.id === id).split = 0.6
+const signal = after.nodes.find((node) => node.id === id)
+signal.split = 0.6
+const seconds = Number(process.env.HEAD_START ?? 0)
+if (seconds) signal.advanceGreen = { road: 3282, seconds }
 const seeds = process.argv.slice(2).map(Number)
 for (const seed of seeds.length ? seeds : [1729]) {
   const result = compare({
@@ -20,5 +23,5 @@ for (const seed of seeds.length ? seeds : [1729]) {
   })
   const junction = result.junctions.find((j) => j.id === id)
   const { trips, before: a, after: b } = result
-  console.log(JSON.stringify({ seed, trips, a: a.capped, b: b.capped, junction }))
+  console.log(JSON.stringify({ seed, seconds, trips, a: a.capped, b: b.capped, junction }))
 }

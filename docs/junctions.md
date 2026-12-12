@@ -8,6 +8,36 @@ Under **Priority**, each arrival can inherit the axis rule, take priority, yield
 
 For a 60 s cycle with a 60% main share, main traffic gets 33 s of green and cross traffic gets 21 s. Each group gives up 3 s for clearance. The offset is added to the simulation clock before taking the remainder modulo the cycle, so a larger offset advances the phase. The vertical line marks the current phase and the amber strips mark times when both groups are held. This combines the separate change and clearance intervals discussed in [FHWA's Traffic Signal Timing Manual, chapter 5](https://ops.fhwa.dot.gov/publications/fhwahop08024/chapter5.htm) into a fixed game interval.
 
+## Advance green
+
+A fixed signal can give one incoming approach the first few seconds of its axis green. As in the [Ontario Ministry of Transportation description of advance green](https://www.ontario.ca/document/official-ministry-transportation-mto-truck-handbook/traffic-lights), all legal turns and through movements on the leading approach can start while oncoming traffic still has red. This is a game option for any city. The Chicago preset uses simultaneous starts.
+
+The [delay](../src/junctions/advance-green.ts) applies to all other incoming roads in the same group. The end of green, both clearance intervals and the other group remain unchanged. The eight-second default and minimum seven seconds of shared green are game assumptions. If the split or cycle is shortened, the delay is capped at the largest whole number of seconds that leaves this shared time. Closing the leading approach or switching to detection suspends the delay. Splitting that road transfers the setting to the part at the junction.
+
+The longer red enters the [routing delay](../src/core/routes.ts). The delayed start also applies to progression, arrival detection and the initial queue observed on green. A driver who has entered the junction retains the reservation when opposing traffic gets green.
+
+### Roosevelt Road replay
+
+At J3275 on W Roosevelt Rd, drivers turning left from the west compete for the same ramp lane as right turns from the east. The [replay](../scripts/advance-green.mjs) starts each plan from the 18:30 Friday save. Each run lasts 15 minutes and includes a graph rebuild, even for the original plan. In the table, the head start is for eastbound traffic from road 3282. Each stop column gives the longest continuous standstill observed on that approach. This includes time already spent below 0.4 m/s at the start of the replay. A vehicle can time out after 600 s. Queue time includes all four incoming roads.
+
+| Main share | Head start (s) | Eastbound exits | Longest eastbound stop (s) | Longest westbound stop (s) | Queue (veh·min) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 50% | 0 | 12 | 600 | 78 | 151.0 |
+| 50% | 4 | 44 | 84 | 80 | 195.3 |
+| 50% | 8 | 48 | 72 | 328 | 208.0 |
+| 50% | 12 | 48 | 81 | 259 | 255.0 |
+| 60% | 0 | 35 | 149 | 60 | 111.2 |
+| 60% | 4 | 42 | 82 | 81 | 110.5 |
+| 60% | 8 | 46 | 75 | 77 | 122.3 |
+| 60% | 12 | 45 | 41 | 79 | 146.5 |
+
+At 60% main share, increasing the head start from zero to four seconds reduced the longest eastbound stop by 67 seconds. Total queue time changed by less than one vehicle-minute. Later arrivals and routes can differ between runs, so a difference that small gives little reason to prefer one plan on total waiting time alone. For a fixed set of departures use [Compare plans](comparison.md).
+
+```sh
+node --experimental-strip-types scripts/advance-green.mjs
+MAIN_SHARE=60 node --experimental-strip-types scripts/advance-green.mjs
+```
+
 ## Corridor timing
 
 Select a road and open **Signal timing** or follow the link in **Corridor history**. The [time–space diagram](../src/ui/roads/time-space.ts) follows the conventions in the [FHWA Traffic Signal Timing Manual, chapter 6](https://ops.fhwa.dot.gov/publications/fhwahop08024/chapter6.htm). Distance increases down the page. The horizontal axis gives seconds from the start of green on the first approach. For each junction the green windows repeat at the common cycle length. The return plot uses its own first signal and approach phases.
@@ -146,3 +176,24 @@ The reference headways are weighted site means from [FHWA-SA-15-070, tables 10�
 | Right of two | 2 | 4.9 s |
 
 In the game a driver's preferred following gap also affects the accepted headway. For every additional second of following gap above 1.35 s, the critical headway rises by 1.3 s. The same adjustment applies in reverse below 1.35 s. This coupling is a modelling choice. Headway observations alone do not establish entry capacity, which also depends on queues, downstream space and the simulated acceleration of following vehicles.
+
+## Paired departures at Roosevelt Road
+
+To isolate the effect of the four-second head start, set **Main share** to 60% at J3275, then choose **Statistics → Compare plans → Pin current plan**. Give B a four-second head start and run the comparison. **Use previous layout** would compare the last two edits, since selecting B first applies the default head start.
+
+Both columns of each pair below use a 60% main share. The first uses simultaneous starts, the second a four-second head start for B. Queue times are in vehicle-minutes. The last column includes all incoming roads. Each seed has its own departure list, shared between the plans.
+
+| Seed | Eastbound | Westbound | All approaches |
+| --- | ---: | ---: | ---: |
+| 1729 | 78.5 → 10.2 | 131.8 → 194.0 | 234.7 → 227.2 |
+| 1730 | 124.7 → 25.0 | 128.2 → 212.7 | 266.8 → 252.3 |
+| 1731 | 139.8 → 14.8 | 147.5 → 211.7 | 293.5 → 236.7 |
+
+For each seed, westbound waiting increased and total waiting at the junction decreased. Unlike the [live replay](#roosevelt-road-replay), the [paired trials](comparison.md) start with empty roads five minutes before the observation period. The same requests can take different routes, so the numbers reaching the signal can differ.
+
+The following commands compare each variant to the same original plan. The figures in each pair above are the results for the edited plan from the first and second commands respectively.
+
+```sh
+node --experimental-strip-types scripts/green-plans.mjs 1729 1730 1731
+HEAD_START=4 node --experimental-strip-types scripts/green-plans.mjs 1729 1730 1731
+```
