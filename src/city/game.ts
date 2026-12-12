@@ -1,3 +1,4 @@
+import type { activeJourneys } from './active-journeys.ts'
 import { reconcileTerminals, updateExternalDemand } from './boundary.ts'
 import { applyMetadata, type Metadata } from './metadata.ts'
 import { accessibility } from './access.ts'
@@ -43,6 +44,7 @@ export function corridorIds(city: City, id: number) {
 export class Game {
   city: City
   sim: Simulation
+  activeJourneys?: ReturnType<typeof activeJourneys>
   policy = defaults()
   scale = 1
   access: Map<number, number>

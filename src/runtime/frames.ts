@@ -1,3 +1,4 @@
+import { activeJourneys } from '../city/active-journeys.ts'
 import { updateExternalDemand } from '../city/boundary.ts'
 import type { Game } from '../city/game.ts'
 import type { Car } from '../core/driving.ts'
@@ -24,7 +25,7 @@ export class FrameWriter {
     this.lastTick = sim.tick
   }
 
-  write(game: Game, buffer?: ArrayBuffer) {
+  write(game: Game, buffer?: ArrayBuffer, district?: number) {
     const { sim } = game
     const changed: Car[] = [],
       removed: number[] = []
@@ -92,6 +93,7 @@ export class FrameWriter {
       growth,
       history,
       districtTrips,
+      activeJourneys: district === undefined ? undefined : activeJourneys(sim, district),
       roadMix: history ? sim.roadMix.last : undefined,
       reset,
       tick: sim.tick,
@@ -110,6 +112,7 @@ export type Frame = ReturnType<FrameWriter['write']>
 export function applyFrame(game: Game, frame: Frame) {
   const { sim } = game
   const { positions, links, growth, history } = frame
+  game.activeJourneys = frame.activeJourneys
   sim.demand.calendar.attendance = frame.attendance
   sim.transit.display(frame.transit)
   sim.walk.display(frame.walk)

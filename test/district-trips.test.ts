@@ -1,3 +1,4 @@
+import { activeJourneys } from '../src/city/active-journeys.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Game } from '../src/city/game.ts'
@@ -182,4 +183,47 @@ test('an older save only reports the time measured since loading', () => {
   const restored = Game.load(state)
   advance(restored.sim, 240)
   assert.equal(restored.sim.districtTrips.totals(8, 60).since, 210)
+})
+
+test('live counts follow a passenger through parking, waiting, a transfer and the last walk', () => {
+  const sim = network(['metro', 'rail'], true)
+  const [car] = sim.transit.assign([request], choose)
+  sim.request(car)
+  for (let second = 10; second <= 900; second += 10) {
+    advance(sim, second)
+    const { inbound, outbound } = activeJourneys(sim, 8)
+    const n = 1 - sim.transit.state.totals.completed
+    assert.equal(sum(inbound), 0)
+    assert.equal(sum(outbound), n)
+    assert.equal(outbound.mixed, n)
+    assert.equal(activeJourneys(sim, 9).inbound.mixed, n)
+  }
+  assert.equal(sim.transit.state.totals.completed, 1)
+})
+
+test('a paused inspection can switch endpoints without advancing a frame', () => {
+  const city = corridor()
+  city.walk = { enabled: true, paths: [] }
+  const game = new Game(city, 0)
+  const view = Game.load(structuredClone(game.save()))
+  const writer = new FrameWriter(game)
+  game.sim.walk.assign([request], choose)
+  game.sim.request({ ...request, vehicle: 'truck' })
+  advance(game.sim, 10)
+  for (const district of [8, 9, undefined]) {
+    applyFrame(view, structuredClone(writer.write(game, undefined, district)))
+    assert.equal(view.activeJourneys?.id, district)
+    if (district === undefined) continue
+    const totals = district === 8 ? view.activeJourneys!.outbound : view.activeJourneys!.inbound
+    assert.equal(totals.walk, 1)
+    assert.equal(totals.truck, 1)
+  }
+})
+
+test('district journeys include an ordinary road request waiting to enter, once', () => {
+  const sim = new Simulation(corridor(), 0, 5)
+  sim.request(request)
+  assert.equal(activeJourneys(sim, 8).outbound.car, 1)
+  advance(sim, 10)
+  assert.equal(activeJourneys(sim, 8).outbound.car, 1)
 })

@@ -12,6 +12,7 @@ export class Clock {
   private worker: Worker
   private game: Game
   private sentRevision = 0
+  private district?: number
   private watching?: number
   private settings = ''
   private pending = new Map<number, Pending>()
@@ -51,6 +52,12 @@ export class Clock {
 
   private send(request: Request, buffers: ArrayBuffer[] = []) {
     this.worker.postMessage(request, buffers)
+  }
+
+  watchDistrict(id?: number) {
+    if (this.district === id) return
+    this.district = id
+    this.edited = true
   }
 
   private sync() {
@@ -105,7 +112,12 @@ export class Clock {
       const buffer = this.buffer
       this.buffer = undefined
       this.send(
-        { type: 'advance', steps: delta ? Math.floor(this.elapsed / dt) : 0, buffer },
+        {
+          type: 'advance',
+          district: this.district,
+          steps: delta ? Math.floor(this.elapsed / dt) : 0,
+          buffer,
+        },
         buffer ? [buffer] : [],
       )
     }

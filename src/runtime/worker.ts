@@ -34,7 +34,7 @@ export type Request =
   | { type: 'clear'; id: number }
   | { type: 'edit'; city: City; revision: number }
   | { type: 'settings'; settings: Settings }
-  | { type: 'advance'; steps: number; buffer?: ArrayBuffer }
+  | { type: 'advance'; district?: number; steps: number; buffer?: ArrayBuffer }
   | { type: 'snapshot'; id: number }
 
 let game: Game,
@@ -95,7 +95,7 @@ self.onmessage = ({ data }: MessageEvent<Request>) => {
         game.step()
         if (performance.now() - start > 25) break
       }
-      const frame = writer.write(game, data.buffer)
+      const frame = writer.write(game, data.buffer, data.district)
       const buffers = [
         frame.positions.buffer as ArrayBuffer,
         frame.walk.positions.buffer as ArrayBuffer,

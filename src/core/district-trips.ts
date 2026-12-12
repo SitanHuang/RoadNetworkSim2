@@ -19,7 +19,7 @@ type Minute = { time: number; entries: number[] }
 type Window = { since: number; until: number; samples: Minute[] }
 type Snapshot = Window & { pending: [number, number][] }
 
-function counts() {
+export function districtCounts() {
   return Object.fromEntries(districtModes.map((mode) => [mode, 0])) as Counts
 }
 
@@ -81,8 +81,8 @@ export class DistrictTrips {
   }
 
   totals(id: number, minutes: number) {
-    const inbound = counts(),
-      outbound = counts()
+    const inbound = districtCounts(),
+      outbound = districtCounts()
     const since = Math.max(this.since, this.until - minutes * 60)
     const base = id * stride
     for (let i = this.samples.length - 1; i >= 0; i--) {
