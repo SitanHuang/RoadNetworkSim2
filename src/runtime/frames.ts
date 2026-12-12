@@ -74,7 +74,12 @@ export class FrameWriter {
       ? {
           access: game.access,
           balance: game.policy.balance,
-          occupancy: game.city.zones.map((z) => z.occupied),
+          districts: game.city.zones.map(({ occupied, capacity, construction, floorRatio }) => ({
+            occupied,
+            capacity,
+            construction,
+            floorRatio,
+          })),
           events: sim.demand.events,
         }
       : undefined
@@ -160,7 +165,13 @@ export function applyFrame(game: Game, frame: Frame) {
   if (growth) {
     game.policy.balance = growth.balance
     game.access = growth.access
-    game.city.zones.forEach((z, i) => (z.occupied = growth.occupancy[i]))
+    game.city.zones.forEach((z, i) => {
+      const district = growth.districts[i]
+      z.occupied = district.occupied
+      z.capacity = district.capacity
+      if (district.construction !== undefined) z.construction = district.construction
+      if (district.floorRatio !== undefined) z.floorRatio = district.floorRatio
+    })
     sim.demand.events = growth.events
     updateExternalDemand(game.city)
   }

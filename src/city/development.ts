@@ -1,0 +1,123 @@
+import type { City, Use, Zone } from '../core/model.ts'
+import { area } from '../core/geometry.ts'
+import type { Policy } from './growth.ts'
+
+export const workerShare = 0.55
+export const phaseSeconds = 86400
+const occupancyTime = 2 * phaseSeconds
+const minimumFill = 0.8
+
+// Gross floor area per resident or job in square metres. The three floor
+// area ratios are scenario settings for increasing levels of access.
+const floorSpace: Partial<Record<Use, { perPlace: number; ratios: number[] }>> = {
+  housing: { perPlace: 33.7, ratios: [0.4, 0.8, 1.2] },
+  office: { perPlace: 15, ratios: [0.4, 0.8, 1.2] },
+  retail: { perPlace: 21.9, ratios: [0.25, 0.5, 0.75] },
+  industry: { perPlace: 36, ratios: [0.25, 0.5, 0.75] },
+}
+
+export function develops(use: Use) {
+  return !!floorSpace[use]
+}
+
+export function growthBalance(city: City) {
+  let residents = 0,
+    jobs = 0
+  for (const zone of city.zones) {
+    if (zone.use === 'housing') residents += zone.occupied
+    else if (develops(zone.use)) jobs += zone.occupied
+  }
+  // The same small starting allowance on both sides lets the first blocks
+  // develop before a town has a substantial labour market.
+  const workers = workerShare * residents
+  const ratio = (jobs + 100) / (workers + 100)
+  return { residents, jobs, workers, ratio }
+}
+
+type Balance = ReturnType<typeof growthBalance>
+type ConstructionStatus =
+  | 'locked'
+  | 'disabled'
+  | 'paused'
+  | 'debt'
+  | 'access'
+  | 'ceiling'
+  | 'balance'
+  | 'occupancy'
+  | 'building'
+
+function constructionStatus(
+  zone: Zone,
+  policy: Policy,
+  reach: number,
+  target: number,
+  limit: number,
+): ConstructionStatus {
+  if (zone.capacityLocked) return 'locked'
+  if (!policy.densify || policy.mode === 'planned') return 'disabled'
+  if (policy.mode === 'fixed' || !policy.pace) return 'paused'
+  if (policy.mode === 'budget' && policy.balance < 0) return 'debt'
+  if (reach < minimumFill) return 'access'
+  if (zone.capacity >= limit) return 'ceiling'
+  if (target < zone.capacity * minimumFill) return 'balance'
+  if (zone.occupied < zone.capacity * minimumFill) return 'occupancy'
+  return 'building'
+}
+
+export function growthTarget(zone: Zone, policy: Policy, balance: Balance, access?: number) {
+  const floor = floorSpace[zone.use]
+  const planned = policy.mode === 'planned'
+  const reach = planned ? 1 : access
+  if (!floor || reach === undefined) return
+  const { capacity, occupied } = zone
+  const demand = zone.use === 'housing' ? balance.ratio : 1 / balance.ratio
+  const reachable = capacity * reach
+  const supported = planned ? capacity : reachable * Math.min(1, 1.25 * demand)
+  const debt = policy.mode === 'budget' && policy.balance < 0
+  const target = debt ? Math.min(supported, occupied) : supported
+  const tier = reach >= 0.96 ? 2 : reach >= 0.9 ? 1 : 0
+  const floorArea = area(zone.polygon) * floor.ratios[tier]
+  const limit = Math.max(capacity, Math.min(1_000_000, Math.floor(floorArea / floor.perPlace)))
+  return {
+    target,
+    accessLoss: capacity - reachable,
+    balanceLoss: reachable - supported,
+    budgetLoss: supported - target,
+    limit,
+    status: constructionStatus(zone, policy, reach, target, limit),
+  }
+}
+
+export function advanceZone(
+  zone: Zone,
+  policy: Policy,
+  seconds: number,
+  balance: Balance,
+  access?: number,
+) {
+  if (policy.mode === 'fixed' || !policy.pace) return
+  const plan = growthTarget(zone, policy, balance, access)
+  if (!plan) return
+  const elapsed = seconds * policy.pace
+  const gap = plan.target - zone.occupied
+  const time = gap > 0 ? occupancyTime : 4 * occupancyTime
+  zone.occupied += gap * (1 - Math.exp(-elapsed / time))
+
+  // Construction pauses if demand or access drops. New places become
+  // available for occupancy from the following five-minute update.
+  if (plan.status !== 'building') return
+  zone.construction = (zone.construction ?? 0) + elapsed
+  if (zone.construction >= phaseSeconds) {
+    const previous = zone.capacity
+    zone.capacity = Math.min(plan.limit, zone.capacity + Math.max(1, Math.floor(zone.capacity / 5)))
+    zone.floorRatio = (zone.floorRatio ?? 1) * (zone.capacity / previous)
+    zone.construction %= phaseSeconds
+  }
+}
+
+export function projectedChange(zone: Zone, policy: Policy, balance: Balance, access?: number) {
+  // Hold access, labour supply and the budget constant during the forecast.
+  const projected = { ...zone }
+  for (let i = 0; i < 12; i++) advanceZone(projected, policy, 300, balance, access)
+  return projected.occupied - zone.occupied
+}

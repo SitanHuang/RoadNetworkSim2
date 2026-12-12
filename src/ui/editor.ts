@@ -360,7 +360,14 @@ export class Editor {
             zone.parkingSeconds = Number(value)
             return
           }
-          if (key === 'capacity') zone.occupied = (Number(value) * zone.occupied) / zone.capacity
+          if (key === 'capacity') {
+            zone.occupied = (Number(value) * zone.occupied) / zone.capacity
+            zone.capacityLocked = true
+          }
+          if (key === 'capacity' || key === 'use') {
+            delete zone.construction
+            delete zone.floorRatio
+          }
           Object.assign(zone, { [key]: value, automatic: false })
         }
         if (hit.type === 'road') {

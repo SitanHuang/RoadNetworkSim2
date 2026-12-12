@@ -2,7 +2,7 @@
 
 ## Development
 
-A ground-level street can attract homes or shops. An avenue can also attract offices. The automatic choice depends on the existing balance of housing and employment. Manually drawn districts take precedence when new streets are developed. A side assignment uses just the selected street, while a district can reach several streets.
+A ground-level street can attract homes or shops. An avenue can also attract offices. The automatic choice compares job capacity with the number of resident workers that could be housed at full occupancy. Manually drawn districts take precedence when new streets are developed. A side assignment uses just the selected street, while a district can reach several streets.
 
 Development is checked at roughly one lot per 20 m. Adjacent parcels are combined into a block unless a district boundary or a wet bank interrupts the strip. A driveway can serve up to five neighbouring lots on a street or eight on an avenue. These group sizes and the geometric setbacks are game settings. They follow the [FHWA guidance on consolidating access and keeping driveways clear of intersections](https://highways.fhwa.dot.gov/safety/proven-safety-countermeasures/corridor-access-management). Buildings are checked against the water mask, access to the road and nearby carriageways. The checks use the centre and sampled edges of the building footprint, so very narrow features may be missed.
 
@@ -14,4 +14,46 @@ Access is evaluated every five simulated minutes and after edits. For homes, the
 
 Within each category, the nearest opportunity in travel time is used. One directed search per category is shared by the whole city. The road cost includes grade, curvature, legal movements, private car restrictions, congestion and incident delays. For public transport, the cost includes access and egress walks, expected waits, rides and up to two transfers. The score for the faster option is exp(−t / 1,200), with time in seconds. It reaches 37% at 20 minutes. The decay time is a game setting. This measure combines [proximity and travel time impedance](https://doi.org/10.1016/j.jtrangeo.2003.10.005). It does not estimate job competition, seat availability or a particular household's choices.
 
-In access and budget modes, target occupancy depends on access and the balance of homes and jobs. A fall in occupancy takes four times as long as a comparable increase. Planned growth ignores access, and fixed mode holds occupancy constant. The pace and tax parameters are intended for play and have no local economic calibration.
+## Occupancy
+
+[District development](../src/city/development.ts) is calculated every five minutes of city time. Residential occupancy is measured in residents. Office, commercial and industrial occupancy is measured in jobs. School, hospital, attraction, airport and stadium capacities and occupancies are set separately and remain unchanged by growth.
+
+In **Access and jobs** and **Access with budget**, the target for each district depends on its access score and the citywide labour market. Let `H` be the number of residents, `J` the number of occupied jobs, `A` the access score and `C` the current capacity. The ratio `R = (J + 100) / (0.55 H + 100)` compares jobs with resident workers. The allowance of 100 on each side reduces the effect of the first few districts in a small town.
+
+| District                       | Occupancy target           |
+| ------------------------------ | -------------------------- |
+| Residential                    | `C × A × min(1, 1.25 R)`   |
+| Office, commercial, industrial | `C × A × min(1, 1.25 / R)` |
+
+The 0.55 resident worker share is also used for [gateway flows](../src/city/boundary.ts). For comparison, the [Chicago Metropolitan Agency for Planning](https://www.cmap.illinois.gov/wp-content/uploads/dlm_uploads/Lake-View.pdf) reports 1,395,899 employed residents out of 2,711,226 Chicago residents in the 2020–24 American Community Survey, or 51.5%. Local jobs and employed residents can differ because people commute across the city boundary. The allowance and the 1.25 multiplier are game settings. Labour supply is estimated for the city as a whole, without matching individuals to jobs.
+
+In a housing district with room for 1,000 residents, 90% access and a citywide ratio of 0.60, the target is 675 residents. In **Constraints**, 100 places are attributed to access and another 225 to the shortage of jobs. When the city is in debt under **Access with budget**, the target cannot exceed current occupancy. The remaining reduction is attributed to debt.
+
+**Planned growth** fills existing capacity regardless of access or jobs. **Hold occupancy** freezes both occupancy and construction. Under either setting, automatic frontage can still be created when roads are drawn.
+
+## Development pace
+
+The time used for development is city time multiplied by **Development pace**. With a constant target, the fraction of the occupancy gap closed after `t` hours of development is `1 − exp(−t / 48)` for an increase and `1 − exp(−t / 192)` for a decrease. At the default pace of 8×, about 63% of an increase takes place in six city hours. Traffic, timetables, taxes and road maintenance follow the city clock. At zero pace, occupancy and construction are paused.
+
+**Change in 1 h** is the projected change in occupancy over the next twelve updates. The current access score, citywide labour balance and budget are held constant for this projection. A phase of construction due within the hour can raise the target before the end of the projection.
+
+## Construction and density
+
+In new cities, **Allow denser development** is on by default. Older saves retain their saved pace and require the setting to be enabled. With **Access and jobs** or **Access with budget**, an unlocked district can expand when access, occupancy as a share of capacity, and target occupancy as a share of capacity all reach 80%. Progress is paused if any condition fails or the city goes into debt. An edit to capacity sets **Lock capacity** so subsequent changes in demand can only affect occupancy.
+
+One phase takes 24 hours of development, or three city hours at 8×. Capacity increases by 20% rounded down to whole places, with a minimum of one additional place and a maximum given by the density limit. Occupancy can rise into the new space from the following update. An existing capacity above the limit is preserved when access falls.
+
+The saved `construction` field measures development seconds accumulated during the current phase. The separate `floorRatio` field tracks capacity relative to the original buildings. A completed phase adds floor space above those buildings, so the same street frontage stays occupied when capacity rises. Both fields are cleared on a manual change of capacity or land use.
+
+Floor area ratio is the gross floor area divided by the area of the district polygon. The capacity limit is the district area in square metres multiplied by the applicable ratio and divided by the floor area per resident or job, rounded down. Automatic additions stop at one million places per district.
+
+| Use         | m² per place | Ratio at 80% access | At 90% | At 96% |
+| ----------- | -----------: | ------------------: | -----: | -----: |
+| Residential |         33.7 |                0.40 |   0.80 |   1.20 |
+| Office      |         15.0 |                0.40 |   0.80 |   1.20 |
+| Commercial  |         21.9 |                0.25 |   0.50 |   0.75 |
+| Industrial  |         36.0 |                0.25 |   0.50 |   0.75 |
+
+The residential estimate comes from the [Beijing housing and urban development white paper](https://zjw.beijing.gov.cn/bjjs/resource/cms/article/bjjs_300699/325891131/2022080510443823340.pdf#page=6), which reports housing floor area per urban resident in 2020. Employment estimates use gross internal area per full-time equivalent in [Greater London Authority, table 3.2](https://www.london.gov.uk/media/60111/download#page=13) for professional services, high street retail and manufacturing. Each occupied job is treated as one full-time equivalent.
+
+The floor area ratios, access thresholds and construction times are scenario assumptions. For example, the residential tiers allow 118, 237 and 356 residents per hectare of district land. The [2021 Beijing core density](https://tjj.beijing.gov.cn/tjsj_31433/sjjd_31444/202209/t20220928_2824979.html) of 196 people per hectare includes streets, parks and non-residential land, so it is a regional comparison rather than a district limit.

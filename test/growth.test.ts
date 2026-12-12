@@ -39,7 +39,8 @@ function zone(city: City, use: Use, capacity: number, occupied: number): Zone {
 test('defaults give an access policy with a starting balance', () => {
   const p = defaults()
   assert.equal(p.mode, 'access')
-  assert.equal(p.pace, 1)
+  assert.equal(p.pace, 8)
+  assert.equal(p.densify, true)
   assert.equal(p.auto, true)
   assert.ok(p.balance > 0)
 })
@@ -251,10 +252,10 @@ test('finances charge maintenance on roads and tax occupants', () => {
   assert.ok(finances(city).income > 0)
 })
 
-test('access mode grows well connected zones toward capacity', () => {
+test('access mode grows well connected zones toward capacity with jobs for the resident workforce', () => {
   const city = emptyCity()
   const h = zone(city, 'housing', 1000, 400)
-  const o = zone(city, 'office', 1000, 400)
+  const o = zone(city, 'office', 1000, 220)
   const policy = defaults()
   const balance = policy.balance
   grow(

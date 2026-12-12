@@ -47,7 +47,8 @@ export function citySettings(game: Game, v: View) {
   return `${head('City settings', 'close')}<section>
     ${input('cityName', 'Name', city.name, 'maxlength="80"')}
     ${select('mode', 'Development', policy.mode, { access: 'Access and jobs', planned: 'Planned growth', fixed: 'Hold occupancy', budget: 'Access with budget' })}
-    ${input('pace', 'Growth multiplier', policy.pace, 'min="0" max="10" step=".1"')}
+    ${input('pace', 'Development pace', policy.pace, 'min="0" max="48" step=".1"')}
+    ${input('densify', 'Allow denser development', !!policy.densify)}
     ${input('scale', 'Trip multiplier', game.scale, 'min="0" max="8" step=".1"')}
     ${input('holdDemand', 'Hold demand time', policy.demandMinute !== undefined)}
     ${

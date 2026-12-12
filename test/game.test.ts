@@ -57,3 +57,40 @@ test('a failed construction leaves the current network and funds untouched', () 
   assert.equal(g.city.roads.length, 3)
   assert.equal(g.policy.balance, 1e6)
 })
+
+test('undoing a road edit preserves new construction and residents', () => {
+  const game = new Game(corridor())
+  game.edit((city) => {
+    city.roads[0].speed = 60
+  })
+  const home = game.city.zones[0]
+  home.capacity += 1000
+  home.occupied += 400
+  home.construction = 2400
+  game.undo()
+  assert.deepEqual(game.city.zones[0], home)
+  game.undo(true)
+  assert.deepEqual(game.city.zones[0], home)
+})
+
+test('manually changing capacity can be undone even when both limits are locked', () => {
+  const game = new Game(corridor())
+  game.city.zones[0].capacityLocked = true
+  game.edit((city) => {
+    city.zones[0].capacity = 10000
+  })
+  game.undo()
+  assert.equal(game.city.zones[0].capacity, 6000)
+  game.undo(true)
+  assert.equal(game.city.zones[0].capacity, 10000)
+})
+
+test('worker updates include the capacity and progress of each project', async () => {
+  const { FrameWriter, applyFrame } = await import('../src/runtime/frames.ts')
+  const game = new Game(corridor())
+  const display = Game.load(structuredClone(game.save()))
+  game.city.zones[0].capacity = 7200
+  game.city.zones[1].construction = 3000
+  applyFrame(display, structuredClone(new FrameWriter().write(game)))
+  assert.deepEqual(display.city.zones, game.city.zones)
+})

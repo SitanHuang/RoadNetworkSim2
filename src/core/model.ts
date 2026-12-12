@@ -74,6 +74,11 @@ export interface Zone {
   polygon: Point[]
   capacity: number
   occupied: number
+  capacityLocked?: boolean
+  /** Development seconds accumulated towards the next expansion. */
+  construction?: number
+  /** Floor space relative to the original building footprints. */
+  floorRatio?: number
   /** Generalised cost of parking at this destination, in equivalent seconds of driving. */
   parkingSeconds?: number
   frontage?: number

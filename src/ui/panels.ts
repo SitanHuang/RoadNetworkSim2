@@ -1,3 +1,5 @@
+import { growthPanel } from './growth.ts'
+import { develops } from '../city/development.ts'
 import { routePanel } from './route-panel.ts'
 import { districtModesPanel } from './district-modes.ts'
 import { walkerDetail } from '../walk/inspect.ts'
@@ -139,6 +141,7 @@ export function panel(game: Game, v: View) {
     const z = city.zones.find((z) => z.id === hit.id)!
     return `${head(z.name)}<section>${input('name', 'Name', z.name, 'maxlength="80"')}
       ${select('use', 'Use', z.use, uses)}${numeric('capacity', 'Capacity', z.capacity, 1, 1000000)}
+      ${develops(z.use) ? input('capacityLocked', 'Lock capacity', !!z.capacityLocked) : ''}
       ${numeric('occupied', 'In use', Math.round(z.occupied), 0, z.capacity)}
       ${numeric('parkingSeconds', 'Parking penalty (s)', z.parkingSeconds ?? (z.use === 'airport' ? 420 : 210), 0, 7200)}</section>
       <section id="detail">${detail(game, hit, v)}</section>
@@ -176,8 +179,9 @@ export function detail(game: Game, hit: Selection, v: View) {
           : 'Disconnected',
       ) +
       row('Street entrances', sim.demand.driveways.get(z.id)!.length) +
-      row('Access score', num((game.access.get(z.id) ?? 0) * 100) + '%') +
+      row('Access score', Math.floor((game.access.get(z.id) ?? 0) * 1000) / 10 + '%') +
       entryDetail(sim, z.id) +
+      growthPanel(game, z) +
       districtModesPanel(game, z.id, v.districtMinutes)
     )
   }

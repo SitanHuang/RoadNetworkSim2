@@ -8,7 +8,7 @@ import type { City, Road, Point } from '../core/model.ts'
 import type { Summary } from '../core/history.ts'
 
 export type Underlay = Point & { src: string; width: number; opacity: number }
-type Edit = { city: City; charge: number } | { metadata: Metadata[] }
+type Edit = { city: City; charge: number; editedZones: Set<number> } | { metadata: Metadata[] }
 
 export function corridorIds(city: City, id: number) {
   const found = new Set<number>()
@@ -111,7 +111,19 @@ export class Game {
     const charge = this.policy.mode === 'budget' ? Math.max(0, value(city) - value(this.city)) : 0
     if (charge > 0 && charge > this.policy.balance)
       throw new Error('Construction exceeds the available balance.')
-    this.remember({ city: this.city, charge })
+    // A road edit can split a frontage. Only those districts and explicit
+    // land use edits should revert to their earlier population when undone.
+    const old = new Map(this.city.zones.map((z) => [z.id, z]))
+    const editedZones = new Set<number>()
+    for (const z of city.zones) {
+      const before = old.get(z.id)
+      if (
+        before &&
+        (before.capacity !== z.capacity || before.occupied !== z.occupied || before.use !== z.use)
+      )
+        editedZones.add(z.id)
+    }
+    this.remember({ city: this.city, charge, editedZones })
     this.apply(city, charge)
   }
 
@@ -124,11 +136,15 @@ export class Game {
       to.push(this.changeMetadata(entry.metadata))
       return
     }
-    to.push({ city: this.city, charge: entry.charge })
+    to.push({ ...entry, city: this.city })
     const current = new Map(this.city.zones.map((z) => [z.id, z]))
     for (const z of entry.city.zones) {
       const old = current.get(z.id)
-      if (old && old.capacity === z.capacity && old.use === z.use) z.occupied = old.occupied
+      if (!old || entry.editedZones.has(z.id)) continue
+      z.occupied = old.occupied
+      z.capacity = old.capacity
+      if (old.construction !== undefined) z.construction = old.construction
+      if (old.floorRatio !== undefined) z.floorRatio = old.floorRatio
     }
     this.apply(entry.city, redo ? entry.charge : -entry.charge)
   }

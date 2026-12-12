@@ -100,6 +100,16 @@ function update() {
     )
   )
     el('detail').innerHTML = detail(game, v.selection, v)
+  if (v.selection?.type === 'zone' && el('detail')) {
+    const zone = game.city.zones.find((z) => z.id === v.selection!.id)!
+    const capacity = field('capacity')
+    const occupied = field('occupied')
+    if (capacity !== document.activeElement) capacity.value = String(zone.capacity)
+    if (occupied !== document.activeElement) {
+      occupied.max = String(zone.capacity)
+      occupied.value = String(Math.round(zone.occupied))
+    }
+  }
   if (el('closures') && !el('closures').matches(':hover'))
     el('closures').innerHTML = incidentList(game, v.selection?.id)
   if (el('intent') && !el('intent').matches(':hover'))

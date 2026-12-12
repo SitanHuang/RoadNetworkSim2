@@ -74,7 +74,7 @@ export function drawZones(
       continue
     }
     for (const lot of game.sim.demand.lots.get(zone.id)!) {
-      if (lot.rank > zone.occupied / zone.capacity) continue
+      if (lot.rank > (zone.occupied * (zone.floorRatio ?? 1)) / zone.capacity) continue
       if (
         Math.abs(lot.x - v.x) > (v.width * 0.7) / z + 60 ||
         Math.abs(lot.y - v.y) > (v.height * 0.7) / z + 60

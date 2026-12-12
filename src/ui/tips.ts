@@ -5,7 +5,11 @@ const fields: Record<string, string> = {
   trend: 'Set the visible history for the three charts in the network panel.',
   cityName: 'This name appears on the map toolbar and in new snapshots.',
   mode: 'Choose whether occupancy follows access to jobs and services, grows at a set pace or stays fixed. Budget mode adds construction costs.',
-  pace: 'Scale the rate at which districts fill or lose occupants. Zero holds current occupancy.',
+  pace: 'Development hours per city hour. At 8×, an eligible project takes three hours. Zero pauses occupancy and construction.',
+  densify:
+    'Allow occupied housing and workplaces to expand where access and demand are sufficient. Requires access or budget mode.',
+  capacityLocked:
+    'Prevent expansion in this district. Residents and jobs can still move in or out.',
   scale:
     'Multiply routine trips, automatic events and bookings. Existing trips keep moving when demand falls to zero.',
   holdDemand:
@@ -57,7 +61,7 @@ const fields: Record<string, string> = {
   parkingSeconds:
     'Time equivalent of parking search, fees and the walk from parking. Affects the choice between driving and transit to this district. Does not add time to the recorded drive.',
   capacity:
-    'Maximum residents, jobs or visitors for this district. A capacity change preserves its occupancy ratio.',
+    'Maximum residents, jobs or visitors for this district. An edit preserves the occupancy ratio and locks the new capacity.',
   occupied:
     'Set current residents, jobs or visitors directly. Development can change this again as time passes.',
   opacity: 'Set the visibility of the tracing image. Zero hides it without removing it.',

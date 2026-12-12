@@ -1,14 +1,18 @@
 import type { City, Kind, Point, Road, Use, Zone } from '../core/model.ts'
+import { advanceZone, develops, growthBalance, workerShare } from './development.ts'
 import { nameDistrict } from './names.ts'
 import { uses } from '../core/model.ts'
 import { area, at, center, distance, inside, length } from '../core/geometry.ts'
 import { dryConnection } from '../terrain/model.ts'
+
+export { growthBalance, growthTarget } from './development.ts'
 
 // The economic rates are game settings. Occupancy is kept fractional so that
 // short steps accumulate. Construction is charged when a road edit is accepted.
 export type Policy = {
   mode: 'access' | 'planned' | 'fixed' | 'budget'
   pace: number
+  densify?: boolean
   /** Minute of day used for routine and gateway demand when the profile is held. */
   demandMinute?: number
   auto: boolean
@@ -16,8 +20,6 @@ export type Policy = {
 }
 
 const DAY = 86400
-const special: Use[] = ['school', 'stadium', 'airport', 'leisure', 'hospital']
-const jobs: Use[] = ['office', 'retail', 'industry']
 
 // Occupants per hectare at low density, multiplied by intensity for medium and high density.
 const perHectare: Record<Use, number> = {
@@ -39,18 +41,13 @@ const bridgeFactor = 4
 const signalCost = 20000
 const upkeep = 0.002
 
-// Growth closes the gap to its target with a time constant of two days at pace 1.
-const settle = 2 * DAY
-const seed = 100
-const slack = 1.25
-
 // Frontage strips start beyond the carriageway and a verge, with lot depth set by density.
 const laneWidth = 3.5
 const verge = 4
 const depth = [30, 40, 50]
 
 export function defaults(): Policy {
-  return { mode: 'access', pace: 1, auto: true, balance: 1_000_000 }
+  return { mode: 'access', pace: 8, densify: true, auto: true, balance: 1_000_000 }
 }
 
 export function cost(road: Road) {
@@ -77,29 +74,8 @@ export function grow(city: City, policy: Policy, seconds: number, access: Map<nu
     const { income, maintenance } = finances(city)
     policy.balance += ((income - maintenance) * seconds) / DAY
   }
-  const rate = (policy.pace * seconds) / settle
-  const rise = 1 - Math.exp(-rate),
-    fall = 1 - Math.exp(-rate / 4)
-  let homes = 0,
-    work = 0
-  for (const zone of city.zones) {
-    if (zone.use === 'housing') homes += zone.occupied
-    else if (jobs.includes(zone.use)) work += zone.occupied
-  }
-  const ratio = (work + seed) / (homes + seed)
-  const debt = policy.mode === 'budget' && policy.balance < 0
-  for (const zone of city.zones) {
-    const reach = policy.mode === 'planned' ? 1 : access.get(zone.id)
-    if (reach === undefined || special.includes(zone.use)) continue
-    const demand = policy.mode === 'planned' ? 1 : zone.use === 'housing' ? ratio : 1 / ratio
-    let target = zone.capacity * reach * Math.min(1, slack * demand)
-    if (debt) target = Math.min(target, zone.occupied)
-    const gap = target - zone.occupied
-    zone.occupied = Math.min(
-      zone.capacity,
-      Math.max(0, zone.occupied + gap * (gap > 0 ? rise : fall)),
-    )
-  }
+  const balance = growthBalance(city)
+  for (const zone of city.zones) advanceZone(zone, policy, seconds, balance, access.get(zone.id))
 }
 
 export function district(city: City, polygon: Point[], use: Use, density: number): Zone {
@@ -108,7 +84,7 @@ export function district(city: City, polygon: Point[], use: Use, density: number
     Math.round((area(polygon) / 10000) * perHectare[use] * intensity[density - 1]),
   )
   const id = city.next++
-  const occupied = special.includes(use) ? capacity : Math.round(capacity * 0.4)
+  const occupied = develops(use) ? Math.round(capacity * 0.4) : capacity
   const zone: Zone = { id, name: `${uses[use]} ${id}`, use, polygon, capacity, occupied }
   nameDistrict(city, zone)
   city.zones.push(zone)
@@ -133,7 +109,7 @@ function local(road: Road) {
 }
 
 // Shops and offices go on avenues and homes on streets after the functional road hierarchy,
-// unless homes or jobs would then exceed the other by more than half citywide. Industry is left to
+// unless workers or jobs would then exceed the other by more than half citywide. Industry is left to
 // drawn districts since it is usually kept apart from homes.
 export function develop(city: City, roads: Road[]) {
   for (const road of roads) {
@@ -152,12 +128,12 @@ export function develop(city: City, roads: Road[]) {
 function pick(city: City, avenue: boolean): Use {
   const sum: Partial<Record<Use, number>> = {}
   for (const zone of city.zones) sum[zone.use] = (sum[zone.use] ?? 0) + zone.capacity
-  const homes = sum.housing ?? 0,
+  const workers = workerShare * (sum.housing ?? 0),
     office = sum.office ?? 0,
     retail = sum.retail ?? 0
   const work = office + retail + (sum.industry ?? 0)
-  if (avenue) return work <= 1.5 * homes ? (office <= retail ? 'office' : 'retail') : 'housing'
-  return homes <= 1.5 * work ? 'housing' : 'retail'
+  if (avenue) return work <= 1.5 * workers ? (office <= retail ? 'office' : 'retail') : 'housing'
+  return workers <= 1.5 * work ? 'housing' : 'retail'
 }
 
 // Test roughly one lot at a time and join consecutive available parcels. A short
