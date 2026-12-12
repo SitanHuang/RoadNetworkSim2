@@ -1,0 +1,191 @@
+.corridor-controls,
+.corridor-legend,
+.corridor-legend > span {
+  display: flex;
+  align-items: center;
+}
+.corridor-controls {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.corridor-controls .tabs button {
+  padding-inline: clamp(7px, 1vw, 15px);
+}
+.corridor-panel {
+  --corridor-stop: #a74432;
+  --corridor-slow: #d37d49;
+  --corridor-busy: #e8bc7b;
+  --corridor-clear: #9cbdb6;
+  --corridor-free: #57979b;
+  --corridor-fast: #356b82;
+  --corridor-empty: #f2f4f5;
+  --sections: minmax(228px, 33%) 1fr 63px;
+  --names: minmax(0, 1.12fr) minmax(0, 1fr) 42px;
+}
+[data-theme='dark'] .corridor-panel {
+  --corridor-stop: #e17d66;
+  --corridor-slow: #c57949;
+  --corridor-busy: #bca069;
+  --corridor-clear: #77a9a5;
+  --corridor-free: #477f8a;
+  --corridor-fast: #395e76;
+  --corridor-empty: #192025;
+}
+.corridor-legend {
+  flex-wrap: wrap;
+  gap: 5px 14px;
+  margin: 10px 0;
+  color: var(--label);
+  font-size: 11px;
+}
+.corridor-legend > span {
+  gap: 5px;
+}
+.corridor-legend i {
+  width: 18px;
+  height: 11px;
+  outline: 1px solid var(--line);
+}
+.corridor-grid {
+  position: relative;
+  overflow-y: auto;
+  max-height: min(52vh, 530px);
+  border: 1px solid var(--rule);
+  background: var(--paper);
+  font: 11px var(--mono);
+}
+.corridor-grid > * {
+  display: grid;
+  grid-template-columns: var(--sections);
+}
+.corridor-axis {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  color: var(--label);
+  background: var(--pale);
+  border-bottom: 1px solid var(--rule);
+  height: 25px;
+  align-items: center;
+}
+.corridor-axis > div:first-child,
+button.corridor-link {
+  display: grid;
+  grid-template-columns: var(--names);
+  gap: 7px;
+  font:
+    12px 'Segoe UI',
+    Arial,
+    sans-serif;
+  text-align: left;
+  padding: 0 8px;
+  align-items: center;
+}
+.corridor-axis > span,
+.corridor-row > span,
+.corridor-axis > div > span:last-child,
+.corridor-link > span:last-child {
+  text-align: right;
+  font: 11px var(--mono);
+}
+.corridor-axis > span,
+.corridor-row > span {
+  padding-right: 8px;
+  align-self: center;
+}
+.corridor-ticks {
+  position: relative;
+  height: 100%;
+}
+.corridor-ticks span {
+  position: absolute;
+  top: 5px;
+  transform: translateX(-50%);
+}
+.corridor-ticks span:first-child {
+  left: 0;
+  transform: none;
+}
+.corridor-ticks span:last-child {
+  right: 0;
+  transform: none;
+}
+button.corridor-link {
+  border: none;
+  border-radius: 0;
+  min-height: 25px;
+  background: transparent;
+  color: var(--accent);
+}
+.corridor-link > span {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.corridor-row {
+  border-bottom: 1px solid var(--faint);
+}
+.corridor-row:last-child {
+  border-bottom: none;
+}
+.corridor-selected {
+  background: var(--tool-selection);
+  box-shadow: inset 3px 0 var(--accent);
+}
+.corridor-selected .corridor-link {
+  font-weight: 600;
+}
+.corridor-row:hover {
+  background: var(--hover);
+}
+.corridor-row button:hover {
+  text-decoration: underline;
+}
+.corridor-gap {
+  background-image:
+    var(--readings, none),
+    repeating-linear-gradient(135deg, var(--line) 0 1px, var(--paper) 1px 5px);
+}
+.corridor-strip {
+  position: relative;
+  cursor: crosshair;
+}
+.corridor-grid[data-hit]:has(.corridor-strip:hover) .corridor-strip::after {
+  content: '';
+  position: absolute;
+  inset: 0 calc(100% - var(--cursor-end)) 0 var(--cursor);
+  box-shadow:
+    inset 1px 0 var(--ink),
+    inset -1px 0 var(--ink);
+  background: #ffffff1c;
+  pointer-events: none;
+}
+.corridor-strip:hover {
+  outline: 1px solid var(--ink);
+  outline-offset: -1px;
+}
+.corridor-readout {
+  padding: 7px 9px;
+  font: 12px var(--mono);
+  background: var(--pale);
+  border: solid var(--line);
+  border-width: 0 1px 1px;
+  overflow-wrap: anywhere;
+}
+.corridor-readout > span:first-child {
+  color: var(--mute);
+  font:
+    12px 'Segoe UI',
+    Arial,
+    sans-serif;
+}
+.corridor-readout [data-corridor-value],
+.corridor-panel:has(.corridor-grid[data-hit] .corridor-strip:hover)
+  .corridor-readout
+  > span:first-child {
+  display: none;
+}
+.corridor-panel:has(.corridor-grid[data-hit] .corridor-strip:hover) [data-corridor-value] {
+  display: block;
+}

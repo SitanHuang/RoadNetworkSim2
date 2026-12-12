@@ -28,6 +28,7 @@ const checkpoints = await Promise.all(
 const styles = [
   'src/ui/style.css',
   'src/ui/roads/style.css',
+  'src/ui/roads/corridor.css',
   'src/transit/matrix.css',
   'src/transit/line-panel.css',
 ]

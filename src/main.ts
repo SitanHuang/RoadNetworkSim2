@@ -26,6 +26,7 @@ import type { Tool } from './ui/view.ts'
 import { MapRenderer } from './ui/map.ts'
 import { Editor, field } from './ui/editor.ts'
 import { detail, panel, search } from './ui/panels.ts'
+import { Corridor } from './ui/roads/corridor.ts'
 import { recordRoadStats } from './ui/roads/history.ts'
 import { setRoadStats } from './ui/roads/inspection.ts'
 import { analytics, updateOverview, strip, track } from './ui/stats.ts'
@@ -54,6 +55,7 @@ let trend = 30,
   series: Series = 'speed',
   journeyMode: JourneyMode = 'all',
   windowSize = 60
+let corridor: Corridor | undefined
 let reader: ManualReader | undefined
 let modal = '',
   lastSave = 0,
@@ -117,6 +119,7 @@ function update() {
   if (v.tool === 'walk') updateWalk(game)
   if (v.tool === 'transit') updateTransit(game, v)
   if (modal === 'events' && dialog.open) updateCalendar(game)
+  if (modal === 'corridor-view' && dialog.open) corridor?.refresh(el('modal'))
   if (modal === 'stats' && dialog.open && !dialog.querySelector('.plots:hover,tr[data-road]:hover'))
     el('modal').innerHTML = analytics(game, windowSize, series, journeyMode)
 }
@@ -124,7 +127,10 @@ function update() {
 function show(key: string, html: string) {
   modal = key
   el('modal').innerHTML = html
-  dialog.classList.toggle('large', key === 'stats' || key === 'trial' || key === 'help')
+  dialog.classList.toggle(
+    'large',
+    key === 'stats' || key === 'trial' || key === 'help' || key === 'corridor-view',
+  )
   if (!dialog.open) {
     dialog.showModal()
     dialog.scrollTop = 0
@@ -298,6 +304,18 @@ async function action(command: string) {
         { type: key === 'focus' ? 'road' : key === 'zone-id' ? 'zone' : 'node', id },
         true,
       )
+      break
+    case 'corridor-view':
+      corridor = new Corridor(game, id, v.roadMinutes)
+      show(key, corridor.html())
+      corridor.center(el('modal'))
+      break
+    case 'corridor-mode':
+    case 'corridor-window':
+    case 'corridor-direction':
+      corridor!.select(key, arg)
+      show('corridor-view', corridor!.html())
+      corridor!.center(el('modal'))
       break
     case 'reverse':
     case 'corridor':
@@ -566,6 +584,7 @@ function bind() {
   const execute = (s: string) => action(s).catch(report)
   document.addEventListener('pointermove', (e) => {
     const target = e.target as Element
+    if (modal === 'corridor-view') corridor?.track(e)
     const plot = target.closest<SVGSVGElement>('.plot')
     if (plot) track(plot, e.clientX, game)
     if (target !== map.canvas) v.hover = undefined
@@ -601,6 +620,7 @@ function bind() {
     if (target.id === 'query') el('results').innerHTML = search(game.city, target.value)
   })
   dialog.addEventListener('close', () => {
+    corridor = undefined
     reader = undefined
     modal = ''
     render()
