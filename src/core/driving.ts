@@ -18,6 +18,8 @@ export type Hold = (typeof holds)[number]
 
 export interface Car extends Trip {
   hold?: Hold
+  /** Vehicle limiting this driver at the last step, including across a junction. */
+  blockedBy?: number
   id: number
   path: number[]
   lane: number

@@ -85,7 +85,20 @@ test('the wait reason distinguishes a red phase from a full receiving lane', () 
     exit.lanes[i].push({ ...car, id: 40 + i, x: 6, lane: i, path: [exit.edge.id], speed: 0 })
   sim.step(0)
   assert.equal(car.hold, 'storage')
+  assert.equal(car.blockedBy, 40 + car.lane)
   for (const lane of exit.lanes) lane.length = 0
   sim.step(0)
   assert.equal(car.hold, 'clear')
+  assert.equal(car.blockedBy, undefined)
+})
+
+test('a stopped vehicle far down the receiving road does not imply a full exit at green', () => {
+  const { sim, n, car } = crossing(1)
+  n.offset = 0
+  const exit = sim.traffic.get(car.path[1])!
+  exit.lanes[car.lane].push({ ...car, id: 23, x: 120, speed: 0, path: [exit.edge.id] })
+  sim.step(0)
+  assert.ok(car.speed > 0)
+  assert.equal(car.hold, 'clear')
+  assert.equal(car.blockedBy, undefined)
 })

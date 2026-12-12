@@ -41,6 +41,7 @@ function constraints(
   dt: number,
 ) {
   const edge = link.edge
+  let blocker = leader
   car.hold = leader ? 'leader' : 'clear'
   let gap = front - car.x - (leader ? size(leader.vehicle) : 0)
   let speed = leader?.speed ?? 0
@@ -56,6 +57,7 @@ function constraints(
     const tail = lane.at(-1)
     const obstruction = next.block?.lane === index ? next.block.x : Infinity
     const space = Math.min(tail ? tail.x - size(tail.vehicle) : Infinity, obstruction)
+    if (space < obstruction) blocker = tail
     const need = Math.min(next.edge.length * 0.7, stopDistance + size(car.vehicle) / 2)
     if (car.committed === undefined) car.hold = junctions.hold(state, car, edge, next.edge, index)
     const clear = car.hold === 'clear'
@@ -78,9 +80,10 @@ function constraints(
       gap = Math.max(0, remaining - stopDistance + 2)
       if (clear) car.hold = 'storage'
     } else if (space < Infinity) {
+      // A distant stopped vehicle still affects car following, but this
+      // driver has permission to proceed or is approaching a moving tail.
       gap = Math.max(0, remaining + space)
       speed = space < obstruction ? tail!.speed : 0
-      if (speed < 1.4) car.hold = 'storage'
     }
   } else if (
     leader &&
@@ -92,6 +95,8 @@ function constraints(
   ) {
     gap = remaining - stopDistance + 2
     speed = 0
+    blocker = undefined
+    if (!green(edge, state.time)) car.hold = 'signal'
   }
   const courtesy = link.courtesy?.get(car.id)
   if (courtesy && courtesy.lane === car.lane && courtesy.at >= car.x && courtesy.at - car.x < gap) {
@@ -107,7 +112,7 @@ function constraints(
     speed = 0
   }
 
-  return { gap, speed, index, next, stopDistance, admitted }
+  return { gap, speed, index, next, stopDistance, admitted, blocker }
 }
 
 export function moveVehicle(
@@ -121,7 +126,7 @@ export function moveVehicle(
   rain: number,
 ) {
   const { edge, block } = link
-  const { gap, speed, index, next, stopDistance, admitted } = constraints(
+  const { gap, speed, index, next, stopDistance, admitted, blocker } = constraints(
     state,
     junctions,
     link,
@@ -141,6 +146,15 @@ export function moveVehicle(
   if (link.opposite !== undefined && Math.abs(link.opposite - before) < 70) limit *= 0.8
   if (block && Math.abs(block.x - before) < 90) limit *= 0.7
   advance(car, dt, limit, gap, speed, gradeAt(edge.profile, before, edge.id < 0), rain)
+  // Keep the observed dependency for inspection. The receiving lane may
+  // change by the time the next display frame is drawn.
+  let blockedBy: number | undefined
+  if (car.speed < 1.4 && car.x < edge.length) {
+    const close = gap <= 2 + 1.4 * car.gap * (1 + 0.25 * rain)
+    if (car.hold === 'storage' || (car.hold === 'leader' && close)) blockedBy = blocker?.id
+  }
+  if (blockedBy !== undefined) car.blockedBy = blockedBy
+  else if (car.blockedBy !== undefined) delete car.blockedBy
   if (next && admitted && car.committed === undefined && edge.length - car.x < stopDistance) {
     car.committed = index
     junctions.reserve(state, edge, next.edge, index, car)
