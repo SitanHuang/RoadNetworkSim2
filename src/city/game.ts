@@ -61,7 +61,7 @@ export class Game {
   }
 
   step() {
-    this.sim.step(this.scale)
+    this.sim.step(this.scale, false, this.policy.demandMinute)
     if (this.sim.tick % (300 / dt) === 0) {
       this.access = accessibility(this.city, this.sim)
       grow(this.city, this.policy, 300, this.access)

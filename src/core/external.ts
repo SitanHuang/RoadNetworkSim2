@@ -37,6 +37,7 @@ export class External {
     scale: number,
     rng: Random,
     count: (rate: number) => number,
+    demandMinute?: number,
   ) {
     const table = this.city.regional
     if (table)
@@ -53,7 +54,7 @@ export class External {
           purpose: 'Regional',
         })
       }
-    const hour = (start / 3600) % 24
+    const hour = demandMinute === undefined ? (start / 3600) % 24 : demandMinute / 60
     const am = morning(hour),
       pm = evening(hour)
     const day = 0.05 + 0.17 * Math.exp(-0.5 * ((hour - 13) / 5) ** 2)

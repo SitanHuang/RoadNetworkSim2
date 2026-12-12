@@ -133,6 +133,7 @@ export class Demand {
   private streams: Stream[] = []
   private total = 0
   private period = -1
+  private demandMinute?: number
   private graph: Graph
 
   constructor(city: City, graph: Graph) {
@@ -178,7 +179,7 @@ export class Demand {
 
   // Normalize by opportunities of the same type. Small destinations can draw
   // only a fraction of a city's potential trips.
-  private update(now: number) {
+  private update(now: number, demandMinute?: number) {
     // Rates apply to a whole minute, even after loading a save partway through it.
     const minute = Math.floor(now / 60)
     const time = minute * 60
@@ -195,7 +196,8 @@ export class Demand {
     }
     let residents = 0
     for (const home of population) residents += home.occupied
-    const hour = (time / 3600) % 24
+    // Calendar allocations follow the simulation date even under a fixed daily profile.
+    const hour = demandMinute === undefined ? (time / 3600) % 24 : demandMinute / 60
     for (const pair of this.pairs) {
       const { home, site, weight } = pair
       const use = site.use as Activity
@@ -212,6 +214,7 @@ export class Demand {
       }
     }
     this.period = minute
+    this.demandMinute = demandMinute
   }
 
   private trip(pair: Pair, outbound: boolean, purpose: string, start: number, rng: Random): Trip {
@@ -238,12 +241,13 @@ export class Demand {
   }
 
   forecast(time: number) {
-    if (this.period !== Math.floor(time / 60)) this.update(time)
+    if (this.period !== Math.floor(time / 60)) this.update(time, this.demandMinute)
     return this.calendar
   }
 
-  generate(time: number, dt: number, scale: number, rng: Random) {
-    if (this.period !== Math.floor(time / 60)) this.update(time)
+  generate(time: number, dt: number, scale: number, rng: Random, demandMinute?: number) {
+    if (this.period !== Math.floor(time / 60) || demandMinute !== this.demandMinute)
+      this.update(time, demandMinute)
     const trips: Trip[] = []
     const count = (rate: number) => {
       let n = 0
@@ -280,7 +284,7 @@ export class Demand {
         trips.push(this.trip(pair, event.outbound, 'Event', time, rng))
       }
     }
-    this.external.generate(trips, time, scale, rng, count)
+    this.external.generate(trips, time, scale, rng, count, demandMinute)
     return trips
   }
 }

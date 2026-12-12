@@ -516,6 +516,13 @@ header {
   padding: 0 9px;
   gap: 12px;
 }
+#held {
+  color: var(--alert);
+  font: 600 12px var(--mono);
+}
+#time i {
+  width: 12px;
+}
 #clock {
   font: 600 15px var(--mono);
   letter-spacing: 0;
@@ -1322,4 +1329,13 @@ input[type='color'] {
 .manual article:focus-visible {
   outline: 1px solid var(--rule);
   outline-offset: -1px;
+}
+
+@media (max-width: 1140px) {
+  #time:has(#held:not([hidden])) #day {
+    display: none;
+  }
+  header:has(#held:not([hidden])) #name {
+    max-width: 92px;
+  }
 }

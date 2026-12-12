@@ -85,8 +85,11 @@ test('the worker receives a frozen reference, survives dialog closure and ignore
   Object.assign(globalThis, { Worker: TrialWorker, workerSource: '', document })
   const { game, panel, action, draws } = fixture()
   game.scale = 1.2
+  game.policy.demandMinute = 480
   action('pin')
+  assert.match(panel(), /08:00/)
   game.scale = 3
+  game.policy.demandMinute = undefined
   game.edit((c) => {
     c.roads[0].closed = true
   })
@@ -95,6 +98,7 @@ test('the worker receives a frozen reference, survives dialog closure and ignore
   assert.equal(one.spec.before.roads[0].closed, false)
   assert.equal(one.spec.after.roads[0].closed, true)
   assert.equal(one.spec.scale, 1.2)
+  assert.equal(one.spec.demandMinute, 480)
   assert.equal(one.spec.start, 8 * 3600)
   assert.equal(one.spec.seed, 33)
   one.send({ type: 'trial-progress', fraction: 0.42 })

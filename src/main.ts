@@ -1,3 +1,4 @@
+import { displayClock, demandClock } from './ui/demand-clock.ts'
 import { example, scenario } from './city/examples.ts'
 import { checkpoint } from './city/checkpoint.ts'
 import { populate } from './runtime/launch.ts'
@@ -84,9 +85,7 @@ function render() {
 
 function update() {
   const sim = game.sim
-  el('day').textContent = 'Day ' + (1 + Math.floor(sim.time / 86400))
-  el('clock').textContent = clock(sim.time)
-  el('clock').dataset.tick = String(sim.tick)
+  displayClock(game)
   const home = v.tool === 'inspect' && !v.selection
   if (home) updateOverview(el('panel'), game, trend)
   el('summary').innerHTML = home ? '' : strip(game)
@@ -224,6 +223,18 @@ async function action(command: string) {
     case 'out':
       v.zoomBy(1 / 1.4)
       break
+    case 'demand-clock':
+      show(key, demandClock(game))
+      break
+    case 'demand': {
+      const custom = el('demand-at') as HTMLInputElement
+      if (arg === 'custom' && !custom.reportValidity()) return
+      if (arg === 'now' || arg === 'live') applySetting(game, v, 'holdDemand', arg === 'now')
+      else applySetting(game, v, 'demandTime', arg === 'custom' ? custom.value : arg)
+      displayClock(game)
+      dialog.close()
+      break
+    }
     case 'pause':
       playback.toggle(game.sim.time)
       break
@@ -505,7 +516,8 @@ async function change(target: HTMLInputElement) {
     }
     if (modal !== 'city') return
     applySetting(game, v, key, value)
-    if (key === 'mode') await action('city')
+    if (key === 'mode' || key === 'holdDemand') await action('city')
+    if (key === 'holdDemand' || key === 'demandTime') displayClock(game)
     return
   }
   if (key.startsWith('junction/')) return junctionChange(key.slice(9), value, game, v, render)

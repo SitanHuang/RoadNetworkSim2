@@ -8,6 +8,10 @@ const fields: Record<string, string> = {
   pace: 'Scale the rate at which districts fill or lose occupants. Zero holds current occupancy.',
   scale:
     'Multiply routine trips, automatic events and bookings. Existing trips keep moving when demand falls to zero.',
+  holdDemand:
+    'Hold the time of day for routine and gateway demand while the city clock advances. Clear to resume the daily profile.',
+  demandTime:
+    'Set a time of day for testing, such as 08:00 for the morning commute. Events and timetables keep their scheduled times.',
   naming:
     'Choose the language for automatic road and district names. Names you edited are preserved. Off leaves existing names in place.',
   boundary:

@@ -49,6 +49,13 @@ export function citySettings(game: Game, v: View) {
     ${select('mode', 'Development', policy.mode, { access: 'Access and jobs', planned: 'Planned growth', fixed: 'Hold occupancy', budget: 'Access with budget' })}
     ${input('pace', 'Growth multiplier', policy.pace, 'min="0" max="10" step=".1"')}
     ${input('scale', 'Trip multiplier', game.scale, 'min="0" max="8" step=".1"')}
+    ${input('holdDemand', 'Hold demand time', policy.demandMinute !== undefined)}
+    ${
+      policy.demandMinute === undefined
+        ? ''
+        : `<label class="row"><span>Demand time</span><input data-field="demandTime" type="time" required step="60" value="${clock(policy.demandMinute * 60)}"></label>
+        <p>Routine trips and gateway flows use this time of day. Events, restrictions and transit schedules follow the city clock.</p>`
+    }
     ${select('naming', 'Automatic names', city.naming ?? 'off', { en: 'English', zh: '中文', off: 'Off' })}
     ${select('boundary', 'Expressway gateways', city.boundary ?? 0, { 0: 'Manual only', 0.5: 'Automatic · low', 1: 'Automatic', 2: 'Automatic · high' })}
     ${select('rain', 'Weather', game.sim.conditions.rain, { 0: 'Dry', 0.5: 'Light rain', 1: 'Heavy rain' })}

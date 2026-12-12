@@ -33,6 +33,14 @@ export function applySetting(game: Game, v: View, key: string, value: string | n
   if (key === 'rain' || key === 'frequency') game.sim.conditions[key] = Number(value)
   if (key === 'pace') game.policy.pace = Number(value)
   if (key === 'scale') game.scale = Number(value)
+  if (key === 'holdDemand') {
+    if (value) game.policy.demandMinute = Math.floor(game.sim.time / 60) % 1440
+    else delete game.policy.demandMinute
+  }
+  if (key === 'demandTime') {
+    const [hours, minutes] = String(value).split(':').map(Number)
+    game.policy.demandMinute = hours * 60 + minutes
+  }
   if (key === 'detail') {
     v.detail = value as typeof v.detail
     v.dirty = true

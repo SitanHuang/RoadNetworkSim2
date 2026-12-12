@@ -360,7 +360,7 @@ export class Simulation {
     }
   }
 
-  step(scale = 1, controlled = false) {
+  step(scale = 1, controlled = false, demandMinute?: number) {
     for (let i = this.incidents.active.length - 1; i >= 0; i--) {
       const entry = this.incidents.active[i]
       if (entry.end <= this.time) this.clearIncident(entry.id)
@@ -373,7 +373,7 @@ export class Simulation {
     }
     if (this.tick % 5 === 0) {
       if (!controlled) {
-        const fresh = this.demand.generate(this.time, dt * 5, scale, this.rng)
+        const fresh = this.demand.generate(this.time, dt * 5, scale, this.rng, demandMinute)
         this.pending.push(...this.transit.assign(this.walk.assign(fresh, this.rng), this.rng))
       }
       if (this.pending.length) this.pending = this.pending.filter((trip) => !this.spawn(trip))

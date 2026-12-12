@@ -14,6 +14,7 @@ type State = {
   reference: City
   events: Surge[]
   scale: number
+  demandMinute?: number
   source: string
   settings: Settings
   previous?: Run
@@ -44,6 +45,7 @@ function pin(game: Game, previous: boolean) {
   sessions.set(game, {
     reference: structuredClone(city),
     scale: game.scale,
+    demandMinute: game.policy.demandMinute,
     events: structuredClone(game.sim.demand.events),
     source: previous ? 'Previous layout' : 'Revision ' + game.revision,
     settings: { start, minutes: 15, warmup: 5, limit: 30, seed: 1729 },
@@ -107,6 +109,7 @@ function startTrial(game: Game, state: State, settings: Settings, render: () => 
     before: state.reference,
     after: game.city,
     scale: state.scale,
+    demandMinute: state.demandMinute,
     events: state.events,
   }
   try {
@@ -149,6 +152,7 @@ export function experimentPanel(game: Game) {
     <div><h3>B · ${esc(game.city.name)} · Revision ${game.revision}</h3>
       <small>${num(game.city.roads.length)} roads · ${num(game.city.zones.length)} districts · Same requests as A</small></div>
     </div>
+    ${state.demandMinute === undefined ? '' : `<p>Routine and gateway demand held at ${clock(state.demandMinute * 60)} in both plans. Events follow the selected day and time.</p>`}
     <p>Both runs start with empty roads. Demand comes from A. Growth, transit and incidents are off. Repeat with another seed to check sensitivity.</p>
     </section>
     ${parameters(state.settings)}

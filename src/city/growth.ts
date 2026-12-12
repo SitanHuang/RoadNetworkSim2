@@ -9,6 +9,8 @@ import { dryConnection } from '../terrain/model.ts'
 export type Policy = {
   mode: 'access' | 'planned' | 'fixed' | 'budget'
   pace: number
+  /** Minute of day used for routine and gateway demand when the profile is held. */
+  demandMinute?: number
   auto: boolean
   balance: number
 }

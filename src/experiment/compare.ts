@@ -15,6 +15,7 @@ export interface TrialSpec {
   minutes: number
   seed: number
   scale: number
+  demandMinute?: number
   events?: Surge[]
   warmup?: number
   limit?: number
@@ -63,7 +64,7 @@ export function compare(spec: TrialSpec, progress?: (fraction: number) => void):
   while (before.time < end + deadline && (before.time < end || unresolved)) {
     const time = before.time
     if (before.tick % 5 === 0) {
-      const requests = before.demand.generate(time, dt * 5, scale, demand)
+      const requests = before.demand.generate(time, dt * 5, scale, demand, spec.demandMinute)
       for (const trip of requests) {
         assign(trip, ++sequence, drivers)
         if (time >= start && time < end) {
