@@ -31,6 +31,7 @@ try {
     }
     await page.mouse.down({button:'middle'})
     await page.mouse.move(563,379,{steps:9})
+    await page.waitForTimeout(110)
     await page.mouse.up({button:'middle'})
     await page.waitForTimeout(350)
     assert.equal(await position(),initial)

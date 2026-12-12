@@ -1,4 +1,5 @@
 import type { Game } from '../city/game.ts'
+import { controls } from './navigation.ts'
 import { incidentList } from './incidents.ts'
 import { finances, value } from '../city/growth.ts'
 import { length } from '../core/geometry.ts'
@@ -34,7 +35,9 @@ export function citySettings(game:Game,v:View) {
     <p>Access depends on travel time to homes and destinations. Planned growth fills districts at the selected pace regardless of access. Hold occupancy to isolate the effects of a road edit.</p>
     ${policy.mode==='budget'?`<p>Construction and upgrades cost credits. Taxes and upkeep accrue throughout the day. Growth stops in debt.</p>
       ${row('Balance',num(policy.balance)+' cr')}${row('Daily tax',num(funds.income)+' cr')}${row('Daily upkeep',num(funds.maintenance)+' cr')}`:''}
-  </section><section><h3>Map</h3>${select('theme','Appearance',document.documentElement.dataset.theme??'light',{light:'Light',dark:'Dark'})}${input('labels','Names',v.labels)}${input('vehicles','Traffic overlay',v.vehicles)}${select('detail','Traffic detail',v.detail,{auto:'By scale',individual:'Individual vehicles',roads:'Queues only'})}${input('nodes','Junction markers',v.nodes)}${input('lots','Occupied lots',v.lots)}${input('lanesVisible','Emphasise lanes',v.lanesVisible)}
+  </section><section><h3>Map</h3>${select('theme','Appearance',document.documentElement.dataset.theme??'light',{light:'Light',dark:'Dark'})}${select('sensitivity','Zoom sensitivity',controls.sensitivity,{.6:'Fine',1:'Standard',1.6:'Fast',2.3:'Very fast'})}
+    ${select('momentum','Pan momentum',controls.momentum,{0:'None',.5:'Low',1:'Standard',1.6:'High'})}
+    ${input('labels','Names',v.labels)}${input('vehicles','Traffic overlay',v.vehicles)}${select('detail','Traffic detail',v.detail,{auto:'By scale',individual:'Individual vehicles',roads:'Queues only'})}${input('nodes','Junction markers',v.nodes)}${input('lots','Occupied lots',v.lots)}${input('lanesVisible','Emphasise lanes',v.lanesVisible)}
     ${row('Road length',(city.roads.reduce((sum,r)=>sum+length(r.points),0)/1000).toFixed(2)+' km')}
     ${row('Replacement cost',num(value(city))+' cr')}
     ${row('Junctions and ends',num(city.nodes.length))}

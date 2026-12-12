@@ -1,3 +1,4 @@
+import { controls } from './ui/navigation.ts'
 import { walkAction, updateWalk } from './walk/ui.ts'
 import { disposeExperiment, experimentPanel, experimentAction } from './experiment/ui.ts'
 import { incidentList } from './ui/incidents.ts'
@@ -167,7 +168,7 @@ async function action(command:string) {
     case 'tool':editor.tool(arg as Tool);break
     case 'inspect':editor.tool('inspect');break
     case 'layer':layer(arg as typeof v.layer);break
-    case 'fit':v.follow=false;v.fit(game);break
+    case 'fit':editor.coast=undefined;v.follow=false;v.fit(game);break
     case 'in':v.zoomBy(1.4);break
     case 'out':v.zoomBy(1/1.4);break
     case 'pause':paused=!paused;transport();break
@@ -292,6 +293,10 @@ async function change(target:HTMLInputElement) {
   if(key==='auto') {game.policy.auto=!!value;return}
   if(dialog.open) {
     if(modal!=='city') return
+    if(key==='sensitivity'||key==='momentum') {
+      controls[key]=Number(value)
+      localStorage.setItem(key,String(value))
+    }
     if(key==='theme') {
       localStorage.setItem('theme',String(value))
       document.documentElement.dataset.theme=String(value)
@@ -367,7 +372,7 @@ function frame(now:number) {
   const delta=previous?Math.max(0,(now-previous)/1000):0
   previous=now
   accumulator=runtime.update(paused||document.hidden?0:delta*speed)
-  if(v.animate(delta))editor.refreshPointer?.()
+  editor.animate(delta)
   map.draw(game,accumulator)
   if(now-lastUI>=650) {update();lastUI=now}
   frames++
@@ -381,6 +386,8 @@ function frame(now:number) {
 }
 
 async function start() {
+  controls.momentum=Number(localStorage.getItem('momentum')??1)
+  controls.sensitivity=Number(localStorage.getItem('sensitivity')??1)
   document.documentElement.dataset.theme=localStorage.getItem('theme')??'light'
   initBar()
   const saved=await read('auto').catch(report)

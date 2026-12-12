@@ -1,3 +1,4 @@
+import { controls, Flick, wheelFactor } from './navigation.ts'
 import { transitInspect } from '../transit/inspect.ts'
 import { transitClick } from '../transit/ui.ts'
 import { profile } from '../terrain/model.ts'
@@ -34,6 +35,7 @@ export class Editor {
   tool(key:Tool) {
     const v=this.v
     v.reset()
+    this.coast=undefined
     v.tool=key
     el('tip').textContent=''
     el('map').style.cursor=key==='inspect'?'default':'crosshair'
@@ -44,6 +46,7 @@ export class Editor {
   inspect(hit?:Selection,focus=false) {
     const v=this.v,c=this.game.city
     v.reset()
+    this.coast=undefined
     v.tool='inspect'
     v.selection=hit
     el('map').style.cursor='default'
@@ -258,10 +261,27 @@ export class Editor {
   }
 
   refreshPointer?:()=>void
+  coast?:Point
+
+  animate(delta:number) {
+    let moving=this.v.animate(delta)
+    if(this.coast) {
+      const v=this.v, shift=this.coast
+      const decay=Math.exp(-delta/.105)
+      v.x-=shift.x*(1-decay)/v.zoom
+      v.y-=shift.y*(1-decay)/v.zoom
+      shift.x*=decay
+      shift.y*=decay
+      if(Math.hypot(shift.x,shift.y)<.12)this.coast=undefined
+      moving=v.dirty=true
+    }
+    if(moving)this.refreshPointer?.()
+  }
 
   private bind() {
     const v=this.v,map=el('map')
     let down:Point|undefined, start:Point|undefined, button=0, dragging=false
+    const flick=new Flick()
     let cursor:PointerEvent|WheelEvent|undefined
     const point=(e:MouseEvent)=>{
       const rect=map.getBoundingClientRect()
@@ -276,7 +296,8 @@ export class Editor {
       v.follow=false
       const delta=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?v.height:1)
       cursor=e
-      v.zoomBy(Math.exp(-Math.max(-200,Math.min(200,delta))*.0017),point(e))
+      this.coast=undefined
+      v.zoomBy(wheelFactor(delta,e.ctrlKey,controls.sensitivity),point(e))
     },{passive:false})
     map.addEventListener('pointerleave',()=>{
       cursor=undefined
@@ -287,7 +308,9 @@ export class Editor {
       if(document.activeElement instanceof HTMLElement) document.activeElement.blur()
       map.setPointerCapture(e.pointerId)
       v.stopMotion()
+      this.coast=undefined
       down=point(e)
+      flick.start(down,e.timeStamp)
       start=v.world(down)
       v.aim(this.game,start,e.altKey,e.shiftKey)
       button=e.button
@@ -310,6 +333,7 @@ export class Editor {
         } else {
           v.follow=false
           v.hover=v.snap=undefined
+          flick.move(q,e.timeStamp)
           v.panTo({x:v.x+start.x-p.x,y:v.y+start.y-p.y})
         }
         return
@@ -342,6 +366,10 @@ export class Editor {
           this.inspect({type:'node',id})
         } else if(dragging) {
           if(v.tool==='trace') this.render()
+          else {
+            const shift=flick.shift(e.timeStamp,controls.momentum)
+            if(shift.x||shift.y)this.coast=shift
+          }
         } else if(button===2) this.tool(v.points.length?v.tool:'inspect')
         else if(button===0) {
           v.aim(this.game,p,e.altKey,e.shiftKey)
