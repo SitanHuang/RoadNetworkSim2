@@ -163,19 +163,25 @@ function constraints(
   const line = edge.length - stopDistance
   const holdAtLine =
     car.path.length > 1 && car.committed === undefined && !admitted && car.x <= line
-  let travelLimit = holdAtLine ? Math.min(gap, line - car.x) : gap
+  let stopLimit = holdAtLine ? Math.min(gap, line - car.x) : gap
+  let stepLimit = Infinity
   // A short section can end within this step. Permission at its entrance
   // does not extend to the next junction. Brake for a visible red upstream.
   if (next && admitted && !leader && car.path.length > 2) {
     const exit = next.edge
+    // Leave a millimetre before the next line to avoid rounding past it
+    // when changing coordinates. A step boundary alone never stops a car.
     const toLine = remaining + (exit.length - stopLineDistance(exit, car))
-    travelLimit = Math.min(travelLimit, toLine)
-    if (toLine + 2 < gap && toLine < edge.limit ** 2 / 4 + 5 && !green(exit, state.time)) {
-      gap = toLine + 2
-      speed = 0
+    stepLimit = toLine - 0.001
+    if (toLine < edge.limit ** 2 / 4 + 5 && !green(exit, state.time)) {
+      stopLimit = Math.min(stopLimit, stepLimit)
+      if (toLine + 2 < gap) {
+        gap = toLine + 2
+        speed = 0
+      }
     }
   }
-  return { gap, speed, index, next, line, admitted, blocker, travelLimit }
+  return { gap, speed, index, next, line, admitted, blocker, stopLimit, stepLimit }
 }
 
 export function moveVehicle(
@@ -189,7 +195,7 @@ export function moveVehicle(
   rain: number,
 ) {
   const { edge, block } = link
-  const { gap, speed, index, next, line, admitted, blocker, travelLimit } = constraints(
+  const { gap, speed, index, next, line, admitted, blocker, stopLimit, stepLimit } = constraints(
     state,
     junctions,
     link,
@@ -208,7 +214,17 @@ export function moveVehicle(
   }
   if (link.opposite !== undefined && Math.abs(link.opposite - before) < 70) limit *= 0.8
   if (block && Math.abs(block.x - before) < 90) limit *= 0.7
-  advance(car, dt, limit, gap, speed, gradeAt(edge.profile, before, edge.id < 0), rain, travelLimit)
+  advance(
+    car,
+    dt,
+    limit,
+    gap,
+    speed,
+    gradeAt(edge.profile, before, edge.id < 0),
+    rain,
+    stopLimit,
+    stepLimit,
+  )
   // Keep the observed dependency for inspection. The receiving lane may
   // change by the time the next display frame is drawn.
   let blockedBy: number | undefined

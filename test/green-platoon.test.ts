@@ -214,27 +214,32 @@ test('a late crossing at a skew junction holds conflicting traffic until the las
   assert.equal(waiting.path[0], -opposite.id)
 })
 
+function shortApproach(control: 'signal' | 'free', offset: number, speed: number) {
+  const city = corridor()
+  city.nodes[2].x = 406
+  for (const road of city.roads) Object.assign(road, { kind: 'avenue', speed: 60 })
+  Object.assign(city.nodes[2], { control, priority: 6, offset })
+  const sim = new Simulation(city, 0, 520)
+  sim.request({
+    origin: 1,
+    target: 4,
+    source: 1,
+    destination: 2,
+    start: 0,
+    purpose: 'Work',
+    vehicle: 'car',
+  })
+  sim.step(0)
+  const [car] = sim.cars.values()
+  Object.assign(car, { x: 399.9, speed })
+  return { sim, car }
+}
+
 test('a driver entering a six-metre section must stop before its red light', () => {
   for (const speed of [13, 16]) {
-    const city = corridor()
-    city.nodes[2].x = 406
-    for (const road of city.roads) Object.assign(road, { kind: 'avenue', speed: 60 })
-    Object.assign(city.nodes[2], { control: 'signal', priority: 6, offset: 50 })
-    const sim = new Simulation(city, 0, 520)
-    sim.request({
-      origin: 1,
-      target: 4,
-      source: 1,
-      destination: 2,
-      start: 0,
-      purpose: 'Work',
-      vehicle: 'car',
-    })
-    sim.step(0)
-    const [car] = sim.cars.values()
+    const { sim, car } = shortApproach('signal', 50, speed)
     const next = sim.graph.edges.get(6)!
     assert.equal(next.length, 6)
-    Object.assign(car, { x: 399.9, speed })
     for (let tick = 0; tick < 12; tick++) {
       sim.step(0)
       assert.equal(car.path[0], 6)
@@ -242,5 +247,16 @@ test('a driver entering a six-metre section must stop before its red light', () 
     }
     while (sim.time < 44) sim.step(0)
     assert.equal(car.path[0], 7)
+  }
+})
+
+test('a six-metre section with a clear exit does not stop through traffic', () => {
+  for (const control of ['free', 'signal'] as const) {
+    const { sim, car } = shortApproach(control, 0, 16)
+    sim.step(0)
+    assert.ok(car.speed > 15)
+    sim.step(0)
+    assert.equal(car.path[0], 7)
+    assert.ok(car.speed > 15)
   }
 })
