@@ -40,7 +40,7 @@ export function walkPanel(game:Game,v:View) {
   </section>
   <section><h3>Short trips</h3>
     ${row('Walk instead of ride',action('toggle',plan?.enabled?'On':'Off',plan?.enabled?'on':''))}
-    <label class="row"><span>Walk preference</span><select id="walk-share">${[.25,.5,.75,1,1.25,1.5,2].map(n=>
+    <label class="row"><span>Walk preference</span><select id="walk-share">${[.25,.5,.6,.75,1,1.25,1.5,2].map(n=>
       '<option value="'+n+'" '+(n===(plan?.share??1)?'selected':'')+'>'+n+'×</option>').join('')}</select></label>
     <div class="buttons">${action('set','Apply preference')}</div>
     <p>Walking becomes less likely with distance. Walking to transit stops and between platforms remains available in either mode.</p>
