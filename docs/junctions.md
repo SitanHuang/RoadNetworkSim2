@@ -2,7 +2,7 @@
 
 ## Approaches and signals
 
-Select a junction in the map or open either end of a selected road. Letters run clockwise from north in the diagram. Select an incoming arm in the diagram, the table or the approach list. Blue lines connect it to the allowed exits. Clear an exit to prohibit that movement from this approach alone. The map arrow indicates the incoming direction, and prohibited exits are marked in red.
+Select a junction in the map or open either end of a selected road. Letters run clockwise from north in the diagram. Choose an incoming arm in the diagram or the approach list. In the table, click a road name to inspect that road or any other cell in its row to select the approach. Blue lines connect it to the allowed exits. Clear an exit to prohibit that movement from this approach alone. The map arrow indicates the incoming direction, and prohibited exits are marked in red.
 
 Under **Priority**, each arrival can inherit the axis rule, take priority, yield or stop before yielding. These overrides are retained while the junction is under other controls. The **Main axis** also sets the first group of a two-phase signal. Arms within 45° of either direction of that axis belong to the main group.
 

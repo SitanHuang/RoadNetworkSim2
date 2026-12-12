@@ -23,6 +23,7 @@ function side(road:Road,p:Point) {
 }
 
 export class Editor {
+  trail:{selection:Selection,x:number,y:number,zoom:number,revision:number,scroll:number,approach?:number,intent:View['intent']}[]=[]
   chainName=''
   game:Game
   v:View
@@ -36,6 +37,7 @@ export class Editor {
   }
 
   tool(key:Tool) {
+    this.trail=[]
     const v=this.v
     v.reset()
     this.coast=undefined
@@ -46,12 +48,30 @@ export class Editor {
     if(key==='search') el('query').focus()
   }
 
+  back() {
+    const prev=this.trail.pop()
+    if(!prev)return
+    const {revision,scroll,...view}=prev
+    if(revision!==this.game.revision){this.tool('inspect');return}
+    this.v.reset()
+    this.coast=undefined
+    Object.assign(this.v,view)
+    this.render()
+    el('panel').scrollTop=scroll
+  }
+
   inspect(hit?:Selection,focus=false) {
     const v=this.v,c=this.game.city
+    if(focus&&v.selection) {
+      const {selection,x,y,zoom,approach,intent}=v
+      this.trail.push({selection,x,y,zoom,approach,intent,revision:this.game.revision,scroll:el('panel').scrollTop})
+      if(this.trail.length>32)this.trail.shift()
+    } else this.trail=[]
     v.reset()
     this.coast=undefined
     v.tool='inspect'
     v.selection=hit
+    el('panel').scrollTop=0
     el('map').style.cursor='default'
     if(hit&&focus){
       let p

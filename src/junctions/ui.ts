@@ -145,7 +145,7 @@ export function junctionDetail(game:Game,v:View) {
         e.control==='priority' ? (e.primary?'Priority':'Yield') : e.control==='stop'?'Stop':'Free'
       const dot = signal?`<i class="dot" style="background:${green(e,time)?'#2b7468':'#bf4736'}"></i>`:''
       return `<tr data-action="junction/from-${e.id}" style="cursor:pointer">
-        <td style="${e===from?'background:#d9e9f5':''}"><div title="${esc(label)}" class="ell" style="max-width:90px">${key} · ${esc(label)}</div></td>
+        <td class="${e===from?'approach':''}">${btn('focus/'+e.road.id,`<span class="ell">${key} · ${esc(label)}</span>`,'ref','Inspect '+label)}</td>
         <td>${dot}${rule}</td><td>${t.count?Math.round(t.speed*3.6):'—'}</td><td>${t.queue}</td></tr>`
     }).join('')}</tbody></table>`
 }

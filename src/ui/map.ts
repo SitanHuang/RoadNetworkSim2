@@ -58,6 +58,7 @@ export class MapRenderer {
   canvas=el('map') as HTMLCanvasElement
   traffic=el('traffic') as HTMLCanvasElement
   gpu?:Vehicles
+  private highlighted?:string
   private cached?:{x:number,y:number,zoom:number}
   private moving=0
   private lastX=0
@@ -357,6 +358,12 @@ export class MapRenderer {
     const ctx=this.ctx,v=this.view,z=v.zoom,sim=game.sim
     v.fraction=fraction
     const selected=v.selection
+    const target=selected?.type==='car'?sim.cars.get(selected.id):undefined
+    const highlighted=target?target.id+'/'+target.changed+'/'+target.path.length:undefined
+    if(this.highlighted!==highlighted){
+      this.highlighted=highlighted
+      v.dirty=true
+    }
     if(v.follow&&selected?.type==='car') {
       const car=sim.cars.get(selected.id)
       if(car) v.center(v.locate(game,car,fraction))

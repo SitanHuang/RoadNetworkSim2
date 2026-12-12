@@ -230,3 +230,11 @@ details[open]>summary { margin-bottom:5px }
 [data-theme=dark] dialog::backdrop { background:#0005 }
 [data-theme=dark] #notice,[data-theme=dark] #tip { border:1px solid #82919c }
 [data-theme=dark] #legend .dot { filter:var(--drawing) }
+
+button.ref { color:var(--accent); background:none; min-height:18px; border:0; padding:1px 3px; max-width:100%; white-space:normal; text-align:left; overflow-wrap:anywhere }
+button.ref:hover { text-decoration:underline; background:var(--hover) }
+.row>span:has(.ref) { min-width:0; text-align:right }
+td button.ref { max-width:92px; display:flex; padding:0 }
+tr td.approach { background:var(--hover); box-shadow:inset 2px 0 var(--accent) }
+tr[data-action]:hover td { background:var(--hover) }
+.journey { margin-top:12px }

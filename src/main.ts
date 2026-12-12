@@ -91,6 +91,8 @@ function render() {
     if(action==='redo') b.disabled=!game.future.length
   })
   el('panel').innerHTML=panel(game,v)
+  if(v.selection && editor.trail.length)el('panel').querySelector('.head')?.insertAdjacentHTML('afterbegin',
+    btn('previous','←','clear','Back to previous selection (Backspace)'))
   update()
 }
 
@@ -195,6 +197,7 @@ async function action(command:string) {
     case 'window':windowSize=id;update();break
     case 'undo':case 'redo':game.undo(key==='redo');editor.tool(v.tool);break
     case 'follow':v.follow=!v.follow;render();break
+    case 'previous':editor.back();break
     case 'focus':case 'node-id':case 'zone-id':
       dialog.close()
       editor.inspect({type:key==='focus'?'road':key==='zone-id'?'zone':'node',id},true)
@@ -344,8 +347,11 @@ function bind() {
     const target=e.target as Element
     const plot=target.closest<SVGSVGElement>('.plot')
     if(plot) track(plot,e.clientX,game)
-    const row=target.closest<HTMLElement>('tr[data-road]')
-    if(row) v.hover={type:'road',id:Number(row.dataset.road)}
+    const link=target.closest<HTMLElement>('[data-action^="node-id/"],[data-action^="focus/"],[data-action^="zone-id/"]')
+    if(link) {
+      const [cmd,id]=link.dataset.action!.split('/')
+      v.hover={type:cmd==='focus'?'road':cmd==='node-id'?'node':'zone',id:Number(id)}
+    }
     else if(target!==map.canvas) v.hover=undefined
   })
   // A focus change can rebuild the inspector between pointerdown and click.
@@ -388,6 +394,7 @@ function bind() {
     if(key==='escape') {editor.tool(v.points.length?v.tool:'inspect');return}
     if(key==='enter'&&v.points.length) {e.preventDefault();execute(v.tool==='terrain'||v.tool==='walk'?v.tool+'/apply':'finish');return}
     if(key==='backspace'&&v.points.length) {e.preventDefault();v.points.pop();render();return}
+    if(key==='backspace'&&v.tool==='inspect'&&v.selection&&editor.trail.length){e.preventDefault();editor.back();return}
     if(key==='delete') execute('remove')
     if(key==='f') execute('fit')
     if(key==='t') layer(v.layer==='speed'?'network':'speed')

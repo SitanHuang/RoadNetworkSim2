@@ -20,6 +20,7 @@ import type { View, Selection } from './view.ts'
 const kinds=Object.fromEntries(Object.entries(classes).map(([k,v])=>[k,v.title]))
 const name=(r:Road)=>r.name||classes[r.kind].title+' '+r.id
 const numeric=(key:string,label:string,n:number,min:number,max:number)=>input(key,label,n,`min="${min}" max="${max}" step="1"`)
+const nodeLink=(id:number)=>btn('node-id/'+id,'Junction '+id,'ref')
 const remove=btn('remove','Remove','danger')
 function roadFields(r:Pick<Road,'kind'|'speed'|'lanes'|'oneWay'|'bridge'>) {
   return `${select('kind','Road class',r.kind,kinds)}
@@ -84,7 +85,7 @@ export function panel(game:Game,v:View) {
     const free=edges.reduce((s,e)=>s+e.seconds,0)
     const delay=edges.reduce((s,e)=>s+e.delay,0)
     return `${head('Route planner')}<section><p>Choose the start and end junctions. The route accounts for turn rules and current delays.</p>
-      ${row('From',v.routeStart??'—')}${row('To',v.routeEnd??'—')}
+      ${row('From',v.routeStart?nodeLink(v.routeStart):'—')}${row('To',v.routeEnd?nodeLink(v.routeEnd):'—')}
       <div class="buttons">${btn('swap','Reverse')}${btn('replan','Recalculate')}</div>
       </section>${v.routeEnd?edges.length?`<section>${row('Length',metres(total))}${row('Free flow',num(free)+' s')}${row('Current delay',num(delay)+' s')}</section>
       <section>${edges.map(e=>btn('focus/'+e.road.id,esc(name(e.road))+' · '+metres(e.length),'flat')).join('')}</section>`:'<section>No drivable route.</section>':''}`
@@ -124,23 +125,32 @@ export function detail(game:Game,hit:Selection,v:View) {
   const {sim,city}=game
   if(hit.type==='zone') {
     const z=city.zones.find(z=>z.id===hit.id)!
-    const n=sim.demand.gates.get(z.id)!.length
+    const gates=sim.demand.gates.get(z.id)!
     let arrivals=0,departures=0
     for(const c of sim.cars.values()){if(c.source===z.id)departures++;if(c.destination===z.id)arrivals++}
-    return row('Area',(area(z.polygon)/10000).toFixed(2)+' ha')+row('Nearby junctions',n||'Disconnected')+row('Street entrances',sim.demand.driveways.get(z.id)!.length)+
+    return row('Area',(area(z.polygon)/10000).toFixed(2)+' ha')+row('Nearby junctions',gates.length?gates.map(id=>btn('node-id/'+id,String(id),'ref','Inspect junction '+id)).join(' '):'Disconnected')+row('Street entrances',sim.demand.driveways.get(z.id)!.length)+
       row('Access score',num((game.access.get(z.id)??0)*100)+'%')+row('Inbound now',arrivals)+row('Outbound now',departures)
   }
   if(hit.type==='car') {
     const c=sim.cars.get(hit.id)
     if(!c) return '<p>This vehicle has left the road network.</p>'
-    const zone=(id:number)=>esc(endpoint(city,id)??'Former district')
+    const zone=(id:number)=>{
+      if(id<0&&sim.graph.nodes.has(-id))return btn('node-id/'+(-id),esc(endpoint(city,id)??'Junction '+(-id)),'ref')
+      const label=endpoint(city,id)
+      return label===undefined?'Former district':btn('zone-id/'+id,esc(label),'ref')
+    }
+    const legs=c.path.map(id=>sim.graph.edges.get(id)!)
+    const route=legs.map((edge,i)=>{
+      const road=btn('focus/'+edge.road.id,esc(name(edge.road)),'ref')
+      return i===legs.length-1&&c.exit?road:road+' → '+nodeLink(edge.to.id)
+    }).join('<br>')
     return `<h3>${esc(c.purpose)}</h3>${row('A · From',zone(c.source))}${row('B · To',zone(c.destination))}
       ${row('Vehicle',names[c.vehicle??'car'])}${row('Departed',clock(c.start))}${row('Elapsed',num(sim.time-c.start)+' s')}
       ${row('Distance',metres(c.distance))}${row('Speed',num(c.speed*3.6)+' km/h')}
       ${row('Delay',num(c.delay)+' s')}${row('Route changes',c.changed)}
       ${row('Preference',['Travel time','Main roads','Familiar route'][c.profile])}
       ${transitItinerary(game,c)}
-      <p>${[...new Set(c.path.map(id=>esc(name(sim.graph.edges.get(id)!.road))))].join(' → ')}</p>`
+      <h3 class="journey">Remaining route</h3>${route}`
   }
   if(hit.type==='road') {
     const r=city.roads.find(r=>r.id===hit.id)!
