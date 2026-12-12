@@ -1,3 +1,4 @@
+import { arrivalCell, arrivalDefinition } from '../ui/roads/arrivals.ts'
 import type { Game } from '../city/game.ts'
 import { btn, esc, num } from '../ui/html.ts'
 import type { ArmComparison, JunctionComparison, Observation } from './approaches.ts'
@@ -31,10 +32,21 @@ function total(arms: ArmComparison[], plan: 'before' | 'after') {
   for (const arm of arms) {
     const row = arm[plan]
     if (!row) continue
-    sum ??= { control: row.control, greens: 0, missed: 0, queue: 0 }
+    sum ??= {
+      control: row.control,
+      arrivals: 0,
+      onGreen: 0,
+      expectedGreen: 0,
+      greens: 0,
+      missed: 0,
+      queue: 0,
+    }
     if (row.control === 'signal') sum.control = row.control
     sum.greens += row.greens
     sum.missed += row.missed
+    sum.arrivals += row.arrivals
+    sum.onGreen += row.onGreen
+    sum.expectedGreen += row.expectedGreen
     sum.queue += row.queue
   }
   return sum
@@ -66,12 +78,12 @@ export function junctionRows(game: Game, junction: JunctionComparison) {
         )
       : esc(name)
     return `<tr><td>${label}</td><td>${from}</td><td>${misses(before)}</td><td>${misses(after)}</td>
-    <td>${units(before)}</td><td>${units(after)}</td>${change(difference(arm), scale)}</tr>`
+    ${arrivalCell(before)}${arrivalCell(after)}<td>${units(before)}</td><td>${units(after)}</td>${change(difference(arm), scale)}</tr>`
   })
   return `<div class="row">${node}<span>Queue change · ±${scale.toFixed(1)} veh·min</span></div>
-    <table><thead><tr><th>Approach</th><th>From</th><th>Missed A</th><th>Missed B</th><th>Veh·min A</th><th>Veh·min B</th><th>B − A</th><th>Less ← → More</th></tr></thead><tbody>${rows.join('')}</tbody>
+    <table><thead><tr><th>Approach</th><th>From</th><th>Missed A</th><th>Missed B</th><th title="${arrivalDefinition}">Green A</th><th title="${arrivalDefinition}">Green B</th><th>Veh·min A</th><th>Veh·min B</th><th>B − A</th><th>Less ← → More</th></tr></thead><tbody>${rows.join('')}</tbody>
     <tfoot><tr><td colspan="2">All approaches</td><td>${misses(before)}</td><td>${misses(after)}</td>
-    <td>${units(before)}</td><td>${units(after)}</td>${change(delta, scale)}</tr></tfoot></table>`
+    ${arrivalCell(before)}${arrivalCell(after)}<td>${units(before)}</td><td>${units(after)}</td>${change(delta, scale)}</tr></tfoot></table>`
 }
 
 export function junctionResults(game: Game, junctions: JunctionComparison[], selected?: number) {
@@ -84,5 +96,5 @@ export function junctionResults(game: Game, junctions: JunctionComparison[], sel
   return `<section class="trial-signals"><div class="row"><h3>Signal approaches</h3>
     <select aria-label="Junction in comparison" title="Changes in signal timing, control, main axis or incoming connections appear first. Other junctions are ranked by change in queue time." data-field="trial-junction">${options.join('')}</select></div>
     <div id="trial-junction-results">${junctionRows(game, current)}</div>
-    <p>Under Missed, 2 / 5 means a vehicle from the initial queue was still behind the line after two of five greens. Only greens that began with a queue and ended during the departure window count. Queue time is estimated from ten-second readings in that window, including warm-up traffic. A dash marks a missing approach.</p></section>`
+    <p>Under Missed, 2 / 5 means a vehicle from the initial queue was still behind the line after two of five greens. Only greens that began with a queue and ended during the departure window count. Queue time is estimated from ten-second readings in that window, including warm-up traffic. Green A and B estimate arrivals on green at fixed signals. Hover for counts and green time. A dash means no observation.</p></section>`
 }

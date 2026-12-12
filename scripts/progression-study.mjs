@@ -38,14 +38,26 @@ for (const offsets of [alignGreens(outward), balanceGreens(outward, back)]) {
   const totals = {}
   for (const plan of ['before', 'after']) {
     const queues = [0, 0, 0]
+    const detections = [0, 0, 0]
+    const green = [0, 0, 0]
+    const expected = [0, 0, 0]
     for (const junction of result.junctions) {
       if (!selected.has(junction.id)) continue
-      for (const arm of junction.arms)
-        queues[west.has(arm.edge) ? 0 : east.has(arm.edge) ? 1 : 2] += arm[plan].queue
+      for (const arm of junction.arms) {
+        const index = west.has(arm.edge) ? 0 : east.has(arm.edge) ? 1 : 2
+        const row = arm[plan]
+        queues[index] += row.queue
+        detections[index] += row.arrivals
+        green[index] += row.onGreen
+        expected[index] += row.expectedGreen
+      }
     }
     totals[plan] = {
       arrivals: result[plan].completed,
       capped: result[plan].capped,
+      detections,
+      green,
+      expected: expected.map((x) => +x.toFixed(1)),
       queue: queues.map((x) => +(x / 6).toFixed(1)),
     }
   }

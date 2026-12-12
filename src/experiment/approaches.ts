@@ -1,9 +1,10 @@
+import type { Arrivals } from '../junctions/arrivals.ts'
 import { Spillback } from './spillback.ts'
 import { forEachSample } from '../core/road-samples.ts'
 import type { Edge } from '../core/routes.ts'
 import type { Simulation } from '../core/simulation.ts'
 
-export type Observation = {
+export type Observation = Arrivals & {
   control: Edge['control']
   queue: number
   greens: number
@@ -65,7 +66,15 @@ export class Approaches {
           }
           arms.push(arm)
         } else if (changed(a.graph.edges.get(edge.id)!, edge)) edited = true
-        const observation = { control: edge.control, queue: 0, greens: 0, missed: 0 }
+        const observation = {
+          control: edge.control,
+          arrivals: 0,
+          onGreen: 0,
+          expectedGreen: 0,
+          queue: 0,
+          greens: 0,
+          missed: 0,
+        }
         arm[plan] = observation
         this[plan].set(edge.id, observation)
       }
@@ -88,6 +97,9 @@ export class Approaches {
       if (row.spillback) this.spillback.record(plan, id, row.spillback)
       const arm = observations.get(id)
       if (!arm) return
+      arm.arrivals += row.arrivals ?? 0
+      arm.onGreen += row.onGreen ?? 0
+      arm.expectedGreen += row.expectedGreen ?? 0
       arm.queue += row.queue
       arm.greens += row.greens ?? 0
       arm.missed += row.missed ?? 0
@@ -107,7 +119,13 @@ export class Approaches {
         (j) =>
           j.edited ||
           j.arms.some(
-            (r) => r.before?.greens || r.after?.greens || r.before?.queue || r.after?.queue,
+            (r) =>
+              r.before?.arrivals ||
+              r.after?.arrivals ||
+              r.before?.greens ||
+              r.after?.greens ||
+              r.before?.queue ||
+              r.after?.queue,
           ),
       )
       .sort(
