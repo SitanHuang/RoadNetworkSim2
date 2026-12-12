@@ -18,6 +18,24 @@ export const streets: Record<string, [string, string]> = {
       <li><b>Tangent arc</b> continues the previous heading. Without an incoming heading the first section is straight. Press <kbd>C</kbd> to cycle shapes.</li>
     </ul>
     <p>Watch the pointer label for a junction, road, midpoint or tangent. Hold Shift for the selected angle increment or Alt for free placement. Surface crossings still form junctions. Keep consecutive junctions at least 6 m apart.</p>
+    <h3>Editing several sections</h3>
+    <p>Inspect a section and choose <b>Edit multiple sections…</b> or <b>Edit corridor</b>. Check the highlighted roads with <b>Fit selection</b> before applying a change.</p>
+    <table><thead><tr><th>Start with</th><th>Sections selected</th></tr></thead><tbody>
+      <tr><td>Section</td><td>Only the section under inspection.</td></tr>
+      <tr><td>Alignment or Full loop</td><td>One continuous run of the same road class, even through a change of name or a closure. On a divided highway each carriageway is a separate run.</td></tr>
+      <tr><td>Stretch</td><td>Choose junctions A and B from the lists or click them on the dashed guide. On a loop, <b>Swap ends</b> selects the other arc.</td></tr>
+      <tr><td>Named road</td><td>All sections with the same name, even in other parts of town. Ramps are grouped separately.</td></tr>
+      <tr><td>Corridor</td><td>The saved group, which can include both carriageways and several street names.</td></tr>
+    </tbody></table>
+    <p>Click a section to add or remove it. Shift-click to add an entire alignment. Changing an endpoint or the starting selection clears manual picks. Changing the starting selection also resets <b>Vehicle access</b> to <b>Unchanged</b>.</p>
+    <p>Leave speed or lanes blank to keep the current values. For a truck ban during the morning peak, choose <b>Set restrictions</b>, uncheck trucks and enter 7 and 9. This replaces the access rule. Equal hours mean all day. Press <b>Apply</b> to make one edit, <kbd>Esc</kbd> to cancel or <kbd>Ctrl+Z</kbd> to undo the whole edit.</p>
+    <h3>Saved corridors</h3>
+    <p>In a new <b>Beijing · Inner city</b> game, press <kbd>Ctrl+F</kbd> and find <b>二环路</b> for both directions of the Second Ring. The 95 sections cover 60.48 km when both carriageways are counted. Ramps are excluded. Find <b>长安街</b> for the 12 sections between Xidan and Dongdan.</p>
+    <p>To group the ring in an older save, select <b>Full loop</b> on one carriageway and Shift-click the other. Choose <b>Save as corridor</b>, give it a name and apply. Street names are preserved. Each section can belong to one corridor. With <b>Corridor</b> selected, adding or removing sections changes membership when you apply. <b>Remove grouping</b> keeps all roads and their settings.</p>
+    <p>Settings shared by all members become defaults. For example, if speeds vary, the first speed you apply to the corridor becomes its default. Set a lower limit on one section in Inspect. With <b>Keep local exceptions</b> checked, the lower limit survives a later corridor speed change. Lane and access changes still apply unless those fields also differ from their defaults. Choose <b>Use defaults</b> on a section to restore all its corridor defaults.</p>
+    <h3>Current car routes</h3>
+    <p>The estimates use the layout before you apply the edit. Each row follows one legal direction between junctions. CW and CCW indicate clockwise and counterclockwise loops. <b>Delay</b> is the time above free flow in minutes, including waits at signals and turns. <b>Exits/min</b> counts all vehicles leaving the last section in the last full minute. Click a nonzero value under <b>Max Q</b> to locate the longest queue at the latest ten-second reading.</p>
+    <p><b>Corridor history</b> and <b>Signal timing</b> follow continuous travel paths independently of saved groups.</p>
     <h3>Split a section</h3>
     <p>Select a road and choose <b>Split section</b> above Road class. Choose A or B to highlight the part next to that junction. Click on the road or enter a length in metres. Distance follows the curve. On ramps, the drawing near the expressway follows the taper and the length is measured along the underlying alignment.</p>
     <p>Keep the lane count for a simple split or set a new count for the highlighted part. Press Enter or <b>Apply split</b> to inspect that part. Esc cancels the preview. Ctrl+Z undoes the split and width change together. You can now set a speed limit, closure or access rule for either part separately.</p>

@@ -35,6 +35,10 @@ Search state includes the incoming edge so the cost and legality of a turn can d
 
 ## Live road edits
 
+A [road corridor](../src/city/road-corridors.ts) is stored in `City.corridors` with a name and optional defaults for speed, lanes and access. Each member carries a `Road.corridor` ID. Both fields are optional so older saves retain their layouts. The effective values are stored on each road at edit time, so no lookup is needed during simulation. A local exception is a value that differs from a defined default. For access, `null` means unrestricted and an absent default means the rules may vary. Before a default changes, exceptions are determined separately for each field on existing members.
+
+The [draft](../src/ui/roads/road-draft.ts) holds a set of section IDs. The physical alignment is traced from both ends of the selected road along continuations of the same class, regardless of closures or turn restrictions. Travel times are calculated separately from the current directed graph. In `corridorPaths`, each selected directed edge open to cars is visited once. Paths are split at ambiguous merges and forks, and remaining cycles are traversed from an arbitrary member. The draft is applied in one `Game.edit` call, so construction costs, graph updates and undo cover the selection together.
+
 In [splitRoad](../src/core/network.ts), the distance from either end is measured along the stored polyline. Both pieces keep their direction, name and access rules. The first retains its ID. The second is inserted immediately after it so ties in automatic priority are resolved in the same order at the far junction. Turn bans and approach rules there are moved to the second ID. Street frontage is divided without a gap because the new node has no cross street.
 
 During [relocation](../src/core/relocation.ts), a car on an unchanged connection retains its fraction of the length. On a split or its reversal, the old position is projected onto the new geometry. A second point along the alignment distinguishes roads that meet at an endpoint. The same mapping is used for incidents and the driveways of pending trips and transit riders. A new reservation is made for a committed crossing when the junction and receiving lane survive the edit.
@@ -115,6 +119,7 @@ Browser tests are optional development tools. Set `PLAYWRIGHT_MODULE` to an inst
 | `node --experimental-strip-types scripts/benchmark.mjs 108 600 2.1 /tmp/grid.json` | Synthetic city, step duration distribution, search costs, population and heap use |
 | `node --experimental-strip-types scripts/chicago-day.mjs 24 7331` | [Chicago traffic and passenger counts](chicago-day.md) at 15-minute intervals |
 | `node --experimental-strip-types scripts/queue-trace.mjs` | Generate a Beijing queue spanning three sections, open the saved game offline and follow the linked vehicles to a signal |
+| `node scripts/road-edit-play.mjs` | Save a stretch in Linton, edit both Beijing ring carriageways and check local exceptions, undo and reload |
 | `node scripts/inner-play.mjs` | Load Beijing · Inner city offline, switch traffic detail and inspect origins on the metro loop |
 | `node --experimental-strip-types scripts/beijing-inner.mjs 150 7331` | Reproduce the [morning run](beijing.md#morning-run) and report driveway losses and ring traffic |
 | `node scripts/navigation.mjs '' index.html 1.5 2.5` | Zoom to district scale, drag and zoom out in Inspect and Transit. Omit the final argument to reach street scale. |

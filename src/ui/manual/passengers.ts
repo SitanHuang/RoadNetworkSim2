@@ -40,7 +40,7 @@ export const passengers: Pages = {
   ],
   walk: [
     'Walking and footbridges',
-    `<p>Streets and avenues have sidewalks on both sides, even along one-way roads. Adjacent sidewalks meet at corners. Press <kbd>W</kbd> and zoom in to see striped crossings. Pedestrians walk at 1.35 m/s. Crowding and signal delay at crossings are omitted.</p>
+    `<p>Streets and avenues have sidewalks on both sides, even along one-way roads. At a junction, adjacent sidewalks meet at the corners. Crosswalks are added automatically across streets and avenues unless a surface expressway, ramp or water blocks the crossing. You can draw a footpath for a shortcut between junctions. Press <kbd>W</kbd> and zoom in to see striped crossings. Pedestrians walk at 1.35 m/s. Crowding, signal delays and interactions with turning vehicles are omitted.</p>
     <h3>Walking network</h3>
     <table><tr><th>Walk tool</th><th>Connections</th></tr>
     <tr><td>Footpath</td><td>Click points and press Enter to build. Place the ends within 35 m of a sidewalk or another accessible link.</td></tr>
