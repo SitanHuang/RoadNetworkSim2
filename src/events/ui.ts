@@ -1,9 +1,10 @@
-import { departureSetting, departureForecast } from './departures.ts'
-import { peakRate, type ReleaseGroups } from './profile.ts'
+import { matchActivity } from '../city/active-journeys.ts'
+import { departureSetting, departureForecast, matchReport } from './departures.ts'
+import { expectedStarts, peakRate, type ReleaseGroups } from './profile.ts'
 import type { Game } from '../city/game.ts'
 import type { Zone } from '../core/model.ts'
 import { btn, clock, esc, input, num, select, tabs } from '../ui/html.ts'
-import { day, defaults, fraction, weekday } from './calendar.ts'
+import { day, defaults, weekday } from './calendar.ts'
 import type { Booking, Wave } from './calendar.ts'
 
 type View = { hours: number; venue?: number; draft?: Booking }
@@ -28,10 +29,9 @@ const automatic = (g: Game) =>
 const repeats = { once: 'Once', daily: 'Daily', weekly: 'Weekly' }
 const directions = { both: 'Both ways', in: 'To venue', out: 'From venue' }
 
-function waveRow(w: Wave, now: number) {
+function waveRow(w: Wave, now: number, next: number) {
   const active = w.start <= now
   const volume = num(w.volume)
-  const next = w.volume * fraction(w, now, 900)
   const available = w.road + w.transit
   const peak = peakRate(w).rate
   const pressure = available ? peak / available : Infinity
@@ -49,9 +49,18 @@ function forecastFor(game: Game, venue: number) {
   const { time, demand } = game.sim
   const calendar = demand.forecast(time)
   const wave = calendar.nextRelease(venue, time, game.scale)
-  const preview = wave
+  const forecast = wave
     ? departureForecast(wave, calendar.plan.releaseGroups?.[venue] ?? 1, time)
     : '<p>No automatic match departures in the coming week.</p>'
+  let record = game.sim.matches.summary(venue)
+  if (record && record.active === undefined)
+    record = matchActivity(game.sim).find((r) => r.venue === venue)
+  const enabled = calendar.plan.intensity && !calendar.plan.disabled.includes(venue)
+  const preview =
+    (enabled
+      ? forecast
+      : '<p>The programme is off. Spectators already on their way or at the venue can still return home.</p>') +
+    (record ? matchReport(record) : '')
   const { totals, since, until } = game.sim.entryHistory.report(180, { origin: venue })
   if (
     until === since ||
@@ -84,13 +93,14 @@ function preview(game: Game) {
   const waves = calendar.timeline(time, view(game).hours * 3600, game.scale)
   if (!waves.length) return '<p>No automatic or booked traffic in this period.</p>'
   const active = waves.filter((w) => w.start <= time).length
-  const next = waves.reduce((n, w) => n + w.volume * fraction(w, time, 900), 0)
-  const rows = waves.map((w) => waveRow(w, time)).join('')
+  const starts = waves.map((w) => expectedStarts(w, time, 900, game.sim.matches.summary(w.site.id)))
+  const next = starts.reduce((a, b) => a + b, 0)
+  const rows = waves.map((w, i) => waveRow(w, time, starts[i])).join('')
   return `<p>${dayLabel(time)} · ${clock(time)} &nbsp; ${active} active · ${num(next)} starts in the next 15 min</p>
     <div id="cal-rows" style="max-height:205px;overflow:auto">
     <table><thead style="position:sticky;top:0"><tr><th>Start</th><th style="text-align:left">Venue</th><th>Dir</th><th>Trips</th><th>+15m</th><th>Peak</th></tr></thead>
     <tbody>${rows}</tbody></table></div>
-    <p>● Active. Peak compares the wave alone with estimated road and transit access. Hover for rates. Select a venue to locate it.</p>`
+    <p>● Active. Trips and peak use the plan. For matches, +15m uses the crowd still at the venue. Hover for rates or select a venue to locate it.</p>`
 }
 
 function bookingForm(game: Game, b: Booking) {
@@ -123,9 +133,10 @@ export function calendarPanel(game: Game, selected?: number) {
     venues.find((z) => z.use === 'stadium') ??
     venues[0]
   editor.venue = venue?.id
+  const enabled = venue && plan.intensity && !plan.disabled.includes(venue.id)
   const pattern =
-    venue?.use === 'stadium' && plan.intensity && !plan.disabled.includes(venue.id)
-      ? departureSetting(plan.releaseGroups?.[venue.id] ?? 1) +
+    venue?.use === 'stadium' && (enabled || game.sim.matches.summary(venue.id))
+      ? (enabled ? departureSetting(plan.releaseGroups?.[venue.id] ?? 1) : '') +
         `<div id="cal-departures" data-venue="${venue.id}" data-minute="${Math.floor(game.sim.time / 60)}">${forecastFor(game, venue.id)}</div>`
       : ''
   const levels = {

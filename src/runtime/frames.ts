@@ -1,6 +1,6 @@
 import { surveyDelta, displaySurvey } from '../transit/survey.ts'
 import { boardingDelta, mergeBoardings } from '../transit/boarding.ts'
-import { activeJourneys } from '../city/active-journeys.ts'
+import { activeJourneys, matchActivity } from '../city/active-journeys.ts'
 import { updateExternalDemand } from '../city/boundary.ts'
 import type { Game } from '../city/game.ts'
 import type { Car } from '../core/driving.ts'
@@ -122,6 +122,7 @@ export class FrameWriter {
       districtTrips,
       entryHistory: history ? sim.entryHistory.frame(after) : undefined,
       commuteCounts: sim.commutes.counts,
+      matchCounts: history ? matchActivity(sim) : undefined,
       activeJourneys: district === undefined ? undefined : activeJourneys(sim, district),
       roadMix: history ? sim.roadMix.last : undefined,
       roadSamples: history ? sim.roadSamples.last : undefined,
@@ -163,6 +164,7 @@ export function applyFrame(game: Game, frame: Frame) {
   sim.losses = frame.losses
   sim.pending = frame.pending
   sim.commutes.counts = frame.commuteCounts
+  if (frame.matchCounts) sim.matches.display(frame.matchCounts)
   if (frame.reset) sim.cars.clear()
   for (const id of frame.removed) sim.cars.delete(id)
   for (const car of frame.changed) sim.cars.set(car.id, car)

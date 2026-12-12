@@ -23,11 +23,26 @@ The school timing follows the morning and afternoon concentrations in [FHWA trav
 
 A stadium can host an event with zero routine occupants. Expected attendance is bounded by a draw of 45–85% of seating, 5.5–9.5% of current residents and 1.5 hours of estimated venue access. Only attendance above the existing daily demand is added before applying the programme intensity. This approach follows the use of venue capacity, population by origin area and a screen line near the venue in [FHWA's planned event handbook, chapter 5](https://ops.fhwa.dot.gov/publications/fhwaop04010/chapter5_03.htm). The bounds are game assumptions. Each generated trip represents one traveller, so parties sharing cars are omitted.
 
-Once arrivals begin, expected turnout for that match is retained through road edits, service changes and reloads. Adding an exit during the game can ease the departure queue. Any increase in expected attendance applies to later fixtures. The trip multiplier still scales both waves and the automatic programme can be disabled. Arrivals and departures are drawn separately, so the realised counts need not agree.
+Once arrivals begin, expected turnout for that match is retained through road edits, service changes and reloads. Adding an exit during the game can ease the departure queue. Any increase in expected attendance applies to later fixtures. The trip multiplier applies to new arrival requests and to the plan. Changing it after the match has begun leaves the number of spectators already at the venue unchanged. At zero demand their departures are suspended. If the programme is switched off, people on their way to the stadium and those who have already arrived can still travel home.
 
 The arrival profile rises towards the event and the departure profile peaks early in the release. A two-hour arrival wave sends 68.75% of its trips in the last hour, within the 62–82% range of the stadium examples in FHWA table 5-15a. The curves use beta distributions with shape parameters (3, 2) and (2, 4). The integral over each simulation step determines the expected trip count.
 
 **Peak** divides the highest hourly rate of the wave by the estimated supply for that event. Road supply is based on local street and avenue links within 320 m of the venue. Each is counted once. The [FHWA reference saturation flow](https://ops.fhwa.dot.gov/publications/fhwahop08024/chapter3.htm) of 1,900 passenger cars per lane per hour is multiplied by the scheduled green fraction, or 0.65 at other junctions. A further 45% share is allowed for event traffic. For each nearby scheduled transit line, 55% of nominal one-direction capacity is added. These allowances are game assumptions. The access estimate uses straight-line stop coverage and excludes ordinary traffic, actual vehicle loads and downstream bottlenecks. Actual travellers still compete for space on roads and at stops, and a missed connection can leave a passenger in a queue.
+
+## Recorded visits
+
+An automatic stadium visit begins when the traveller arrives. The [visit record](../src/events/visits.ts) is keyed by venue and the time of the final whistle. A passenger is counted on arrival after the last walk, so a transfer or a drive to station parking cannot add a second spectator. Failed inbound journeys have no corresponding return.
+
+The home district and the means of arrival constrain the trip home. This follows the distinction between tour and trip mode in [ActivitySim](https://activitysim.github.io/activitysim/develop/dev-guide/components/trip_mode_choice.html). The following rules are game assumptions.
+
+* Private drivers take the car home. A change to the roads can affect their route. A new shuttle may attract visitors to the next match.
+* Walkers try to walk back. Transit passengers can take a different service home. A passenger who parked at a station has to return to the same lot before driving home. If the trip is infeasible when requested, a taxi can be used.
+* Taxi passengers can request another taxi or choose transit. No private car is available to them.
+* A new driveway is drawn for the trip home. If the original housing district is gone or empty, another occupied district is drawn by population and distance.
+
+**Recorded visits** covers the latest match at the selected venue. **At venue** counts people who have arrived and have yet to request a trip home. **Requested return** includes travellers who are waiting, en route, home or unable to finish. A person waiting for a gap at the driveway counts as travelling. The failed count is the number of requests less completed and active journeys. Ordinary stadium trips and manual bookings are excluded.
+
+A game started partway through a match may lack earlier arrivals. For example, at the midpoint of the arrival wave the cumulative share is 31.25%. Only this share of the planned departures is estimated independently. If a save predates visit records and is opened after the arrival wave, all departures still to come are estimated. These estimates are excluded from the table. A cancelled arrival period during play is observed and so contributes no estimates.
 
 ## Stadium departures
 
@@ -39,7 +54,7 @@ In **Events → Venue settings**, select a stadium and choose a **Departure patt
 | Two groups | 50% | 0 or 20 min | 10 min | +80 min |
 | Three groups | One third | 0, 20 or 40 min | 20 min | +100 min |
 
-Time is measured from the final whistle. Each group follows the original one-hour departure curve after its extra stay. For a given time interval, the [expected share](../src/events/profile.ts) is the mean of the group shares in that interval. The forecast and the trip generator use the same integral. The combined peak for overlapping groups is estimated from the busiest second and expressed as an hourly rate. Five-minute bars are shown against the standard curve.
+Time is measured from the final whistle. Each group follows the original one-hour departure curve after its extra stay. For a given time interval, the [expected share](../src/events/profile.ts) is the mean of the group shares in that interval. With cumulative departure share F, the probability of leaving between times a and b for someone still present at a is (F(b) − F(a)) / (1 − F(a)). The remaining crowd is released by the last interval. Anyone arriving later requests a trip home at the next admission pass. **+15m** uses this conditional probability for the people present, plus the expected share of any unobserved arrivals. Further late arrivals are excluded. **Trips** and **Peak** retain the plan. The combined peak for overlapping groups is estimated from the busiest second and expressed as an hourly rate. Five-minute bars are shown against the standard curve.
 
 Once the first departure interval is simulated, the pattern is stored with the attendance forecast for the current match. Edits, undo and reload retain that pattern. The setting for future matches is stored in the city calendar by venue ID. Ordinary stadium activity, bookings and one-time waves are independent of this setting.
 

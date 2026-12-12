@@ -1,18 +1,17 @@
 import type { Trip } from '../core/demand.ts'
-import { districtCounts, type DistrictMode } from '../core/district-trips.ts'
+import { districtCounts, type DistrictMode, type Endpoints } from '../core/district-trips.ts'
 import type { Simulation } from '../core/simulation.ts'
 import type { Rider } from '../transit/model.ts'
 import { riderMode } from '../transit/system.ts'
 
-// Only the worker has the full passenger lists. Read the selected endpoint
-// there and send the two rows of counts with the corresponding map frame.
-export function activeJourneys(sim: Simulation, id: number) {
-  const inbound = districtCounts(),
-    outbound = districtCounts()
-  function visit(source: number, destination: number, mode: DistrictMode) {
-    if (source === id) outbound[mode]++
-    if (destination === id) inbound[mode]++
-  }
+// Count passengers once across every stage. A drive to a platform
+// already has a rider record, even before the car enters the road.
+function eachJourney(
+  sim: Simulation,
+  road: (car: Trip) => void,
+  walking: (person: Endpoints) => void,
+  transit: (rider: Rider) => void,
+) {
   function roadTrip(car: Trip) {
     if (
       car.busRun !== undefined ||
@@ -21,21 +20,46 @@ export function activeJourneys(sim: Simulation, id: number) {
       car.purpose === 'Regional'
     )
       return
-    visit(car.source, car.destination, car.vehicle ?? 'car')
+    road(car)
   }
   for (const pending of sim.pending) roadTrip(pending)
   for (const car of sim.cars.values()) roadTrip(car)
-  for (const w of sim.walk.walkers) visit(w.source, w.destination, 'walk')
-  const { network, state } = sim.transit
-  function passengers(riders: Rider[]) {
-    for (const rider of riders) {
-      if (rider.source === id || rider.destination === id)
-        visit(rider.source, rider.destination, riderMode(rider, network))
-    }
+  for (const w of sim.walk.walkers) walking(w)
+  const { state } = sim.transit
+  for (const rider of Object.values(state.driving)) transit(rider)
+  for (const queue of Object.values(state.queues)) for (const rider of queue) transit(rider)
+  for (const run of state.runs) for (const rider of run.riders) transit(rider)
+  for (const rider of state.walking) transit(rider)
+}
+
+export function activeJourneys(sim: Simulation, id: number) {
+  const inbound = districtCounts(),
+    outbound = districtCounts()
+  function visit({ source, destination }: Endpoints, mode: DistrictMode) {
+    if (source === id) outbound[mode]++
+    if (destination === id) inbound[mode]++
   }
-  passengers(Object.values(state.driving))
-  for (const queue of Object.values(state.queues)) passengers(queue)
-  for (const run of state.runs) passengers(run.riders)
-  passengers(state.walking)
+  eachJourney(
+    sim,
+    (car) => visit(car, car.vehicle ?? 'car'),
+    (w) => visit(w, 'walk'),
+    (rider) => {
+      if (rider.source === id || rider.destination === id)
+        visit(rider, riderMode(rider, sim.transit.network))
+    },
+  )
   return { id, inbound, outbound }
+}
+
+export function matchActivity(sim: Simulation) {
+  const rows = sim.matches.frame().map((counts) => ({ ...counts, active: 0 }))
+  if (!rows.some((row) => row.requested > row.returned)) return rows
+  const venues = new Map(rows.map((row) => [row.venue, row]))
+  function visit({ source, fixture }: Endpoints) {
+    if (!fixture || source !== fixture.venue) return
+    const row = venues.get(source)
+    if (row?.whistle === fixture.whistle) row.active++
+  }
+  eachJourney(sim, visit, visit, visit)
+  return rows
 }

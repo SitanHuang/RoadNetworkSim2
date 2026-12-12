@@ -1,3 +1,4 @@
+import type { MatchCounts } from './visits.ts'
 import { clock, num, row, select } from '../ui/html.ts'
 import { day, weekday, type Wave } from './calendar.ts'
 import { fraction, peakRate, releaseMinutes, type ReleaseGroups } from './profile.ts'
@@ -38,10 +39,10 @@ function bars(wave: Wave) {
     if (i % 4 === 0) axis += `<text x="${x}" y="81">${clock(start)}</text>`
     if (base[i] > 0) reference += `${i ? 'V' : 'M' + x + ' '}${y(base[i])}h${pitch}`
     if (now[i] === 0 && base[i] === 0) continue
-    const label = `${clock(start)}–${clock(start + step)} · ${num(now[i])} expected starts · ${num(base[i])} standard`
+    const label = `${clock(start)}–${clock(start + step)} · ${num(now[i])} planned starts · ${num(base[i])} standard`
     marks += `<g><title>${label}</title><rect x="${x + 1}" y="${y(now[i])}" width="${pitch - 2}" height="${66 - y(now[i])}" fill="var(--accent)"/><rect x="${x}" y="1" width="${pitch}" height="65" class="release-cursor"/></g>`
   }
-  return `<svg viewBox="0 0 460 86" class="release-chart" role="img" aria-label="Expected departures per five minutes">
+  return `<svg viewBox="0 0 460 86" class="release-chart" role="img" aria-label="Planned departures per five minutes">
   <path d="M${left} 2h${width}M${left} 34h${width}M${left} 66h${width}" stroke="var(--line)"/>
   <g text-anchor="end"><text x="32" y="10">${num(scale)}</text><text x="32" y="38">${num(scale / 2)}</text><text x="32" y="66">0</text></g>
   <g text-anchor="middle">${axis}<text x="${left + width}" y="81">${clock(wave.start + count * step)}</text></g>
@@ -62,11 +63,40 @@ export function departureForecast(wave: Wave, selected: ReleaseGroups, time: num
         : 'One third stays for 20 minutes and another third for 40.'
   return `<div class="release-forecast">
     ${active ? `<div class="row"><b>In progress</b><span>${patterns[wave.groups!]}</span></div>` : ''}
-    <div class="row"><b>${date} · ${num(wave.volume)} expected trips</b><span>Mean extra stay · ${stay} min</span></div>
-    <div class="row"><span>Expected starts per 5 min</span>${wave.groups === 1 ? '' : '<span class="standard-key">Standard</span>'}</div>
+    <div class="row"><b>${date} · ${num(wave.volume)} planned trips</b><span>Mean extra stay · ${stay} min</span></div>
+    <div class="row"><span>Planned starts per 5 min</span>${wave.groups === 1 ? '' : '<span class="standard-key">Standard</span>'}</div>
     ${bars(wave)}
     ${row('Peak rate', num(peak.rate) + '/h at ' + clock(peak.time))}
     ${row('Last departures', clock(wave.start + wave.duration))}
     <p>${description}${frozen ? ' The change applies to the next match.' : ''}</p>
+  </div>`
+}
+
+const travel = {
+  car: 'Car',
+  taxi: 'Taxi',
+  walk: 'Walk',
+  transit: 'Transit',
+  park: 'Park & ride',
+} as const
+
+export function matchReport(counts: MatchCounts) {
+  const { whistle, byMode, leaving, arrived, requested, returned, estimated, missing, active } =
+    counts
+  const date = weekday(whistle) + ' · D' + (1 + Math.floor(whistle / day))
+  const modes = Object.keys(travel) as (keyof typeof travel)[]
+  const rows = modes
+    .map(
+      (mode) =>
+        `<tr><td>${travel[mode]}</td><td>${num(byMode[mode])}</td><td>${num(byMode[mode] - leaving[mode])}</td><td>${num(leaving[mode])}</td></tr>`,
+    )
+    .join('')
+  return `<div class="match-report">
+    <div class="row"><b>Recorded visits · ${date}</b><span>Whistle · ${clock(whistle)}</span></div>
+    <table><thead><tr><th>Arrival mode</th><th>Arrived</th><th>At venue</th><th title="Requests to travel home, including failed trips and people still waiting">Requested return</th></tr></thead>
+    <tbody>${rows}</tbody><tfoot><tr><td>All modes</td><td>${num(arrived)}</td><td>${num(arrived - requested)}</td><td>${num(requested)}</td></tr></tfoot></table>
+    ${row('Reached home', num(returned) + ' / ' + num(requested))}
+    ${active !== undefined && requested ? row('Other returns', num(active) + ' travelling · ' + num(requested - returned - active) + ' failed') : ''}
+    ${missing ? `<p>Recording began after ${Math.round(missing * 100)}% of scheduled arrivals. Estimated departures (${num(estimated)}) are excluded from the table.</p>` : ''}
   </div>`
 }
