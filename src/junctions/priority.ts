@@ -52,6 +52,15 @@ export class RightOfWay {
     if (held)
       for (const movement of held) {
         if (movement.until <= time) continue
+        // Successive vehicles in the same lane follow their leader through
+        // the junction. Keep the reservation against all other streams.
+        if (
+          movement.from === edge.id &&
+          movement.incoming === car.lane &&
+          movement.exit === exit.id &&
+          movement.lane === lane
+        )
+          continue
         const from = graph.edges.get(movement.from),
           to = graph.edges.get(movement.exit)
         if (

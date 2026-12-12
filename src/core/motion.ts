@@ -7,6 +7,28 @@ import { gradeAt } from '../terrain/model.ts'
 import { exitLane } from '../junctions/priority.ts'
 import type { RightOfWay, TrafficState } from '../junctions/priority.ts'
 
+// A moving platoon makes space as it clears the junction. Estimate the
+// leader's rear position when the follower clears the far side, bounded by
+// the next vehicle or obstruction. Car following still uses the current gap.
+function clearingExit(
+  lane: Car[],
+  leader: Car,
+  obstruction: number,
+  distance: number,
+  speed: number,
+  need: number,
+) {
+  const ahead = lane.at(-2)
+  const elapsed = Math.min(4, distance / Math.max(speed, leader.speed))
+  const room = Math.min(
+    obstruction,
+    ahead ? ahead.x + ahead.speed * elapsed - size(ahead.vehicle) : Infinity,
+  )
+  const front = need + size(leader.vehicle)
+  if (front + 2 > room) return false
+  return leader.x + elapsed * leader.speed >= front
+}
+
 // The nearest constraint can be a leader, a lane obstruction or a stop
 // line. A committed driver retains the receiving lane until the turn ends.
 function constraints(
@@ -30,15 +52,26 @@ function constraints(
   if (!leader && car.path.length > 1) {
     next = state.traffic.get(car.path[1])!
     index = exitLane(car, edge, next, state.graph)
-    const tail = next.lanes[index].at(-1)
+    const lane = next.lanes[index]
+    const tail = lane.at(-1)
     const obstruction = next.block?.lane === index ? next.block.x : Infinity
     const space = Math.min(tail ? tail.x - size(tail.vehicle) : Infinity, obstruction)
     const need = Math.min(next.edge.length * 0.7, stopDistance + size(car.vehicle) / 2)
     if (car.committed === undefined) car.hold = junctions.hold(state, car, edge, next.edge, index)
     const clear = car.hold === 'clear'
-    admitted = car.committed !== undefined || (clear && space >= need)
-    // A moving tail can clear the box before this car arrives. Follow
-    // it at its measured speed but withhold entry until space is free.
+    const following =
+      tail !== undefined &&
+      tail.speed > 1 &&
+      tail.approach === edge.id &&
+      tail.approachLane === car.lane
+    admitted =
+      car.committed !== undefined ||
+      (clear &&
+        (space >= need ||
+          (following &&
+            clearingExit(lane, tail, obstruction, remaining + stopDistance, car.speed, need))))
+    // On approach, follow a moving queue at its measured speed. Recheck
+    // storage before the front of the vehicle crosses the stop line.
     const clearing =
       tail && space < obstruction && tail.speed > 1 && remaining - stopDistance > car.speed * dt + 1
     if (!clear || (!admitted && !clearing)) {
