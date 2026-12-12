@@ -4,7 +4,7 @@ import { btn, clock, esc, head, icon, input, metres, num, row, tabs } from '../u
 import type { View } from '../ui/view.ts'
 import { editing, transitClick as place } from './editor.ts'
 import type { Draft } from './editor.ts'
-import { manifest, transitInspect, vehicleDetail } from './inspect.ts'
+import { manifest, passengerDetail, transitInspect, vehicleDetail } from './inspect.ts'
 import { alignment, platform, railWarnings, stopAngle, tightRadius, timing } from './rail.ts'
 import type { Point } from '../core/model.ts'
 import { counts, modes } from './model.ts'
@@ -147,6 +147,9 @@ function journeys(game:Game,frame:TransitFrame) {
     <p>${r.parkingNode?'Drive':'Walk'} → ${chain} → Walk</p></section>`
   }).join('')
   return block('Passenger journeys',`<section>${row('Started',num(totals.chosen))}
+    ${row('Walking now',num(frame.walkerIds.length))}
+    ${row('Waiting at platforms',num(total(frame.queues)))}
+    ${row('On board',num(frame.runs.reduce((sum,r)=>sum+r.load,0)))}
     ${row('With car access',num(totals.drive))}${row('Transfers made',num(totals.transfers))}
     ${row('Completed',num(totals.completed))}${row('Mean door to door',totals.completed?minutes(totals.elapsed/totals.completed):'—')}
     ${row('Cancelled or stranded',num(totals.lost))}</section>`)+
@@ -158,6 +161,7 @@ function live(game:Game) {
   const frame=game.sim.transit.frame()
   const {network}=game.sim.transit
   if(draft) return ''
+  if(game.sim.transit.watching) return passengerDetail(game,frame,game.sim.transit.watching)
   if(run) {
     const current=frame.runs.find(r=>r.id===run)
     return current?vehicleDetail(game,current):'<section>This vehicle has finished its run. Select another vehicle on the map.</section>'

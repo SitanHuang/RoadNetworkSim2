@@ -2,18 +2,38 @@ import type { Game } from '../city/game.ts'
 import type { View } from '../ui/view.ts'
 import type { Car } from '../core/driving.ts'
 import type { Point } from '../core/model.ts'
-import { distance } from '../core/geometry.ts'
+import { distance, length } from '../core/geometry.ts'
 import { endpoint } from '../core/external.ts'
-import { btn, clock, esc, head, num, row } from '../ui/html.ts'
-import { editing } from './editor.ts'
+import { btn, clock, esc, head, metres, num, row } from '../ui/html.ts'
+import { editing, selectPassenger } from './editor.ts'
 import { platformHit, trainCars } from './rail.ts'
 import { busCars } from './render.ts'
-import type { Intent, Rider, RunFrame } from './model.ts'
+import type { Intent, PassengerPhase, Rider, RunFrame, TransitFrame } from './model.ts'
 import { drawIntent, drawJourney } from './overlay.ts'
+import { walkerPoint, walkingPath } from './walking.ts'
+import { speed } from '../walk/network.ts'
+
+export { selectPassenger as inspectPassenger }
+
+export function transitWalkerHit(game:Game,v:View,p:Point) {
+  if(!v.vehicles||v.zoom<.2||v.tool!=='transit'&&v.layer!=='network') return
+  const frame=game.sim.transit.frame()
+  let best=5, index=-1
+  for(let i=0;i<frame.walkerIds.length;i++) {
+    const point=walkerPoint(frame,i,game.sim.time+v.fraction)
+    const gap=distance(point,p)*v.zoom
+    if(gap<best) {best=gap;index=i}
+  }
+  if(index>=0) return {id:frame.walkerIds[index],distance:best}
+}
 
 export function transitInspect(game:Game,v:View,p:Point) {
   const active=v.tool==='transit'
   if(!game.city.transit || !active&&(v.layer!=='network'||!v.vehicles)) return false
+  if(active) {
+    const hit=transitWalkerHit(game,v,p)
+    if(hit) {selectPassenger(game,v,hit.id);return true}
+  }
   const {network}=game.sim.transit
   const frame=game.sim.transit.frame()
   let stop:number|undefined, run:number|undefined
@@ -33,7 +53,7 @@ export function transitInspect(game:Game,v:View,p:Point) {
       const point=car?v.locate(game,car):network.stops.get(pattern.stops[r.index])!
       if(distance(p,point)<8/v.zoom) {run=r.id;break}
     } else {
-      const cars=trainCars(pattern,r,game.sim.time)
+      const cars=trainCars(pattern,r,game.sim.time+v.fraction)
       const hit=cars.some(c=>{
         const dx=p.x-c.point.x, dy=p.y-c.point.y
         const along=Math.abs(dx*Math.cos(c.angle)+dy*Math.sin(c.angle))
@@ -44,6 +64,7 @@ export function transitInspect(game:Game,v:View,p:Point) {
     }
   }
   if(!run&&!stop) return false
+  game.sim.transit.watch()
   if(!active) {v.reset();v.tool='transit'}
   const editor=editing(game)
   editor.placing=editor.draft=editor.line=editor.destination=undefined
@@ -53,7 +74,48 @@ export function transitInspect(game:Game,v:View,p:Point) {
   return true
 }
 
-const minutes=(s:number)=>num(s/60)+' min'
+const minutes=(s:number)=>s<60?num(s)+' s':(s/60).toFixed(1)+' min'
+const phases:Record<PassengerPhase,string>={
+  driving:'Driving to station',parking:'Parking',access:'Walking to station',waiting:'Waiting to board',
+  onboard:'On board',transfer:'Changing lines',egress:'Final walk',arrived:'Arrived',lost:'Journey interrupted'
+}
+const observe=(id:number)=>btn('tx/passenger/'+id,'Inspect passenger '+id,'wide',
+  'Keep this passenger selected across walks, transfers and vehicle changes')
+
+export function passengerDetail(game:Game,frame:TransitFrame,id:number) {
+  const {watched,time}=frame
+  const title=head('Passenger '+id,'')
+  if(!watched||watched.id!==id) return title+'<section>Locating passenger…</section>'
+  const {phase,rider:r}=watched
+  if(!r) return title+'<section>This passenger is no longer travelling.</section>'
+  const {network}=game.sim.transit
+  const leg=r.legs[r.leg]
+  const elapsed=(phase==='arrived'?r.ready:time)-r.start
+  const wait=r.wait+(phase==='waiting'?time-r.ready:0)
+  const run=frame.runs.find(run=>run.id===watched.run)
+  const details=[row('Status',phases[phase])]
+  if(phase!=='lost') details.push(row('Elapsed',minutes(elapsed)),row('Platform waits',minutes(wait)))
+  if(phase==='access'||phase==='transfer'||phase==='egress') {
+    const path=walkingPath(network,r,r.leg)
+    const remaining=Math.max(0,r.ready-time)
+    if(path) {
+      const total=length(path)
+      details.push(row('Walked',metres(Math.max(0,total-remaining*speed))+' / '+metres(total)))
+    }
+    details.push(row(phase==='egress'?'To destination':'To platform',minutes(remaining)))
+  }
+  if(leg&&phase!=='lost') {
+    const at=phase==='onboard'?leg.to:leg.from
+    details.push(row('Line',esc(network.lines.get(leg.line)?.name)),
+      row(phase==='onboard'?'Alighting at':'Boarding at',esc(network.stops.get(at)?.name)))
+  }
+  if(watched.ahead!==undefined) details.push(row('Ahead in this queue',num(watched.ahead)))
+  if(run) details.push(row('On board',num(run.load)+' / '+num(network.lines.get(run.line)!.capacity)))
+  if(phase!=='lost') details.push(`<div class="buttons">
+    ${btn('tx/find-passenger','Locate','','Centre the map on this passenger')}
+    ${run?btn('tx/run/'+run.id,'Vehicle '+run.id):leg?btn('tx/stop/'+leg.from,'Station','','Inspect this boarding station'):''}</div>`)
+  return title+'<section>'+details.join('')+'</section>'+head('Journey','')+itinerary(game,r)
+}
 export function itinerary(game:Game,r:Rider) {
   const {network}=game.sim.transit
   const stop=(id:number)=>esc(network.stops.get(id)?.name??'Former stop')
@@ -96,7 +158,7 @@ export function manifest(game:Game,intent:Intent,selected?:number) {
   }
   return `<div class="dock">${head('Final destinations · '+num(total),'')}
       ${bars(destinations,true)}</div>
-    ${sample?head('Example journey','')+itinerary(game,sample):'<section>Select a destination to inspect one journey.</section>'}
+    ${sample?head('Example journey','')+itinerary(game,sample)+observe(sample.id):'<section>Select a destination to inspect one journey.</section>'}
     <div class="dock">${head('Alighting stops · '+num(intent.transfer)+' transferring','')}
       ${bars(entries(intent.alight),false)}</div>`
 }
@@ -123,7 +185,7 @@ export function transitItinerary(game:Game,car:Car) {
   const frame=game.sim.transit.frame()
   if(car.parkRide) {
     const rider=frame.access[car.parkRide]
-    return rider?head('Park and ride','')+itinerary(game,rider):''
+    return rider?head('Park and ride','')+itinerary(game,rider)+observe(rider.id):''
   }
   const run=frame.runs.find(r=>r.id===car.busRun)
   if(!run) return ''

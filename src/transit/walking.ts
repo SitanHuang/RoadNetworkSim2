@@ -1,6 +1,6 @@
 import { at, length } from '../core/geometry.ts'
 import { speed } from '../walk/network.ts'
-import type { PassengerView, Rider, TransitState } from './model.ts'
+import type { PassengerView, Rider, TransitFrame, TransitState } from './model.ts'
 import type { TransitNetwork } from './network.ts'
 
 export function walkingPath(network:TransitNetwork,rider:Rider,index:number) {
@@ -25,9 +25,16 @@ export function pedestrian(network:TransitNetwork,rider:Rider,now:number,output:
   const metres=length(path)
   const travelled=metres-(rider.ready-now)*speed
   if(travelled<0||travelled>=metres) return
-  const p=at(path,travelled), q=at(path,travelled+speed)
-  output.push(p.x,p.y,q.x-p.x,q.y-p.y)
+  const p=at(path,travelled), q=at(path,travelled+speed*1.6)
+  output.push(p.x,p.y,(q.x-p.x)/1.6,(q.y-p.y)/1.6)
   ids.push(rider.id)
+}
+
+// Integer-second transit updates can span three 0.4 second ticks, with
+// another tick of interpolation before the next worker frame arrives.
+export function walkerPoint(frame:TransitFrame,index:number,time:number) {
+  const p=frame.walkers,i=4*index,t=Math.max(0,Math.min(1.6,time-frame.time))
+  return {x:p[i]+p[i+2]*t,y:p[i+1]+p[i+3]*t}
 }
 
 // Only the selected passenger needs a complete itinerary in the UI.

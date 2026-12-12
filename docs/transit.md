@@ -16,6 +16,8 @@ Changing a line's stops, opening or closing a loop, taking the line out of servi
 
 ## Inspection
 
+In **Select** or **Transit**, zoom in until pedestrians appear as teal dots. Click a passenger walking to a stop, changing lines or walking from a stop. The same passenger stays selected while waiting, riding and changing lines. **Locate** centres the map on the person or the vehicle carrying them. The passenger panel includes elapsed time, queue position and the remaining walking distance for the current leg. A and B mark the trip endpoints.
+
 Select a train car to see passengers grouped by final destination and by the stop where they will leave this train. The blue district fills and counts refer to the final destinations. Grey counts beside stops include passengers changing lines. Select a destination row for one example itinerary. The solid line follows the service, and dashed teal lines show access, changes and the final walk. A bus can be inspected from its road vehicle or from the line's vehicle table.
 
 Select a stop to see its walking radius, current queue, onward destinations and parking occupancy. A positive P+R capacity allows road access, subject to space and a pedestrian connection. In **Statistics**, each passenger journey is counted once, even if part of it involves driving, two separate boardings and a walk. In the line totals, boardings and missed boarding attempts are counted separately. A passenger passed by two full buses contributes two denials.

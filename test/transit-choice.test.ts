@@ -79,15 +79,18 @@ test('driveway access determines the actual walk, including the visible approach
   const source=city.zones[0].id
   const entry={edge:city.roads[0].id,x:90}
   const route=sim.network.walkRoutes(source,entry).get(stop.id)!
-  assert.ok(route.metres>=90&&route.metres<91)
-  assert.ok(route.points[0].y>0)
+  assert.equal(route.metres,95)
+  assert.equal(route.points[0].y,5)
+  assert.deepEqual(route.points.at(-1),stop)
   const rng={state:0,draw:()=>0}
   assert.deepEqual(sim.assign([{...trip,source,entry}],rng),[])
   sim.step(trip.start+20,[])
   const walkers=sim.frame().walkers
   assert.equal(walkers.length,4)
   assert.ok(Math.abs(walkers[0]-(90-20*1.35))<.5)
-  for(let t=21;t<=68;t++) sim.step(trip.start+t,[])
+  for(let t=21;t<=70;t++) sim.step(trip.start+t,[])
+  assert.equal(sim.frame().walkers.length,4)
+  sim.step(trip.start+71,[])
   assert.equal(sim.frame().walkers.length,0)
   assert.equal(sim.frame().queues[stop.id],1)
 })

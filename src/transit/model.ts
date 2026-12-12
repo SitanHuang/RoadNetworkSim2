@@ -64,6 +64,7 @@ export interface Journey {
 export interface Rider extends Journey {
   entry?: Driveway
   exit?: Driveway
+  driven?: number[]
   id: number
   source: number
   destination: number

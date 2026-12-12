@@ -2,6 +2,10 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Game } from '../src/city/game.ts'
 import { service } from '../src/transit/model.ts'
+import { View } from '../src/ui/view.ts'
+import { inspectPassenger, transitInspect, transitWalkerHit } from '../src/transit/inspect.ts'
+import { transitAction, transitPanel } from '../src/transit/ui.ts'
+import { walkerPoint } from '../src/transit/walking.ts'
 import { corridor } from './fixture.ts'
 
 function connection() {
@@ -58,5 +62,36 @@ test('a cancelled passenger is explicitly stranded and the watcher cannot switch
   assert.equal(sim.frame().watched?.phase,'lost')
   assert.equal(sim.frame().watched?.id,id)
   assert.equal(sim.frame().walkerIds.length,0)
+})
+
+test('picking matches the interpolated walking point and takes precedence over stations',()=>{
+  const {game,sim,ids}=connection()
+  const v=new View()
+  v.zoom=12
+  v.fraction=.35
+  sim.step(57,[])
+  const frame=sim.frame()
+  game.sim.tick=145
+  const point=walkerPoint(frame,0,game.sim.time+v.fraction)
+  const id=frame.walkerIds[0]
+  assert.deepEqual(transitWalkerHit(game,v,point),{id,distance:0})
+  v.vehicles=false
+  assert.equal(transitWalkerHit(game,v,point),undefined)
+  v.vehicles=true
+  v.zoom=.15
+  assert.equal(transitWalkerHit(game,v,point),undefined)
+  v.zoom=1
+  v.tool='transit'
+  assert.ok(transitInspect(game,v,point))
+  assert.equal(sim.watching,id)
+  const panel=transitPanel(game,v)
+  for(const word of ['Passenger '+id,'North','Hall','Plaza','Airport','Express']) assert.ok(panel.includes(word),word)
+  transitAction(game,v,'tx/stop/'+ids[0])
+  assert.equal(sim.watching,undefined)
+  v.tool='inspect'
+  inspectPassenger(game,v,id)
+  assert.equal(v.tool,'transit')
+  for(let t=58;t<=900;t++) sim.step(t,[])
+  assert.match(transitPanel(game,v),/Arrived/)
 })
 

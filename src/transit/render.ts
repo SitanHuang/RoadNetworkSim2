@@ -10,7 +10,9 @@ import { editing, insertStop, snapStop } from './editor.ts'
 import type { Line, Mode, RunFrame, Stop } from './model.ts'
 import { radius } from './network.ts'
 import { alignment, platform, railProblem, stopAngle, trackAxis, trainCars } from './rail.ts'
-import { drawIntent } from './overlay.ts'
+import { drawIntent, drawJourney } from './overlay.ts'
+import { walkerPoint } from './walking.ts'
+import { passengerPosition } from './position.ts'
 
 const tones={
   bus:['#9b4e20','#994331','#92561a'],
@@ -133,6 +135,7 @@ export function drawTransit(ctx:CanvasRenderingContext2D,game:Game,v:View,fracti
   const {network}=game.sim.transit, frame=game.sim.transit.frame()
   const editor=editing(game), draft=active?editor.draft:undefined
   const selectedRun=active&&editor.run?frame.runs.find(r=>r.id===editor.run):undefined
+  const passenger=active&&frame.watched?.id===game.sim.transit.watching?frame.watched?.rider:undefined
   const intent=selectedRun?.intent??(active&&editor.stop?frame.platforms[editor.stop]:undefined)
   const z=v.zoom
   const x=(p:Point)=>(p.x-v.x)*z, y=(p:Point)=>(p.y-v.y)*z
@@ -191,7 +194,7 @@ export function drawTransit(ctx:CanvasRenderingContext2D,game:Game,v:View,fracti
     if(!active && (line.mode==='bus'||!line.enabled)) continue
     if(draft?.existing===line.id) continue
     const selected=active && (editor.line===line.id || selectedRun?.line===line.id)
-    ctx.globalAlpha=active ? (draft || (editor.line||selectedRun)&&!selected ? .36 : 1) : .52
+    ctx.globalAlpha=active ? (draft || passenger || (editor.line||selectedRun)&&!selected ? .36 : 1) : .52
     const tint=network.issues.has(line.id)?'#b14e26':line.enabled?colour(line):'#828b90'
     const width=selected?4:active?2.8:1.2
     if(line.mode==='bus'&&network.patterns.has(line.id)) {
@@ -227,11 +230,12 @@ export function drawTransit(ctx:CanvasRenderingContext2D,game:Game,v:View,fracti
   }
   ctx.globalAlpha=1
 
-  if(intent) {
+  if(intent||passenger) {
     ctx.save()
     ctx.scale(z,z)
     ctx.translate(-v.x,-v.y)
-    drawIntent(ctx,game,v,intent,editor.destination)
+    if(intent) drawIntent(ctx,game,v,intent,editor.destination)
+    if(passenger) drawJourney(ctx,game,v,passenger,true)
     ctx.restore()
   }
 
@@ -316,13 +320,6 @@ export function drawTransit(ctx:CanvasRenderingContext2D,game:Game,v:View,fracti
   if(draft) draft.stops.forEach(station)
   if(snap&&!snap.existing) circle(snap.point,draft?.guide===undefined?5:3,'#fff','#164968',2)
   if(v.vehicles) {
-    if(z>=.2) {
-      const p=frame.walkers, elapsed=Math.min(1,game.sim.time+fraction-frame.time)
-      for(let i=0;i<p.length;i+=4) {
-        const point={x:p[i]+p[i+2]*elapsed,y:p[i+1]+p[i+3]*elapsed}
-        if(inside(point)) circle(point,Math.min(2.5,1.15+z*.8),'#0e7466','#fff',.8)
-      }
-    }
     const cars=active?busCars(game,frame.runs):undefined
     for(const run of frame.runs) {
       const line=network.lines.get(run.line)
@@ -356,6 +353,17 @@ export function drawTransit(ctx:CanvasRenderingContext2D,game:Game,v:View,fracti
         ctx.rotate(car.angle)
         vehicle(ctx,line.mode,colour(line),z,run.load/line.capacity,active,car.length,car===train[0])
         ctx.restore()
+      }
+    }
+    if(z>=.2) for(let i=0;i<frame.walkerIds.length;i++) {
+      const point=walkerPoint(frame,i,game.sim.time+fraction)
+      if(inside(point)) circle(point,Math.min(2.5,1.15+z*.8),'#0e7466','#fff',.8)
+    }
+    if(passenger) {
+      const point=passengerPosition(game,v,frame)
+      if(point) {
+        circle(point,9,'#0e74661a','#006458',1.5)
+        circle(point,4.5,'#006458','white',1.5)
       }
     }
   }

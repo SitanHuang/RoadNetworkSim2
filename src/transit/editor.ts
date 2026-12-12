@@ -4,6 +4,7 @@ import type { City, Point } from '../core/model.ts'
 import type { View } from '../ui/view.ts'
 import { notify } from '../ui/html.ts'
 import { service } from './model.ts'
+import { passengerPosition } from './position.ts'
 import { alignment, platformHit, railWarnings, roadside } from './rail.ts'
 import type { Line, Mode, Stop } from './model.ts'
 
@@ -174,6 +175,7 @@ function saveLine(game:Game,editor:Editor,draft:Draft) {
 }
 
 export function transitClick(game:Game,v:View,p:Point) {
+  game.sim.transit.watch()
   const editor=editing(game)
   editor.warning=undefined
   const {draft,placing}=editor
@@ -235,6 +237,15 @@ export function transitClick(game:Game,v:View,p:Point) {
   v.dirty=true
 }
 
+export function selectPassenger(game:Game,v:View,id:number) {
+  if(v.tool!=='transit') {v.reset();v.tool='transit'}
+  const editor=editing(game)
+  editor.page='journeys'
+  editor.stop=editor.line=editor.run=editor.destination=editor.draft=editor.placing=undefined
+  game.sim.transit.watch(id)
+  v.dirty=true
+}
+
 export function transitAction(game:Game,v:View,command:string) {
   const [,key,arg]=command.split('/')
   const editor=editing(game)
@@ -243,8 +254,19 @@ export function transitAction(game:Game,v:View,command:string) {
   const {network}=game.sim.transit
   v.dirty=true
   if(key==='run'&&v.tool!=='transit') {v.reset();v.tool='transit'}
-  if(['line','stop','tab','run'].includes(key)) editor.run=editor.destination=undefined
+  if(['line','stop','tab','run'].includes(key)) {
+    editor.run=editor.destination=undefined
+    game.sim.transit.watch()
+  }
   switch(key) {
+    case 'passenger':
+      selectPassenger(game,v,id)
+      break
+    case 'find-passenger': {
+      const point=passengerPosition(game,v,game.sim.transit.frame())
+      if(point) v.center(point)
+      break
+    }
     case 'tab':
       editor.page=arg as Editor['page']
       editor.stop=editor.line=editor.draft=editor.placing=undefined

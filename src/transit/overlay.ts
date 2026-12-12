@@ -1,7 +1,7 @@
 import type { Game } from '../city/game.ts'
 import type { View } from '../ui/view.ts'
 import type { Point } from '../core/model.ts'
-import { center } from '../core/geometry.ts'
+import { at, center, distance } from '../core/geometry.ts'
 import type { Intent, Rider } from './model.ts'
 import { trackAxis } from './rail.ts'
 import { walkingPath } from './walking.ts'
@@ -12,7 +12,35 @@ function trace(ctx:CanvasRenderingContext2D,points:Point[]) {
   for(let i=1;i<points.length;i++) ctx.lineTo(points[i].x,points[i].y)
 }
 
-export function drawJourney(ctx:CanvasRenderingContext2D,game:Game,v:View,rider:Rider) {
+function drivePath(game:Game,rider:Rider) {
+  const roads=[...rider.driven??[]]
+  if(rider.leg===0&&rider.drive===0) {
+    for(const car of game.sim.cars.values()) if(car.parkRide===rider.id) {
+      roads.push(...car.path)
+      break
+    }
+  }
+  const result:Point[][]=[]
+  for(const [i,id] of roads.entries()) {
+    const edge=game.sim.graph.edges.get(id)
+    if(!edge) continue
+    let points=id>0?edge.road.points:[...edge.road.points].reverse()
+    if(i===0&&id===rider.entry?.edge) {
+      const d=rider.entry.x
+      let j=1,remaining=d
+      while(j<points.length) {
+        remaining-=distance(points[j-1],points[j])
+        if(remaining<0) break
+        j++
+      }
+      points=[at(points,d),...points.slice(j)]
+    }
+    result.push(points)
+  }
+  return result
+}
+
+export function drawJourney(ctx:CanvasRenderingContext2D,game:Game,v:View,rider:Rider,label=false) {
   const {network}=game.sim.transit
   const z=v.zoom
   ctx.save()
@@ -29,6 +57,12 @@ export function drawJourney(ctx:CanvasRenderingContext2D,game:Game,v:View,rider:
     ctx.stroke()
   }
   const markers:Point[]=[]
+  let origin:Point|undefined
+  if(label&&rider.parkingNode) {
+    const driving=drivePath(game,rider)
+    origin=driving[0]?.[0]
+    for(const path of driving) route(path)
+  }
   for(const [index,leg] of rider.legs.entries()) {
     const p=network.patterns.get(leg.line*leg.direction)
     if(!p) continue
@@ -39,6 +73,7 @@ export function drawJourney(ctx:CanvasRenderingContext2D,game:Game,v:View,rider:
     if(legs<=0) continue
     const a=network.stops.get(leg.from)!, b=network.stops.get(leg.to)!
     const path=walkingPath(network,rider,index)
+    if(!index) origin??=path?.[0]??a
     if(path) route(path,true)
     markers.push(a,b)
     for(let offset=0;offset<legs;offset++) {
@@ -62,6 +97,24 @@ export function drawJourney(ctx:CanvasRenderingContext2D,game:Game,v:View,rider:
     ctx.lineWidth=2/z
     ctx.fill()
     ctx.stroke()
+  }
+  if(label) {
+    const mark=(p:Point,text:string)=>{
+      ctx.beginPath()
+      ctx.arc(p.x,p.y,9/z,0,Math.PI*2)
+      ctx.fillStyle='#006458'
+      ctx.fill()
+      ctx.strokeStyle='white'
+      ctx.lineWidth=1.5/z
+      ctx.stroke()
+      ctx.font=`bold ${11/z}px Arial`
+      ctx.textAlign='center'
+      ctx.textBaseline='middle'
+      ctx.fillStyle='#fff'
+      ctx.fillText(text,p.x,p.y)
+    }
+    if(origin) mark(origin,'A')
+    if(exit) mark(exit.at(-1)!,'B')
   }
   ctx.restore()
 }
