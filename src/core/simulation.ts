@@ -1,20 +1,20 @@
 import { Walking } from '../walk/system.ts'
-import { RightOfWay, exitLane } from '../junctions/priority.ts'
+import { RightOfWay } from '../junctions/priority.ts'
 import { risk, cause, baseline } from './incidents.ts'
 import type { Incident, IncidentLog } from './incidents.ts'
-import { speedAt, approachSpeed, radiusAt } from './alignment.ts'
-import { gradeAt } from '../terrain/model.ts'
+import { radiusAt } from './alignment.ts'
+import { moveVehicle } from './motion.ts'
 import { TransitSystem } from '../transit/system.ts'
-import { size, bits } from './vehicles.ts'
+import { bits } from './vehicles.ts'
 import { Demand, Random } from './demand.ts'
 import type { Trip } from './demand.ts'
-import { advance, changeLane } from './driving.ts'
+import { changeLane } from './driving.ts'
 import type { Car, Traffic } from './driving.ts'
 import { lossLog, recordLoss } from './losses.ts'
 import type { Reason } from './losses.ts'
 import { History } from './history.ts'
 import type { City } from './model.ts'
-import { Graph, green } from './routes.ts'
+import { Graph } from './routes.ts'
 import type { Edge } from './routes.ts'
 import { Admission } from './admission.ts'
 import { relocation } from './relocation.ts'
@@ -163,70 +163,21 @@ export class Simulation {
     }
   }
 
-  private move(t: Traffic, lane: Car[],controlled:boolean) {
-    const edge = t.edge
+  private advanceLane(link: Traffic, lane: Car[],controlled:boolean) {
+    const edge = link.edge
     let leader: Car | undefined
     let front = Infinity
     for (let i=0; i<lane.length; i++) {
       const car = lane[i]
       if (this.moved.has(car)) break
-      car.hold=leader?'leader':'clear'
-      let gap = front-car.x-(leader?size(leader.vehicle):0)
-      let speed = leader?.speed ?? 0
-      const remaining = edge.length-car.x
-      const line=Math.min(edge.length*.6,edge.setback+(size(car.vehicle)-5)/2)
-      let next: Traffic | undefined
-      let admitted=false
-      let index = 0
-      if (!leader && car.path.length>1) {
-        if (car.committed===undefined && this.time-car.lastCheck > 140+car.id%90 && remaining < 120 && car.profile !== 2) this.reroute(car,edge)
-        next = this.traffic.get(car.path[1])!
-        index=exitLane(car,edge,next,this.graph)
-        const tail = next.lanes[index].at(-1)
-        const obstruction=next.block?.lane===index?next.block.x:Infinity
-        const space=Math.min(tail?tail.x-size(tail.vehicle):Infinity,obstruction)
-        const need=Math.min(next.edge.length*.7,line+size(car.vehicle)/2)
-        if(car.committed===undefined) car.hold=this.junctions.hold(this,car,edge,next.edge,index)
-        const clear=car.hold==='clear'
-        admitted=car.committed!==undefined || clear&&space>=need
-        // A moving tail can clear the box before this car arrives. Follow
-        // it at its measured speed but withhold entry until space is free.
-        const clearing=tail && space<obstruction && tail.speed>1 && remaining-line>car.speed*dt+1
-        if(!clear || !admitted&&!clearing) {
-          gap=Math.max(0,remaining-line+2)
-          if(clear)car.hold='storage'
-        }
-        else if(space<Infinity) {
-          gap=Math.max(0,remaining+space)
-          speed=space<obstruction?tail!.speed:0
-          if(speed<1.4)car.hold='storage'
-        }
-      } else if(leader&&car.committed===undefined&&car.path.length>1&&remaining>=line&&remaining-line+2<gap&&(!green(edge,this.time)||remaining-line<=car.speed*dt+1)) {
-        gap=remaining-line+2
-        speed=0
-      }
-      const block=t.block
-      if(block&&block.lane===car.lane&&car.x<=block.x&&block.x-car.x<gap) {
-        car.hold='closure'
-        gap=block.x-car.x
-        speed=0
-      }
-      const before = car.x,velocity=car.speed
-      const heavy=car.vehicle==='truck'||car.vehicle==='bus'
-      let limit=speedAt(edge,before,heavy)
-      if(remaining<edge.limit*edge.limit/4+5&&car.path.length>1) {
-        const exit=next?.edge??this.graph.edges.get(car.path[1])!
-        limit=Math.min(limit,approachSpeed(edge,exit,remaining))
-      }
-      if(t.opposite!==undefined&&Math.abs(t.opposite-before)<70)limit*=.8
-      if(block&&Math.abs(block.x-before)<90)limit*=.7
+      const before=car.x,velocity=car.speed
+      const remaining=edge.length-before
+      const due=this.time-car.lastCheck>140+car.id%90
+      if(!leader&&car.path.length>1&&car.committed===undefined&&due&&remaining<120&&car.profile!==2)
+        this.reroute(car,edge)
       const rain=controlled?0:this.conditions.rain
-      advance(car,dt,limit,gap,speed,gradeAt(edge.profile,before,edge.id<0),rain)
-      if(next&&admitted&&car.committed===undefined&&edge.length-car.x<line) {
-        car.committed=index
-        this.junctions.reserve(this,edge,next.edge,index,car)
-      }
-      if(!controlled&&!block&&this.conditions.frequency&&car.x>before&&car.x<edge.length) {
+      const {gap,speed,index,next}=moveVehicle(this,this.junctions,link,car,leader,front,dt,rain)
+      if(!controlled&&!link.block&&this.conditions.frequency&&car.x>before&&car.x<edge.length) {
         const radius=radiusAt(edge,before),ramp=edge.road.kind==='ramp'
         const crossing=remaining<40 && edge.control!=='free'
         const braking=(velocity-car.speed)/dt,ttc=velocity>speed?gap/(velocity-speed):Infinity
@@ -241,16 +192,16 @@ export class Simulation {
       }
       if (car.path.length===1 && car.exit && car.x>=car.exit.x) {
         car.distance-=car.x-car.exit.x
-        t.exits++
+        link.exits++
         this.finish(car)
         this.cars.delete(car.id)
         lane.splice(i--,1)
-      } else if (car.standstill > 600 && !t.block) {
+      } else if (car.standstill > 600 && !link.block) {
         this.fail(car,'standstill')
         this.cars.delete(car.id)
         lane.splice(i--,1)
       } else if (car.x >= edge.length && !leader) {
-        t.exits++
+        link.exits++
         if(car.parkRide) {
           const rider=this.transit.state.driving[car.parkRide]
           if(rider)(rider.driven??=[]).push(edge.id)
@@ -348,7 +299,7 @@ export class Simulation {
     }
     this.moved.clear()
     for (const t of this.traffic.values()) {
-      for (const lane of t.lanes) if (lane.length) this.move(t,lane,controlled)
+      for (const lane of t.lanes) if (lane.length) this.advanceLane(t,lane,controlled)
     }
     this.tick++
     if (this.tick%25 === 0) this.measure()
