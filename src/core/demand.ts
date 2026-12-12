@@ -142,7 +142,10 @@ export class Demand {
 
   // Normalize by opportunities of the same type. Small destinations can draw
   // only a fraction of a city's potential trips.
-  private update(time: number) {
+  private update(now: number) {
+    // Rates apply to a whole minute, even after loading a save partway through it.
+    const minute = Math.floor(now/60)
+    const time = minute*60
     this.calendar.begin(time)
     this.total = 0
     this.streams = []
@@ -170,7 +173,7 @@ export class Demand {
         this.streams.push({pair,rate:this.total,outbound:!!i,purpose})
       }
     }
-    this.period = Math.floor(time/60)
+    this.period = minute
   }
 
   private trip(pair: Pair, outbound: boolean, purpose: string, start: number, rng: Random): Trip {
