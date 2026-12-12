@@ -7,7 +7,7 @@ import { circuit, nextDeparture, TransitNetwork } from './network.ts'
 import type { Pattern } from './network.ts'
 import { holdApproach, holdDeparture, movementTime, platformFree } from './signals.ts'
 import { planJourney, transitShare } from './planner.ts'
-import { passenger, pedestrian } from './walking.ts'
+import { beginWalk, passenger, pedestrian } from './walking.ts'
 
 const stayHours:Record<string,number>={Work:9, Shift:8, School:7, Match:3, Event:3, Flight:12}
 const serviceId=(run:ServiceRun)=>run.line*run.direction
@@ -91,7 +91,13 @@ export class TransitSystem {
       return true
     })
     for(const [id,r] of Object.entries(driving)) if(!keep(r)) delete driving[+id]
-    for(const [id,queue] of Object.entries(queues)) queues[+id]=queue.filter(keep)
+    for(const [id,queue] of Object.entries(queues)) {
+      const from=previous.stops.get(+id), to=next.stops.get(+id)
+      if(from?.x!==to?.x||from?.y!==to?.y) {
+        totals.lost+=queue.length
+        delete queues[+id]
+      } else queues[+id]=queue.filter(keep)
+    }
     for(const stop of Object.keys(parked)) if(!next.stops.has(+stop)) delete parked[+stop]
     this.restore(this.state)
   }
@@ -103,7 +109,10 @@ export class TransitSystem {
 
   private approach(rider:Rider,time:number) {
     const leg=rider.legs[rider.leg]
-    rider.ready=time+leg.walk
+    if(!beginWalk(this.network,rider,time)) {
+      this.state.totals.lost++
+      return
+    }
     const queue=this.state.queues[leg.from]??=[]
     // Order by arrival at the platform, since access walks have different lengths.
     let pos=queue.length
@@ -183,8 +192,8 @@ export class TransitSystem {
     run.riders=run.riders.filter(r=>{
       if(r.legs[r.leg].to!==stop) return true
       if(++r.leg===r.legs.length) {
-        r.ready=time+r.egress
-        this.state.walking.push(r)
+        if(beginWalk(this.network,r,time)) this.state.walking.push(r)
+        else this.state.totals.lost++
       } else this.approach(r,time)
       return false
     })
@@ -269,6 +278,7 @@ export class TransitSystem {
         bin.denied++
         return true
       }
+      delete r.footpath
       run.riders.push(r)
       stats.boarded++
       bin.boarded++

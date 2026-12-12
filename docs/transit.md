@@ -48,6 +48,8 @@ For a candidate with cost T and a direct road trip with cost C, the probability 
 
 Park-and-ride lots are considered within 7.5 km of the origin. A space is reserved when a trip is chosen. The passenger can reach the platform only after the simulated car arrives, parking takes 90 s and the connecting walk is complete. A failed car leg releases the space. Work, shift, school, event and airport stays last 9, 8, 7, 3 and 12 hours respectively. Other stays last 2 hours. The stay lengths are game assumptions and no return car is generated from the reservation.
 
+An active walk keeps its route across edits and saves. Moving the boarding platform strands anyone waiting there or walking towards it. Transfers and final walks are checked when passengers alight. If an edit has cut the connection, the journey is counted as lost.
+
 Passengers board in order of arrival at the platform. A missed departure leaves the passenger in the queue. A wait of more than three headways or 30 minutes, whichever is longer, is counted as a lost journey at the next minute check.
 
 Bus boarding and alighting can occur through separate doors. The dwell estimate is 4 s plus the larger of 2 s per boarding and 1.5 s per alighting, subject to the configured minimum. The calculation follows the door service approach in the [Transit Capacity and Quality of Service Manual, part B](https://www.trb.org/publications/tcrp/tcrp_webdoc_6-b.pdf#page=20). A late bus can receive more passengers and spend longer at its next stop. Optional holding at intermediate stops targets 80% of the scheduled gap for at most two extra minutes, a simplified application of [Daganzo's headway control](https://its.berkeley.edu/node/4645). The target and cap are gameplay settings.

@@ -4,6 +4,7 @@ import type { PassengerView, Rider, TransitFrame, TransitState } from './model.t
 import type { TransitNetwork } from './network.ts'
 
 export function walkingPath(network:TransitNetwork,rider:Rider,index:number) {
+  if(index===rider.leg&&rider.footpath) return rider.footpath
   const {legs,source,destination,entry,exit}=rider
   if(index===legs.length) {
     const egress=network.walkRoutes(destination,exit).get(legs.at(-1)!.to)
@@ -11,10 +12,31 @@ export function walkingPath(network:TransitNetwork,rider:Rider,index:number) {
     return
   }
   const from=legs[index].from
-  if(index>0) return network.transfers.get(legs[index-1].to)?.get(from)
+  if(index>0) {
+    if(legs[index-1].to===from)return [network.stops.get(from)!]
+    return network.transfers.get(legs[index-1].to)?.get(from)
+  }
   if(!rider.parkingNode) return network.walkRoutes(source,entry).get(from)?.points
   const parking=network.parkingAccess.get(from)
   if(parking) return [...parking.points,network.stops.get(from)!]
+}
+
+// Resolve each connection when it starts. An edit may change a future
+// transfer, but an active walk follows its original path through a save.
+export function beginWalk(network:TransitNetwork,rider:Rider,time:number) {
+  const path=walkingPath(network,rider,rider.leg)
+  if(!path) return false
+  rider.footpath=path.map(({x,y})=>({x,y}))
+  const seconds=length(path)/speed
+  if(rider.leg===rider.legs.length) {
+    rider.egress=seconds
+    rider.ready=time+seconds
+  } else {
+    const allowance=rider.leg?45:rider.parkingNode?90:0
+    rider.legs[rider.leg].walk=seconds+allowance
+    rider.ready=time+seconds+allowance
+  }
+  return true
 }
 
 // The platform change and parking allowances precede the mapped walk.
@@ -64,6 +86,7 @@ export function passenger(state:TransitState,id:number,last?:Rider):PassengerVie
   }
   const walking=state.walking.find(match)
   if(walking) return {id,rider:walking,phase:'egress'}
-  const rider=state.recent.find(match)??last
-  return {id,rider,phase:rider&&rider.leg===rider.legs.length&&rider.ready<=now?'arrived':'lost'}
+  const completed=state.recent.find(match)
+  const arrived=completed || last?.footpath&&last.leg===last.legs.length&&last.ready<=now
+  return {id,rider:completed??last,phase:arrived?'arrived':'lost'}
 }

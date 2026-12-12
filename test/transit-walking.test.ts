@@ -95,3 +95,39 @@ test('picking matches the interpolated walking point and takes precedence over s
   assert.match(transitPanel(game,v),/Arrived/)
 })
 
+
+test('a final walk keeps its geometry when the alighting station is removed or a save is restored',()=>{
+  const {game,sim}=connection()
+  let t=0
+  while(!sim.state.walking.length&&t<900)sim.step(t++,[])
+  const rider=sim.state.walking[0]
+  sim.watch(rider.id)
+  sim.step(t+8,[])
+  const before=sim.frame().walkers
+  assert.equal(before.length,4)
+  game.edit(city=>{city.transit={lines:[],stops:[]}})
+  assert.deepEqual(sim.frame().walkers,before)
+  const saved=Game.load(JSON.parse(JSON.stringify(game.save())))
+  assert.deepEqual(saved.sim.transit.frame().walkers,before)
+  sim.step(t+120,[])
+  assert.equal(sim.frame().watched?.phase,'arrived')
+})
+
+test('an inaccessible transfer after a station move strands the passenger at the alighting point',()=>{
+  const {game,sim}=connection()
+  for(let t=0;t<=130;t++)sim.step(t,[])
+  game.edit(city=>{city.transit!.stops[2].y+=750})
+  for(let t=131;t<=900;t++)sim.step(t,[])
+  assert.equal(sim.state.totals.completed,0)
+  assert.equal(sim.state.totals.lost,1)
+})
+
+test('a relocated starting platform does not take its approaching pedestrians along',()=>{
+  const {game,sim}=connection()
+  sim.step(20,[])
+  sim.watch(sim.frame().walkerIds[0])
+  assert.equal(sim.frame().watched?.phase,'access')
+  game.edit(city=>{city.transit!.stops[0].x+=500})
+  assert.equal(sim.frame().watched?.phase,'lost')
+  assert.equal(sim.state.totals.lost,1)
+})
