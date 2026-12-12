@@ -288,7 +288,7 @@ export class View {
     if (cars && this.vehicles && individual(this.zoom, this.detail) && this.tool === 'inspect') {
       let gap = Math.min(best, Math.max(4 / this.zoom, 2.25))
       for (const car of sim.cars.values()) {
-        if (sim.cars.size > 1500 && !nearby.roads.has(sim.graph.edges.get(car.path[0])!.road))
+        if (sim.cars.size > 200 && !nearby.roads.has(sim.graph.edges.get(car.path[0])!.road))
           continue
         const pos = this.locate(game, car)
         const d = distance(pos, p)

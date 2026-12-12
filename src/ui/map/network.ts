@@ -20,7 +20,12 @@ export function roadMetrics(game: Game, road: Road) {
   return { count, queue, flow, ratio, speed: ratio * road.speed }
 }
 
-export function drawZones(ctx: Context, game: Game, v: View, { zoning, thematic }: Overlays) {
+export function drawZones(
+  ctx: Context,
+  game: Game,
+  v: View,
+  { zoning, thematic, navigating }: Overlays,
+) {
   const z = v.zoom
   for (const zone of game.city.zones) {
     const selected = v.selection?.type === 'zone' && v.selection.id === zone.id
@@ -36,11 +41,19 @@ export function drawZones(ctx: Context, game: Game, v: View, { zoning, thematic 
     }
     if (!v.lots) continue
     if (!thematic && drawLandmark(ctx, zone, z)) continue
+    if (navigating && z < 0.3 && !selected) {
+      if (!zoning && zone.occupied) {
+        path(ctx, zone.polygon)
+        ctx.fillStyle = color + '23'
+        ctx.fill()
+      }
+      continue
+    }
     for (const lot of game.sim.demand.lots.get(zone.id)!) {
       if (lot.rank > zone.occupied / zone.capacity) continue
       if (
-        Math.abs(lot.x - v.x) > v.width / 2 / z + 60 ||
-        Math.abs(lot.y - v.y) > v.height / 2 / z + 60
+        Math.abs(lot.x - v.x) > (v.width * 0.7) / z + 60 ||
+        Math.abs(lot.y - v.y) > (v.height * 0.7) / z + 60
       )
         continue
       const active = selected || (v.selection?.type === 'road' && lot.road === v.selection.id)

@@ -15,7 +15,7 @@ import { el } from './html.ts'
 import { overlays, type Context } from './map/drawing.ts'
 import { drawZones, visibleRoads, drawRoads } from './map/network.ts'
 import { drawLabels } from './map/labels.ts'
-import { drawRulers, updateGuides } from './map/guides.ts'
+import { drawRulers, updateGuides, updateScale } from './map/guides.ts'
 import { drawTraffic } from './map/traffic.ts'
 import { drawPreview, drawSelection } from './map/interaction.ts'
 
@@ -27,7 +27,7 @@ export class MapRenderer {
   traffic = el('traffic') as HTMLCanvasElement
   gpu?: Vehicles
   private highlighted?: string
-  private cached?: { x: number; y: number; zoom: number }
+  private cached?: { x: number; y: number; zoom: number; density: number }
   private moving = 0
   private lastX = 0
   private lastY = 0
@@ -72,9 +72,8 @@ export class MapRenderer {
     v.dirty = true
   }
 
-  private transform(ctx: Context) {
+  private transform(ctx: Context, r = this.ratio) {
     const { width, height, x, y, zoom } = this.view
-    const r = this.ratio
     ctx.setTransform(
       r * zoom,
       0,
@@ -86,17 +85,18 @@ export class MapRenderer {
     ctx.lineCap = ctx.lineJoin = 'round'
   }
 
-  private renderBase(game: Game) {
+  private renderBase(game: Game, navigating: boolean) {
     const ctx = this.base,
       v = this.view,
       z = v.zoom,
       city = game.city
     ctx.resetTransform()
     ctx.clearRect(0, 0, this.background.width, this.background.height)
-    this.transform(ctx)
+    const density = navigating ? Math.min(1, this.ratio) : this.ratio
+    this.transform(ctx, density)
     ctx.translate((v.width * 0.2) / z, (v.height * 0.2) / z)
-    if (city.terrain) drawTerrain(ctx, city.terrain)
-    this.cached = { x: v.x, y: v.y, zoom: z }
+    drawTerrain(ctx, city.terrain, navigating)
+    this.cached = { x: v.x, y: v.y, zoom: z, density }
     const bg = game.underlay
     if (bg) {
       if (bg.src !== this.source) {
@@ -115,16 +115,16 @@ export class MapRenderer {
         ctx.globalAlpha = 1
       }
     }
-    const layers = overlays(v)
+    const layers = overlays(v, navigating)
     const roads = visibleRoads(city, v)
     drawZones(ctx, game, v, layers)
     drawRoads(ctx, game, v, roads, layers)
     if (v.tool === 'walk' && z > 1) drawCrossings(ctx, game.sim.transit.network.foot.crossings, z)
     drawPaths(ctx, city, z)
     if (layers.aggregate) drawQueues(ctx, game, v)
-    drawLabels(ctx, game, v, roads, layers)
+    if (!navigating) drawLabels(ctx, game, v, roads, layers)
     updateGuides(v, layers)
-    v.dirty = false
+    v.dirty = navigating
   }
 
   // Reuse the larger background during a pan or short zoom. Refresh when
@@ -137,31 +137,39 @@ export class MapRenderer {
     const period = Math.floor(sim.time / 10)
     const now = performance.now()
     if (this.lastX !== v.x || this.lastY !== v.y || this.lastZoom !== z) this.moving = now
+    if (!this.cached || this.lastZoom !== z) updateScale(v)
     this.lastX = v.x
     this.lastY = v.y
     this.lastZoom = z
     const base = this.cached
-    const moving =
-      now - this.moving < 90 &&
+    const moving = now - this.moving < 90
+    const scaleRatio = base ? z / base.zoom : 1
+    // The padded canvas must still cover the viewport after scaling. A
+    // simultaneous pan and zoom out can expose a corner before either
+    // component reaches its individual limit.
+    const margin = 0.7 * scaleRatio - 0.5
+    const reusable =
       base &&
-      individual(base.zoom, v.detail) === individual(z, v.detail) &&
-      z / base.zoom < 1.65 &&
-      z / base.zoom > 0.76 &&
-      Math.abs(base.x - v.x) * z < v.width * 0.15 &&
-      Math.abs(base.y - v.y) * z < v.height * 0.15
-    if (
-      !base ||
-      (v.dirty && !moving) ||
-      (period !== this.period && (!dots || v.layer !== 'network' || period % 30 === 0))
-    )
-      this.renderBase(game)
-    this.period = period
+      moving &&
+      scaleRatio < 1.65 &&
+      Math.abs(base.x - v.x) * z < v.width * margin &&
+      Math.abs(base.y - v.y) * z < v.height * margin &&
+      individual(base.zoom, v.detail) === individual(z, v.detail)
+    const refresh = period !== this.period && (!dots || v.layer !== 'network' || period % 30 === 0)
+    if (!base || (!reusable && (v.dirty || refresh))) {
+      this.renderBase(game, moving && !v.follow && game.city.roads.length > 500)
+      this.period = period
+    }
     ctx.resetTransform()
     ctx.clearRect(0, 0, this.canvas.width, this.canvas.height)
     const saved = this.cached!,
       scale = z / saved.zoom
     ctx.drawImage(
       this.background,
+      0,
+      0,
+      (this.background.width * saved.density) / this.ratio,
+      (this.background.height * saved.density) / this.ratio,
       Math.round(this.canvas.width * (0.5 - 0.7 * scale) + (saved.x - v.x) * z * this.ratio),
       Math.round(this.canvas.height * (0.5 - 0.7 * scale) + (saved.y - v.y) * z * this.ratio),
       this.background.width * scale,

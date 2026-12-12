@@ -14,7 +14,7 @@ export function drawTraffic(ctx: Context, game: Game, v: View, mode: 'gpu' | 'ca
   const x1 = v.x + v.width / 2 / z + 20,
     y1 = v.y + v.height / 2 / z + 20
   const visible =
-    mode === 'canvas' && sim.cars.size > 1500
+    mode === 'canvas' && sim.cars.size > 200
       ? v.nearby(game.city, v, Math.max(v.width, v.height) / (2 * z) + 30).roads
       : undefined
   if (mode === 'gpu') {

@@ -24,14 +24,22 @@ function legend(
   return []
 }
 
-export function updateGuides(v: View, layers: Overlays) {
+export function updateScale(v: View) {
   const z = v.zoom,
     d = scaleInterval(z)
-  const label = document.createElement('span')
-  label.textContent = metres(d)
   const scale = el('scale')
+  const caption = metres(d)
+  if (scale.textContent !== caption) {
+    const label = document.createElement('span')
+    label.textContent = caption
+    scale.replaceChildren(label)
+  }
   scale.style.width = d * z + 'px'
-  scale.replaceChildren(label)
+  el('extent').textContent =
+    (v.width / z / 1000).toFixed(2) + ' × ' + (v.height / z / 1000).toFixed(2) + ' km'
+}
+
+export function updateGuides(v: View, layers: Overlays) {
   el('legend').replaceChildren(
     ...legend(v.layer, layers).map(([color, title]) => {
       const entry = document.createElement('span')
@@ -42,8 +50,6 @@ export function updateGuides(v: View, layers: Overlays) {
       return entry
     }),
   )
-  el('extent').textContent =
-    (v.width / z / 1000).toFixed(2) + ' × ' + (v.height / z / 1000).toFixed(2) + ' km'
 }
 
 export function drawRulers(ctx: Context, v: View, ratio: number) {

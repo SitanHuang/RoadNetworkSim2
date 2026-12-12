@@ -28,11 +28,12 @@ export const flows = [
   ['#183846', '30+ veh/min'],
 ] as const
 
-export function overlays(v: View) {
+export function overlays(v: View, navigating = false) {
   const muted =
     v.tool === 'transit' && v.muteRoads && (v.layer === 'network' || v.layer === 'zones')
   return {
     muted,
+    navigating,
     thematic: v.layer === 'speed' || v.layer === 'flow',
     zoning: v.layer === 'zones' || v.tool === 'zone',
     aggregate: !muted && v.vehicles && !individual(v.zoom, v.detail) && v.layer === 'network',

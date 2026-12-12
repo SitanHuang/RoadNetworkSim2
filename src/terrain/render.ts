@@ -160,13 +160,18 @@ function prepare(map: TerrainData) {
   layer.scale(2, 2)
   layer.strokeStyle = '#7780704a'
   for (const part of lines) layer.stroke(part.path)
+  layer.fillStyle = '#cfdfeb'
+  layer.fill(coast, 'evenodd')
+  layer.strokeStyle = '#83a5bc'
+  layer.lineWidth = 0.5
+  layer.stroke(coast)
   return { map, shade, coast, lines, overview }
 }
 
 // Cache only the current view. Undo history can retain dozens of past rasters.
 let cached: ReturnType<typeof prepare> | undefined
 
-export function drawTerrain(ctx: CanvasRenderingContext2D, map?: TerrainData) {
+export function drawTerrain(ctx: CanvasRenderingContext2D, map?: TerrainData, navigating = false) {
   if (!map) {
     cached = undefined
     return
@@ -182,7 +187,7 @@ export function drawTerrain(ctx: CanvasRenderingContext2D, map?: TerrainData) {
   ctx.globalAlpha = 1
   ctx.lineWidth = 1 / scale
   ctx.lineCap = 'butt'
-  if (scale <= 2) ctx.drawImage(overview, 0, 0, map.cols, map.rows)
+  if (scale <= 2 || (navigating && scale <= 6)) ctx.drawImage(overview, 0, 0, map.cols, map.rows)
   else {
     ctx.strokeStyle = '#7780704a'
     for (const { i, j, path } of lines) {
@@ -190,11 +195,11 @@ export function drawTerrain(ctx: CanvasRenderingContext2D, map?: TerrainData) {
       if (i * scale + e > ctx.canvas.width || j * scale + f > ctx.canvas.height) continue
       ctx.stroke(path)
     }
+    ctx.fillStyle = '#cfdfeb'
+    ctx.fill(coast, 'evenodd')
+    ctx.strokeStyle = '#83a5bc'
+    ctx.stroke(coast)
   }
-  ctx.fillStyle = '#cfdfeb'
-  ctx.fill(coast, 'evenodd')
-  ctx.strokeStyle = '#83a5bc'
-  ctx.stroke(coast)
   ctx.lineWidth = 0.75 / scale
   ctx.strokeStyle = '#959e9d75'
   ctx.strokeRect(0, 0, map.cols, map.rows)
