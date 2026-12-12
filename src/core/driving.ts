@@ -1,3 +1,4 @@
+import { size } from './vehicles.ts'
 import { turn } from './routes.ts'
 import type { Edge } from './routes.ts'
 import type { Trip } from './demand.ts'
@@ -64,7 +65,7 @@ export function chooseLane(traffic: Traffic, exit?: Edge) {
 }
 
 function following(car:Car,leader:Car|undefined,limit:number) {
-  return acceleration(car.speed,limit*car.factor,leader?leader.x-car.x-5:Infinity,leader?.speed??0,car.gap,car.power)
+  return acceleration(car.speed,limit*car.factor,leader?leader.x-car.x-size(leader.vehicle):Infinity,leader?.speed??0,car.gap,car.power)
 }
 
 // Simplified MOBIL uses the incentive of the driver and the braking imposed
@@ -89,7 +90,7 @@ export function changeLane(t:Traffic,car:Car,index:number,time:number,exit?:Edge
       else high=mid
     }
     const ahead=lane[low-1],rear=lane[low]
-    if(ahead && ahead.x-car.x<7 || rear && car.x-rear.x<7)continue
+    if(ahead && ahead.x-car.x<size(ahead.vehicle)+2 || rear && car.x-rear.x<size(car.vehicle)+2)continue
     const after=following(car,ahead,edge.limit)
     if(after< -4)continue
     const braking=rear?following(rear,car,edge.limit):0

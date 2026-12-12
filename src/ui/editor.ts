@@ -1,3 +1,4 @@
+import { editPolicy } from './policies.ts'
 import { area, at, center, distance, inside, length, project } from '../core/geometry.ts'
 import { classes } from '../core/model.ts'
 import type { Kind, Point, Road, Use } from '../core/model.ts'
@@ -230,11 +231,13 @@ export class Editor {
         }
         if(hit.type==='zone') {
           const zone=c.zones.find(z=>z.id===hit.id)!
+          if(key.startsWith('allow/'))return editPolicy(zone,key.slice(6),value)
           if(key==='capacity') zone.occupied=Number(value)*zone.occupied/zone.capacity
           Object.assign(zone,{[key]:value,automatic:false})
         }
         if(hit.type==='road') {
           const r=c.roads.find(r=>r.id===hit.id)!
+          if(key.startsWith('allow/'))return editPolicy(r,key.slice(6),value)
           if(key==='kind') {
             const {speed,oneWay,lanes}=classes[value as Kind]
             Object.assign(r,{speed,oneWay,lanes})

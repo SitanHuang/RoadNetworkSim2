@@ -34,7 +34,7 @@ export function streetLots(city:City) {
   const access=new Map<number,Driveway[]>()
   for(const z of city.zones) access.set(z.id,[])
   for(const r of city.roads) {
-    if(r.bridge||r.kind==='highway'||r.kind==='ramp') continue
+    if(r.roundabout||r.bridge||r.kind==='highway'||r.kind==='ramp') continue
     const total=length(r.points)
     if(total<32) continue
     const adjacent=zones.within(bounds(r.points))

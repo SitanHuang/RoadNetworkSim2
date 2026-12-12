@@ -1,7 +1,11 @@
+export type VehicleKind = 'car' | 'truck' | 'bus' | 'service' | 'taxi'
+export interface PolicyRule { exclude:VehicleKind[], from:number, to:number }
 export type Point = { x: number, y: number }
 export type Control = 'auto' | 'priority' | 'stop' | 'signal' | 'free'
 export interface Junction extends Point {
   id: number
+  name?: string
+  rules?: Record<number,'stop'|'yield'|'priority'>
   control: Control
   cycle: number
   split: number
@@ -18,6 +22,7 @@ export const classes = {
 }
 export type Kind = keyof typeof classes
 export interface Road {
+  policy?: PolicyRule
   id: number
   name: string
   a: number
@@ -29,6 +34,7 @@ export interface Road {
   speed: number
   bridge: boolean
   closed: boolean
+  roundabout?: number
 }
 export const uses = {
   housing: 'Residential', office: 'Office', retail: 'Commercial', industry: 'Industrial',
@@ -36,6 +42,7 @@ export const uses = {
 }
 export type Use = keyof typeof uses
 export interface Zone {
+  policy?: PolicyRule
   id: number
   name: string
   use: Use

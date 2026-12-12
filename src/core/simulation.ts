@@ -1,3 +1,4 @@
+import { size, bits, vehicleFor } from './vehicles.ts'
 import { Demand, Random } from './demand.ts'
 import type { Trip } from './demand.ts'
 import { advance, chooseLane, changeLane } from './driving.ts'
@@ -31,6 +32,7 @@ export class Simulation {
     this.demand = new Demand(city,this.graph)
     this.rng = new Random(seed)
     this.tick = Math.round(start/dt)
+    this.graph.setHour(Math.floor(this.time/3600)%24)
     this.init()
   }
 
@@ -53,16 +55,18 @@ export class Simulation {
 
   private spawn(trip: Trip) {
     const {origin,target,start} = trip
+    const vehicle=trip.vehicle??=vehicleFor(trip.purpose,this.rng.draw())
+    const heavy=vehicle==='truck'||vehicle==='bus'
     const draw = this.rng.draw()
     const profile = draw < .25 ? 1 : draw < .5 ? 2 : 0
     let entry=trip.entry, exit=trip.exit
     const first=entry && this.graph.edges.get(entry.edge)
     const last=exit && this.graph.edges.get(exit.edge)
     let path:number[]|undefined
-    if(first && last && entry && exit) {
+    if(first && last && entry && exit && !(first.forbidden&bits[vehicle]) && !(last.forbidden&bits[vehicle])) {
       if(first===last && entry.x+6<exit.x) path=[first.id]
       else {
-        const rest=this.graph.route(first.to.id,last.to.id,profile,first.id,last.id)
+        const rest=this.graph.route(first.to.id,last.to.id,profile,first.id,last.id,vehicle)
         if(rest) path=[first.id,...rest]
       }
     }
@@ -71,7 +75,7 @@ export class Simulation {
     if(!path) {
       entry=exit=undefined
       if(this.graph.nodes.has(origin) && this.graph.nodes.has(target))
-        path=this.graph.route(origin,target,profile)
+        path=this.graph.route(origin,target,profile,0,0,vehicle)
     }
     if (!path?.length || this.time-start>900) { this.fail(); return true }
     const t=this.traffic.get(path[0])!
@@ -80,11 +84,11 @@ export class Simulation {
     let slot=line.length
     while(slot && line[slot-1].x<x) slot--
     const follower=line[slot]
-    if(slot && line[slot-1].x-x<9 || follower && x-follower.x<8+follower.speed*1.5) return false
+    if(slot && line[slot-1].x-x<size(line[slot-1].vehicle)+4 || follower && x-follower.x<size(vehicle)+3+follower.speed*1.5) return false
     const style = this.rng.draw()
     const car: Car = { ...trip, entry, exit, target:exit?last!.to.id:target, path:[...path],lane,id:this.next++,speed:0,x,
-      standstill:0,distance:0,delay:this.time-start,profile,gap:1.8-style*.9,
-      power:1.1+style, factor:.88+style*.23, changed:0,lastCheck:this.time }
+      standstill:0,distance:0,delay:this.time-start,profile,gap:heavy?1.95-style*.45:1.8-style*.9,
+      power:heavy?.8+.3*style:1.1+style, factor:heavy?.86+style*.12:.88+style*.23, changed:0,lastCheck:this.time }
     this.cars.set(car.id,car)
     line.splice(slot,0,car)
     return true
@@ -95,7 +99,7 @@ export class Simulation {
     let delay=0
     for(let i=1;i<car.path.length;i++) delay+=this.graph.edges.get(car.path[i])!.delay
     if(delay<45) return
-    const route = this.graph.route(edge.to.id,car.target,car.profile,edge.id,car.exit?.edge)
+    const route = this.graph.route(edge.to.id,car.target,car.profile,edge.id,car.exit?.edge,car.vehicle)
     if (!route?.length || route[0] === car.path[1]) return
     const cost = (path: number[]) => path.reduce((sum,id) => {
       const e = this.graph.edges.get(id)!
@@ -133,7 +137,7 @@ export class Simulation {
     for (let i=0; i<lane.length; i++) {
       const car = lane[i]
       if (this.moved.has(car)) break
-      let gap = front-car.x-5
+      let gap = front-car.x-(leader?size(leader.vehicle):0)
       let speed = leader?.speed ?? 0
       const remaining = edge.length-car.x
       let next: Traffic | undefined
@@ -143,14 +147,14 @@ export class Simulation {
         next = this.traffic.get(car.path[1])!
         index = chooseLane(next,this.graph.edges.get(car.path[2]))
         const tail = next.lanes[index].at(-1)
-        if ((tail && tail.x < 8) || !this.mayEnter(car,edge,next.edge)) gap = remaining
+        if ((tail && tail.x < size(tail.vehicle)+3) || !this.mayEnter(car,edge,next.edge)) gap = remaining
         else if (tail) {
-          gap = remaining+tail.x-5
+          gap = remaining+tail.x-size(tail.vehicle)
           speed = tail.speed
         }
       }
       const before = car.x
-      advance(car,dt,edge.limit,gap,speed)
+      advance(car,dt,car.vehicle==='truck'||car.vehicle==='bus'?Math.min(edge.limit,80/3.6):edge.limit,gap,speed)
       if (car.path.length===1 && car.exit && car.x>=car.exit.x) {
         car.distance-=car.x-car.exit.x
         this.completed++
@@ -205,7 +209,28 @@ export class Simulation {
     this.graph.refresh()
   }
 
+  private refreshPolicies() {
+    if(!this.graph.setHour(Math.floor(this.time/3600)%24))return
+    for(const car of this.cars.values()) {
+      const mask=bits[car.vehicle??'car']
+      if(!car.path.some((id,i)=>i>0&&this.graph.edges.get(id)!.forbidden&mask))continue
+      const edge=this.graph.edges.get(car.path[0])!
+      const path=this.graph.route(edge.to.id,car.target,car.profile,edge.id,car.exit?.edge,car.vehicle)
+      if(path) {
+        car.path=[edge.id,...path]
+        car.changed++
+        this.history.rerouted++
+      } else {
+        const lane=this.traffic.get(edge.id)!.lanes[car.lane]
+        lane.splice(lane.indexOf(car),1)
+        this.cars.delete(car.id)
+        this.fail()
+      }
+    }
+  }
+
   step(scale = 1) {
+    if(this.tick%9000===0)this.refreshPolicies()
     if (this.tick%5 === 0) {
       this.pending.push(...this.demand.generate(this.time,dt*5,scale,this.rng))
       if (this.pending.length) this.pending = this.pending.filter(trip => !this.spawn(trip))
@@ -232,6 +257,7 @@ export class Simulation {
     const previous = this.traffic
     this.traffic = new Map()
     this.graph = new Graph(city)
+    this.graph.setHour(Math.floor(this.time/3600)%24)
     const events = this.demand.events
     this.demand = new Demand(city,this.graph)
     this.demand.events = events.filter(event => this.demand.gates.has(event.zone))
@@ -285,12 +311,12 @@ export class Simulation {
       let last=t.edge
       for(let i=1;valid && i<car.path.length;i++) {
         const next=this.graph.edges.get(car.path[i])
-        if(!next || !last.next.includes(next))valid=false
+        if(!next || next.forbidden&bits[car.vehicle??'car'] || !last.next.includes(next))valid=false
         else last=next
       }
       if(!valid || last.to.id!==car.target || car.exit && car.exit.edge!==last.id) {
         const atExit=car.exit && car.exit.edge===t.edge.id && car.exit.x>=car.x
-        const remaining=atExit?[]:this.graph.route(t.edge.to.id,car.target,car.profile,t.edge.id,car.exit?.edge)
+        const remaining=atExit?[]:this.graph.route(t.edge.to.id,car.target,car.profile,t.edge.id,car.exit?.edge,car.vehicle)
         if(!remaining) {
           this.fail()
           this.cars.delete(car.id)
@@ -320,6 +346,7 @@ export class Simulation {
 
   restore(state: ReturnType<Simulation['save']>) {
     this.tick = state.tick
+    this.graph.setHour(Math.floor(this.time/3600)%24)
     this.next = state.next
     this.rng.state = state.seed
     this.completed = state.completed

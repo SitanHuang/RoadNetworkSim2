@@ -1,3 +1,5 @@
+import { policyPanel } from './policies.ts'
+import { names } from '../core/vehicles.ts'
 import { endpoint } from '../core/external.ts'
 import { classes, uses } from '../core/model.ts'
 import type { Road, City } from '../core/model.ts'
@@ -88,6 +90,7 @@ export function panel(game:Game,v:View) {
       <section id="detail">${detail(game,hit)}</section>
       <section>${roadFields(r)}${input('closed','Close to traffic',r.closed)}
       <div class="buttons">${btn('reverse','Reverse direction')}${remove}</div></section>
+      ${policyPanel(r)}
       <section><h3>Junctions</h3><div class="buttons">${btn('node-id/'+r.a,'Start · '+r.a)}${btn('node-id/'+r.b,'End · '+r.b)}</div></section>`
   }
   if(hit.type==='zone') {
@@ -96,6 +99,7 @@ export function panel(game:Game,v:View) {
       ${select('use','Use',z.use,uses)}${numeric('capacity','Capacity',z.capacity,1,1000000)}
       ${numeric('occupied','In use',Math.round(z.occupied),0,z.capacity)}</section>
       <section id="detail">${detail(game,hit)}</section>
+      ${policyPanel(z)}
       <section><div class="buttons">${z.use!=='housing'?btn('events/'+z.id,'Create event'):''}${remove}</div></section>`
   }
   if(hit.type==='car') return head('Vehicle '+hit.id)+
@@ -142,7 +146,7 @@ export function detail(game:Game,hit:Selection) {
     if(!c) return '<p>This vehicle has left the road network.</p>'
     const zone=(id:number)=>esc(endpoint(city,id)??'Former district')
     return `<h3>${esc(c.purpose)}</h3>${row('From',zone(c.source))}${row('To',zone(c.destination))}
-      ${row('Departed',clock(c.start))}${row('Elapsed',num(sim.time-c.start)+' s')}
+      ${row('Vehicle',names[c.vehicle??'car'])}${row('Departed',clock(c.start))}${row('Elapsed',num(sim.time-c.start)+' s')}
       ${row('Distance',metres(c.distance))}${row('Speed',num(c.speed*3.6)+' km/h')}
       ${row('Delay',num(c.delay)+' s')}${row('Route changes',c.changed)}
       ${row('Preference',['Travel time','Main roads','Familiar route'][c.profile])}

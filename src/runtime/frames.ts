@@ -70,6 +70,7 @@ export function applyFrame(game:Game,frame:Frame) {
   const {sim}=game
   const {positions,links,growth,history}=frame
   sim.tick=frame.tick
+  sim.graph.setHour(Math.floor(sim.time/3600)%24)
   sim.completed=frame.completed
   sim.failed=frame.failed
   sim.pending=frame.pending

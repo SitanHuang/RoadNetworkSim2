@@ -3,7 +3,7 @@ import type { Driveway } from './frontage.ts'
 import { streetLots } from "./frontage.ts"
 import { center, distance, inside, project } from './geometry.ts'
 import { SpatialIndex, bounds } from './space.ts'
-import type { City, Junction, Use, Zone } from './model.ts'
+import type { City, Junction, Use, Zone, VehicleKind } from './model.ts'
 import type { Graph } from './routes.ts'
 
 export class Random {
@@ -19,6 +19,9 @@ export class Random {
 }
 
 export interface Trip {
+  vehicle?:VehicleKind
+  busRun?:number
+  parkRide?:number
   entry?: Driveway
   exit?: Driveway
   origin: number
@@ -69,7 +72,7 @@ function access(zone: Zone, graph: Graph, nodes:SpatialIndex<Junction>) {
   for (const node of nodes.within(bounds(p,320))) {
     const id=node.id
     const links = [...graph.outgoing.get(id)!,...graph.incoming.get(id)!]
-    if (!links.some(e => e.road.kind === 'street' || e.road.kind === 'avenue')) continue
+    if (!links.some(e => !e.road.roundabout && (e.road.kind === 'street' || e.road.kind === 'avenue'))) continue
     if (zone.frontage && !links.some(e => e.road.id === zone.frontage)) continue
     const gap = inside(p,node) ? 0 : project(boundary,node).distance
     if (gap <= 320 || zone.frontage) choices.push([id,gap + .15*distance(node,middle)])

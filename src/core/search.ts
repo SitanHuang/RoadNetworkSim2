@@ -126,7 +126,7 @@ export class Search {
     return best
   }
 
-  find(origin:number,target:number,profile:number,approach:number,last:number) {
+  find(origin:number,target:number,profile:number,approach:number,last:number,mask:number) {
     const q=this.open
     q.reset()
     this.goals.fill(Infinity)
@@ -146,6 +146,7 @@ export class Search {
       const base=parent===-1?0:q.cost[parent]
       for(let j=0;j<exits.length;j++) {
         const next=exits[j], k=next.index
+        if(next.forbidden&mask)continue
         const time=next.length/next.limit*(profile===1&&next.road.kind==='street'?1.35:1)
         const cost=base+(edge?edge.penalty[j]:0)+time+next.delay*delayWeight
         if(cost<q.cost[k]) q.offer(k,cost,this.bound(k),parent)

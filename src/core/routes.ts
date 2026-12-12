@@ -1,8 +1,11 @@
+import { bits, restricted, rules } from './vehicles.ts'
+import type { VehicleKind, PolicyRule } from './model.ts'
 import { Search } from './search.ts'
 import { length } from './geometry.ts'
 import type { City, Junction, Road } from './model.ts'
 
 export interface Edge {
+  forbidden:number
   index: number
   id: number
   road: Road
@@ -55,6 +58,8 @@ export class Graph {
   outgoing = new Map<number,Edge[]>()
   incoming = new Map<number,Edge[]>()
   private cache = new Map<string, number[] | undefined>()
+  private policies:Map<number,PolicyRule[]>
+  private hour=-1
   private search:Search
   get landmarkCount() { return this.search.count }
 
@@ -74,7 +79,7 @@ export class Graph {
         const from = this.nodes.get(reverse ? road.b : road.a)!
         const to = this.nodes.get(reverse ? road.a : road.b)!
         const edge: Edge = {
-          index: this.edges.size,
+          index: this.edges.size,forbidden:0,
           id: reverse ? -road.id : road.id, road, from, to, length:length(road.points),
           limit:road.speed/3.6, start: angle(road,reverse), end: angle(road,!reverse)+Math.PI,
           control:'free', primary:true, delay:0, next:[], penalty:[]
@@ -103,15 +108,32 @@ export class Graph {
         }
       }
     }
+    this.policies=rules(city)
+    this.setHour(0)
     this.search=new Search(this)
+  }
+
+  setHour(hour:number) {
+    if(hour===this.hour||!this.policies.size)return false
+    this.hour=hour
+    for(const [id,rules] of this.policies) {
+      let mask=0
+      for(const rule of rules)if(restricted(rule,hour))for(const kind of rule.exclude)mask|=bits[kind]
+      for(const direction of [id,-id]) {
+        const edge=this.edges.get(direction)
+        if(edge)edge.forbidden=mask
+      }
+    }
+    this.refresh()
+    return true
   }
 
   refresh() { this.cache.clear() }
 
-  route(origin: number, target: number, profile = 0, approach = 0, last = 0): number[] | undefined {
+  route(origin: number, target: number, profile = 0, approach = 0, last = 0, vehicle:VehicleKind='car'): number[] | undefined {
     if (origin === target && !last) return []
-    const key = origin+'/'+target+'/'+profile+'/'+approach+'/'+last
-    if (!this.cache.has(key)) this.cache.set(key, this.search.find(origin,target,profile,approach,last))
+    const key = origin+'/'+target+'/'+profile+'/'+approach+'/'+last+'/'+vehicle
+    if (!this.cache.has(key)) this.cache.set(key, this.search.find(origin,target,profile,approach,last,bits[vehicle]))
     return this.cache.get(key)
   }
 
