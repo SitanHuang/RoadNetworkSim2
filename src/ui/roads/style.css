@@ -266,3 +266,21 @@
 .queue-report td:last-child button:hover {
   color: var(--accent);
 }
+
+.road-stats .queue-causes td:first-child {
+  width: 100px;
+  text-align: left;
+}
+.road-stats .queue-causes td:last-child {
+  width: 58px;
+  text-align: right;
+}
+.road-stats .road-share {
+  height: 7px;
+  background: var(--line);
+}
+.road-stats .road-share i {
+  display: block;
+  height: 100%;
+  background: var(--moving);
+}

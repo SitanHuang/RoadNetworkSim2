@@ -173,6 +173,7 @@ function load(next: Game, camera?: Save['camera']) {
   accumulator = 0
   v.layer = 'network'
   v.mapMinutes = 0
+  v.trafficMetric = 'speed'
   v.districtMinutes = 0
   editor.tool('inspect')
   dialog.close()
@@ -197,9 +198,17 @@ async function save(id = String(Date.now())) {
     )
 }
 
+function syncQueuePeriod() {
+  if (v.layer !== 'speed' || v.trafficMetric !== 'frequency') return
+  if (!v.mapMinutes) v.mapMinutes = 15
+  v.roadMinutes = v.mapMinutes
+  if (v.selection?.type === 'road') el('detail').innerHTML = detail(game, v.selection, v)
+}
+
 function layer(key: typeof v.layer) {
   v.catchment = undefined
   v.layer = key
+  syncQueuePeriod()
   if (key === 'growth' && v.tool === 'inspect' && v.selection) return editor.tool('inspect')
   v.dirty = true
   render()
@@ -336,6 +345,7 @@ async function action(command: string) {
     case 'focus':
     case 'node-id':
     case 'zone-id':
+      if (key === 'focus' && dialog.open && modal === 'stats') v.roadMinutes = windowSize
       dialog.close()
       editor.inspect(
         { type: key === 'focus' ? 'road' : key === 'zone-id' ? 'zone' : 'node', id },
@@ -378,10 +388,12 @@ async function action(command: string) {
       break
     case 'traffic-metric':
       v.trafficMetric = arg as typeof v.trafficMetric
+      syncQueuePeriod()
       v.dirty = true
       break
     case 'map-window':
       v.mapMinutes = id
+      syncQueuePeriod()
       v.dirty = true
       break
     case 'district-window':

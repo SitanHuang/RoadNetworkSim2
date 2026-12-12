@@ -14,6 +14,8 @@ Click the city name to switch maps. Try **Millbrook** to grow a town, **Beijing 
 
 Under **Chicago · Friday**, choose **18:30 · Rush hour** to compare routes and boardings since morning, or **20:45 · Match end** to plan a shuttle for the crowd leaving Soldier Field.
 
+On **Traffic**, compare **Speed**, **Queues** and **Frequency**. A single car at a light can turn a street red on Speed. Select the street to see how often a queue formed and what held up the first vehicle in each lane.
+
 ![Chicago metro lines near the Loop, with service intervals, passenger counts and platform queues](docs/screenshots/chicago.png)
 
 Use **City files → Export JSON** to take a saved city to another browser or computer.

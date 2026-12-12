@@ -10,6 +10,12 @@ Press **T** and click a road name under **Queues by approach**. The direction in
 
 For a rolling period, the queue count is averaged over recorded minutes in each direction before the two directions are compared. The current length and lane count are used even when the layout has changed. Quiet minutes count towards the average and missing samples are omitted.
 
+## Queue frequency
+
+**Traffic → Frequency** gives the proportion of ten-second readings with a queue. At least one vehicle below 1.4 m/s is sufficient. For a two-way road, the direction queued more frequently determines the colour. The legend covers the whole network. Hover over a road to see the sample count for that direction.
+
+Under **Queues**, each vehicle below the threshold is counted against the constraint on the first slow vehicle in its lane. For example, if five cars wait behind a red light while one waits at a blocked exit, the signal accounts for five of the six queued observations. The constraint is recorded when the queue is sampled. A driver may have been held by a signal initially and still be waiting for the car ahead to move after the light turns green.
+
 ## Queues
 
 Each lane is drawn from left to right in the direction of travel. Lane 1 is nearest the median. Vehicle positions are drawn to scale, with a minimum mark width so individual vehicles remain visible on long roads. Vehicles travelling below 1.4 m/s (about 5 km/h) are counted as queued.
@@ -20,9 +26,9 @@ When an exit is full, click its road name and check the next junction. Extra gre
 
 ## Queue ranking
 
-In **Statistics**, approaches are ranked by the sum of the minute queue samples during the selected period. One slow vehicle in one sample contributes one vehicle-minute. This is a sampled estimate of time spent below 1.4 m/s, so short queues between readings can be missed. The ranking includes both directions independently. Ten cars waiting for three minutes have the same weight as three waiting for ten.
+In **Statistics**, approaches are ranked by the sum of the minute mean queues during the selected period. Each observation of a slow vehicle contributes ten vehicle-seconds. This is a sampled estimate of time spent below 1.4 m/s, so short queues between readings can be missed. The ranking includes both directions independently. Ten cars waiting for three minutes have the same weight as three waiting for ten.
 
-Each row links to the road, its downstream junction and the corridor chart for that direction. The traces have a common vertical scale in vehicles. The highest bar represents the largest sample or, for periods over three hours, the largest quarter-hour mean. Missing readings have a shaded background. The current quarter can be incomplete.
+Each row links to the road, its downstream junction and the corridor chart for that direction. The traces have a common vertical scale in vehicles. The highest bar represents the largest minute mean or, for periods over three hours, the largest quarter-hour mean. Missing readings have a shaded background. The current quarter can be incomplete.
 
 ## Turns and demand
 
@@ -36,11 +42,11 @@ For example, if most vehicles waiting to turn left are bound for the same school
 
 Vehicle counts, queues and mean speeds in the top table are based on the vehicles present when the inspector is refreshed. **Exits/min** counts departures from the section in the last completed minute, including trips that ended there. **Delay s** is the smoothed delay used in route choice. It is updated every ten seconds and can remain high after the queue clears.
 
-**History** covers up to 24 simulated hours. At each minute boundary, the last minute's exit count and a sample of queue size and mean speed are recorded. A gap in the speed trace means the section was empty or no reading was available. At high simulation speeds, skipped samples are left blank.
+**History** covers up to 24 simulated hours. At each minute boundary, the exit count and the six ten-second readings of queue size and speed are combined. A single reading at each minute boundary could repeatedly coincide with the same red phase of a 60 s signal. The citywide chart still uses the count at the minute boundary. A gap in the speed trace means the section was empty or no reading was available. At high simulation speeds, skipped samples are left blank.
 
 Up to three hours are available at one-minute resolution. For longer periods, observations are grouped into quarter hours. Queue size and exits per minute are averaged over recorded minutes. The speed for each minute is weighted by the vehicle count, so an empty minute contributes no weight. A quarter hour that straddles the start of the requested period is omitted. The current quarter hour includes only the minutes recorded so far.
 
-**Traffic** and **Volume** share a period in the map legend. Live speed is sampled every ten seconds and live volume counts exits in the last completed minute. For periods from 15 minutes to 24 hours, each speed observation is divided by the limit in effect at the time. The average is weighted by vehicles across both directions. For volume, the average exit rates of the two directions are added. A change of period affects road colours while vehicle positions remain live.
+**Traffic** and **Volume** share a period in the map legend. Live speed is sampled every ten seconds and live volume counts exits in the last completed minute. For periods from 15 minutes to 24 hours, each minute mean speed is divided by the limit in effect at the end of that minute. The average is weighted by vehicles across both directions. For volume, the average exit rates of the two directions are added. A change of period affects road colours while vehicle positions remain live.
 
 ## Saved measurements
 
@@ -48,13 +54,17 @@ Road history is included in browser saves and exported cities. After loading an 
 
 The [road history](../src/city/road-history.ts) for each direction is matched to the signed road ID and the two junctions. When a section is split, earlier readings for the longer section are omitted. Changing a signal plan or lane count preserves measurements for the same endpoints, so you can compare the queues before and after an edit.
 
-In the [archive](../src/city/road-archive.ts), one list of recorded minutes is shared across the network. Empty road samples take no space in the individual records, so a quiet minute contributes zero exits while a skipped minute contributes no sample. Speed observations retain the limit in effect at the time. If the vehicle class breakdown reaches its 32 MiB memory limit, the period on **Modes** is shortened to the available breakdown. The longer totals remain available in **History**.
+In the [archive](../src/city/road-archive.ts), one list of recorded minutes is shared across the network. Empty road samples take no space in the individual records, so a quiet minute contributes zero exits while a skipped minute contributes no sample. Each minute retains its final speed limit. If the vehicle class breakdown reaches its 32 MiB memory limit, the period on **Modes** is shortened to the available breakdown. The longer totals remain available in **History**.
+
+[Road measurements](../src/core/road-samples.ts) are accumulated in the simulation worker. The pending minute is included in the simulation save. For a road opened partway through a minute, only the observed ten-second intervals contribute to vehicle-minutes. Queue size in the minute history is expressed in sixths of a vehicle. Older archives retain one observation per minute with the previous weight, without inferred reasons or frequency.
+
+The [frequency and constraint history](../src/city/queue-history.ts) has a 24 MiB budget for the packed arrays. Each recorded minute has a shared sample count. Separate entries are needed only for queues and directions that opened mid-minute. Oldest minutes are discarded first when space runs out. Check the sample count under **Queues** before comparing different periods.
 
 ## Modes and directions
 
-On a road, each column of **Modes** represents one direction. The first table counts vehicles present now. In the second table, a vehicle is counted when it leaves the section, including at a driveway. One scheduled bus counts as one vehicle. A car headed for a station is classified as park and ride. The measured period is printed above the exit totals since new directions can have fewer observations.
+On a road, each column of **Modes** represents one direction. The first table counts vehicles present now. In the second table, a vehicle is counted when it leaves the section, including at a driveway. One scheduled bus counts as one vehicle. A trip by car to or from station parking counts as park and ride. The measured period is printed above the exit totals since new directions can have fewer observations.
 
-In a district, the unit is a journey. **Now** includes pending road requests, active vehicles, walks, platform queues and passengers in transit. A scheduled bus and a car driving a passenger to a station are omitted from the vehicle count here because the passengers are counted separately. A trip with several transit modes or a parking leg is counted as mixed. A transfer between two metro lines counts as metro, and walking to a station is included in the transit trip. **Walk only** includes journeys made entirely on foot.
+In a district, the unit is a journey. **Now** includes pending road requests, active vehicles, walks, platform queues and passengers in transit. A scheduled bus and a car driving a passenger to or from a station are omitted from the vehicle count here because the passengers are counted separately. A trip with several transit modes or a parking leg is counted as mixed. A transfer between two metro lines counts as metro, and walking to a station is included in the transit trip. **Walk only** includes journeys made entirely on foot.
 
 For each completed journey, a departure is counted at the source and an arrival at the destination in the minute of completion, after any final walk. A trip that is still underway or fails to arrive contributes to neither historical total. At a gateway, **Into city** counts journeys starting there and **Out of city** counts journeys ending there. A through journey contributes to both gateways. Synthetic regional benchmark trips are excluded from district figures.
 

@@ -4,7 +4,7 @@ import type { Edge } from '../core/routes.ts'
 import { turn } from '../core/routes.ts'
 import { btn, esc, row } from '../ui/html.ts'
 
-const causes: Record<Hold, string> = {
+export const causes: Record<Hold, string> = {
   clear: 'Starting',
   stop: 'Stop sign',
   signal: 'Red signal',

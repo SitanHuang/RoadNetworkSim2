@@ -10,7 +10,8 @@ import { waitReason } from '../../junctions/queues.ts'
 import { btn, esc, metres, num, tabs } from '../html.ts'
 import type { Selection, View } from '../view.ts'
 import { examine, movements, trips, type Direction } from './analysis.ts'
-import { historyCharts } from './charts.ts'
+import { queueCauses } from './queue-frequency.ts'
+import { historyCharts, roadWindowButtons } from './charts.ts'
 import { roadModes } from './modes.ts'
 
 const pages = {
@@ -205,7 +206,11 @@ function page(game: Game, rows: Direction[], tab: string, minutes: number) {
   }
   return (
     rows.map((r) => queueTable(game, r)).join('') +
-    `<div class="road-key"><i class="moving"></i>Moving<i class="halted"></i>Queued · under 5 km/h</div>`
+    `<div class="road-key"><i class="moving"></i>Moving<i class="halted"></i>Queued · under 5 km/h</div>
+     <h3>Queue frequency and constraints</h3>` +
+    roadWindowButtons(minutes) +
+    rows.map((r) => queueCauses(game, r.edge.id, minutes)).join('') +
+    '<p>Frequency counts ten-second readings with a queue. Bars divide queued vehicle observations by the constraint on the first slow vehicle in each lane.</p>'
   )
 }
 

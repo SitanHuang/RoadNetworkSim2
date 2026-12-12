@@ -4,6 +4,7 @@ import { btn, clock, esc, num } from '../html.ts'
 import { junction } from './direction.ts'
 import { timeIntervals } from './corridor.ts'
 import { queueRanking, recordedMinutes, firstRoadMinute, series, type Reading } from './history.ts'
+import { queueSummary } from './queue-frequency.ts'
 import { storageShare } from './queue-pressure.ts'
 
 function timeline(
@@ -56,7 +57,7 @@ export function queueReport(game: Game, minutes: number) {
 
 function render(game: Game, minutes: number, rows: ReturnType<typeof queueRanking>) {
   if (!rows.length)
-    return `<section><h3>Queues by period</h3><p>${recordedMinutes(game, minutes) ? 'No vehicles were queued at the recorded minutes.' : 'No road readings yet. Resume the simulation to record the next minute.'}</p></section>`
+    return `<section><h3>Queues by period</h3><p>${recordedMinutes(game, minutes) ? 'No queues were observed during the recorded minutes.' : 'No road readings yet. Resume the simulation to record the next minute.'}</p></section>`
   const start = firstRoadMinute(game, minutes) - 1
   const end = Math.floor(game.sim.time / 60)
   const positions = timeIntervals(start, end, minutes > 180 ? 15 : 1).map(
@@ -68,18 +69,19 @@ function render(game: Game, minutes: number, rows: ReturnType<typeof queueRankin
     for (const point of readings) if (point) maximum = Math.max(maximum, Math.ceil(point.queue))
   return `<section class="queue-report">
     <h3>Queues by period · ${minutes >= 60 ? minutes / 60 + 'h' : minutes + 'm'}</h3>
-    <table><thead><tr><th>Approach</th><th>To</th><th>Min recorded</th><th>Veh·min</th><th>Mean queue</th><th>Exits/min</th><th>Mean storage</th><th>Queue · 0–${maximum} veh</th></tr></thead>
+    <table><thead><tr><th>Approach</th><th>To</th><th title="Minutes recorded">Min</th><th>Veh·min</th><th title="Mean queue in vehicles">Mean Q</th><th>Exits/min</th><th title="Mean share of directional lane space used by queues">Storage</th><th title="Share of ten-second readings with a queue">Frequency</th><th title="Most common constraint at the front of the queue, weighted by queued vehicles">Constraint</th><th>Queue · 0–${maximum} veh</th></tr></thead>
     <tbody>${rows
       .map(
         ({ edge, queue, samples, exits }, index) => `
       <tr data-road="${edge.road.id}">
       <td>${btn('focus/' + edge.road.id, esc(edge.road.name || 'Road ' + edge.road.id), 'ref', 'Inspect road ' + edge.road.id)}</td>
-      <td>${junction(edge)}</td><td>${num(samples)}</td><td>${num(queue)}</td>
+      <td>${junction(edge)}</td><td>${num(samples)}</td><td>${queue.toLocaleString('en-US', { maximumFractionDigits: 1 })}</td>
       <td>${(queue / samples).toFixed(1)}</td><td>${(exits / samples).toFixed(1)}</td>
       <td>${(100 * storageShare(edge, queue / samples)).toFixed(1)}%</td>
+      ${queueSummary(game, edge.id, minutes)}
       <td>${timeline(edge, minutes, traces[index], maximum, positions)}</td></tr>`,
       )
       .join('')}</tbody></table>
-    <p>Each vehicle below 5 km/h at a minute reading adds one vehicle-minute. Bars show queue size${minutes > 180 ? ' averaged over each quarter hour' : ''}. Shading marks intervals without readings. Select a trace to inspect the corridor.</p>
+    <p>Each minute contributes its mean queue in vehicle-minutes. Frequency is the share of ten-second readings with a queue. The most common constraint at the front is weighted by queue size. Bars show mean queues${minutes > 180 ? ' averaged over each quarter hour' : ''}. Shading marks intervals without readings. Select a trace to inspect the corridor.</p>
   </section>`
 }

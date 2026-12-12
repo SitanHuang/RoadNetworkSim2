@@ -4,6 +4,7 @@ import { classes } from '../../core/model.ts'
 import type { View } from '../view.ts'
 import { growthPaint } from '../development-overview.ts'
 import { mapPeriod } from './guides.ts'
+import { queueFrequency, frequencyHint, frequencyBands } from '../roads/queue-frequency.ts'
 import { queuePressure, pressureBands } from '../roads/queue-pressure.ts'
 import { heading } from '../roads/direction.ts'
 import { historicalRoad } from '../roads/history.ts'
@@ -36,6 +37,10 @@ export function roadHint(game: Game, road: Road, v: View) {
   if (road.closed) return name + ' · Closed'
   if (v.layer !== 'speed' && v.layer !== 'flow') return name + ' · ' + road.speed + ' km/h'
   const prefix = name + ' · ' + mapPeriod(v.mapMinutes) + ' · '
+  if (v.layer === 'speed' && v.trafficMetric === 'frequency') {
+    const reading = queueFrequency(game, road, v.mapMinutes)
+    return prefix + (reading ? frequencyHint(reading) : 'No ten-second history')
+  }
   if (v.layer === 'speed' && v.trafficMetric === 'queue') {
     const pressure = queuePressure(game, road, v.mapMinutes)
     if (!pressure) return prefix + 'No readings'
@@ -129,6 +134,12 @@ export function visibleRoads(city: City, v: View) {
 
 function roadColor(game: Game, r: Road, v: View) {
   if (r.closed) return '#b94a33'
+  if (v.layer === 'speed' && v.trafficMetric === 'frequency') {
+    const reading = queueFrequency(game, r, v.mapMinutes)
+    if (!reading) return '#e0e4e6'
+    const { share } = reading
+    return frequencyBands[share >= 0.75 ? 3 : share >= 0.4 ? 2 : share >= 0.1 ? 1 : 0][0]
+  }
   if (v.layer === 'speed' && v.trafficMetric === 'queue') {
     const data = queuePressure(game, r, v.mapMinutes)
     if (!data) return '#d4d9dd'
