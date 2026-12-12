@@ -21,6 +21,17 @@ test('Friday starts include earlier traffic history and resume from the same run
     assert.equal(sim.districtTrips.minutesFor('through'), minutes - 435)
     const ramp = game.city.roads.find((r) => r.id === 4409)!
     assert.equal(queueFrequency(game, ramp, 1440)?.reading.samples, 6 * (minutes - 435))
+    const records = sim.matches.save()
+    if (id === 'match') assert.equal(records.length, 4)
+    for (const { counts, visitors } of records) {
+      assert.equal(counts.requested, 0)
+      const parked = visitors.filter((v) => v.parked)
+      assert.equal(parked.length, counts.byMode.car)
+      for (const { parked: car } of parked) {
+        if (car!.entry) assert.ok(sim.graph.edges.has(car!.entry.edge))
+        else assert.ok(sim.graph.nodes.has(car!.origin))
+      }
+    }
     if (id === 'rush') assert.ok(sim.commutes.counts.matched.park > 0)
     assert.equal(sim.history.samples.at(-1)?.active, sim.cars.size)
     assert.ok(sim.completed > previous)

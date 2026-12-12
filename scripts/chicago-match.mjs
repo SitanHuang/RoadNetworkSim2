@@ -1,3 +1,4 @@
+import { periodSurvey } from '../src/transit/survey.ts'
 import { matchActivity } from '../src/city/active-journeys.ts'
 import { admissionSeconds } from '../src/core/entry-queues.ts'
 import { readFile, writeFile } from 'node:fs/promises'
@@ -106,6 +107,7 @@ async function run(plan) {
   assert.equal(entry.entry + entry.route + entry.access, rejected)
   const busiest = [...groups].sort((a, b) => b[1].seconds - a[1].seconds)[0]
   const riders = sim.transit.state.counts[bus]
+  const choices = bus && periodSurvey(sim.transit.state, bus, sim.time - 1, minutes).lines[bus]
   if (save && plan === 'original') await writeFile(save, JSON.stringify({ state: game.save() }))
   const peakForecast = peakRate(venue)
   const match = matchActivity(sim).find((row) => row.venue === site.id)
@@ -136,6 +138,11 @@ async function run(plan) {
     inTraffic: [...sim.cars.values()].filter(
       (t) => t.start >= start && t.source === site.id && !t.parkRide,
     ).length,
+    ...(choices && {
+      paired: choices.paired,
+      entryDelayed: choices.entryDelayed ?? 0,
+      entrySeconds: choices.entrySeconds ?? 0,
+    }),
     priorBoardings,
     boardings: (riders?.boarded ?? 0) - priorBoardings,
     denied: (riders?.denied ?? 0) - priorDenied,

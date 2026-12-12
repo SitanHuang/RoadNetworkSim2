@@ -31,7 +31,7 @@ try {
   await stats.evaluate((el) => el.scrollIntoView({ block: 'center' }))
   await district.hover()
   await shot('entry-stats', page.locator('dialog'))
-  const peak = /570 at 21:33/
+  const peak = /571 at 21:33/
   assert.match(await stats.innerText(), peak)
   await district.click()
   await detail.waitFor()
@@ -39,7 +39,7 @@ try {
   const chart = detail.locator('.entry-trace svg')
   const bounds = await chart.boundingBox()
   await chart.hover({ position: { x: (bounds.width * 123.5) / 180, y: 14 } })
-  assert.match(await detail.locator('.entry-reading').innerText(), /21:33.*570/)
+  assert.match(await detail.locator('.entry-reading').innerText(), /21:33.*571/)
   await shot('entry-cursor')
   await page.mouse.move(20, 90)
   assert.match(await detail.innerText(), peak)

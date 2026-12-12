@@ -36,14 +36,4 @@ In **City files → Chicago · Friday**, open **20:45 · Match end**. Use **Find
 
 The [stadium experiment](../scripts/chicago-match.mjs) reopens the 20:45 checkpoint for each of three trials and runs until 22:30. One trial adds a second lane in each direction on all three sections of Museum Campus Drive. Another adds a bus every four minutes from Roosevelt/State to the two street junctions beside Soldier Field. Bus capacity is 70 and the vehicles share the roads with other traffic.
 
-| Trial | Peak awaiting entry | Arrived | Failed | Still driving | Shuttle boardings |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| Original | 543 | 972 | 725 | 10 | — |
-| Two lanes per direction | 351 | 1,241 | 457 | 17 | — |
-| Shuttle | 446 | 917 | 629 | 6 | 82 |
-
-Road counts cover trips requested from Soldier Field during the trial. The peak queue was sampled every two seconds. Bus boardings cover both directions and all stops on the shuttle. Walking, transit and drives to stations are excluded from the road counts. The three trials ended with no one left in the entry queue.
-
-The expected automatic departure volume was 1,502 in each trial, in addition to ordinary district activity. Attendance had been set when arrivals began. Actual request counts and mode choices vary as the simulation consumes random draws. A lower count of road arrivals with the shuttle therefore needs to be read alongside the change in modes. One replay per layout cannot establish which change will work best on other days.
-
-Run `node --experimental-strip-types scripts/chicago-match.mjs` for the counts above. The [full-day report](chicago-day.md) covers all venues and vehicles.
+Run `node --experimental-strip-types scripts/chicago-match.mjs` to reproduce the [departure comparison](chicago-day.md#stadium-departures-with-driveway-queues). Under **Events → Soldier Field → Parked at venue**, select a street to inspect the exit that the drivers will use. Compare the number of spectators who got home with the time spent waiting to enter each street, since a short queue can also result from cancelled trips.

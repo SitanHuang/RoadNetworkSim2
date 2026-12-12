@@ -28,23 +28,25 @@ For the [Soldier Field experiment](../scripts/chicago-match.mjs), start at 20:45
 
 ### Stadium departures with driveway queues
 
-All three plans start at 20:45 with [1,546 spectators](calendar.md#recorded-visits) at Soldier Field. Of these, 1,438 arrived by private car, 50 took a taxi and 58 walked. The plan was for 1,506 visitors. The same spectators request a trip home in every run. The home district and any vehicle to collect are retained.
+All three plans start at 20:45 with [1,546 spectators](calendar.md#recorded-visits) at Soldier Field. Of these, 1,438 arrived by private car, 50 took a taxi and 58 walked. The plan was for 1,506 visitors. The same spectators request a trip home in every run. Private drivers return to the driveway or gate where they parked. Under **Events → Soldier Field → Parked at venue**, 459 cars face junction 4369 on the northbound section of Museum Campus Drive and 454 face junction 4371 on the southbound section. Another 524 cars are on adjoining sections and one is at a junction gate.
 
 | Plan at 20:45 | Spectators home by 22:30 | Direct road arrivals from venue | Failed road trips | Still driving | Citywide road arrivals |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| No change | 841 | 949 | 717 | 48 | 7,511 |
-| Two lanes per direction on Museum Campus Drive | 1,118 | 1,246 | 435 | 29 | 7,830 |
-| Four-minute shuttle to Roosevelt | 836 | 948 | 720 | 46 | 7,505 |
+| No change | 837 | 951 | 712 | 51 | 7,543 |
+| Two lanes per direction on Museum Campus Drive | 1,104 | 1,232 | 433 | 48 | 7,869 |
+| Four-minute shuttle to Roosevelt | 844 | 956 | 714 | 40 | 7,441 |
 
-The first column of counts covers every mode for the match alone. For example, in the first run 41 spectators were still travelling and 664 had failed to get home by 22:30. The venue road columns include ordinary trips requested since 20:45 and exclude station parking legs and scheduled buses. Citywide arrivals can include journeys already underway at 20:45.
+The first column of counts covers every mode for the match alone. For example, in the first run 44 spectators were still travelling and 665 had failed to get home by 22:30. The venue road columns include ordinary trips requested since 20:45 and exclude station parking legs and scheduled buses. Citywide arrivals can include journeys already underway at 20:45.
 
-There were 21 boardings on the new shuttle. By 20:45 most spectators already had cars at the venue. A shuttle added at this point can serve other passengers but private drivers still have to take their cars home.
+There were 25 boardings on the new shuttle. By 20:45 most spectators already had cars at the venue. A shuttle added at this point can serve other passengers but private drivers still have to take their cars home.
 
 ### Earlier shuttle service
 
-Run `node --experimental-strip-types scripts/chicago-match.mjs --early` to add the same service at noon. The planned attendance rose to 2,059 because transit access was available before tickets were allocated. Of 2,018 recorded visitors, 208 took transit and another 47 drove to a station. There were still 1,642 private drivers at the venue, compared with 1,438 in the original run. The shuttle had 387 boardings before 20:45 and 270 more by 22:30. Boardings include other passengers.
+Run `node --experimental-strip-types scripts/chicago-match.mjs --early` to add the same service at noon. The planned attendance rose to 2,059 because transit access was available before the arrival period began. Of 2,018 recorded visitors, 208 took transit and another 47 drove to a station. There were still 1,642 private drivers at the venue, compared with 1,438 in the original run. The shuttle had 387 boardings before 20:45 and 265 more by 22:30. Boardings include other passengers.
 
-By 22:30, 1,125 spectators had reached home. The entry queue peaked at 664 vehicles and there were 924 entry timeouts. Better service brought more people to the match, so this run cannot isolate the effect of the bus on a fixed crowd. Random choices also diverge between runs.
+By 22:30, 1,123 spectators had reached home. The entry queue peaked at 675 vehicles and there were 895 entry timeouts. Better service brought more people to the match, so this run cannot isolate the effect of the bus on a fixed crowd. Random choices also diverge between runs.
+
+From 20:45 to 22:30, the shuttle was part of the best transit itinerary for 275 trips with a driving alternative. For 117 of these, the [estimated driveway wait](transit.md) averaged 6 min 29 s. This estimate applies to the driving alternative even when the traveller chose transit. The other 158 trips had no estimated wait.
 
 ### Entry outcomes
 
@@ -52,11 +54,11 @@ In the same runs, all the failed road trips from the venue exceeded the entry wa
 
 | Plan | Vehicles admitted | Timeouts | Timeouts towards 4371 | Peak waiting | Vehicle-minutes waiting |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| No change | 998 | 717 | 410 | 570 | 14,120 |
-| Two lanes per direction | 1,276 | 435 | 277 | 390 | 9,388 |
-| Four-minute shuttle | 994 | 720 | 415 | 561 | 14,441 |
+| No change | 1,003 | 712 | 351 | 571 | 14,129 |
+| Two lanes per direction | 1,282 | 433 | 235 | 392 | 9,632 |
+| Four-minute shuttle | 996 | 714 | 356 | 545 | 13,971 |
 
-No requests were rejected for missing access or an unavailable route. At 22:30 the entry queue was empty in all three plans. Choose **Statistics → 3h** at 22:30 and select **Soldier Field** under **Road entry** to find the peak of 570 at 21:33 in the first run. This window also includes the 75 minutes before the checkpoint.
+No requests were rejected for missing access or an unavailable route. At 22:30 the entry queue was empty in all three plans. Choose **Statistics → 3h** at 22:30 and select **Soldier Field** under **Road entry** to find the peak of 571 at 21:33 in the first run. This window also includes the 75 minutes before the checkpoint.
 
 ### Departure patterns at Soldier Field
 
@@ -64,13 +66,13 @@ Run `node --experimental-strip-types scripts/chicago-match.mjs --departures` to 
 
 | Groups | Mean extra stay | Planned peak per hour | Last scheduled starts | Peak waiting | Timeouts | Vehicle-minutes waiting | Spectators home by 23:45 |
 | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1 | 0 min | 3,177 | 22:05 | 570 | 717 | 14,120 | 882 |
-| 2 | 10 min | 2,394 | 22:25 | 381 | 555 | 11,625 | 1,021 |
-| 3 | 20 min | 1,647 | 22:45 | 229 | 475 | 9,937 | 1,087 |
+| 1 | 0 min | 3,177 | 22:05 | 571 | 712 | 14,129 | 881 |
+| 2 | 10 min | 2,394 | 22:25 | 363 | 575 | 11,787 | 998 |
+| 3 | 20 min | 1,647 | 22:45 | 233 | 476 | 10,634 | 1,088 |
 
-The waiting figures cover all road requests from the venue, including station parking legs. Each row describes one run. With three groups, 205 more spectators got home by 23:45 than with the standard pattern. They spent an extra 20 minutes on average at the venue before requesting a trip. That time is excluded from the queue totals.
+The waiting figures cover all road requests from the venue, including station parking legs. Each row describes one run. With three groups, 207 more spectators got home by 23:45 than with the standard pattern. They spent an extra 20 minutes on average at the venue before requesting a trip. That time is excluded from the queue totals.
 
-The three-group peak of 1,647 starts per hour is about 99% of estimated access. The 475 timeouts illustrate a limitation of the forecast. Nearby lanes are counted together even when a particular driveway has no gap for an entering vehicle.
+The three-group peak of 1,647 starts per hour is about 99% of estimated access. The 476 timeouts illustrate a limitation of the forecast. Nearby lanes are counted together even when a particular driveway has no gap for an entering vehicle.
 
 ## Junction and event changes
 
