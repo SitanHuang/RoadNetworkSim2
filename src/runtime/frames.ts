@@ -82,6 +82,7 @@ export class FrameWriter {
       walk,
       incidents: sim.incidents,
       transit: sim.transit.frame(),
+      attendance: sim.demand.calendar.attendance,
       positions,
       changed,
       removed,
@@ -105,6 +106,7 @@ export type Frame = ReturnType<FrameWriter['write']>
 export function applyFrame(game: Game, frame: Frame) {
   const { sim } = game
   const { positions, links, growth, history } = frame
+  sim.demand.calendar.attendance = frame.attendance
   sim.transit.display(frame.transit)
   sim.walk.display(frame.walk)
   sim.tick = frame.tick

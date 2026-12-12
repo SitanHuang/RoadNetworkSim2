@@ -1,4 +1,5 @@
 import test from 'node:test'
+import { Game } from '../src/city/game.ts'
 import assert from 'node:assert/strict'
 import { Random, Demand } from '../src/core/demand.ts'
 import { Graph } from '../src/core/routes.ts'
@@ -142,4 +143,30 @@ test('automatic trips flow through Demand with endpoints and a reproducible seed
   assert.ok(a.length > 50)
   assert.ok(a.every((t) => t.source === city.zones[0].id && t.destination === city.zones[1].id))
   assert.deepEqual(a, sample())
+})
+
+test('road edits during a match affect access and future crowds but do not sell more tickets for the current game', () => {
+  const city = town('stadium')
+  const site = city.zones[1]
+  site.occupied = 0
+  site.capacity = 40000
+  city.zones[0].occupied = 60000
+  const game = new Game(city, 18 * 3600)
+  const match = (g: Game, offset = 0) =>
+    g.sim.demand
+      .forecast(g.sim.time)
+      .timeline(g.sim.time + offset, 6 * 3600)
+      .find((w) => w.title === 'Final whistle')!
+  const original = match(game)
+  game.step()
+  game.edit((c) => {
+    c.roads.at(-1)!.lanes = 3
+  })
+  const saved = Game.load(structuredClone(game.save()))
+  const revised = match(saved)
+  assert.ok(revised.road > original.road)
+  assert.equal(revised.volume, original.volume)
+  assert.ok(match(saved, day * 7).volume > original.volume)
+  game.undo(false)
+  assert.equal(match(game).volume, original.volume)
 })

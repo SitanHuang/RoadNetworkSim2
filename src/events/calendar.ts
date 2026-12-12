@@ -94,7 +94,10 @@ function reserve(site: Zone, date: number, level: number) {
 
 type Distribution = { homes: Zone[]; weights: number[]; total: number }
 
+export type Attendance = { date: number; volumes: Record<number, number> }
+
 export class EventCalendar {
+  attendance: Attendance = { date: -1, volumes: {} }
   plan: CalendarPlan
   private homes: Zone[]
   private zones: Map<number, Zone>
@@ -149,6 +152,20 @@ export class EventCalendar {
     )
       this.baseline.set(site.id, (this.baseline.get(site.id) ?? 0) + flow)
     return share ? flow * (1 - share) : flow
+  }
+
+  // Once arrivals start, a new exit or bus line can help the crowd leave
+  // but cannot change the expected size of that match. Forecasts for later
+  // days still use the latest transport supply.
+  commitMatches(time: number) {
+    const date = Math.floor(time / day)
+    if (this.attendance.date !== date) this.attendance = { date, volumes: {} }
+    for (const site of this.managed) {
+      if (site.use !== 'stadium' || this.attendance.volumes[site.id] !== undefined) continue
+      this.automatic(site, date, (wave) => {
+        if (!wave.outbound && time >= wave.start) this.attendance.volumes[site.id] = wave.volume
+      })
+    }
   }
 
   private automatic(site: Zone, date: number, add: (wave: Wave) => void) {
@@ -212,10 +229,11 @@ export class EventCalendar {
           this.population * (0.055 + 0.04 * spread),
           (road + transit) * 1.5,
         )
-        const crowd = Math.min(
-          site.capacity,
-          volume + Math.max(0, attendance - base) * this.plan.intensity,
-        )
+        const committed =
+          date === this.attendance.date ? this.attendance.volumes[site.id] : undefined
+        const crowd =
+          committed ??
+          Math.min(site.capacity, volume + Math.max(0, attendance - base) * this.plan.intensity)
         slot('Match', start - 120, 120, false, crowd, 'Event')
         slot('Final whistle', start + 110, 60, true, crowd, 'Event')
         break
@@ -303,6 +321,7 @@ export class EventCalendar {
     if (!scale || !this.population) return
     const bucket = Math.floor(time / 60)
     if (this.bucket !== bucket || dt > 60) {
+      this.commitMatches(time)
       this.active = this.timeline(time, Math.max(120, dt))
       this.bucket = bucket
     }

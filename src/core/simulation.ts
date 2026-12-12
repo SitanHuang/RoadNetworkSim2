@@ -408,7 +408,9 @@ export class Simulation {
     this.transit.replace(city, this.graph)
     this.walk.replace(city, this.transit.network.foot)
     const events = this.demand.events
+    const attendance = this.demand.calendar.attendance
     this.demand = new Demand(city, this.graph)
+    this.demand.calendar.attendance = attendance
     this.demand.events = events.filter((event) => this.demand.gates.has(event.zone))
     this.init()
     for (const [id, t] of this.traffic) {
@@ -463,6 +465,7 @@ export class Simulation {
       pending: this.pending,
       plans: this.admission.snapshot(this.pending),
       events: this.demand.events,
+      attendance: this.demand.calendar.attendance,
       history: this.history,
       walk: this.walk.state,
       transit: this.transit.state,
@@ -494,6 +497,8 @@ export class Simulation {
     this.admission.restore(this.pending, state.plans)
     this.junctions.restore(state.busy)
     this.demand.events = state.events
+    if (state.attendance) this.demand.calendar.attendance = state.attendance
+    else this.demand.forecast(this.time).commitMatches(this.time)
     this.init()
     if (state.incidents) {
       this.incidents = state.incidents
