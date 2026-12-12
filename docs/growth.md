@@ -12,7 +12,29 @@ When a new road divides a block, the original identifier stays with the larger p
 
 Access is evaluated every five simulated minutes and after edits. For homes, the score is a weighted mean of access to work, retail and other destinations. The relative weights of 0.52, 0.27 and 0.40 reflect the corresponding trip rates. Categories with no occupied destinations are omitted. For destinations the score measures access to residents. Outbound gateways represent outside jobs and inbound gateways represent outside residents.
 
-Within each category, the nearest opportunity in travel time is used. One directed search per category is shared by the whole city. The road cost includes grade, curvature, legal movements, private car restrictions, congestion and incident delays. For public transport, the cost includes access and egress walks, expected waits, rides and up to two transfers. The score for the faster option is exp(−t / 1,200), with time in seconds. It reaches 37% at 20 minutes. The decay time is a game setting. This measure combines [proximity and travel time impedance](https://doi.org/10.1016/j.jtrangeo.2003.10.005). It does not estimate job competition, seat availability or a particular household's choices.
+### Destination weights
+
+Within a category, the highest score over reachable destinations and modes is used. A category with destinations but no route contributes zero. For a trip with a generalised cost of `t` seconds to an occupied site of size `s`, the score is
+
+```
+min(1, s / reference)^0.15 × exp(−t / 1200)
+```
+
+For local districts the size is current occupancy. The reference is the largest occupancy in the category, capped at 2,000. This gives a small town with a single employer full weight for that employer. At a gateway the size is the applicable peak flow in vehicles per hour and the reference is 900, the limit for [automatic gateways](../src/city/boundary.ts). Through traffic is excluded. A gateway changes access without adding jobs or residents to the local labour market.
+
+For example, suppose the largest office has 2,000 jobs and takes six minutes to reach. Its score is 0.74. An office with 100 jobs two minutes away scores 0.58, so the larger office determines work access. If a closure adds six minutes to the longer trip, the smaller office becomes the better option.
+
+The [World Bank review of gravity measures](https://thedocs.worldbank.org/en/doc/780311492653985192-0190022017/render/P147268LCRRegionalStudywithannexes.pdf#page=21) describes the weighting of opportunities and the decay of access with travel cost. The maximum in place of a sum, the reference sizes, the exponent and the 20-minute decay time are game assumptions. A second identical destination adds no benefit to this score, although it can attract trips. Competition for individual jobs and seats is omitted.
+
+### Travel costs
+
+- **Roads.** Each permitted entrance adds one second per four metres from the district centre, up to 45 seconds at each end. This allowance estimates local circulation when a large district is represented by a few junctions. The cost includes grade, curvature, legal movements, private car restrictions, congestion and incident delays. Only the part of a district's explicit parking cost above the ordinary 210 seconds is added.
+- **Walking.** When walking is enabled and its share is positive, [pedestrian routes](walking.md) of up to 4 km between district centres are considered. Gateways are excluded from walking trips. The share affects individual trip choices, while the access score measures whether the route is available. Walking time counts at 1.7 times in-vehicle time.
+- **Public transport.** Access and egress follow pedestrian routes to the station entrances, with a limit of 400 m for buses and 800 m for rail. Up to two transfers are considered. Cost includes weighted walks, half a headway at a wait weight of 1.8, ride time at a weight of 1.15 for buses or 1 for rail, intermediate dwell and 120 seconds per transfer. Boarding must be possible within one headway. The timetable check uses travel time and transfer walks in clock seconds, so the last departure can serve downstream stops after dispatch has ended. Queue delays and park-and-ride are omitted.
+
+### Search
+
+The size weight is converted to a cost of `180 × max(0, ln(reference / s))` seconds. With this cost at the destinations, [one reverse road search](../src/city/access.ts) per category suffices for all origins. In the [reverse transit scans](../src/city/transit-access.ts), a slower service is retained if it offers an additional boarding window. For [walking](../src/city/walk-access.ts), straight-line distance provides a lower bound so only routes that could improve the score need to be searched. Up to 16,384 pedestrian route lengths or failed lookups are cached per pedestrian network. Changes to occupancy and congestion are applied on each evaluation.
 
 ## Occupancy
 

@@ -9,11 +9,12 @@ function neighbourhood() {
   const city = corridor()
   for (const zone of city.zones) {
     const x = zone.polygon[0].x
+    // Leave room for a full 20% expansion at the lowest floor area ratio.
     zone.polygon = [
       { x, y: 10 },
       { x: x + 100, y: 10 },
-      { x: x + 100, y: 110 },
-      { x, y: 110 },
+      { x: x + 100, y: 120 },
+      { x, y: 120 },
     ]
     zone.occupied = zone.capacity = zone.use === 'housing' ? 100 : 55
     zone.construction = 22 * 3600
