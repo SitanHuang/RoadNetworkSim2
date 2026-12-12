@@ -252,7 +252,7 @@ export interface TransitFrame {
   queues: Record<number, number>
   parking: Record<number, number>
   waiting: Record<number, number>
-  approaching: Record<number, { onFoot: number; driving: number; transfer: number }>
+  approaching: Partial<Record<number, { onFoot: number; driving: number; transfer: number }>>
   platforms: Record<number, Intent>
   access: Record<number, Rider>
   samples: Rider[]

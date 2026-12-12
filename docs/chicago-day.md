@@ -4,7 +4,7 @@ The [Chicago starter](presets.md#chicago-streets-and-water) was run for 24 hours
 
 ## Peak traffic and clearance
 
-The table below is retained for comparison with the earlier model. The three saves under **City files → Chicago · Friday** were regenerated with seed 7331 after changes to district access, signal costs, link delay and office commutes. The revised saves include per-road measurements, completed journeys, passenger origins, service timing, road trip durations and development from 07:15. In this run 375 vehicles were on the road at noon, 2,277 at 18:30 and 477 at 20:45. **Starter network** generates a new morning with a different seed.
+The table below is retained for comparison with the earlier model. The three saves under **City files → Chicago · Friday** were regenerated with seed 7331 after changes to district access, signal costs, link delay, office commutes and bridge ramps. The revised saves include per-road measurements, completed journeys, passenger origins, service timing, road trip durations and development from 07:15. In this run 404 vehicles were on the road at noon, 2,275 at 18:30 and 476 at 20:45. **Starter network** generates a new morning with a different seed.
 
 In the earlier run at revision `9567fbd`, there were 2,535 vehicles on the roads at 18:47. By 20:45 there were 491 and no vehicles waiting to enter. When the crowds left the stadiums, the entry queue grew to 571 vehicles at 21:32. The queue had cleared by 22:15, partly because requests expire after a 15-minute wait. The table separates these waiting vehicles from those stopped on a road. Hours continue past midnight, so 26:00 means 02:00 on Saturday.
 
@@ -61,7 +61,7 @@ At revision `9567fbd` the share of journeys by rail fell from 16.9% between 07:4
 
 ## Office returns
 
-In the current saves, a [trip home from the office](commutes.md) can be matched with one completed arrival from the same housing district. At 18:30 there were 6,346 requests to go home and 5,608 matches. Of those matched travellers, 3,263 had driven to work, 121 had taken a taxi, 433 had walked, 1,402 had walked to transit and 389 had driven to a station. The counts describe the outward trip. Some return journeys were still in progress.
+Starting with `8e3811d`, a [trip home from the office](commutes.md) can be matched with one completed arrival from the same housing district. In that revision at 18:30 there were 6,346 requests to go home and 5,608 matches. Of those matched travellers, 3,263 had driven to work, 121 had taken a taxi, 433 had walked, 1,402 had walked to transit and 389 had driven to a station. The counts describe the outward trip. Some return journeys were still in progress.
 
 | Measure                              | Independent trips at `359d8b9` | Matched office returns |
 | ------------------------------------ | -----------------------------: | ---------------------: |
@@ -122,11 +122,28 @@ One JSON object is written per line. After the initial settings, an interval rec
 - **Passengers.** `onboard` counts people on trains and `waiting` counts those at a platform. The wider `riders` count includes passengers driving to or from a station and walking to, from or between trains. `walking` counts people making their whole trip on foot.
 - **Sampling.** Peak road and passenger counts are taken from minute boundaries. Train loads by line are measured at each departure. For each road direction `mostExits` ranks vehicles leaving a section and `mostStopped` ranks the sum of minute samples of stopped vehicles. A single trip can pass through many sections.
 
+## West North Avenue entrance
+
+In the 18:30 save from `8e3811d`, the ramp at West North Avenue ended in lane 3 of the Kennedy Expressway. The approach angle on the map put the ramp across the opposing lanes. Under the clockwise conflict test, a driver entering lane 3 could be held by through traffic in any of the six lanes. Under the [bridge ramp rule](junctions.md), only through traffic in lane 3 competes with that merge. The driver must still wait for space in that lane.
+
+| Ten minutes from the same 18:30 save                      | Earlier conflict test | Bridge ramp rule |
+| --------------------------------------------------------- | --------------------: | ---------------: |
+| Seconds with the lead vehicle stopped by another movement |                 178.0 |             41.2 |
+| Vehicle-minutes below 1.4 m/s                             |                 24.09 |             5.13 |
+| Largest queue in vehicles                                 |                     8 |                4 |
+| Vehicles leaving the ramp                                 |                    52 |               58 |
+
+To repeat the comparison, export the starting state with `git show 8e3811d:src/presets/chicago-rush.json.gz > /tmp/north.json.gz`. Run `node --experimental-strip-types scripts/merge-study.mjs /tmp/north.json.gz` with each version of the simulation. Keep the measurement script from this revision in both runs. Each simulation step is counted, so a short stop can appear here even if it falls between ten-second readings. Other interchanges also follow the revised rule, so downstream demand can differ.
+
 ## Single-lane approaches
 
 Run `node --experimental-strip-types scripts/street-study.mjs` from the repository root to resume the 18:30 save for ten minutes. The 1,325 open sections with one lane per direction include one-way ramps. At each of 60 ten-second samples, both directions are combined for speed, and the higher directional share is used for queue storage.
 
-In the current 18:30 save, there were 10,752 occupied section readings. Of the 2,274 below 20% of the limit, 1,741 came from a single vehicle. There were 28 readings with estimated queues above 40% of directional storage. The West North Avenue entrance was the only ramp below 20% of the limit for at least half of the samples. Its queue reached seven vehicles.
+In the current 18:30 save, the mean speed fell below 20% of the limit in 2,199 of 11,037 occupied readings. In 1,766 of these slow readings only one vehicle was present. The estimated queue exceeded 40% of directional storage in 15 readings. No single-lane section was below 20% of its limit for half the samples.
+
+For the 15 minutes ending at 18:30, 36 single-lane sections had a mean speed below 20% of the limit. On 28 of those sections even the more frequently queued direction had a queue in fewer than 10% of the readings. At the West North Avenue entrance, there was a queue in 29 of 90 readings. Compare **Traffic → Speed** with **Frequency** over the same period.
+
+At revision `8e3811d` there were 10,752 occupied section readings. Of the 2,274 below 20% of the limit, 1,741 came from a single vehicle. There were 28 readings with estimated queues above 40% of directional storage. The West North Avenue entrance was the only ramp below 20% of the limit for at least half of the samples. Its queue reached seven vehicles.
 
 At revision `359d8b9`, of 12,143 occupied section readings, 2,618 had a mean speed below 20% of the posted limit. A single vehicle accounted for 1,880 of those readings. Only 50 readings across all the sections had estimated queues above 40% of directional storage. Three ramps had low speeds for at least half of the ten minutes. The West 18th Street exit had up to 29 queued vehicles. These are repeated samples of a synthetic Friday, so one long wait may contribute to several readings.
 

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { readFile } from 'node:fs/promises'
 import { recordedMinutes } from '../src/city/road-history.ts'
+import { queueFrequency } from '../src/ui/roads/queue-frequency.ts'
 import { checkpoint } from '../src/city/checkpoint.ts'
 
 test('Friday starts include earlier traffic history and resume from the same running city', async () => {
@@ -18,6 +19,9 @@ test('Friday starts include earlier traffic history and resume from the same run
     assert.equal(recordedMinutes(game, 1440), minutes - 435)
     assert.equal(game.development.at(-1)!.time, sim.time)
     assert.equal(sim.districtTrips.minutesFor('through'), minutes - 435)
+    const ramp = game.city.roads.find((r) => r.id === 4409)!
+    assert.equal(queueFrequency(game, ramp, 1440)?.reading.samples, 6 * (minutes - 435))
+    if (id === 'rush') assert.ok(sim.commutes.counts.matched.park > 0)
     assert.equal(sim.history.samples.at(-1)?.active, sim.cars.size)
     assert.ok(sim.completed > previous)
     assert.equal(sim.history.period(1440).arrivals, sim.completed)
@@ -38,7 +42,7 @@ test('every outstanding Chicago boarding can be traced to an approaching or wait
   assert.equal(frame.totals.lost, 0)
   for (const line of game.city.transit!.lines) {
     const { id } = line
-    const pending = frame.approaching[id]
+    const pending = frame.approaching[id] ?? { onFoot: 0, driving: 0, transfer: 0 }
     const waiting = frame.waiting[id] ?? 0
     const expected = frame.survey!.lines[id].chosen - frame.counts[id].boarded
     assert.equal(pending.onFoot + pending.driving + pending.transfer + waiting, expected, line.name)
