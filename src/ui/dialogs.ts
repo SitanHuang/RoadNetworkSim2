@@ -5,20 +5,25 @@ import { incidentList } from './incidents.ts'
 import { finances, value } from '../city/growth.ts'
 import { length } from '../core/geometry.ts'
 import type { View } from './view.ts'
+import { storageStatus } from './storage.ts'
 import type { Entry } from './storage.ts'
 import { btn, clock, esc, head, input, num, row, select, icon } from './html.ts'
 
 export function files(game:Game,saves:Entry[]) {
   return `${head('City files','close')}
-  <section>${input('cityName','City name',game.city.name,'maxlength="80"')}
+  <section>${storageStatus.warning?`<p class="bad">${esc(storageStatus.warning)}</p>`:''}${storageStatus.recovery?btn('recovery','Export unreadable autosave'):''}${input('cityName','City name',game.city.name,'maxlength="80"')}
     <div class="buttons">${btn('save','Save snapshot','solid')}${btn('export','Export JSON')}${btn('open','Open file')}</div>
-    <p>Autosaves and snapshots are stored in this browser. Export a file for a portable copy. Original RoadNetworkSim files can also be opened.</p></section>
+    <p>${storageStatus.temporary||storageStatus.recovery?'':'Autosaves and snapshots are stored in this browser. '}Export a file for a portable copy. Original RoadNetworkSim files can also be opened.</p></section>
   <section><h3>Start another city</h3>
     <div class="buttons">${btn('new/empty','Blank map')}${btn('new/linton','Linton')}${btn('new/beijing','Beijing')}</div>
     <div class="buttons">${btn('new/millbrook','Millbrook')}${btn('new/northmoor','Northmoor')}</div>
     <p>Your current city will be saved before switching.</p>
+  </section><section><h3>Geographic maps · offline</h3>
+    ${Object.entries({sf:'San Francisco',vegas:'Las Vegas',capital:'Beijing'}).map(([id,label])=>
+      `<div class="row"><span>${label}</span><div class="line">${btn('new/'+id,'Starter network')}${btn('new/'+id+'-terrain','Terrain only')}</div></div>`).join('')}
+    <p>The starter roads are schematic. The elevation and water layers are stored locally.</p>
   </section><section><h3>Local saves</h3>
-    ${saves.map(s=>`<div class="row">${btn('load/'+s.id,`<span class="ell">${s.id==='auto'?'Auto · ':''}${esc(s.name)} · ${clock(s.time)}<br><small>${new Date(s.when).toLocaleString()}</small></span>`,'flat')}${s.id!=='auto'?btn('delete/'+s.id,icon('close'),'clear','Delete snapshot'):''}</div>`).join('')||'<p>No saved cities yet.</p>'}
+    ${saves.map(s=>`<div class="row">${btn('load/'+s.id,`<span class="ell">${s.temporary?'Tab only · ':''}${s.id==='auto'?'Auto · ':''}${esc(s.name)} · ${clock(s.time)}<br><small>${new Date(s.when).toLocaleString()}</small></span>`,'flat')}${s.id!=='auto'?btn('delete/'+s.id,icon('close'),'clear','Delete snapshot'):''}</div>`).join('')||'<p>No saved cities yet.</p>'}
   </section>`
 }
 
@@ -30,6 +35,7 @@ export function citySettings(game:Game,v:View) {
     ${select('mode','Development',policy.mode,{access:'Access and jobs',planned:'Planned growth',fixed:'Hold occupancy',budget:'Access with budget'})}
     ${input('pace','Growth multiplier',policy.pace,'min="0" max="10" step=".1"')}
     ${input('scale','Trip multiplier',game.scale,'min="0" max="8" step=".1"')}
+    ${select('naming','Automatic names',city.naming??'off',{en:'English',zh:'中文',off:'Off'})}
     ${select('boundary','Expressway gateways',city.boundary??0,{0:'Manual only',.5:'Automatic · low',1:'Automatic',2:'Automatic · high'})}
     ${select('rain','Weather',game.sim.conditions.rain,{0:'Dry',0.5:'Light rain',1:'Heavy rain'})}
     ${select('frequency','Crash exposure',game.sim.conditions.frequency,{0:'Off',1:'Base',10:'Elevated ×10',100:'Stress test ×100'})}

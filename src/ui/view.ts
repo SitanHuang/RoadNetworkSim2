@@ -128,6 +128,8 @@ export class View {
   fit(game: Game) {
     let points: Point[] = game.city.nodes
     const bg = game.underlay
+    const land=game.city.terrain
+    if(!points.length&&land)points=[land,{x:land.x+land.cols*land.cell,y:land.y+land.rows*land.cell}]
     if (!points.length && bg) points = [bg,{x:bg.x+bg.width,y:bg.y+bg.width}]
     if (!points.length) points = [{x:-1100,y:-750},{x:1100,y:750}]
     const xs = points.map(p=>p.x), ys=points.map(p=>p.y)

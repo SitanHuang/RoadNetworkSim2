@@ -1,5 +1,10 @@
+import { renameGenerated } from './city/names.ts'
+import type { Naming } from './city/names.ts'
+import { preset } from './presets/index.ts'
+import type { Region } from './presets/index.ts'
 import { calendarAction,calendarChange,updateCalendar } from './events/ui.ts'
 import { controls } from './ui/navigation.ts'
+import { installTips } from './ui/tips.ts'
 import { walkAction, updateWalk } from './walk/ui.ts'
 import { disposeExperiment, experimentPanel, experimentAction } from './experiment/ui.ts'
 import { incidentList } from './ui/incidents.ts'
@@ -24,7 +29,8 @@ import { analytics, overview, strip, track } from './ui/stats.ts'
 import type { Series } from './ui/stats.ts'
 import { citySettings, files, events, help } from './ui/dialogs.ts'
 import { btn, clock, el, icon, notify, report, select } from './ui/html.ts'
-import { download, entries, read, store } from './ui/storage.ts'
+import { preferences } from './ui/preferences.ts'
+import { restoreAuto,onStorageWarning,storageStatus,downloadRecovery,download, entries, read, store } from './ui/storage.ts'
 import type { Save } from './ui/storage.ts'
 
 const v=new View(), map=new MapRenderer(v)
@@ -92,7 +98,7 @@ function update() {
   const home=v.tool==='inspect'&&!v.selection
   if(home && !el('panel').querySelector('.plots:hover,tr[data-road]:hover,select:focus')) el('panel').innerHTML=overview(game,trend)
   el('summary').innerHTML=home?'':strip(game)
-  if(v.selection&&el('detail')) el('detail').innerHTML=detail(game,v.selection,v)
+  if(v.selection&&el('detail')&&!el('detail').querySelector('button:hover')) el('detail').innerHTML=detail(game,v.selection,v)
   if(el('closures')&&!el('closures').matches(':hover'))el('closures').innerHTML=incidentList(game,v.selection?.id)
   if(el('intent')&&!el('intent').matches(':hover'))el('intent').innerHTML=intentDetail(game,v)
   if(v.tool==='walk')updateWalk(game)
@@ -134,16 +140,19 @@ async function save(id=String(Date.now())) {
   await store(id,save)
   if(id!=='auto')await store('auto',save)
   lastSave=performance.now()
-  if(id!=='auto') notify('Snapshot saved in this browser.')
+  if(id!=='auto') notify(storageStatus.temporary?'Saved in this tab only. Export JSON before closing.':'Snapshot saved in this browser.')
 }
 
 function example(key:string) {
-  const city=key==='linton'?linton():key==='beijing'?beijing():key==='millbrook'?starter():key==='northmoor'?installTransit(metropolis()):emptyCity()
-  if(key==='empty'||key==='linton')city.boundary=1
+  const [region,kind]=key.split('-')
+  const geographic=['sf','vegas','capital'].includes(region)
+  const city=geographic?preset(region as Region,kind==='terrain'):key==='linton'?linton():key==='beijing'?beijing():key==='millbrook'?starter():key==='northmoor'?installTransit(metropolis()):emptyCity()
+  if(key!=='beijing')city.boundary=1
+  city.naming=region==='capital'||region==='beijing'?'zh':'en'
   city.walk={enabled:true,share:.6,paths:[]}
   const g=new Game(city,7.25*3600)
-  if(key!=='empty') {
-    g.scale=key==='linton'?1.45:key==='northmoor'?.4:1
+  if(key!=='empty'&&kind!=='terrain') {
+    g.scale=geographic?.7:key==='linton'?1.45:key==='northmoor'?.4:1
     for(let i=0;i<30*60/dt;i++)g.step()
   }
   return g
@@ -199,6 +208,7 @@ async function action(command:string) {
     case 'calibrate':v.points=[];v.calibrate=!v.calibrate;render();break
     case 'applyScale':editor.applyScale();break
     case 'removeImage':game.underlay=undefined;editor.tool('trace');break
+    case 'recovery':downloadRecovery();break
     case 'files':show(key,files(game,await entries()));break
     case 'save':await save();if(dialog.open) await action('files');break
     case 'new':case 'load':{
@@ -298,13 +308,17 @@ async function change(target:HTMLInputElement) {
   if(dialog.open) {
     if(key.startsWith('cal/')) {if(calendarChange(game,key,value))await action('events');return}
     if(modal!=='city') return
+    if(key==='naming'){
+      game.edit(city=>{city.naming=value as Naming;renameGenerated(city)})
+      v.dirty=true
+    }
     if(key==='boundary'){game.edit(city=>city.boundary=Number(value));v.dirty=true}
     if(key==='sensitivity'||key==='momentum') {
       controls[key]=Number(value)
-      localStorage.setItem(key,String(value))
+      preferences.setItem(key,String(value))
     }
     if(key==='theme') {
-      localStorage.setItem('theme',String(value))
+      preferences.setItem('theme',String(value))
       document.documentElement.dataset.theme=String(value)
     }
     if(key==='mode') {game.policy.mode=value as typeof game.policy.mode;await action('city')}
@@ -330,8 +344,18 @@ function bind() {
     if(row) v.hover={type:'road',id:Number(row.dataset.road)}
     else if(target!==map.canvas) v.hover=undefined
   })
+  // A focus change can rebuild the inspector between pointerdown and click.
+  // Keep the intended command if its original button was removed by blur.
+  let pressed:HTMLElement|undefined,origin={x:0,y:0}
+  document.addEventListener('pointerdown',e=>{
+    pressed=(e.target as Element).closest<HTMLElement>('[data-action]:not(:disabled)')??undefined
+    origin={x:e.clientX,y:e.clientY}
+  },true)
+  document.addEventListener('pointercancel',()=>pressed=undefined)
   document.addEventListener('click',e=>{
-    const b=(e.target as Element).closest<HTMLButtonElement>('[data-action]')
+    const replaced=e.detail&&pressed&&!pressed.isConnected&&Math.hypot(e.clientX-origin.x,e.clientY-origin.y)<5
+    const b=replaced?pressed:(e.target as Element).closest<HTMLElement>('[data-action]')
+    pressed=undefined
     if(b) execute(b.dataset.action!)
     if(e.target===dialog)dialog.close()
   })
@@ -380,7 +404,7 @@ function frame(now:number) {
   accumulator=runtime.update(paused||document.hidden?0:delta*speed)
   editor.animate(delta)
   map.draw(game,accumulator)
-  if(now-lastUI>=650) {update();lastUI=now}
+  if(!paused&&now-lastUI>=650&&!document.querySelector('button:active,tr:active')) {update();lastUI=now}
   frames++
   if(now-lastCount>=1000) {
     el('fps').textContent=Math.round(frames*1000/(now-lastCount))+' fps'
@@ -392,12 +416,20 @@ function frame(now:number) {
 }
 
 async function start() {
-  controls.momentum=Number(localStorage.getItem('momentum')??1)
-  controls.sensitivity=Number(localStorage.getItem('sensitivity')??1)
-  document.documentElement.dataset.theme=localStorage.getItem('theme')??'light'
+  onStorageWarning(message=>{
+    const indicator=el('storage')
+    indicator.hidden=false
+    indicator.title=message
+    indicator.textContent=storageStatus.recovery?'Recovery':storageStatus.temporary?'Tab only':'Storage'
+    notify(message)
+  })
+  controls.momentum=Number(preferences.getItem('momentum')??1)
+  controls.sensitivity=Number(preferences.getItem('sensitivity')??1)
+  document.documentElement.dataset.theme=preferences.getItem('theme')??'light'
   initBar()
-  const saved=await read('auto').catch(report)
-  if(saved) load(Game.load(saved.state),saved.camera)
+  installTips()
+  const saved=await restoreAuto()
+  if(saved)load(saved.game,saved.camera)
   else load(example('linton'))
   bind()
   requestAnimationFrame(frame)
