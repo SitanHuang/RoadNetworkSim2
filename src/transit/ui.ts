@@ -240,7 +240,7 @@ export function transitPanel(game: Game, v: View) {
   const { page, draft, warning } = editing(game)
   return (
     head('Public transport') +
-    `<div class="transit-map">${input('tx/muted', 'Mute roads on network map', v.muteRoads)}</div>` +
+    `<div class="transit-map">${input('tx/muted', 'Fade roads and hide traffic', v.muteRoads)}</div>` +
     (draft ? '' : tabs('tx/tab', { lines: 'Lines', stops: 'Stops', journeys: 'Journeys' }, page)) +
     (warning ? `<section class="bad">${esc(warning)}</section>` : '') +
     controls(game) +

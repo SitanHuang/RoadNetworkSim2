@@ -227,7 +227,7 @@ export function controls(game: Game) {
     heading('New line'),
     buttons(btn('tx/new/bus', 'Bus'), btn('tx/new/metro', 'Metro'), btn('tx/new/rail', 'Rail')),
     paragraph(
-      'Choose a mode and click the map to place stops. Reuse a stop to make an interchange. Click a line below to change its service.',
+      'Choose a mode and click the map to place stops. Reuse a stop to make an interchange. Select a route on the map or in the list to change its service.',
     ),
   )
 }

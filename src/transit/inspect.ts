@@ -2,7 +2,7 @@ import type { Game } from '../city/game.ts'
 import type { View } from '../ui/view.ts'
 import type { Car } from '../core/driving.ts'
 import type { Point } from '../core/model.ts'
-import { distance, length } from '../core/geometry.ts'
+import { distance, length, project } from '../core/geometry.ts'
 import { endpoint } from '../core/external.ts'
 import { btn, clock, esc, head, metres, num, row } from '../ui/html.ts'
 import { editing, selectPassenger } from './editor.ts'
@@ -29,6 +29,28 @@ export function transitWalkerHit(game: Game, v: View, p: Point) {
     }
   }
   if (index >= 0) return { id: frame.walkerIds[index], distance: best }
+}
+
+function nearestService(game: Game, v: View, point: Point) {
+  const { network } = game.sim.transit
+  let best = 6 / v.zoom,
+    closest: number | undefined
+  function consider(path: Point[], id: number) {
+    const gap = project(path, point).distance
+    if (gap < best) {
+      closest = id
+      best = gap
+    }
+  }
+  for (const pattern of network.patterns.values()) {
+    if (pattern.line.mode === 'bus') {
+      for (const path of pattern.paths)
+        for (const id of path) consider(game.sim.graph.edges.get(id)!.road.points, pattern.line.id)
+    } else if (pattern.direction === 1) {
+      for (const track of pattern.tracks) consider(track, pattern.line.id)
+    }
+  }
+  return closest
 }
 
 export function transitInspect(game: Game, v: View, p: Point) {
@@ -59,8 +81,13 @@ export function transitInspect(game: Game, v: View, p: Point) {
     }
   }
   const buses = v.vehicles && active ? busCars(game, frame.runs) : undefined
+  const editor = editing(game)
+  const focus = active
+    ? (frame.runs.find((r) => r.id === editor.run)?.line ?? editor.line)
+    : undefined
   if (v.vehicles)
     for (const r of frame.runs) {
+      if (focus && r.line !== focus) continue
       const pattern = network.patterns.get(r.line * r.direction)
       if (!pattern) continue
       if (pattern.line.mode === 'bus') {
@@ -86,17 +113,18 @@ export function transitInspect(game: Game, v: View, p: Point) {
         }
       }
     }
-  if (!run && !stop) return false
+  const line = active && !run && !stop ? nearestService(game, v, p) : undefined
+  if (!run && !stop && !line) return false
   game.sim.transit.watch()
   if (!active) {
     v.reset()
     v.tool = 'transit'
   }
-  const editor = editing(game)
-  editor.placing = editor.draft = editor.line = editor.destination = undefined
+  editor.placing = editor.draft = editor.destination = undefined
   editor.run = run
   editor.stop = run ? undefined : stop
-  editor.page = run ? 'lines' : 'stops'
+  editor.line = line
+  editor.page = run || line ? 'lines' : 'stops'
   return true
 }
 

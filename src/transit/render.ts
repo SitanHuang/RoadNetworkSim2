@@ -15,6 +15,7 @@ import { drawIntent, drawJourney } from './overlay.ts'
 import { walkerPoint } from './walking.ts'
 import { passengerPosition } from './position.ts'
 
+import { stationLabels, type StationLabel } from './labels.ts'
 import { colour } from './colour.ts'
 
 const buses = new WeakMap<Game, Map<number, Car>>()
@@ -348,16 +349,18 @@ export function drawTransit(ctx: CanvasRenderingContext2D, game: Game, v: View, 
     }
   }
 
-  const labels: { x: number; y: number; right: number }[] = []
-  ctx.font = '500 11px "Segoe UI",Arial,sans-serif'
-  ctx.textBaseline = 'middle'
+  const labels: StationLabel[] = []
+  const focus = active ? (selectedRun?.line ?? editor.line) : undefined
   const station = (stop: Stop, draftIndex?: number) => {
     if (!inside(stop, stop.platform ? 64 + (platform(stop).length * z) / 2 : 64)) return
     const lines = network.serves.get(stop.id) ?? []
     if (!active && !stop.platform && !lines.some((p) => p.line.mode !== 'bus')) return
     const hub = lines.some((p) => p.line.id !== lines[0].line.id)
     const selected = chosen === stop || snap?.existing === stop
-    const r = active ? (hub ? 6 : 4) : 2.1
+    const focused = !focus || lines.some((p) => p.line.id === focus)
+    const compact = z < 0.065 && network.stops.size > 30
+    const r = active ? (hub ? (compact ? 4.5 : 6) : compact ? 2.7 : 4) : 2.1
+    if (active && !focused && !selected) ctx.globalAlpha = 0.48
     const tint = lines.length ? colour(lines[0].line) : '#41494f'
     if (stop.platform && z > 0.24) {
       ctx.save()
@@ -372,35 +375,37 @@ export function drawTransit(ctx: CanvasRenderingContext2D, game: Game, v: View, 
     if (selected) circle(stop, r + 4, '#ffffffb0', '#164968', 1.5)
     circle(stop, r, 'white', hub ? '#162832' : tint, active ? 2 : 1.2)
     if (hub) circle(stop, 1.8, '#162832', '#162832', 0.5)
+    ctx.globalAlpha = 1
     if (!active) return
     const queue = frame.queues[stop.id] ?? 0
     const prefix = draftIndex !== undefined ? draftIndex + 1 + ' · ' : ''
     const name = stop.name.length > 23 ? stop.name.slice(0, 22) + '…' : stop.name
     const text = prefix + name + (stop.parking ? '  P' : '') + (queue ? '  [' + queue + ']' : '')
-    const w = ctx.measureText(text).width,
-      left = x(stop) + r + 5,
-      top = y(stop) - 9
-    if (
-      !selected &&
-      !draft &&
-      labels.some((l) => l.right > left && l.x < left + w && Math.abs(l.y - top) < 13)
-    )
-      return
-    labels.push({ x: left, right: left + w, y: top })
-    ctx.strokeStyle = '#fffffff0'
-    ctx.lineWidth = 3
-    ctx.strokeText(text, left, top)
-    ctx.fillStyle = queue >= 100 ? '#a03e15' : '#132833'
-    ctx.fillText(text, left, top)
+    const terminal = lines.some((p) => !p.line.loop && p.stops[0] === stop.id)
+    const priority =
+      selected || draftIndex !== undefined
+        ? 4
+        : !focused || draft
+          ? -1
+          : hub
+            ? 3
+            : terminal
+              ? 2
+              : queue >= 100
+                ? 1
+                : 0
+    labels.push({ x: x(stop), y: y(stop), text, priority, queue })
   }
   for (const stop of network.stops.values()) if (!draft?.stops.includes(stop)) station(stop)
   if (draft) draft.stops.forEach(station)
+  if (active) stationLabels(ctx, v, labels)
   if (snap && !snap.existing)
     circle(snap.point, draft?.guide === undefined ? 5 : 3, '#fff', '#164968', 2)
   if (v.vehicles) {
     const cars = active ? busCars(game, frame.runs) : undefined
     for (const run of frame.runs) {
       const line = network.lines.get(run.line)
+      if (focus && run.line !== focus) continue
       if (!line || draft?.existing === line.id || (!active && line.mode === 'bus')) continue
       const pattern = network.patterns.get(line.id * run.direction)
       if (!pattern || (line.mode !== 'bus' && !visible(pattern.tracks[run.index], 85 + 10 / z)))
