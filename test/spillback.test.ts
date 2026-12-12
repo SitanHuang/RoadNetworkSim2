@@ -1,3 +1,4 @@
+import { entryBoundary } from '../src/core/routes.ts'
 import { Spillback } from '../src/experiment/spillback.ts'
 import { Game } from '../src/city/game.ts'
 import { recordRoadStats } from '../src/city/road-history.ts'
@@ -116,7 +117,9 @@ test('legacy queue minutes have no spillback readings and the rolling denominato
 })
 
 test('the spillback map, road inspector and city ranking agree on direction and coverage', () => {
-  const game = new Game(corridor(), 0)
+  const layout = corridor()
+  layout.nodes[2].control = 'stop'
+  const game = new Game(layout, 0)
   recordRoadStats(game)
   const { sim } = game
   const view = new View()
@@ -145,6 +148,15 @@ test('the spillback map, road inspector and city ranking agree on direction and 
     ]),
   )
   recordRoadStats(game)
+  const plain = new Game(corridor(), 0)
+  recordRoadStats(plain)
+  plain.sim.tick = sim.tick
+  plain.sim.roadSamples.lastSamples = plain.sim.roadSamples.lastSpillSamples = 6
+  plain.sim.roadSamples.last = sim.roadSamples.last
+  recordRoadStats(plain)
+  assert.match(roadHint(plain, road, view), /Queue across sections.*2 of 6/)
+  assert.match(roadDetail(plain, road, view), /Across sections.*2 of 6/)
+  assert.doesNotMatch(queueReport(plain, 15), /class="spill-report"/)
   for (const g of [game, Game.load(JSON.parse(JSON.stringify(game.save())))]) {
     assert.match(roadHint(g, road, view), /W → 2.*2 of 6.*33.3%/)
     assert.match(roadDetail(g, road, view), /Spillback.*2 of 6/)
@@ -182,6 +194,8 @@ test('splitting a street does not displace measured changes between matched dire
   log.record('before', 6, 3)
   log.record('after', 6, 2)
   const { rows } = log.report(before.graph, after.graph)
+  assert.equal(rows[0].boundaryBefore, 'section')
+  assert.equal(rows[0].boundaryAfter, 'junction')
   assert.deepEqual(
     rows.map((x) => [x.id, x.before, x.after]),
     [
@@ -190,4 +204,21 @@ test('splitting a street does not displace measured changes between matched dire
       [5, undefined, 15],
     ],
   )
+})
+
+test('a queue crossing a free section boundary is distinguished from a lane change or cross street', () => {
+  const city = corridor()
+  function entry() {
+    const graph = new Simulation(city).graph
+    return entryBoundary(graph, graph.edges.get(6)!)
+  }
+  assert.equal(entry(), 'section')
+  city.roads[0].lanes = 2
+  assert.equal(entry(), 'lanes')
+  city.roads[0].lanes = 1
+  city.nodes[1].control = 'signal'
+  assert.equal(entry(), 'junction')
+  city.nodes[1].control = 'free'
+  city.roads.push({ ...city.roads[0], id: 10, oneWay: true, a: 2, b: 4 })
+  assert.equal(entry(), 'junction')
 })

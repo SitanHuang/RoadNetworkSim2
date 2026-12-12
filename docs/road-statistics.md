@@ -14,7 +14,9 @@ For a rolling period, the queue count is averaged over recorded minutes in each 
 
 **Traffic → Spillback** highlights the road a driver could not enter because a queue occupied the receiving lane. At city scale, a dot marks the entry junction. Compare **Speed** with **Spillback** on a short street. One car at a red light can bring the average speed to zero and still leave room for incoming traffic. There can also be a long queue with no spillback readings if nobody tried to enter.
 
-In **Statistics → Spillback**, the eight directions with the most blocked readings are listed. Click the receiving road for the directional counts or the entry junction to inspect its approaches. In the inspector, **Exit full** describes a driver trying to leave the selected road. **Spillback at** describes drivers trying to enter it. The two counts can differ since they refer to opposite ends of the section.
+At an uncontrolled connection with only two open roads and the same number of lanes, a blocked entry means that one queue spans both sections. These queues appear in blue on the map and under **Across sections** in the inspector. These readings are excluded from citywide markers and the ranking. A lane transition at the same point is included since the number of lanes changes there. The labels reflect the current layout for the whole reporting period. When both directions have queues, a blocked junction or lane transition takes precedence over a queue spanning two sections.
+
+In **Statistics → Spillback**, the eight directions with the most blocked readings at junctions or lane transitions are listed. Click the receiving road for the directional counts or the entry junction to inspect its approaches. In the inspector, **Exit full** describes a driver trying to leave the selected road. **Spillback at** describes drivers trying to enter it. The two counts can differ since they refer to opposite ends of the section.
 
 Every ten seconds, a reading is recorded against the receiving direction if all of the following hold.
 

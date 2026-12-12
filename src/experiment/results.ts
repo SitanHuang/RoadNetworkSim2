@@ -41,21 +41,25 @@ function zones(game: Game, origins: Origin[], improvements: boolean) {
 
 function spillbackTable(game: Game, comparison: Comparison['spillback']) {
   if (!comparison?.rows.length) return ''
-  const rows = comparison.rows.slice(0, 8).map(({ id, from, to, name, before, after }) => {
-    const edge = game.sim.graph.edges.get(id)
-    const present = edge?.from.id === from && edge.to.id === to
-    const road = present
-      ? btn('focus/' + Math.abs(id), esc(name), 'ref', 'Inspect receiving road ' + Math.abs(id))
-      : esc(name)
-    const entry = present
-      ? btn('node-id/' + from, String(from), 'ref', 'Inspect entry junction ' + from)
-      : from
-    const change = before === undefined || after === undefined ? '—' : shift(after - before, num)
-    return `<tr><td>${road}</td><td>${entry}</td><td>${to}</td><td>${before ?? '—'}</td><td>${after ?? '—'}</td><td>${change}</td></tr>`
-  })
+  const label = (kind?: string) =>
+    kind === 'section' ? ' · Section' : kind === 'lanes' ? ' · Lanes' : ''
+  const rows = comparison.rows
+    .slice(0, 8)
+    .map(({ id, from, to, name, before, after, boundaryBefore, boundaryAfter }) => {
+      const edge = game.sim.graph.edges.get(id)
+      const present = edge?.from.id === from && edge.to.id === to
+      const road = present
+        ? btn('focus/' + Math.abs(id), esc(name), 'ref', 'Inspect receiving road ' + Math.abs(id))
+        : esc(name)
+      const entry = present
+        ? btn('node-id/' + from, String(from), 'ref', 'Inspect entry junction ' + from)
+        : from
+      const change = before === undefined || after === undefined ? '—' : shift(after - before, num)
+      return `<tr><td>${road}</td><td>${entry}</td><td>${to}</td><td>${before ?? '—'}${label(boundaryBefore)}</td><td>${after ?? '—'}${label(boundaryAfter)}</td><td>${change}</td></tr>`
+    })
   return `<section class="spill-report"><h3>Spillback · ${num(comparison.samples)} readings per direction</h3>
     <table><thead><tr><th>Receiving road</th><th>Entry at</th><th>To</th><th>Blocked A</th><th>Blocked B</th><th>B − A</th></tr></thead><tbody>${rows.join('')}</tbody></table>
-    <p>The largest changes in blocked entries appear first. Each ten-second reading counts once per direction during the departure window. A dash marks a missing section.</p></section>`
+    <p>Section marks a queue across two parts of one road. Lanes marks a change in lane count. Other readings are at junctions. Each ten-second reading counts once per direction during the departure window. A dash marks a missing section.</p></section>`
 }
 
 export function results(

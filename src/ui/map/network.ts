@@ -154,8 +154,10 @@ export function visibleRoads(city: City, v: View) {
 export function roadColor(game: Game, r: Road, v: View) {
   if (r.closed) return '#b94a33'
   if (v.timeline !== undefined) return timelineColor(game, r, v)
-  if (v.layer === 'speed' && v.trafficMetric === 'spillback')
-    return spillBands[spillTotals(game, v.mapMinutes).roads.get(r.id)?.band ?? 0][0]
+  if (v.layer === 'speed' && v.trafficMetric === 'spillback') {
+    const row = spillTotals(game, v.mapMinutes).roads.get(r.id)
+    return spillBands[row?.boundary === 'section' && row.blocked ? 5 : (row?.band ?? 0)][0]
+  }
   if (v.layer === 'speed' && v.trafficMetric === 'signals')
     return signalBands[signalReading(game, r, v.mapMinutes)?.band ?? 0][0]
   if (v.layer === 'speed' && v.trafficMetric === 'frequency') {

@@ -10,6 +10,8 @@ Both networks start empty. The requests on both networks come from a single draw
 
 If a road is divided or replaced, a driveway is matched to the closest available driveway in the same district. A junction that still serves the district is retained where possible, with another nearby junction as a fallback. A deleted district has no access, and so its requests still count toward the total. Imported regional trips retain their original junction IDs.
 
+After a frontage split, the original district ID stays on the largest part. Other parts retain a reference to the district they came from. The [entrance match](../src/experiment/access.ts) uses the nearest driveway across those parts and assigns the trip to its district in B. Results by origin retain the district from A. A change in driveway spacing can still move an entrance.
+
 Growth, rain and incident generation are disabled during the run. Adding a new destination to B alone produces no additional demand. A comparison measures short-term changes under fixed demand. It cannot predict relocation or induced travel. Return trips are sampled from A without matching them to individual outward journeys.
 
 ## Mode choice
@@ -56,7 +58,7 @@ For each arm, **From** gives the upstream junction. If the signed road ID or eit
 
 A separate table lists the largest changes in [blocked entries](road-statistics.md#spillback), including at junctions without signals. Counts are taken every ten seconds during the departure window. A section is paired only when the signed road ID and both junction IDs agree. Unpaired sections follow paired sections in the ranking. A dash identifies a section missing from one layout. Click the junction where entry was blocked to inspect the upstream approaches.
 
-In the [short approach test](../test/experiment.test.ts), a 46 m section ends at a signal on a 90-second cycle. Reducing the crossing street’s share from 60% to 25% reduced spillback at the previous junction from 36 of 60 readings to 4 of 60. This test includes no traffic on the crossing street. With opposing demand, check missed greens and queue time on the other approaches too.
+In the [short approach test](../test/experiment.test.ts), a 46 m section ends at a signal on a 90-second cycle. With 60% of the cycle assigned to the crossing street, the queue crossed the section boundary in 36 of 60 readings. At 25%, it crossed in 4 of 60. This test includes no traffic on the crossing street. With opposing demand, check missed greens and queue time on the other approaches too.
 
 ### Roosevelt Road
 
@@ -108,4 +110,4 @@ The [widening study](../scripts/widening-study.mjs) uses the same 46 m approach 
 | 48 | 122 | 35 / 34 / 7 | 77 / 33 / 122 |
 | 49 | 91 | 34 / 33 / 4 | 91 / 57 / 91 |
 
-Each run includes 60 readings. The added lane allowed more cars to wait on the approach, so drivers at the previous junction encountered fewer blocked entries. When both lanes had to merge immediately at the signal, repeated stops and restarts reduced discharge. The six-minute deadline magnifies that difference since a small delay can push a whole group of arrivals past it. The penalty in this layout depends on the [lane and reservation rules](model.md). These figures describe the simulation and should not be used to predict the capacity of a real junction.
+Each run includes 60 readings at the start of the 46 m section. There is no side street here. In the first layout the count measures how often the queue extended across a section boundary. The other layouts have a lane transition at that point. The added lane allowed more cars to wait on the approach, so drivers encountered fewer blocked entries. When both lanes had to merge immediately at the signal, repeated stops and restarts reduced discharge. The six-minute deadline magnifies that difference since a small delay can push a whole group of arrivals past it. The penalty in this layout depends on the [lane and reservation rules](model.md). These figures describe the simulation and should not be used to predict the capacity of a real junction.

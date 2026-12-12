@@ -51,6 +51,18 @@ export function turn(a: Edge, b: Edge) {
   return Math.sin(d) > 0 ? 'right' : 'left'
 }
 
+// A queue can straddle a cut in an uninterrupted road. Check for other
+// approaches on both sides since a third arm can carry only outbound traffic.
+export function entryBoundary(graph: Graph, edge: Edge) {
+  const id = edge.from.id
+  const incoming = graph.incoming.get(id)!
+  const approach = incoming.find((e) => e.road !== edge.road)
+  if (!approach || approach.control !== 'free') return 'junction'
+  const other = (e: Edge) => e.road !== edge.road && e.road !== approach.road
+  if (incoming.some(other) || graph.outgoing.get(id)!.some(other)) return 'junction'
+  return approach.road.lanes === edge.road.lanes ? 'section' : 'lanes'
+}
+
 export function green(edge: Edge, time: number) {
   if (edge.control !== 'signal') return true
   if (edge.phase) return edge.phase.clearing === undefined && edge.phase.main === edge.primary

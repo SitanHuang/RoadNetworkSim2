@@ -1,4 +1,4 @@
-import type { Graph } from '../core/routes.ts'
+import { entryBoundary, type Graph } from '../core/routes.ts'
 import type { Plan } from './outcomes.ts'
 
 export interface BlockedEntry {
@@ -6,6 +6,8 @@ export interface BlockedEntry {
   name: string
   from: number
   to: number
+  boundaryBefore?: ReturnType<typeof entryBoundary>
+  boundaryAfter?: ReturnType<typeof entryBoundary>
   before?: number
   after?: number
 }
@@ -51,6 +53,8 @@ export class Spillback {
           from: edge.from.id,
           to: edge.to.id,
           name: edge.road.name || 'Road ' + edge.road.id,
+          boundaryBefore: x === undefined ? undefined : entryBoundary(before, a!),
+          boundaryAfter: y === undefined ? undefined : entryBoundary(after, b!),
           before: x,
           after: y,
         })
