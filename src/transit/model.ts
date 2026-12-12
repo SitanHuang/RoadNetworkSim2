@@ -13,6 +13,7 @@ export interface Line {
   mode: Mode
   stops: number[]
   enabled: boolean
+  hold?: boolean
   headway: number
   dwell: number
   capacity: number
@@ -59,6 +60,8 @@ export interface Rider extends Journey {
   start: number
   leg: number
   ready: number
+  wait: number
+  drive: number
 }
 
 export interface ServiceRun {
@@ -69,6 +72,7 @@ export interface ServiceRun {
   status: 'boarding' | 'moving'
   since: number
   until: number
+  alighted: number
   riders: Rider[]
 }
 
@@ -78,10 +82,16 @@ export interface Counts {
   wait: number
   departures: number
   peak: number
+  gaps: number
+  short: number
+  held: number
+  gapSum: number
+  gapSquares: number
 }
 
 export function counts(): Counts {
-  return { boarded:0, denied:0, wait:0, departures:0, peak:0 }
+  return { boarded:0, denied:0, wait:0, departures:0, peak:0,
+    gaps:0, short:0, held:0, gapSum:0, gapSquares:0 }
 }
 
 export interface TransitTotals {
@@ -91,6 +101,12 @@ export interface TransitTotals {
   completed: number
   lost: number
   elapsed: number
+  walkingTime: number
+  platformTime: number
+  drivingTime: number
+  roadCompleted: number
+  roadLost: number
+  roadElapsed: number
 }
 export type Sample = { time:number, boarded:number, waiting:number, denied:number }
 
@@ -99,6 +115,7 @@ export interface TransitState {
   next: number
   runs: ServiceRun[]
   departures: Record<number, number>
+  lastCall: Record<number, number[]>
   queues: Record<number, Rider[]>
   driving: Record<number, Rider>
   parked: Record<number, number[]>
@@ -110,8 +127,10 @@ export interface TransitState {
 }
 
 export function initialState(): TransitState {
-  return { now:0, next:1, runs:[], departures:{}, queues:{}, driving:{}, parked:{}, walking:[],
-    counts:{}, totals:{ chosen:0, transfers:0, drive:0, completed:0, lost:0, elapsed:0 }, recent:[], history:[] }
+  return { now:0, next:1, runs:[], departures:{}, lastCall:{}, queues:{}, driving:{}, parked:{}, walking:[],
+    counts:{}, totals:{ chosen:0, transfers:0, drive:0, completed:0, lost:0, elapsed:0,
+      walkingTime:0,platformTime:0,drivingTime:0,roadCompleted:0,roadLost:0,roadElapsed:0 },
+    recent:[], history:[] }
 }
 
 export type RunFrame = Omit<ServiceRun, 'riders'> & { load:number }

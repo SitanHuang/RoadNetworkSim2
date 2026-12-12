@@ -45,7 +45,11 @@ export class TransitSystem {
         line.stops.length!==old.stops.length || line.stops.some((id,i)=>id!==old.stops[i] ||
           (line.mode==='bus' && previous.nodes.get(id)!==next.nodes.get(id)))) cancelled.add(old.id)
       if(cancelled.has(old.id) || line?.first!==old.first || line?.last!==old.last || line?.headway!==old.headway)
+      {
         delete departures[old.id]
+        delete this.state.lastCall[old.id]
+        delete this.state.lastCall[-old.id]
+      }
       if(!line) delete this.state.counts[old.id]
     }
     const keep=(r:Rider)=>{
@@ -84,7 +88,7 @@ export class TransitSystem {
     this.cached=undefined
     const road:Trip[]=[]
     for(const trip of trips) {
-      if(trip.vehicle && trip.vehicle!=='car' || trip.busRun || trip.parkRide) {
+      if(trip.vehicle && trip.vehicle!=='car' && trip.vehicle!=='taxi' || trip.busRun || trip.parkRide) {
         road.push(trip)
         continue
       }
@@ -95,7 +99,7 @@ export class TransitSystem {
         continue
       }
       const {source,destination,purpose,start}=trip
-      const r:Rider={...itinerary,id:state.next++,leg:0,source,destination,purpose,start,ready:start}
+      const r:Rider={...itinerary,id:state.next++,leg:0,source,destination,purpose,start,ready:start,wait:0,drive:0}
       state.totals.chosen++
       if(r.parkingNode) {
         state.totals.drive++
@@ -109,7 +113,14 @@ export class TransitSystem {
 
   // A bus can enter its next stop only after the corresponding road agent arrives.
   finish(trip:Trip, time:number, success:boolean) {
-    if(!trip.busRun && !trip.parkRide) return
+    if(!trip.busRun && !trip.parkRide) {
+      if(trip.trial || trip.vehicle!=='car' && trip.vehicle!=='taxi') return
+      if(success) {
+        this.state.totals.roadCompleted++
+        this.state.totals.roadElapsed+=time-trip.start
+      } else this.state.totals.roadLost++
+      return
+    }
     this.cached=undefined
     const {state}=this
     if(trip.parkRide) {
@@ -117,6 +128,7 @@ export class TransitSystem {
       if(!rider) return
       delete state.driving[trip.parkRide]
       if(success) {
+        rider.drive=time-rider.start
         const parking=state.parked[rider.legs[0].from]??=[]
         parking.push(time+3600*(stayHours[rider.purpose]??2))
         this.approach(rider,time)
@@ -148,17 +160,46 @@ export class TransitSystem {
     if(run.index===p.stops.length-1) return false
     run.status='boarding'
     run.since=time
-    const alighted=before-run.riders.length
+    run.alighted=before-run.riders.length
+    run.until=time+p.line.dwell
+    return true
+  }
+
+  private doorsOpen(run:ServiceRun,time:number,line:Line,stop:number) {
     const queue=this.state.queues[stop]
     let boarding=0
     if(queue) for(const rider of queue) {
-      if(rider.ready>time+p.line.dwell || boarding>=p.line.capacity-run.riders.length) break
+      if(rider.ready>time || boarding>=line.capacity-run.riders.length) break
       const leg=rider.legs[rider.leg]
       if(leg.line===run.line && leg.direction===run.direction) boarding++
     }
-    const doors=p.line.mode==='bus'?4+Math.max(1.5*alighted,2*boarding):10+(alighted+boarding)/8
-    run.until=time+Math.max(p.line.dwell,doors)
-    return true
+    const doors=line.mode==='bus'?4+Math.max(1.5*run.alighted,2*boarding):10+(run.alighted+boarding)/8
+    run.until=run.since+Math.max(line.dwell,doors)
+    return time<run.until
+  }
+
+  private held(run:ServiceRun,time:number,line:Line) {
+    const calls=this.state.lastCall[serviceId(run)]??=[]
+    const last=calls[run.index]
+    const stats=this.state.counts[line.id]
+    if(last!==undefined && run.index>0) {
+      const gap=time-last
+      const hold=Math.min(last+.8*line.headway,run.since+line.dwell+120)-time
+      if(line.mode==='bus' && line.hold && hold>0) {
+        stats.held+=hold
+        run.until=time+hold
+        return true
+      }
+      if(gap<=4*line.headway) {
+        if(gap<.5*line.headway) stats.short++
+        stats.gaps++
+        const relative=gap/line.headway
+        stats.gapSum+=relative
+        stats.gapSquares+=relative*relative
+      }
+    }
+    calls[run.index]=time
+    return false
   }
 
   private depart(run:ServiceRun,time:number,pending:Trip[]) {
@@ -166,6 +207,7 @@ export class TransitSystem {
     if(p.line.mode!=='bus' && this.state.runs.some(other=>other!==run &&
       serviceId(other)===serviceId(run) && other.index===run.index && other.status==='moving')) return
     const stop=p.stops[run.index], next=p.stops[run.index+1]
+    if(this.doorsOpen(run,time,p.line,stop) || this.held(run,time,p.line)) return
     const stats=this.state.counts[run.line]
     if(!run.index) stats.departures++
     const bin=this.state.history.at(-1)!
@@ -183,6 +225,7 @@ export class TransitSystem {
       stats.boarded++
       bin.boarded++
       stats.wait+=time-r.ready
+      r.wait+=time-r.ready
       if(r.leg) this.state.totals.transfers++
       return false
     })
@@ -205,7 +248,8 @@ export class TransitSystem {
       // A blocked platform can hold one train. Drop further slots until it clears.
       if(line.mode!=='bus' && state.runs.some(r=>r.line===line.id && r.direction===direction &&
         r.index===0 && r.status==='boarding')) continue
-      state.runs.push({id:state.next++,line:line.id,direction,status:'boarding',index:0,since:time,until:time,riders:[]})
+      state.runs.push({id:state.next++,line:line.id,direction,status:'boarding',index:0,
+        since:time-line.dwell,until:time,alighted:0,riders:[]})
     }
     this.cached=undefined
   }
@@ -265,6 +309,9 @@ export class TransitSystem {
       state.walking.splice(i,1)
       state.totals.completed++
       state.totals.elapsed+=rider.ready-rider.start
+      state.totals.platformTime+=rider.wait
+      state.totals.drivingTime+=rider.drive
+      state.totals.walkingTime+=rider.egress+rider.legs.reduce((sum,l)=>sum+l.walk,0)
       state.recent.unshift(rider)
       if(state.recent.length>5) state.recent.pop()
       this.cached=undefined

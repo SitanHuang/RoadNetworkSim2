@@ -64,7 +64,11 @@ function boarding(p:Pattern,index:number,label:Label,state:TransitState) {
     if(leg.line===line.id && leg.direction===p.direction && r.ready<=scheduled) ahead++
   }
   const overflow=Math.floor(ahead/line.capacity)*line.headway
-  const expected=line.headway<600 ? line.headway/2 : wait
+  // Random arrivals see longer intervals more often. Weight observed
+  // headways by their duration once there are enough intermediate calls.
+  const c=state.counts[line.id]
+  const regularity=c.gaps>=4&&c.gapSum ? c.gapSquares/c.gapSum : 1
+  const expected=line.headway<600 ? line.headway*Math.max(1,regularity)/2 : wait
   const penalty=label.legs.length ? 120 : 0
   const leg:Leg={line:line.id,from:stop,to:stop,direction:p.direction,walk:label.walk}
   return {cost:label.cost+1.8*(expected+overflow)+penalty,arrival:scheduled+overflow,walk:0,

@@ -173,6 +173,7 @@ function controls(game:Game) {
       ${field('dwell','Min. dwell (s)',l.dwell,5,180)}
       ${time('first','First departure',l.first)}${time('last','End of service',l.last)}
       ${input('tx/enabled','In service',l.enabled)}
+      ${l.mode==='bus'?input('tx/hold','Hold bunched buses',l.hold??false):''}
       ${buttons(btn('tx/edit/'+l.id,'Edit stops'),btn('tx/delete','Remove line','danger'))}
       <p>Both terminals share the schedule. Equal times give 24-hour service. Changing the stop sequence cancels active trips on this line.</p>
       </section>`

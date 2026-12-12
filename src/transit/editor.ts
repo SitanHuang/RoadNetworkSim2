@@ -200,6 +200,7 @@ function setLine(line:Line,key:string,value:number|string|boolean) {
   switch(key) {
     case 'name': line.name=String(value).trim()||line.name; break
     case 'enabled': line.enabled=Boolean(value); break
+    case 'hold': line.hold=Boolean(value); break
     case 'headway': line.headway=clamp(Number(value),1,120)*60; break
     case 'capacity': line.capacity=clamp(Number(value),1,3000); break
     case 'dwell': line.dwell=clamp(Number(value),5,180); break
