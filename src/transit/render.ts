@@ -9,7 +9,7 @@ import type { Draft } from './editor.ts'
 import { editing, insertStop, snapStop } from './editor.ts'
 import type { Line, Mode, RunFrame, Stop } from './model.ts'
 import { radius } from './network.ts'
-import { alignment, platform, stopAngle, tightRadius, timing, trackAxis, trainCars } from './rail.ts'
+import { alignment, platform, railProblem, stopAngle, trackAxis, trainCars } from './rail.ts'
 import { drawIntent } from './overlay.ts'
 
 const tones={
@@ -255,7 +255,7 @@ export function drawTransit(ctx:CanvasRenderingContext2D,game:Game,v:View,fracti
         const a=track[0], b=track[1], c=track.at(-2)!, d=track.at(-1)!
         headings.set(edit.stops[i],Math.atan2(b.y-a.y,b.x-a.x)*180/Math.PI)
         headings.set(edit.stops[(i+1)%edit.stops.length],Math.atan2(d.y-c.y,d.x-c.x)*180/Math.PI)
-        const tight=timing(draft.mode,track).radius<tightRadius(draft.mode)
+        const tight=railProblem(draft.mode,edit.stops[i],edit.stops[(i+1)%edit.stops.length],track)
         path(track,tight?'#b86223':tint,i===draft.guide?3.5:2.5,true)
       }
       for(const [i,points] of draft.guides.entries()) for(const p of points) {

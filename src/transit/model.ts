@@ -18,6 +18,7 @@ export interface Line {
   stops: number[]
   /** The first stop occurs once, with a final section back to that stop. */
   loop?: boolean
+  enforce?: boolean
   /** Alignment points after each stop in forward order. */
   guides?: Point[][]
   enabled: boolean

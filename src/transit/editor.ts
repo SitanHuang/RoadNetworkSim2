@@ -4,12 +4,12 @@ import type { City, Point } from '../core/model.ts'
 import type { View } from '../ui/view.ts'
 import { notify } from '../ui/html.ts'
 import { service } from './model.ts'
-import { platformHit, roadside } from './rail.ts'
+import { alignment, platformHit, railWarnings, roadside } from './rail.ts'
 import type { Line, Mode, Stop } from './model.ts'
 
 export type Draft = {
   mode:Mode, existing?:number, stops:Stop[], at:number, next:number
-  loop:boolean, guides:Point[][], guide?:number
+  loop:boolean, enforce?:boolean, guides:Point[][], guide?:number
 }
 
 interface Editor {
@@ -22,6 +22,7 @@ interface Editor {
   draft?: Draft
   revision:number
   catchment:boolean
+  warning?:string
 }
 
 const editors=new WeakMap<Game,Editor>()
@@ -34,6 +35,7 @@ export function editing(game:Game) {
   }
   if(editor.revision!==game.revision) {
     editor.revision=game.revision
+    editor.warning=undefined
     editor.draft=editor.placing=undefined
     const {network}=game.sim.transit
     if(editor.line&&!network.lines.has(editor.line)) editor.line=undefined
@@ -114,9 +116,31 @@ function newStop(city:City, p:Point, id:number, count:number) {
   return {id,x:p.x,y:p.y,name,parking:0}
 }
 
+function lineWarning(game:Game,line:Line,change?:Stop) {
+  const stops=line.stops.map(id=>change?.id===id?change:game.sim.transit.network.stops.get(id)!)
+  const tracks=alignment(stops,line.mode,line.guides,line.loop)
+  const first=railWarnings(line.mode,stops,tracks)[0]
+  return first&&line.name+' · '+first
+}
+
+function stopWarning(game:Game,stop:Stop) {
+  for(const line of game.sim.transit.network.lines.values()) {
+    if(!line.enforce||!line.stops.includes(stop.id))continue
+    const warning=lineWarning(game,line,stop)
+    if(warning)return warning
+  }
+}
+
 function saveLine(game:Game,editor:Editor,draft:Draft) {
   if(draft.stops.length<2) return notify('Select at least two stops.')
   const {mode}=draft
+  if(draft.enforce) {
+    const tracks=alignment(draft.stops,mode,draft.guides,draft.loop)
+    if(railWarnings(mode,draft.stops,tracks).length) {
+      editor.warning='Cannot save until the sections below meet the rail limits.'
+      return
+    }
+  }
   game.edit(city=>{
     const {stops,lines}=city.transit??={stops:[],lines:[]}
     const sequence=draft.stops.map(stop=>{
@@ -137,6 +161,8 @@ function saveLine(game:Game,editor:Editor,draft:Draft) {
       lines.push(line)
     }
     editor.line=line.id
+    if(draft.enforce) line.enforce=true
+    else delete line.enforce
     if(draft.loop) line.loop=true
     else delete line.loop
     const guides=draft.guides.slice(0,draft.loop?sequence.length:sequence.length-1)
@@ -149,6 +175,7 @@ function saveLine(game:Game,editor:Editor,draft:Draft) {
 
 export function transitClick(game:Game,v:View,p:Point) {
   const editor=editing(game)
+  editor.warning=undefined
   const {draft,placing}=editor
   const {point,existing}=snapStop(game,v,p)
   if(draft) {
@@ -174,21 +201,24 @@ export function transitClick(game:Game,v:View,p:Point) {
     insertStop(draft,stop)
   } else if(placing) {
     if(existing) return notify('There is already a stop here.')
+    let moved:Stop|undefined
+    if(placing==='move') {
+      const stop=game.sim.transit.network.stops.get(editor.stop!)!
+      moved={...stop,x:point.x,y:point.y}
+      if(stop.platform&&stop.platform!=='bus') {
+        delete moved.entrance
+        Object.assign(moved,point)
+      }
+      editor.warning=stopWarning(game,moved)
+      if(editor.warning)return
+    }
     game.edit(city=>{
       const plan=city.transit??={stops:[],lines:[]}
       if(placing!=='move') {
         editor.stop=city.next++
         const base=newStop(city,point,editor.stop,plan.stops.length+1)
         plan.stops.push(placing==='new'?base:{...base,...roadside(city,p,placing),platform:placing})
-      } else {
-        const stop=plan.stops.find(s=>s.id===editor.stop)!
-        stop.x=point.x
-        stop.y=point.y
-        if(stop.platform && stop.platform!=='bus') {
-          delete stop.entrance
-          Object.assign(stop,roadside(city,p,stop.platform))
-        }
-      }
+      } else plan.stops[plan.stops.findIndex(s=>s.id===editor.stop)]=moved!
     })
     editor.placing=undefined
     editor.page='stops'
@@ -208,6 +238,7 @@ export function transitClick(game:Game,v:View,p:Point) {
 export function transitAction(game:Game,v:View,command:string) {
   const [,key,arg]=command.split('/')
   const editor=editing(game)
+  editor.warning=undefined
   const {draft}=editor, id=Number(arg)
   const {network}=game.sim.transit
   v.dirty=true
@@ -250,7 +281,7 @@ export function transitAction(game:Game,v:View,command:string) {
       const line=network.lines.get(id)!
       const stops=line.stops.map(k=>network.stops.get(k)!)
       const guides=stops.map((_,i)=>line.guides?.[i]?.slice()??[])
-      editor.draft={mode:line.mode,existing:id,stops,at:stops.length,next:-1,guides,loop:!!line.loop}
+      editor.draft={mode:line.mode,existing:id,stops,at:stops.length,next:-1,guides,loop:!!line.loop,enforce:line.enforce}
       break
     }
     case 'insert':
@@ -298,6 +329,7 @@ function setLine(line:Line,key:string,value:number|string|boolean) {
   switch(key) {
     case 'name': line.name=String(value).trim()||line.name; break
     case 'enabled': line.enabled=Boolean(value); break
+    case 'enforce': line.enforce=Boolean(value); break
     case 'hold': line.hold=Boolean(value); break
     case 'headway': line.headway=clamp(Number(value),1,120)*60; break
     case 'capacity': line.capacity=clamp(Number(value),1,3000); break
@@ -313,7 +345,18 @@ function setLine(line:Line,key:string,value:number|string|boolean) {
 export function transitChange(game:Game,v:View,key:string,value:string|number|boolean) {
   const editor=editing(game)
   const field=key.split('/')[1]
-  if(field==='catchment') editor.catchment=Boolean(value)
+  editor.warning=undefined
+  if(field==='angle'&&editor.stop) {
+    const stop=game.sim.transit.network.stops.get(editor.stop)!
+    editor.warning=stopWarning(game,{...stop,angle:clamp(Number(value),-180,180)})
+    if(editor.warning)return
+  }
+  if(field==='enforce'&&editor.line&&!editor.draft&&value) {
+    editor.warning=lineWarning(game,game.sim.transit.network.lines.get(editor.line)!)
+    if(editor.warning)return
+  }
+  if(field==='enforce'&&editor.draft)editor.draft.enforce=Boolean(value)
+  else if(field==='catchment') editor.catchment=Boolean(value)
   else game.edit(city=>{
     const plan=city.transit!
     if(editor.line) setLine(plan.lines.find(l=>l.id===editor.line)!,field,value)

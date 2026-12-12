@@ -4,9 +4,17 @@
 
 When placing or editing a metro or regional line, use the curve button beside a stop to shape the section leading to the next stop. Click points in travel order. Each point lies on the track and adds no station stop. On a closed loop, the button beside the last stop shapes the return to the first one.
 
-Check **Track length**, **Radius · minimum**, **Lowest curve limit** and **Running time** after each click. A tight section is drawn in amber. Press Backspace to remove the last point, or **Clear points** to start that section again. Choose **Done** to resume placing stops and **Save line** to apply the changes. The stop order, platform headings and guide coordinates are stored in the city.
+Check **Track length**, **Radius · minimum**, **Lowest curve limit** and **Running time** after each click. A section outside the rail limits is drawn in amber. Press Backspace to remove the last point, or **Clear points** to start that section again. Choose **Done** to resume placing stops and **Save line** to apply the changes. The stop order, platform headings and guide coordinates are stored in the city.
 
 For a faster bend, start the turn farther from the station and spread the points apart. A platform facing across the intended route can force a sharp bend just beyond the platform end. Check **Heading (°)** at the station before adding more points. Rotating a platform changes both approaches on every line that uses it.
+
+## Rail limits
+
+By default, all sections with a tight curve or insufficient platform space are listed in the editor. The list gives the stop pair, the measured distance or radius and the minimum. A line can be saved with these warnings.
+
+Select **Enforce rail limits** in the draft or on a saved line to require the minimum dimensions. A failed save leaves the draft open. At a shared station, a move or rotation is blocked if it would violate any line with enforcement enabled. Clear the checkbox on that line to return to advisory limits.
+
+Each platform needs at least half its length on the straight on each side. The adjoining station centres must be separated by at least the sum of their half lengths. A 112 m metro platform cannot hold a 138 m regional train. Choose a regional platform for a shared stop, or give the trains separate stations with a walking transfer.
 
 ## Centreline
 
@@ -28,7 +36,7 @@ The tracks are drawn 2.4 m to either side of the centreline at close range. Both
 | Bogie centre spacing | 13.5 m | 16.5 m |
 | Platform length | 112 m | 154 m |
 
-The local speed limit is the lower of the maximum speed and `√(a × R)`, where `R` is the radius in metres. A combined allowance `a` of 1 m/s² is used for cant and unbalanced lateral acceleration. The relationship follows the [FRA discussion of curve speed and balance](https://railroads.dot.gov/sites/fra.dot.gov/files/2026-03/Track_Structures_CM_2026_Vol_II_Ch1_Track_Safety_Standards_Subparts_A-F.pdf#page=44). A 225 m bend gives a speed limit of 15 m/s, or 54 km/h. Curve warnings are advisory and the speed rule applies to all radii.
+The local speed limit is the lower of the maximum speed and `√(a × R)`, where `R` is the radius in metres. A combined allowance `a` of 1 m/s² is used for cant and unbalanced lateral acceleration. The relationship follows the [FRA discussion of curve speed and balance](https://railroads.dot.gov/sites/fra.dot.gov/files/2026-03/Track_Structures_CM_2026_Vol_II_Ch1_Track_Safety_Standards_Subparts_A-F.pdf#page=44). A 225 m bend gives a speed limit of 15 m/s, or 54 km/h. The speed rule applies with either limit setting.
 
 Each restriction is extended by half a train length in each direction so the lead car reaches the bend at its limit and the rear clears it before acceleration resumes. Squared speed is propagated forward under acceleration and backward under braking. Both terminal speeds are zero for each section. Within each interval, acceleration, cruising and braking times are integrated separately. The resulting elapsed times and distances are retained for animation and timetabling. Station dwell is added separately.
 

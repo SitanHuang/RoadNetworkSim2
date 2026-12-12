@@ -2,8 +2,8 @@ import { distance, mix } from '../core/geometry.ts'
 import type { Point } from '../core/model.ts'
 import type { Direction, Mode, Stop } from './model.ts'
 
-export function platform(stop:Stop) {
-  return {length:stop.platform==='rail'?154:112,width:stop.platform==='rail'?24:18}
+export function platform(stop:Stop,mode?:Mode) {
+  return (stop.platform??mode)==='rail'?{length:154,width:24}:{length:112,width:18}
 }
 
 export function offset(p:Point,angle:number,d:number) {
@@ -73,7 +73,7 @@ export function alignment(stops:Stop[],mode:Mode,guides:Point[][]=[],loop=false,
   const tracks=legs.map((path,i)=>{
     const a=stops[i], b=stops[(i+1)%n], start=angles[i], end=angles[(i+1)%n]
     const throat=(p:Stop,near:Point)=>Math.min(
-      p.platform?platform(p).length/2:mode==='rail'?77:56, distance(p,near)*.28)
+      platform(p,mode).length/2, distance(p,near)*.28)
     const exit=throat(a,path[1]), entry=throat(b,path.at(-2)!)
     path[0]=offset(a,start,exit)
     path[path.length-1]=offset(b,end,-entry)

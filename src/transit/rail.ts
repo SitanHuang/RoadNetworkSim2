@@ -1,4 +1,4 @@
-import { at, mix, project } from '../core/geometry.ts'
+import { at, distance, mix, project } from '../core/geometry.ts'
 import type { City, Point } from '../core/model.ts'
 import type { Mode, RunFrame, Stop } from './model.ts'
 import type { Pattern } from './network.ts'
@@ -25,6 +25,48 @@ export function progress(mode: Mode, metres: number, elapsed: number) {
 }
 
 export const tightRadius=(mode:Mode)=>mode==='rail'?150:120
+
+// A collinear guide inside the platform need not shorten the straight.
+function straight(track:Point[],end:boolean) {
+  const p=end?track.at(-1)!:track[0], q=end?track.at(-2)!:track[1]
+  const d=distance(p,q)
+  let span=d
+  for(let i=2;i<track.length;i++) {
+    const r=end?track[track.length-i-1]:track[i]
+    const along=((r.x-p.x)*(q.x-p.x)+(r.y-p.y)*(q.y-p.y))/d
+    const across=((r.x-p.x)*(q.y-p.y)-(r.y-p.y)*(q.x-p.x))/d
+    if(Math.abs(across)>.001||along<span)break
+    span=along
+  }
+  return span
+}
+
+export function railProblem(mode:Mode,a:Stop,b:Stop,track:Point[]) {
+  const stockSize=stock(mode)
+  const train=stockSize.pitch*stockSize.count
+  const platformSize=(s:Stop)=>platform(s,mode).length
+  const need=(label:string,actual:number,min:number)=>label+' '+(Math.floor(actual*10)/10)+' m, need '+min+' m'
+  const {radius,metres}=timing(mode,track)
+  const span=(platformSize(a)+platformSize(b))/2
+  if(metres<span-1e-6)return need('Platform spacing',metres,span)
+  for(const stop of [a,b]) {
+    const size=platformSize(stop)
+    if(size<train)return need(stop.name+' platform',size,train)
+    const available=straight(track,stop===b)
+    if(available<size/2-1e-6)return need(stop.name+' straight',available,size/2)
+  }
+  if(radius<tightRadius(mode))return need('Curve radius',radius,tightRadius(mode))
+}
+
+export function railWarnings(mode:Mode,stops:Stop[],tracks:Point[][]) {
+  const messages:string[]=[]
+  for(const [i,track] of tracks.entries()) {
+    const a=stops[i],b=stops[(i+1)%stops.length]
+    const issue=railProblem(mode,a,b,track)
+    if(issue)messages.push(a.name+' → '+b.name+' · '+issue)
+  }
+  return messages
+}
 
 export function stopAngle(s:Stop,patterns:Pattern[]=[]){
   if(s.angle!==undefined)return s.angle

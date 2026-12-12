@@ -5,10 +5,10 @@ import type { View } from '../ui/view.ts'
 import { editing, transitClick as place } from './editor.ts'
 import type { Draft } from './editor.ts'
 import { manifest, transitInspect, vehicleDetail } from './inspect.ts'
-import { alignment, platform, stopAngle, tightRadius, timing } from './rail.ts'
+import { alignment, platform, railWarnings, stopAngle, tightRadius, timing } from './rail.ts'
 import type { Point } from '../core/model.ts'
 import { counts, modes } from './model.ts'
-import type { Line, Stop, TransitFrame } from './model.ts'
+import type { Line, Mode, Stop, TransitFrame } from './model.ts'
 import { circuit, nextDeparture } from './network.ts'
 import { colour } from './render.ts'
 
@@ -173,10 +173,17 @@ function live(game:Game) {
   return overview(game,frame)
 }
 
-function shape(draft:Draft) {
-  const {guide,stops,mode,guides,loop}=draft
+function railControls(mode:Mode,stops:Stop[],tracks:Point[][],enforce=false) {
+  const warnings=railWarnings(mode,stops,tracks)
+  const list=warnings.map(message=>'<p class="bad">'+esc(message)+'</p>').join('')
+  return input('tx/enforce','Enforce rail limits',enforce)+
+    (list?'<div style="max-height:100px;overflow:auto">'+list+'</div>':'')
+}
+
+function shape(draft:Draft,tracks:Point[][]) {
+  const {guide,stops,mode}=draft
   if(guide===undefined) return ''
-  const track=alignment(stops,mode,guides,loop)[guide]
+  const track=tracks[guide]
   const detail=timing(mode,track)
   const warning=detail.radius<tightRadius(mode)
   const radius=Number.isFinite(detail.radius)?num(detail.radius)+' m':'Straight'
@@ -193,6 +200,7 @@ function shape(draft:Draft) {
 function draftControls(draft:Draft) {
   const {mode,stops,loop,guide}=draft
   const rail=mode!=='bus'
+  const tracks=rail?alignment(stops,mode,draft.guides,loop):[]
   const items=stops.map((s,i)=>{
     const section=loop||i<stops.length-1
     const n=draft.guides[i].length
@@ -207,10 +215,11 @@ function draftControls(draft:Draft) {
   return `<section><h2>${modes[mode]} · ${draft.existing?'Edit stops':'New line'}</h2>
     ${guide===undefined?`<p>Reuse a stop to make an interchange. Click stop 1 again to close a loop.
     ${rail?'Use the curve tool beside a stop to shape the next section.':'Choose junctions connected in both directions.'}</p>`:''}
+    ${rail?railControls(mode,stops,tracks,draft.enforce):''}
     ${buttons(btn('tx/save','Save line','solid'),btn('tx/back','Back','',guide===undefined?'Remove preceding stop':'Remove last track point'),btn('tx/cancel','Cancel'))}
     ${buttons(btn('tx/insert/0','Prepend',guide===undefined&&draft.at===0?'on':'','Insert stops at the start'),
       btn('tx/insert/'+stops.length,'Append',guide===undefined&&draft.at===stops.length?'on':'','Insert stops at the end'),close)}</section>
-    ${shape(draft)}${items.length?table(['#','Stop','Insert',...(rail?['Track']:[]),''],items):''}`
+    ${shape(draft,tracks)}${items.length?table(['#','Stop','Insert',...(rail?['Track']:[]),''],items):''}`
 }
 
 function controls(game:Game) {
@@ -222,6 +231,7 @@ function controls(game:Game) {
     ${btn('tx/cancel','Cancel placement','wide')}</section>`
   if(line) {
     const l=network.lines.get(line)!
+    const stops=l.stops.map(id=>network.stops.get(id)!)
     return `<section><h3>${modes[l.mode]}</h3>
       ${input('tx/name','Line name',l.name,'maxlength="40"')}
       ${field('headway','Headway (min)',l.headway/60,1,120)}
@@ -229,7 +239,8 @@ function controls(game:Game) {
       ${field('dwell','Min. dwell (s)',l.dwell,5,180)}
       ${time('first','First departure',l.first)}${time('last','End of service',l.last)}
       ${input('tx/enabled','In service',l.enabled)}
-      ${l.mode==='bus'?input('tx/hold','Hold bunched buses',l.hold??false):''}
+      ${l.mode==='bus'?input('tx/hold','Hold bunched buses',l.hold??false):
+        railControls(l.mode,stops,network.patterns.get(line)?.tracks??alignment(stops,l.mode,l.guides,l.loop),l.enforce)}
       ${buttons(btn('tx/edit/'+l.id,'Edit stops'),btn('tx/delete','Remove line','danger'))}
       <p>${l.loop?'Each direction starts at stop 1. Passengers can stay aboard across it.':'Both terminals share the schedule.'}
       Equal times give 24-hour service. Changing stops or opening or closing a loop cancels active trips on the line.</p>
@@ -258,9 +269,9 @@ function controls(game:Game) {
 }
 
 export function transitPanel(game:Game,_v:View) {
-  const {page,draft}=editing(game)
+  const {page,draft,warning}=editing(game)
   return head('Public transport')+(draft?'':tabs('tx/tab',{lines:'Lines',stops:'Stops',journeys:'Journeys'},page))+
-    controls(game)+`<div id="tx-live">${live(game)}</div>`
+    (warning?`<section class="bad">${esc(warning)}</section>`:'')+controls(game)+`<div id="tx-live">${live(game)}</div>`
 }
 
 export function updateTransit(game:Game,_v:View) {
