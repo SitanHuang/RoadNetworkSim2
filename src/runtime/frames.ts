@@ -1,3 +1,4 @@
+import { updateExternalDemand } from '../city/boundary.ts'
 import type { Game } from '../city/game.ts'
 import type { Car } from '../core/driving.ts'
 import { History } from '../core/history.ts'
@@ -116,5 +117,6 @@ export function applyFrame(game:Game,frame:Frame) {
     game.access=growth.access
     game.city.zones.forEach((z,i)=>z.occupied=growth.occupancy[i])
     sim.demand.events=growth.events
+    updateExternalDemand(game.city)
   }
 }

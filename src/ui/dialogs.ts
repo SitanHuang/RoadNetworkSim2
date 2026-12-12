@@ -1,4 +1,5 @@
 import type { Game } from '../city/game.ts'
+import { calendarPanel } from '../events/ui.ts'
 import { controls } from './navigation.ts'
 import { incidentList } from './incidents.ts'
 import { finances, value } from '../city/growth.ts'
@@ -29,6 +30,7 @@ export function citySettings(game:Game,v:View) {
     ${select('mode','Development',policy.mode,{access:'Access and jobs',planned:'Planned growth',fixed:'Hold occupancy',budget:'Access with budget'})}
     ${input('pace','Growth multiplier',policy.pace,'min="0" max="10" step=".1"')}
     ${input('scale','Trip multiplier',game.scale,'min="0" max="8" step=".1"')}
+    ${select('boundary','Expressway gateways',city.boundary??0,{0:'Manual only',.5:'Automatic · low',1:'Automatic',2:'Automatic · high'})}
     ${select('rain','Weather',game.sim.conditions.rain,{0:'Dry',0.5:'Light rain',1:'Heavy rain'})}
     ${select('frequency','Crash exposure',game.sim.conditions.frequency,{0:'Off',1:'Base',10:'Elevated ×10',100:'Stress test ×100'})}
     ${input('auto','Develop new roads',policy.auto)}
@@ -51,7 +53,7 @@ export function events(game:Game,id?:number) {
   const sites=city.zones.filter(z=>z.use!=='housing')
   const site=sites.find(z=>z.id===id)??sites.find(z=>z.use==='stadium')??sites[0]
   const destinations=Object.fromEntries(sites.map(z=>[z.id,z.name]))
-  return `${head('Events','close')}<section>
+  return `${head('Events','close')}${calendarPanel(game)}<section><h3>One-time waves</h3>
     ${!site || !city.zones.some(z=>z.use==='housing')?'<p>Add housing and a destination to schedule event traffic.</p>':`
     ${select('venue','Destination',site.id,destinations)}
     ${select('type','Travel pattern',site.use==='airport'?'out':'both',{both:'Arrival and departure',in:'Arrivals only',out:'Departures only'})}

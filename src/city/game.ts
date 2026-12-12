@@ -1,3 +1,4 @@
+import { reconcileTerminals, updateExternalDemand } from './boundary.ts'
 import { accessibility } from './access.ts'
 import { defaults, grow, value } from './growth.ts'
 import { Simulation, dt } from '../core/simulation.ts'
@@ -48,6 +49,7 @@ export class Game {
 
   constructor(city: City, start?: number) {
     this.city = city
+    if(city.boundary)reconcileTerminals(city)
     this.sim = new Simulation(city,start)
     this.access = accessibility(city,this.sim)
   }
@@ -57,13 +59,16 @@ export class Game {
     if (this.sim.tick % (300/dt) === 0) {
       this.access = accessibility(this.city,this.sim)
       grow(this.city,this.policy,300,this.access)
+      updateExternalDemand(this.city)
       this.sim.demand.events = this.sim.demand.events.filter(e => e.start+e.duration>this.sim.time)
     }
   }
 
   edit(change: (city: City) => void) {
-    const city = structuredClone(this.city)
+    const {terrain,regional,...layout}=this.city
+    const city:City={...structuredClone(layout),terrain,regional}
     change(city)
+    if(this.city.boundary||city.boundary)reconcileTerminals(city)
     const charge = this.policy.mode === 'budget' ? Math.max(0,value(city)-value(this.city)) : 0
     if (charge > 0 && charge > this.policy.balance) throw new Error('Construction exceeds the available balance.')
     this.past.push({city:this.city,charge})

@@ -1,3 +1,5 @@
+import { dryConnection } from '../terrain/model.ts'
+import { EventCalendar } from '../events/calendar.ts'
 import { External } from './external.ts'
 import type { Driveway } from './frontage.ts'
 import { streetLots } from "./frontage.ts"
@@ -68,7 +70,7 @@ const activities: Record<Activity,[string,number]> = {
   airport:['Flight',.06], hospital:['Hospital',.045]
 }
 
-function access(zone: Zone, graph: Graph, nodes:SpatialIndex<Junction>) {
+function access(zone: Zone, graph: Graph, nodes:SpatialIndex<Junction>,city:City) {
   const p = zone.polygon, boundary = [...p,p[0]], middle = center(p)
   const choices: [number,number][] = []
   for (const node of nodes.within(bounds(p,320))) {
@@ -76,7 +78,10 @@ function access(zone: Zone, graph: Graph, nodes:SpatialIndex<Junction>) {
     const links = [...graph.outgoing.get(id)!,...graph.incoming.get(id)!]
     if (!links.some(e => !e.road.roundabout && (e.road.kind === 'street' || e.road.kind === 'avenue'))) continue
     if (zone.frontage && !links.some(e => e.road.id === zone.frontage)) continue
-    const gap = inside(p,node) ? 0 : project(boundary,node).distance
+    if(links.some(e=>e.road.kind==='highway'||e.road.kind==='ramp'))continue
+    const near=inside(p,node)?{distance:0,point:node}:project(boundary,node)
+    if(!dryConnection(city.terrain,near.point,node))continue
+    const gap=near.distance
     if (gap <= 320 || zone.frontage) choices.push([id,gap + .15*distance(node,middle)])
   }
   return choices.sort((a,b) => a[1]-b[1]).slice(0,4).map(([id]) => id)
@@ -89,6 +94,7 @@ export class Demand {
   driveways:ReturnType<typeof streetLots>["access"]
   gates = new Map<number,number[]>()
   events: Surge[] = []
+  calendar:EventCalendar
   private homes:Zone[]
   private external:External
   private sites:Zone[]
@@ -101,6 +107,7 @@ export class Demand {
 
   constructor(city: City, graph: Graph) {
     this.graph = graph
+    this.calendar=new EventCalendar(city,graph)
     const frontage=streetLots(city)
     this.lots=frontage.lots
     this.driveways=frontage.access
@@ -108,8 +115,8 @@ export class Demand {
     for(const node of graph.nodes.values()) nodes.insert(node,bounds([node]))
     this.homes=city.zones.filter(z=>z.use==='housing')
     this.sites=city.zones.filter(z=>z.use!=='housing')
-    for (const z of city.zones) this.gates.set(z.id,access(z,graph,nodes))
-    this.external=new External(city,this.gates)
+    for (const z of city.zones) this.gates.set(z.id,z.frontage&&city.terrain&&!this.lots.get(z.id)?.length?[]:access(z,graph,nodes,city))
+    this.external=new External(city,this.gates,this.driveways)
     // Sample within each activity separately so rare destinations still
     // compete for trips even in cities with thousands of street frontages.
     const groups=new Map<Use,Zone[]>()
@@ -136,6 +143,7 @@ export class Demand {
   // Normalize by opportunities of the same type. Small destinations can draw
   // only a fraction of a city's potential trips.
   private update(time: number) {
+    this.calendar.begin(time)
     this.total = 0
     this.streams = []
     const weights = new Map<Zone,Map<Use,number>>()
@@ -155,9 +163,10 @@ export class Demand {
       const [purpose,share] = activities[use]
       const sum = weights.get(home)!.get(use)!
       const flow = home.occupied*share*site.occupied*weight/Math.max(1,sum,residents*share*.45)
+      const regular=this.calendar.regular(site,flow)
       const rates = profile(use,hour)
       for (let i=0; i<2; i++) {
-        this.total += flow*rates[i]/3600
+        this.total += regular*rates[i]/3600
         this.streams.push({pair,rate:this.total,outbound:!!i,purpose})
       }
     }
@@ -182,6 +191,11 @@ export class Demand {
     return {source,destination,origin,target,purpose,start,entry,exit}
   }
 
+  forecast(time:number) {
+    if(this.period!==Math.floor(time/60))this.update(time)
+    return this.calendar
+  }
+
   generate(time: number, dt: number, scale: number, rng: Random) {
     if (this.period !== Math.floor(time/60)) this.update(time)
     const trips: Trip[] = []
@@ -201,6 +215,8 @@ export class Demand {
       const {pair,outbound,purpose} = this.streams[lo]
       trips.push(this.trip(pair,outbound,purpose,time,rng))
     }
+    this.calendar.generate(time,dt,scale,rng,(home,site,outbound,purpose)=>
+      trips.push(this.trip({home,site,weight:1},outbound,purpose,time,rng)))
     for (const event of this.events) {
       const t = (time-event.start)/event.duration
       if (t<0 || t>=1) continue

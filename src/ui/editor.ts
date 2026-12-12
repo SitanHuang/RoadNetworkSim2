@@ -229,8 +229,11 @@ export class Editor {
       game.edit(c=>{
         if(hit.type==='node') {
           const node=c.nodes.find(n=>n.id===hit.id)!
-          if(key==='external') node.gateway=value?{name:'Gateway '+node.id,inbound:250,outbound:120,through:80}:undefined
-          else if(key.startsWith('gateway/')) Object.assign(node.gateway!,{[key.split('/')[1]]:value})
+          if(key==='external') {
+            node.localOnly=!value
+            node.gateway=value?{name:'Gateway '+node.id,inbound:250,outbound:120,through:80}:undefined
+          }
+          else if(key.startsWith('gateway/')) Object.assign(node.gateway!,{automatic:false,[key.split('/')[1]]:value})
           else if(key.startsWith('turn/')) {
             const [,a,b]=key.split('/').map(Number)
             if(value) node.banned=node.banned.filter(([x,y])=>x!==a||y!==b)

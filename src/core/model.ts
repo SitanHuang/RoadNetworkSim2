@@ -1,3 +1,4 @@
+import type { CalendarPlan } from '../events/calendar.ts'
 import type { WalkPlan } from '../walk/model.ts'
 import type { TransitPlan } from '../transit/model.ts'
 import type { TerrainData } from '../terrain/model.ts'
@@ -14,7 +15,8 @@ export interface Junction extends Point {
   split: number
   offset: number
   priority?: number
-  gateway?: { name:string, inbound:number, outbound:number, through:number }
+  localOnly?:boolean
+  gateway?: { automatic?:boolean, name:string, inbound:number, outbound:number, through:number }
   banned: [number, number][]
 }
 export const classes = {
@@ -61,6 +63,8 @@ export interface City {
   nodes: Junction[]
   roads: Road[]
   zones: Zone[]
+  boundary?:number
+  calendar?:CalendarPlan
   walk?: WalkPlan
   transit?: TransitPlan
   terrain?: TerrainData

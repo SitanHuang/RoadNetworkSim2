@@ -1,3 +1,4 @@
+import { calendarAction,calendarChange,updateCalendar } from './events/ui.ts'
 import { controls } from './ui/navigation.ts'
 import { walkAction, updateWalk } from './walk/ui.ts'
 import { disposeExperiment, experimentPanel, experimentAction } from './experiment/ui.ts'
@@ -96,6 +97,7 @@ function update() {
   if(el('intent')&&!el('intent').matches(':hover'))el('intent').innerHTML=intentDetail(game,v)
   if(v.tool==='walk')updateWalk(game)
   if(v.tool==='transit')updateTransit(game,v)
+  if(modal==='events'&&dialog.open)updateCalendar(game)
   if(modal==='stats'&&dialog.open&&!dialog.querySelector('.plots:hover,tr[data-road]:hover')) el('modal').innerHTML=analytics(game,windowSize,series)
 }
 
@@ -137,6 +139,7 @@ async function save(id=String(Date.now())) {
 
 function example(key:string) {
   const city=key==='linton'?linton():key==='beijing'?beijing():key==='millbrook'?starter():key==='northmoor'?installTransit(metropolis()):emptyCity()
+  if(key==='empty'||key==='linton')city.boundary=1
   city.walk={enabled:true,share:.6,paths:[]}
   const g=new Game(city,7.25*3600)
   if(key!=='empty') {
@@ -238,10 +241,11 @@ async function action(command:string) {
     }
     case 'clearIncident':runtime.clear(id);if(dialog.open)await action('events');else render();break
     case 'stats':show(key,analytics(game,windowSize,series));break
+    case 'cal':calendarAction(game,command);await action('events');break
     case 'events':show(key,events(game,id));break
     case 'cancel':game.sim.demand.events.splice(id,1);await action('events');break
     case 'schedule':{
-      for(const input of dialog.querySelectorAll('input')) if(!input.reportValidity()) return
+      for(const input of dialog.querySelectorAll('input[data-field=volume],input[data-field=wait],input[data-field=duration],input[data-field=stay]')) if(!input.reportValidity()) return
       const type=field('type').value
       const start=game.sim.time+60*Number(field('wait').value)
       const wave={zone:Number(field('venue').value),duration:60*Number(field('duration').value),volume:Number(field('volume').value)}
@@ -292,7 +296,9 @@ async function change(target:HTMLInputElement) {
   if(key==='cityName') {game.city.name=String(value).trim()||'New town';render();return}
   if(key==='auto') {game.policy.auto=!!value;return}
   if(dialog.open) {
+    if(key.startsWith('cal/')) {if(calendarChange(game,key,value))await action('events');return}
     if(modal!=='city') return
+    if(key==='boundary'){game.edit(city=>city.boundary=Number(value));v.dirty=true}
     if(key==='sensitivity'||key==='momentum') {
       controls[key]=Number(value)
       localStorage.setItem(key,String(value))

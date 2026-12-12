@@ -1,4 +1,5 @@
 import type { City, Junction, Zone } from './model.ts'
+import type { Driveway } from './frontage.ts'
 import type { Trip, Random } from './demand.ts'
 
 function morning(hour:number) {
@@ -18,9 +19,11 @@ export function endpoint(city:City,id:number) {
 export class External {
   private gateways:Junction[]
   private city:City
+  private doors:Map<number,Driveway[]>
   private gates:Map<number,number[]>
 
-  constructor(city:City,gates:Map<number,number[]>) {
+  constructor(city:City,gates:Map<number,number[]>,doors:Map<number,Driveway[]>) {
+    this.doors=doors
     this.city=city
     this.gates=gates
     this.gateways=city.nodes.filter(n=>n.gateway)
@@ -56,9 +59,11 @@ export class External {
           if(!z) continue
           const ids=this.gates.get(z.id)!.filter(n=>n!==node.id)
           const access=ids[Math.floor(rng.draw()*ids.length)]??-1
+          const doors=this.doors.get(z.id)!
+          const door=doors.length?doors[Math.floor(rng.draw()*doors.length)]:undefined
           trips.push(entering?
-            {purpose:'Inbound',source:-node.id,destination:z.id,origin:node.id,target:access,start}:
-            {purpose:'Outbound',source:z.id,destination:-node.id,origin:access,target:node.id,start})
+            {exit:door,purpose:'Inbound',source:-node.id,destination:z.id,origin:node.id,target:access,start}:
+            {entry:door,purpose:'Outbound',source:z.id,destination:-node.id,origin:access,target:node.id,start})
         }
       }
     }

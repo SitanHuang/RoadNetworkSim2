@@ -67,6 +67,7 @@ function previewPanel(node:Junction,draft:Draft) {
 function gateway(node:Junction) {
   const g = node.gateway
   return `<section>${input('external','External connection',!!g)}
+    ${g?.automatic?'<p>Automatic traffic depends on residents and jobs. Edit a field to keep the rates fixed.</p>':''}
     ${g?input('gateway/name','Name',g.name)+
       numberField('gateway/inbound','Inbound (veh/h)',g.inbound,0,12000)+
       numberField('gateway/outbound','Outbound (veh/h)',g.outbound,0,12000)+

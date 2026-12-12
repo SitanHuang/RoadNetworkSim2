@@ -14,7 +14,7 @@ export function incidentList(game:Game,road?:number) {
       ${row('Clearance',clock(i.end)+' · '+Math.ceil((i.end-game.sim.time)/60)+' min')}`
   }).join('')
   if(road)return items
-  return `<section><h3>Lane closures · ${show.length} active</h3>${items||'<p>Select a road to block a lane or schedule roadworks.</p>'}
+  return `<section><h3>Lane closures · ${show.length} active</h3>${items||'<p>Select a road to block a lane or start roadworks.</p>'}
   ${past.length?'<p>Recently cleared</p>'+past.slice(0,5).map(i=>row(esc(game.sim.graph.edges.get(i.edge)?.road.name||'Road '+Math.abs(i.edge))+' · '+i.cause,clock(i.start)+'–'+clock(i.end))).join(''):''}</section>`
 }
 
