@@ -1,0 +1,327 @@
+import { emptyCity } from './core/model.ts'
+import { dt } from './core/simulation.ts'
+import { Game } from './city/game.ts'
+import { linton } from './city/linton.ts'
+import { beijing, importMap } from './city/beijing.ts'
+import { View, layers, tools } from './ui/view.ts'
+import type { Tool } from './ui/view.ts'
+import { MapRenderer } from './ui/map.ts'
+import { Editor, field } from './ui/editor.ts'
+import { detail, panel, search } from './ui/panels.ts'
+import { analytics, overview, strip } from './ui/stats.ts'
+import type { Series } from './ui/stats.ts'
+import { citySettings, files, events, help } from './ui/dialogs.ts'
+import { btn, clock, el, icon, notify, report, select } from './ui/html.ts'
+import { download, entries, pack, read, store } from './ui/storage.ts'
+import type { Save } from './ui/storage.ts'
+
+const v=new View(), map=new MapRenderer(v)
+const dialog=document.querySelector('dialog')!
+let game:Game, editor:Editor
+let paused=false, speed=5, trend:Series='active', series:Series='speed', windowSize=60
+let modal='', lastSave=0, frames=0, accumulator=0, previous=0, lastUI=0, lastCount=0
+const speeds=[1,2,5,10,20,60,120,300]
+const hints:Record<Tool,string>={
+  inspect:'Click to inspect   ·   Drag to pan or move a junction   ·   Wheel to zoom',
+  road:'Click to build   ·   Shift locks angle   ·   Alt releases snap   ·   Right-click ends a road',
+  zone:'Click to assign land use   ·   Enter finishes a district',
+  route:'Select two junctions to compare distance and delay',
+  measure:'Click points to measure   ·   Right-click to clear',
+  trace:'Drag to position the image   ·   Middle-drag to pan',
+  erase:'Click a road or district to remove it   ·   Ctrl + Z to undo',
+  search:'Find a road or district by name'
+}
+const hotkeys:Record<string,Tool>={v:'inspect',r:'road',z:'zone',d:'erase',p:'route',m:'measure',i:'trace'}
+
+function initBar() {
+  for(const i of document.querySelectorAll<HTMLElement>('[data-icon]')) i.innerHTML=icon(i.dataset.icon!)
+  el('nav').innerHTML=Object.entries({stats:'Statistics',city:'City',events:'Events',help:'Guide'})
+    .map(([key,title])=>btn(key,`<i>${icon(key)}</i>${title}`,'',title)).join('')
+  el('tools').innerHTML=Object.entries(tools).map(([key,title],i)=>{
+    const hot=Object.keys(hotkeys).find(k=>hotkeys[k]===key)?.toUpperCase()??'Ctrl+F'
+    return (i===4?'<div class="divider"></div>':'')+btn('tool/'+key,icon(key,20),'',title+' ('+hot+')')
+  }).join('')+'<div class="divider"></div>'+btn('undo',icon('undo',19),'','Undo (Ctrl+Z)')+btn('redo',icon('redo',19),'','Redo (Ctrl+Y)')
+  el('layers').innerHTML=Object.entries(layers).map(([k,l])=>btn('layer/'+k,l)).join('')
+  el('zoom').innerHTML=btn('fit',icon('fit'),'','Fit map (F)')+btn('out',icon('minus'),'','Zoom out')+btn('in',icon('plus'),'','Zoom in')
+}
+
+function transport() {
+  el('transport').innerHTML=btn('pause',icon(paused?'play':'pause'),'on',paused?'Play (Space)':'Pause (Space)')+
+    select('rate','',speed,Object.fromEntries(speeds.map(n=>[n,n+'×'])))+
+    btn('faster',icon('more'),'','Next speed (])')
+}
+
+function render() {
+  transport()
+  document.title=game.city.name+' · Road Network Sim'
+  el('name').textContent=game.city.name
+  el('hint').textContent=hints[v.tool]
+  document.querySelectorAll<HTMLButtonElement>('#tools button,#layers button').forEach(b=>{
+    const action=b.dataset.action
+    b.classList.toggle('on',action==='tool/'+v.tool||action==='layer/'+v.layer)
+    if(action==='undo') b.disabled=!game.past.length
+    if(action==='redo') b.disabled=!game.future.length
+  })
+  el('panel').innerHTML=panel(game,v)
+  update()
+}
+
+function update() {
+  const sim=game.sim
+  el('day').textContent='Day '+(1+Math.floor(sim.time/86400))
+  el('clock').textContent=clock(sim.time)
+  const home=v.tool==='inspect'&&!v.selection
+  if(home) el('panel').innerHTML=overview(game,trend)
+  el('summary').innerHTML=home?'':strip(game)
+  if(v.selection&&el('detail')) el('detail').innerHTML=detail(game,v.selection)
+  if(modal==='stats'&&dialog.open) el('modal').innerHTML=analytics(game,windowSize,series)
+}
+
+function show(key:string,html:string) {
+  modal=key
+  el('modal').innerHTML=html
+  dialog.classList.toggle('large',key==='stats')
+  if(!dialog.open) {dialog.showModal();dialog.scrollTop=0}
+}
+
+function load(next:Game,camera?:Save['camera']) {
+  game=next
+  if(!editor) editor=new Editor(game,v,render)
+  editor.game=game
+  if(camera) Object.assign(v,camera)
+  else v.fit(game)
+  accumulator=0
+  v.layer='network'
+  editor.tool('inspect')
+  dialog.close()
+  lastSave=performance.now()
+}
+
+async function save(id=String(Date.now())) {
+  await store(id,pack(game,v))
+  lastSave=performance.now()
+  if(id!=='auto') notify('Snapshot saved in this browser.')
+}
+
+function example(key:string) {
+  const city=key==='linton'?linton():key==='beijing'?beijing():emptyCity()
+  const g=new Game(city,7.25*3600)
+  if(key!=='empty') {
+    g.scale=key==='linton'?1.65:1
+    for(let i=0;i<30*60/dt;i++)g.step()
+  }
+  return g
+}
+
+function setSpeed(index:number) {
+  speed=speeds[Math.max(0,Math.min(speeds.length-1,index))]
+  paused=false
+  transport()
+}
+function layer(key:typeof v.layer) {
+  v.layer=key
+  v.dirty=true
+  render()
+}
+
+async function action(command:string) {
+  const [key,arg]=command.split('/')
+  const id=Number(arg)
+  switch(key) {
+    case 'tool':editor.tool(arg as Tool);break
+    case 'inspect':editor.tool('inspect');break
+    case 'layer':layer(arg as typeof v.layer);break
+    case 'fit':v.follow=false;v.fit(game);break
+    case 'in':v.scale(1.4);break
+    case 'out':v.scale(1/1.4);break
+    case 'pause':paused=!paused;transport();break
+    case 'faster':setSpeed((speeds.indexOf(speed)+1)%speeds.length);break
+    case 'trend':trend=arg as Series;update();break
+    case 'series':series=arg as Series;update();break
+    case 'window':windowSize=id;update();break
+    case 'undo':case 'redo':game.undo(key==='redo');editor.tool(v.tool);break
+    case 'follow':v.follow=!v.follow;render();break
+    case 'focus':case 'node-id':case 'zone-id':
+      dialog.close()
+      editor.inspect({type:key==='focus'?'road':key==='zone-id'?'zone':'node',id},true)
+      break
+    case 'reverse':case 'corridor':editor.roadAction(key);break
+    case 'remove':editor.remove(v.selection);break
+    case 'swap':[v.routeStart,v.routeEnd]=[v.routeEnd,v.routeStart];editor.plan();break
+    case 'replan':editor.plan();break
+    case 'shape':v.shape=arg;v.points=v.points.slice(0,1);render();break
+    case 'zoneStyle':v.zoneStyle=arg;v.points=[];render();break
+    case 'finish':editor.finish();break
+    case 'extend':editor.extend();break
+    case 'back':v.points.pop();break
+    case 'image':el('image').click();break
+    case 'calibrate':v.points=[];v.calibrate=!v.calibrate;render();break
+    case 'applyScale':editor.applyScale();break
+    case 'removeImage':game.underlay=undefined;editor.tool('trace');break
+    case 'files':show(key,files(game,await entries()));break
+    case 'save':await save();if(dialog.open) await action('files');break
+    case 'new':case 'load':{
+      const data=key==='load'?await read(arg):undefined
+      const next=data?Game.load(data.state):example(arg)
+      await save()
+      load(next,data?.camera)
+      await save('auto')
+      break
+    }
+    case 'delete':
+      if(confirm('Delete this saved snapshot?')) {await store(arg);await action('files')}
+      break
+    case 'open':el('open').click();break
+    case 'export':download(game.city.name+'.json',JSON.stringify(pack(game,v)),'application/json');break
+    case 'csv':{
+      const samples=game.sim.history.samples
+      if(!samples.length) throw new Error('The first minute has not finished yet.')
+      const data=[Object.keys(samples[0]),...samples.map(s=>Object.values(s))].map(r=>r.join(',')).join('\n')
+      download(game.city.name+'-traffic.csv',data,'text/csv')
+      break
+    }
+    case 'baseline':game.baseline=game.sim.history.samples.slice(-windowSize);update();break
+    case 'unpin':game.baseline=undefined;update();break
+    case 'help':show(key,help());break
+    case 'city':show(key,citySettings(game,v));break
+    case 'stats':show(key,analytics(game,windowSize,series));break
+    case 'events':show(key,events(game,id));break
+    case 'cancel':game.sim.demand.events.splice(id,1);await action('events');break
+    case 'schedule':{
+      for(const input of dialog.querySelectorAll('input')) if(!input.reportValidity()) return
+      const type=field('type').value
+      const start=game.sim.time+60*Number(field('wait').value)
+      const wave={zone:Number(field('venue').value),duration:60*Number(field('duration').value),volume:Number(field('volume').value)}
+      if(type!=='out') game.sim.demand.events.push({...wave,start,outbound:false})
+      if(type!=='in') game.sim.demand.events.push({...wave,outbound:true,
+        start:type==='both'?start+wave.duration+60*Number(field('stay').value):start})
+      await action('events/'+wave.zone)
+      break
+    }
+    case 'close':dialog.close();break
+  }
+}
+
+async function change(target:HTMLInputElement) {
+  const key=target.dataset.field
+  if(target.id==='open'||target.id==='image') {
+    const file=target.files?.[0]
+    target.value=''
+    if(!file) return
+    if(target.id==='open') {
+      const data=JSON.parse(await file.text())
+      const next=data.state?Game.load(data.state):new Game(importMap(data))
+      await save()
+      load(next,data.camera)
+      await save('auto')
+    } else {
+      const reader=new FileReader()
+      reader.onload=()=>{
+        const width=v.width*.88/v.zoom
+        const image=new Image()
+        image.onload=()=>{
+          game.underlay={src:image.src,width,opacity:.5,x:v.x-width/2,y:v.y-width*image.naturalHeight/image.naturalWidth/2}
+          editor.tool('trace')
+        }
+        image.onerror=()=>notify('Choose a PNG, JPEG or WebP image.')
+        image.src=String(reader.result)
+      }
+      reader.onerror=()=>report(reader.error)
+      reader.readAsDataURL(file)
+    }
+    return
+  }
+  if(!key)return
+  if(!target.reportValidity()||target.type==='number'&&!target.value) return
+  const value=target.type==='checkbox'?target.checked:target.type==='number'?Number(target.value):target.value
+  if(key==='rate') {speed=Number(value);paused=false;transport();return}
+  if(key==='cityName') {game.city.name=String(value).trim()||'New town';render();return}
+  if(key==='auto') {game.policy.auto=!!value;return}
+  if(dialog.open) {
+    if(modal!=='city') return
+    if(key==='mode') {game.policy.mode=value as typeof game.policy.mode;await action('city')}
+    if(key==='pace') game.policy.pace=Number(value)
+    if(key==='scale') game.scale=Number(value)
+    if(key==='labels'||key==='vehicles'||key==='nodes') {v[key]=!!value;v.dirty=true}
+    return
+  }
+  editor.change(key,value)
+}
+
+function bind() {
+  const execute=(s:string)=>action(s).catch(report)
+  document.addEventListener('click',e=>{
+    const b=(e.target as Element).closest<HTMLButtonElement>('[data-action]')
+    if(b) execute(b.dataset.action!)
+    if(e.target===dialog)dialog.close()
+  })
+  document.addEventListener('change',e=>change(e.target as HTMLInputElement).catch(report))
+  document.addEventListener('input',e=>{
+    const target=e.target as HTMLInputElement
+    if(target.id==='query') el('results').innerHTML=search(game.city,target.value)
+  })
+  dialog.addEventListener('close',()=>{modal='';render()})
+  window.addEventListener('resize',()=>map.resize())
+  window.addEventListener('keydown',e=>{
+    const key=e.key.toLowerCase()
+    if(e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) {
+      if(key==='enter'||key==='escape') e.target.blur()
+      return
+    }
+    if(dialog.open) return
+    if(e.ctrlKey||e.metaKey) {
+      const cmd:Record<string,string>={s:'save',z:e.shiftKey?'redo':'undo',y:'redo',f:'tool/search',o:'open'}
+      if(cmd[key]) {e.preventDefault();execute(cmd[key])}
+      return
+    }
+    if(key===' ') {e.preventDefault();if(!e.repeat)execute('pause');return}
+    if(key==='escape') {editor.tool(v.points.length?v.tool:'inspect');return}
+    if(key==='enter'&&v.points.length) {e.preventDefault();execute('finish');return}
+    if(key==='backspace'&&v.points.length) {e.preventDefault();v.points.pop();return}
+    if(key==='delete') execute('remove')
+    if(key==='f') execute('fit')
+    if(key==='t') layer(v.layer==='speed'?'network':'speed')
+    if(key==='['||key===']') setSpeed(speeds.indexOf(speed)+(key===']'?1:-1))
+    if(key==='b'&&v.tool==='road'){v.bridge=!v.bridge;render()}
+    if(key==='c'&&v.tool==='road') execute('shape/'+({line:'curve',curve:'arc',arc:'line'} as Record<string,string>)[v.shape])
+    if(hotkeys[key]) editor.tool(hotkeys[key])
+  })
+  document.addEventListener('visibilitychange',()=>{
+    if(document.hidden) save('auto').catch(report)
+    previous=performance.now()
+  })
+}
+
+function frame(now:number) {
+  const delta=Math.min(.12,(now-previous)/1000)
+  previous=now
+  if(!paused && !document.hidden) {
+    accumulator+=Math.max(0,delta)*speed
+    const start=performance.now()
+    while(accumulator>=dt){
+      game.step()
+      accumulator-=dt
+      if(performance.now()-start>9){accumulator=Math.min(accumulator,dt);break}
+    }
+  }
+  map.draw(game,accumulator)
+  if(now-lastUI>=650) {update();lastUI=now}
+  frames++
+  if(now-lastCount>=1000) {
+    el('fps').textContent=Math.round(frames*1000/(now-lastCount))+' fps'
+    frames=0
+    lastCount=now
+  }
+  if(now-lastSave>45000){lastSave=now;save('auto').catch(report)}
+  requestAnimationFrame(frame)
+}
+
+async function start() {
+  initBar()
+  const saved=await read('auto').catch(report)
+  if(saved) load(Game.load(saved.state),saved.camera)
+  else load(example('linton'))
+  bind()
+  requestAnimationFrame(frame)
+}
+start().catch(report)
