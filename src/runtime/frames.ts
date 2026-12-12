@@ -9,7 +9,8 @@ import { dt } from '../core/simulation.ts'
 import { stride, writeVehicle, updateVehicles } from './vehicle-frame.ts'
 
 // Paths and trip attributes change less often than positions. Send them only
-// on admission or rerouting. The consumer returns the packed buffer for reuse.
+// on admission, rerouting or a new offer to yield. The consumer returns
+// the packed buffer for reuse.
 export class FrameWriter {
   private previous = new Map<number, number>()
   private lastTick = -1
@@ -49,8 +50,10 @@ export class FrameWriter {
       )
     const positions = new Float64Array(buffer, 0, n)
     let i = 0
+    const since = this.lastTick * dt
     for (const car of sim.cars.values()) {
-      if (car.id >= this.next || this.previous.get(car.id) !== car.changed) {
+      const offered = car.lastCourtesy !== undefined && car.lastCourtesy >= since
+      if (car.id >= this.next || this.previous.get(car.id) !== car.changed || offered) {
         changed.push(car)
         this.previous.set(car.id, car.changed)
       }

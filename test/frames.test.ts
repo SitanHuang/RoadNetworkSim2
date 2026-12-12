@@ -63,3 +63,23 @@ test('the display receives office return counts without the outstanding pairs', 
   assert.deepEqual(display.sim.commutes.counts, counts)
   assert.equal(display.sim.commutes.save().rows.length, 0)
 })
+
+test('an offer that starts and ends between display frames updates only the yielding driver', () => {
+  const game = new Game(linton(), 28800)
+  game.sim.rng.state = 344
+  for (let i = 0; i < 375; i++) game.step()
+  const display = Game.load(structuredClone(game.save()))
+  const writer = new FrameWriter(game)
+  const driver = game.sim.cars.values().next().value!
+  driver.lastCourtesy = game.sim.time
+  game.sim.tick += 55
+  const frame = structuredClone(writer.write(game))
+  applyFrame(display, frame)
+  assert.equal(display.sim.cars.get(driver.id)!.lastCourtesy, driver.lastCourtesy)
+  assert.deepEqual(
+    frame.changed.map((car) => car.id),
+    [driver.id],
+  )
+  game.sim.tick++
+  assert.equal(writer.write(game).changed.length, 0)
+})
