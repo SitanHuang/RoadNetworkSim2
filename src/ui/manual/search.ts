@@ -61,7 +61,7 @@ export function searchIndex(index: ReturnType<typeof buildIndex>, query: string)
     const rest = words.filter((w) => !title.includes(w))
     if (rest.some((w) => !sections.some((s) => s.content.includes(w)))) continue
     const score = (s: (typeof sections)[number]) => {
-      let total = 0
+      let total = words.length > 1 && s.heading.includes(words.join(' ')) ? 4 : 0
       for (const word of words) {
         if (s.heading.includes(word)) total += 4
         else if (s.labels.some((label) => label.includes(word))) total += 3
