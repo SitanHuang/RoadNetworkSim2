@@ -160,7 +160,7 @@ export function panel(game: Game, v: View) {
     const n = corridorIds(city, r.id).size
     // The first update fills the live section before the inspector is painted.
     return `${head(name(r))}<section id="detail"></section>
-      <div class="buttons">${btn('corridor-view/' + r.id, 'Corridor history…', 'wide', 'Compare queues and speeds along adjoining road sections over time')}</div>
+      <div class="buttons">${btn('corridor-view/' + r.id, 'Corridor history…', '', 'Compare queues and speeds along adjoining road sections over time')}${r.closed ? '' : btn('timing/open/' + r.id, 'Signal timing…', '', 'Plot fixed signals along this road and edit offsets')}</div>
       ${intentPanel(game, v)}
       <section>${input('name', 'Name', r.name, 'maxlength="80"')}
       <div class="buttons">${btn('corridor', 'Use name on ' + n + ' sections')}</div></section>

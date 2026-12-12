@@ -40,6 +40,7 @@ import type { Tool } from './ui/view.ts'
 import { MapRenderer } from './ui/map.ts'
 import { Editor, field } from './ui/editor.ts'
 import { detail, panel, search } from './ui/panels.ts'
+import { SignalTiming } from './ui/roads/timing.ts'
 import { Corridor } from './ui/roads/corridor.ts'
 import { recordRoadStats } from './ui/roads/history.ts'
 import { setRoadStats } from './ui/roads/inspection.ts'
@@ -71,6 +72,7 @@ let trend = 30,
   journeyMode: JourneyMode = 'all',
   windowSize = 60
 let corridor: Corridor | undefined
+let timing: SignalTiming | undefined
 let reader: ManualReader | undefined
 let modal = '',
   lastSave = 0,
@@ -173,7 +175,11 @@ function show(key: string, html: string) {
   el('modal').innerHTML = html
   dialog.classList.toggle(
     'large',
-    key === 'stats' || key === 'trial' || key === 'help' || key === 'corridor-view',
+    key === 'stats' ||
+      key === 'trial' ||
+      key === 'help' ||
+      key === 'timing' ||
+      key === 'corridor-view',
   )
   if (!dialog.open) {
     dialog.showModal()
@@ -430,6 +436,18 @@ async function action(command: string) {
       show('corridor-view', corridor.html())
       dialog.scrollTop = 0
       corridor.center(el('modal'))
+      break
+    case 'timing':
+      if (arg === 'open') {
+        timing = new SignalTiming(game, Number(context), Number(period) || v.roadMinutes)
+        show('timing', timing.html())
+        dialog.scrollTop = 0
+      } else if (timing?.action(arg)) {
+        dialog.close()
+        v.dirty = true
+        render()
+        notify('Signal offsets applied. Ctrl+Z restores the previous settings.')
+      }
       break
     case 'corridor-view':
       corridor = new Corridor(game, id, v.roadMinutes)
@@ -714,6 +732,8 @@ async function change(target: HTMLInputElement) {
     return
   }
   if (dialog.open) {
+    if (key.startsWith('timing/') && target.tagName === 'SELECT')
+      return timing?.change(key.slice(7), Number(value))
     if (key === 'trial-origin') return selectTrialOrigin(game, Number(value))
     if (key === 'trial-junction') return selectTrialJunction(game, Number(value))
     if (key.startsWith('cal/')) {
@@ -779,6 +799,12 @@ function bind() {
   document.addEventListener('change', (e) => change(e.target as HTMLInputElement).catch(report))
   document.addEventListener('input', (e) => {
     const target = e.target as HTMLInputElement
+    if (
+      target.dataset.field?.startsWith('timing/') &&
+      target.type === 'number' &&
+      target.validity.valid
+    )
+      timing?.change(target.dataset.field.slice(7), target.valueAsNumber)
     if (target.dataset.field?.startsWith('section/')) v.section?.update(game)
     if (target.id === 'query') el('results').innerHTML = search(game.city, target.value)
   })
@@ -786,6 +812,7 @@ function bind() {
     // The close event arrives on a later frame. Another dialog may already
     // be open, or focus may have returned to the time series selector.
     if (dialog.open) return
+    timing = undefined
     corridor = undefined
     reader = undefined
     modal = ''

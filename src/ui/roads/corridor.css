@@ -191,3 +191,98 @@ button.corridor-link {
 .corridor-panel:has(.corridor-grid[data-hit] .corridor-strip:hover) [data-corridor-value] {
   display: block;
 }
+
+.timing-panel {
+  --timing-green: #187866;
+  --timing-red: #d0a99c;
+}
+[data-theme='dark'] .timing-panel {
+  --timing-green: #62c0ab;
+  --timing-red: #8b584a;
+}
+.timing-controls,
+.timing-readout,
+.timing-key {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px 13px;
+}
+.timing-controls .row {
+  margin: 0;
+}
+.timing-controls .row select {
+  width: auto;
+  max-width: 160px;
+}
+.timing-controls label {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.timing-panel input[type='number'] {
+  width: 66px;
+  padding: 4px;
+  text-align: right;
+  font: 12px var(--mono);
+}
+.timing-readout,
+.timing-key {
+  color: var(--mute);
+}
+.timing-note {
+  margin-bottom: 5px;
+  color: var(--mute);
+}
+.timing-readout .tabs button {
+  font: 12px var(--mono);
+  padding: 5px 8px;
+}
+.timing-readout b,
+.timing-readout strong {
+  font: 600 12px var(--mono);
+  color: var(--ink);
+}
+.timing-readout strong {
+  margin-left: auto;
+  color: var(--accent);
+}
+.time-space {
+  display: block;
+  width: 100%;
+  margin: 8px 0 3px;
+  font: 12px var(--mono);
+  fill: var(--label);
+}
+.timing-key .go:before,
+.timing-key .stop:before {
+  content: '';
+  display: inline-block;
+  width: 24px;
+  height: 5px;
+  vertical-align: middle;
+  margin-right: 5px;
+  background: var(--timing-green);
+}
+.timing-key .stop:before {
+  background: var(--timing-red);
+}
+.timing-panel table {
+  table-layout: fixed;
+}
+.timing-panel th:first-child {
+  width: 25%;
+}
+.timing-panel td:first-child button {
+  display: block;
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.timing-panel td {
+  padding-block: 2px;
+}
+[data-theme='dark'] section svg.time-space[viewBox] {
+  filter: none;
+}

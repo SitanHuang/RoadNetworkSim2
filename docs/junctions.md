@@ -8,6 +8,30 @@ Under **Priority**, each arrival can inherit the axis rule, take priority, yield
 
 For a 60 s cycle with a 60% main share, main traffic gets 33 s of green and cross traffic gets 21 s. Each group gives up 3 s for clearance. The offset is added to the simulation clock before taking the remainder modulo the cycle, so a larger offset advances the phase. The vertical line marks the current phase and the amber strips mark times when both groups are held. This combines the separate change and clearance intervals discussed in [FHWA's Traffic Signal Timing Manual, chapter 5](https://ops.fhwa.dot.gov/publications/fhwahop08024/chapter5.htm) into a fixed game interval.
 
+## Corridor timing
+
+Select a road and open **Signal timing** or follow the link in **Corridor history**. The [time–space diagram](../src/ui/roads/time-space.ts) follows the conventions in the [FHWA Traffic Signal Timing Manual, chapter 6](https://ops.fhwa.dot.gov/publications/fhwahop08024/chapter6.htm). Distance increases down the page. The horizontal axis gives seconds from the start of green on the first approach. For each junction the green windows repeat at the common cycle length. The return plot uses its own first signal and approach phases.
+
+The [progression calculation](../src/junctions/progression.ts) uses two to eight consecutive fixed signals on a legal route. A stop, an actuated signal or a different cycle breaks a group. The return calculation requires the corresponding reverse links and turns, including a legal approach beyond the last forward signal. At each intermediate section, travel time is length divided by the lower of the chosen speed and the posted limit. Acceleration, grades, conflicts and queues are omitted.
+
+### Departure windows
+
+At signal `i`, the start of green is `phase − offset` modulo the cycle and its duration is the phase allocation less three seconds. Subtract the cumulative travel time to express each green in departure seconds at the first signal. Intersect those intervals with the first green and keep the widest continuous interval. The blue band traces its two boundaries. When the intersection is empty, the dashed trajectory starts halfway through the first green and continues through red to show where the timing fails.
+
+**Align greens** keeps the first offset and centres the other greens on the projected arrival from the midpoint of the first green. **Both ways** considers each whole-second separation between the departures at opposite ends, over one cycle. For a given separation, each signal offset is chosen to maximise the smaller margin to the edge of green across both directions. The offsets are then shifted together to preserve the first offset. Among these proposals, the existing timings and the forward alignment, preference goes to the widest minimum band, then the greatest sum of both widths. This is a search over candidate plans. It does not guarantee an optimum or account for demand.
+
+### Chicago replay
+
+In the Friday 18:30 checkpoint, search for **Road 3282** and select **Signal timing**. Westbound, the five signals from S Clark St to S Racine Ave share an 88 s cycle. The table gives offsets in travel order and the continuous windows at 50 km/h. The queue columns give vehicle-minutes for all five approaches in each direction and the remaining approaches at those junctions.
+
+| Plan | Offsets (s) | West / east band (s) | West queue | East queue | Other arms | Timely arrivals |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Current | 18, 4, 59, 12, 9 | 0 / 0 | 201.2 | 65.0 | 59.7 | 2,916 |
+| Align greens | 18, 10, 27, 52, 81 | 40.4 / 0 | 204.8 | 88.8 | 61.8 | 2,899 |
+| Both ways | 18, 18, 18, 62, 62 | 11.4 / 11.4 | 203.8 | 91.2 | 59.8 | 2,908 |
+
+Run `node --experimental-strip-types scripts/progression-study.mjs 1729` to repeat the [paired comparison](comparison.md). Each plan starts empty five minutes before 18:30. All three use the same 2,988 citywide road requests over the next 15 minutes and a 30-minute deadline per request. The queues are estimated from ten-second samples during the departure window. In this run the widest westbound band still cost 3.6 more vehicle-minutes of westbound waiting. A vehicle entering from a side street or starting behind a queue may never reach the first light during the band.
+
 ## Vehicle detection
 
 Choose **Timing → Vehicle detection** at a signal. The [controller](../src/junctions/actuated.ts) is shared by all incoming arms. Vehicles on either street can request green. A request is present while at least one vehicle is within 15 m of its stop line and still needs to cross. Vehicles committed to the crossing and those ending their trip on the approach are excluded.
