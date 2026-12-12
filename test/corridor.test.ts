@@ -1,14 +1,9 @@
+import { corridorEdges } from '../src/junctions/corridor.ts'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { Game } from '../src/city/game.ts'
 import { corridor } from './fixture.ts'
-import {
-  Corridor,
-  corridorEdges,
-  timeIntervals,
-  readingLabel,
-  readingIndex,
-} from '../src/ui/roads/corridor.ts'
+import { Corridor, timeIntervals, readingLabel, readingIndex } from '../src/ui/roads/corridor.ts'
 import { recordRoadStats } from '../src/ui/roads/history.ts'
 
 function scene(start = 0) {

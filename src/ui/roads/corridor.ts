@@ -1,40 +1,9 @@
+import { corridorEdges } from '../../junctions/corridor.ts'
 import type { Game } from '../../city/game.ts'
 import type { Edge, Graph } from '../../core/routes.ts'
 import { btn, clock, esc, head, metres, num, tabs } from '../html.ts'
 import { heading } from './direction.ts'
 import { firstRoadMinute, recordedMinutes, series, type Reading } from './history.ts'
-
-// Follow the straightest continuous movement at a fork. The two directions
-// can have different endpoints because turn restrictions apply separately.
-export function corridorEdges(graph: Graph, id: number): Edge[] {
-  const anchor = graph.edges.get(id)
-  if (!anchor) return []
-  const visited = new Set([anchor.road.id])
-  function extend(start: Edge, upstream: boolean) {
-    const result: Edge[] = []
-    let edge = start
-    while (true) {
-      const candidates = upstream ? graph.incoming.get(edge.from.id)! : edge.next
-      let best: Edge | undefined
-      let alignment = 0.75
-      for (const candidate of candidates) {
-        if (candidate.road.kind !== edge.road.kind) continue
-        if (upstream && !candidate.next.includes(edge)) continue
-        const score = Math.cos(upstream ? candidate.end - edge.start : candidate.start - edge.end)
-        if (score > alignment) {
-          alignment = score
-          best = candidate
-        }
-      }
-      if (!best || visited.has(best.road.id)) return result
-      visited.add(best.road.id)
-      result.push(best)
-      edge = best
-    }
-  }
-  const downstream = extend(anchor, false)
-  return [...extend(anchor, true).reverse(), anchor, ...downstream]
-}
 
 // Times are absolute minutes. The first and last quarter can be partial,
 // so column widths and hit testing use the same interval boundaries.
@@ -142,7 +111,7 @@ function sectionName(edge: Edge) {
   return edge.road.name || 'Road ' + edge.road.id
 }
 
-function destination(graph: Graph, edge: Edge, street: Set<number>) {
+export function destination(graph: Graph, edge: Edge, street: Set<number>) {
   const node = edge.to
   const crossing = [...graph.incoming.get(node.id)!, ...graph.outgoing.get(node.id)!].find(
     ({ road }) => !street.has(road.id) && road.name && road.name !== edge.road.name,
@@ -223,6 +192,7 @@ export class Corridor {
       head('Corridor history · ' + sectionName(selected), 'close') +
       `<section class="corridor-controls">
         <div class="line">${direction}${tabs('corridor-mode', { speed: 'Speed', queue: 'Queue' }, mode)}</div>
+        ${btn('timing/open/' + selected.id + '/' + minutes, 'Signal timing…', '', 'Compare and edit offsets along this direction')}
         ${tabs('corridor-window', { 15: '15m', 30: '30m', 60: '1h', 180: '3h', 360: '6h', 720: '12h', 1440: '24h' }, String(minutes))}
       </section>`
     if (!count)
