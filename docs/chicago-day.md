@@ -219,13 +219,30 @@ The Friday starts include the [missed green counts](junctions.md#missed-greens) 
 | Chicago Friday | 18:15–18:30 | 15 of 7,717 | 4 of 1,635 | 1 |
 | Chicago Friday | 17:30–18:30 | 46 of 26,973 | 5 of 5,587 | 1 |
 | Chicago Urban | 07:15–08:15 | 312 of 39,192 | 80 of 9,452 | 11 |
-| Beijing Urban | 07:15–08:15 | 150 of 5,670 | 116 of 3,268 | 7 |
+| Beijing Urban | 07:15–08:15 | 138 of 5,594 | 112 of 3,171 | 8 |
+| Beijing Inner city | 07:15–08:15 | 1,846 of 15,063 | 647 of 5,149 | 26 |
 
-Each denominator counts completed greens that began with a queue, separately for each incoming direction. The single-lane column includes ramps. The two urban runs use seed 7331 with new crashes disabled. The table describes the simulated networks. No field counts were used to calibrate the signal timings.
+Each denominator counts completed greens that began with a queue, separately for each incoming direction. The single-lane column includes ramps. The three morning runs use seed 7331 with new crashes disabled. The table describes the simulated networks. No field counts were used to calibrate the signal timings.
 
 ```sh
 node --experimental-strip-types scripts/green-study.mjs src/presets/chicago-noon.json.gz
 node --experimental-strip-types scripts/green-study.mjs src/presets/chicago-rush.json.gz
 node --experimental-strip-types scripts/green-study.mjs chicago-urban
 node --experimental-strip-types scripts/green-study.mjs beijing-urban
+node --experimental-strip-types scripts/green-study.mjs beijing-inner
 ```
+
+### Speed and blocked entry
+
+The [same study](../scripts/green-study.mjs) also counts solid red sections with one lane per direction, including one-way ramps. Speed is below 20% of the limit and the [sparse traffic filter](road-statistics.md#speed-queue-storage-and-flow) has been applied. Each section counts once. The last three columns can overlap.
+
+| Scenario | Period | Solid red | Red signal was the leading constraint | At least one missed green | Queue blocked entry at least once |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Chicago Friday | 18:15–18:30 | 6 | 6 | 1 | 1 |
+| Chicago Urban | 08:00–08:15 | 7 | 6 | 2 | 2 |
+| Beijing Urban | 08:00–08:15 | 24 | 8 | 5 | 11 |
+| Beijing Inner city | 08:00–08:15 | 47 | 17 | 14 | 23 |
+
+The leading constraint is the most frequent reason for waiting at the head of a lane, weighted by the number of queued vehicles in both directions. The last column includes queues across uninterrupted section boundaries. In the Chicago Friday start, S Wood St (3107) averaged 15% of the limit, but the initial queue cleared on all seven greens that began with a queue. The W North Ave exit (4410) averaged 13% and missed two of ten greens. Entry was blocked in 14 of 90 readings.
+
+In Beijing Inner city, the 阜成门桥 exit (2396) missed all 15 greens that began with a queue. The queue blocked entry in 59 of 90 readings. At 复兴门桥 (2404), the corresponding counts were 15 of 15 and 52 of 90. These ramps are useful starting points for testing junction changes on the [Second Ring Road](beijing.md).
