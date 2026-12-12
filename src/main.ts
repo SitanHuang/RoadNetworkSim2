@@ -1,6 +1,7 @@
 import { emptyCity } from './core/model.ts'
 import { dt } from './core/simulation.ts'
 import { Game } from './city/game.ts'
+import { starter,metropolis } from './city/scenarios.ts'
 import { linton } from './city/linton.ts'
 import { beijing, importMap } from './city/beijing.ts'
 import { View, layers, tools } from './ui/view.ts'
@@ -107,10 +108,10 @@ async function save(id=String(Date.now())) {
 }
 
 function example(key:string) {
-  const city=key==='linton'?linton():key==='beijing'?beijing():emptyCity()
+  const city=key==='linton'?linton():key==='beijing'?beijing():key==='millbrook'?starter():key==='northmoor'?metropolis():emptyCity()
   const g=new Game(city,7.25*3600)
   if(key!=='empty') {
-    g.scale=key==='linton'?1.65:1
+    g.scale=key==='linton'?1.45:key==='northmoor'?.4:1
     for(let i=0;i<30*60/dt;i++)g.step()
   }
   return g
@@ -246,7 +247,7 @@ async function change(target:HTMLInputElement) {
     if(key==='mode') {game.policy.mode=value as typeof game.policy.mode;await action('city')}
     if(key==='pace') game.policy.pace=Number(value)
     if(key==='scale') game.scale=Number(value)
-    if(key==='labels'||key==='vehicles'||key==='nodes') {v[key]=!!value;v.dirty=true}
+    if(key==='labels'||key==='vehicles'||key==='nodes'||key==='lots'||key==='lanesVisible') {v[key]=!!value;v.dirty=true}
     return
   }
   editor.change(key,value)

@@ -41,11 +41,15 @@ export function roadMetrics(game:Game,road:Road) {
   const ratio=count?((a?a.speed*a.count:0)+(b?b.speed*b.count:0))*3.6/count/road.speed:1
   return {count,queue,flow,ratio,speed:ratio*road.speed}
 }
-function width(road:Road,z:number) {
+function width(road:Road,z:number,lanesVisible=false) {
   const lanes=road.lanes*(road.oneWay?1:2)
-  const base=road.kind==='highway'?6:road.kind==='avenue'?4:road.kind==='street'?2.1:2.6
-  const w=base+lanes*(road.kind==='street'?.85:1.1)
-  return Math.max((lanes*3.5+1.8)*z,Math.min(1,Math.pow(z/.28,.68))*w)
+  const base=road.kind==='highway'?3.8:road.kind==='avenue'?2.2:road.kind==='street'?1:1.25
+  const w=base+lanes*(road.kind==='street'?.33:.46)
+  const metric=(lanes*3.5+1.2)*z
+  const overview=w*Math.min(1.45,Math.pow(z/.3,.42))
+  if(lanesVisible) return Math.max(metric,w*1.85)
+  const detail=Math.min(1,Math.max(0,(z-.46)/.8))
+  return overview+(metric-overview)*detail
 }
 
 export class MapRenderer {
@@ -99,14 +103,29 @@ export class MapRenderer {
     const thematic=v.layer==='speed'||v.layer==='flow'
     const zoning=v.layer==='zones'||v.tool==='zone'
     for(const zone of city.zones) {
-      path(ctx,zone.polygon)
-      ctx.closePath()
+      const selected=v.selection?.type==='zone'&&v.selection.id===zone.id
       const color=colors[zone.use]
-      ctx.fillStyle=zoning?color+'70':thematic?'#efefef26':'#838c9216'
-      ctx.fill()
-      ctx.lineWidth=.85/z
-      ctx.strokeStyle=zoning?color+'de':thematic?'#d9dcde80':'#cbd0d2'
-      ctx.stroke()
+      if(zoning||selected) {
+        path(ctx,zone.polygon)
+        ctx.closePath()
+        ctx.fillStyle=color+'45'
+        ctx.fill()
+        ctx.lineWidth=.85/z
+        ctx.strokeStyle=color+'ba'
+        ctx.stroke()
+      }
+      if(!v.lots) continue
+      for(const lot of game.sim.demand.lots.get(zone.id)!) {
+        if(lot.rank>zone.occupied/zone.capacity)continue
+        if(Math.abs(lot.x-v.x)>v.width/2/z+60||Math.abs(lot.y-v.y)>v.height/2/z+60) continue
+        const active=selected||v.selection?.type==='road'&&lot.road===v.selection.id
+        ctx.fillStyle=active?'#85b2c5':zoning?color+'ac':thematic?'#e7eaec':zone.use==='housing'?'#d8dcde':zone.use==='office'?'#bec6cb':'#cbd1d4'
+        ctx.save()
+        ctx.translate(lot.x,lot.y)
+        ctx.rotate(lot.angle)
+        ctx.fillRect(-lot.width/2,-lot.depth/2,lot.width,lot.depth)
+        ctx.restore()
+      }
     }
     const chosen=v.selection, hover=v.hover
     const target=chosen?.type==='car'?game.sim.cars.get(chosen.id):undefined
@@ -114,7 +133,7 @@ export class MapRenderer {
     for(const bridge of [false,true]) {
       for(const r of city.roads) {
         if (bridge!==r.bridge) continue
-        const w=width(r,z)
+        const w=width(r,z,v.lanesVisible)
         if(bridge) stroke(ctx,r.points,(w+Math.min(5,w*.55))/z,'#fff')
         if(highlight.has(r.id)||chosen?.type==='road'&&chosen.id===r.id)
           stroke(ctx,r.points,(w+6)/z,accent)
@@ -122,7 +141,7 @@ export class MapRenderer {
       for(const r of city.roads) {
         if (bridge!==r.bridge) continue
         let color=r.kind==='street'?'#353a3f':'#171b20'
-        const w=width(r,z)
+        const w=width(r,z,v.lanesVisible)
         if (thematic) {
           const m=roadMetrics(game,r)
           if(v.layer==='speed') color=m.count?speeds[m.ratio<.2?0:m.ratio<.45?1:m.ratio<.7?2:3]:'#c5cbcd'
@@ -173,6 +192,7 @@ export class MapRenderer {
       }
       const size=Math.sqrt(area(zone.polygon))*z
       if(!v.labels||size<42 || zone.automatic && size<130) continue
+      if(zone.name.startsWith('Block ')&&!zoning) continue
       const text=zone.name.toUpperCase()
       const tw=text.length*6.65
       const th=zoning?26:14
@@ -184,7 +204,7 @@ export class MapRenderer {
         if(!inside(xy,q))return false
         for(const road of city.roads) {
           const snap=project(road.points,q)
-          if(Math.abs(snap.point.x-q.x)*z<(tw+width(road,z))/2+2 && Math.abs(snap.point.y-q.y)*z<(th+width(road,z))/2+1) return false
+          if(Math.abs(snap.point.x-q.x)*z<(tw+width(road,z,v.lanesVisible))/2+2 && Math.abs(snap.point.y-q.y)*z<(th+width(road,z,v.lanesVisible))/2+1) return false
         }
         return room(q,tw,th)
       })
@@ -203,14 +223,14 @@ export class MapRenderer {
       }
     }
     for(const road of city.roads) {
-      const len=length(road.points), w=width(road,z)
+      const len=length(road.points), w=width(road,z,v.lanesVisible)
       if (len*z<25) continue
       const p=at(road.points,len/2), q=at(road.points,len/2+1)
       const a=Math.atan2(q.y-p.y,q.x-p.x)
       ctx.save()
       ctx.translate(p.x,p.y)
       ctx.rotate(a)
-      if(road.oneWay && w>3 && len*z>36) {
+      if(road.oneWay && (z>.45||v.tool==='road') && len*z>32) {
         stroke(ctx,[{x:-3/z,y:-2/z},{x:0,y:0},{x:-3/z,y:2/z}],1.3/z,'white')
       }
       const name=road.name
@@ -286,7 +306,7 @@ export class MapRenderer {
       if(car) v.center(v.locate(game,car,fraction))
     }
     const period=Math.floor(sim.time/10)
-    if(v.dirty || period!==this.period && v.layer!=='network') this.renderBase(game)
+    if(v.dirty || period!==this.period && (v.layer!=='network'||period%30===0)) this.renderBase(game)
     this.period=period
     ctx.resetTransform()
     ctx.clearRect(0,0,this.canvas.width,this.canvas.height)
@@ -299,21 +319,26 @@ export class MapRenderer {
       const road=edge.road
       const p=v.locate(game,car,fraction)
       if(p.x<x0||p.y<y0||p.x>x1||p.y>y1) continue
-      const w=width(road,z)
+      const w=width(road,z,v.lanesVisible)
       const count=road.lanes*(road.oneWay?1:2)
       const spacing=w/count
-      const offset=(car.lane+.5-(road.oneWay?road.lanes/2:0))*spacing/z
+      const detailed=v.lanesVisible||z>.8
+      const offset=(car.lane+.5-(road.oneWay?road.lanes/2:0))*spacing/z*(detailed?1:road.kind==='street'?.26:.68)
       const d=Math.min(edge.length,car.x+fraction*car.speed)
       const q=at(road.points,edge.id>0?Math.max(0,d-1):Math.min(edge.length,edge.length-d+1))
       const l=distance(p,q)
       const a=l ? Math.atan2(p.y-q.y,p.x-q.x) : edge.start
       const pt={x:p.x-Math.sin(a)*offset,y:p.y+Math.cos(a)*offset}
-      const r=Math.min(w*.38,Math.max(1.08,Math.min(spacing*.55,1.45+z*.8)))/z
-      const color=v.layer!=='network'?'#fff':car.purpose==='Event'?'#65cfea':car.speed<1.4?'#ff9c58':'#fcfcf9'
+      const r=(detailed?Math.max(1.15,Math.min(spacing*.45,1.6+z*.5)):Math.min(2.3,1.2+z*1.85))/z
+      const embedded=detailed||w>4.8
+      const color=car.purpose==='Event'?'#009bc1':car.speed<1.4?'#ed712b':embedded?'#ffffff':'#1c2227'
       if(z>1.25) {
         const dx=Math.cos(a)*1.25,dy=Math.sin(a)*1.25
         stroke(ctx,[{x:pt.x-dx,y:pt.y-dy},{x:pt.x+dx,y:pt.y+dy}],1.85,color)
-      } else dot(ctx,pt,r,color)
+      } else {
+        dot(ctx,pt,r+(embedded?.42:.72)/z,embedded?ink:'#fff')
+        dot(ctx,pt,r,color)
+      }
       if(selected?.type==='car'&&selected.id===car.id) {
         ctx.beginPath()
         ctx.arc(pt.x,pt.y,Math.max(8/z,3.5),0,2*Math.PI)
@@ -325,7 +350,7 @@ export class MapRenderer {
     for(const edge of sim.graph.edges.values()) {
       if(z<.75 && !(selected?.type==='node'&&selected.id===edge.to.id)) continue
       if(edge.control==='signal') {
-        const back=(6+width(edge.road,z)/2)/z
+        const back=(6+width(edge.road,z,v.lanesVisible)/2)/z
         const p=at(edge.road.points,edge.id>0?edge.length-back:back)
         dot(ctx,p,3.4/z,'#1f2729')
         dot(ctx,p,2.3/z,green(edge,sim.time)?'#6cdea0':'#ff715e')
@@ -339,7 +364,7 @@ export class MapRenderer {
         if(p) {dot(ctx,p,6/z,color);dot(ctx,p,3/z,'white')}
       } else if(hit.type==='road' && hit!==selected) {
         const r=game.city.roads.find(r=>r.id===hit.id)
-        if(r) stroke(ctx,r.points,(width(r,z)+3)/z,color+'66')
+        if(r) stroke(ctx,r.points,(width(r,z,v.lanesVisible)+3)/z,color+'66')
       } else if(hit.type==='zone' && hit!==selected) {
         const zone=game.city.zones.find(s=>s.id===hit.id)
         if(zone) stroke(ctx,[...zone.polygon,zone.polygon[0]],1.5/z,color)

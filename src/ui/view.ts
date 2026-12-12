@@ -1,6 +1,6 @@
 import type { Point, Kind, Use } from '../core/model.ts'
 import type { Game } from '../city/game.ts'
-import { area, at, center, curve, distance, inside, length, project } from '../core/geometry.ts'
+import { at, curve, distance, inside, length, project } from '../core/geometry.ts'
 import type { Car } from '../core/driving.ts'
 
 export const tools = { inspect:'Inspect', road:'Build roads', zone:'Land use', erase:'Demolish',
@@ -22,6 +22,8 @@ export class View {
   hover?: Selection
   follow = false
   labels = true
+  lots = true
+  lanesVisible = false
   vehicles = true
   nodes = false
   pointer?: Point

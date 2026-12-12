@@ -12,6 +12,7 @@ export function files(game:Game,saves:Entry[]) {
     <p>Autosaves and snapshots are stored in this browser. Export a file for a portable copy. Original RoadNetworkSim files can also be opened.</p></section>
   <section><h3>Start another city</h3>
     <div class="buttons">${btn('new/empty','Blank map')}${btn('new/linton','Linton')}${btn('new/beijing','Beijing')}</div>
+    <div class="buttons">${btn('new/millbrook','Millbrook')}${btn('new/northmoor','Northmoor')}</div>
     <p>Your current city will be saved before switching.</p>
   </section><section><h3>Local saves</h3>
     ${saves.map(s=>`<div class="row">${btn('load/'+s.id,`<span class="ell">${s.id==='auto'?'Auto · ':''}${esc(s.name)} · ${clock(s.time)}<br><small>${new Date(s.when).toLocaleString()}</small></span>`,'flat')}${s.id!=='auto'?btn('delete/'+s.id,icon('close'),'clear','Delete snapshot'):''}</div>`).join('')||'<p>No saved cities yet.</p>'}
@@ -30,7 +31,7 @@ export function citySettings(game:Game,v:View) {
     <p>Access depends on travel time to homes and destinations. Planned growth fills districts at the selected pace regardless of access. Hold occupancy to isolate the effects of a road edit.</p>
     ${policy.mode==='budget'?`<p>Construction and upgrades cost credits. Taxes and upkeep accrue throughout the day. Growth stops in debt.</p>
       ${row('Balance',num(policy.balance)+' cr')}${row('Daily tax',num(funds.income)+' cr')}${row('Daily upkeep',num(funds.maintenance)+' cr')}`:''}
-  </section><section><h3>Map</h3>${input('labels','Names',v.labels)}${input('vehicles','Vehicles',v.vehicles)}${input('nodes','Junction markers',v.nodes)}
+  </section><section><h3>Map</h3>${input('labels','Names',v.labels)}${input('vehicles','Vehicles',v.vehicles)}${input('nodes','Junction markers',v.nodes)}${input('lots','Occupied lots',v.lots)}${input('lanesVisible','Emphasise lanes',v.lanesVisible)}
     ${row('Road length',(city.roads.reduce((sum,r)=>sum+length(r.points),0)/1000).toFixed(2)+' km')}
     ${row('Replacement cost',num(value(city))+' cr')}
     ${row('Junctions and ends',num(city.nodes.length))}
