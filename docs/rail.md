@@ -1,0 +1,39 @@
+# Rail alignments
+
+## Track editing
+
+When placing or editing a metro or regional line, use the curve button beside a stop to shape the section leading to the next stop. Click points in travel order. Each point lies on the track and adds no station stop. On a closed loop, the button beside the last stop shapes the return to the first one.
+
+Check **Track length**, **Radius · minimum**, **Lowest curve limit** and **Running time** after each click. A tight section is drawn in amber. Press Backspace to remove the last point, or **Clear points** to start that section again. Choose **Done** to resume placing stops and **Save line** to apply the changes. The stop order, platform headings and guide coordinates are stored in the city.
+
+For a faster bend, start the turn farther from the station and spread the points apart. A platform facing across the intended route can force a sharp bend just beyond the platform end. Check **Heading (°)** at the station before adding more points. Rotating a platform changes both approaches on every line that uses it.
+
+## Centreline
+
+A straight length through each station is joined to the adjacent guide points by cubic curves. At an unconstrained point, the tangent bisects the incoming and outgoing directions. An assigned platform heading fixes that axis in both directions. Both sides of a station share the same tangent, even at the loop origin. If the stops are too close for full platforms, the straight approaches are shortened.
+
+The same sampled centreline is used for distance, timetable calculations, journey highlighting and train movement. The subdivision count is chosen for each cubic from an upper bound on its second derivative, with a target chord error of 35 mm. The local radius is estimated from the circle through three consecutive samples. Reversing a line reverses those samples.
+
+The tracks are drawn 2.4 m to either side of the centreline at close range. Both directions use the centreline distance. Each bogie is positioned separately along the track. The car body spans the two bogie centres and overhangs them at both ends. Cars at a stop can occupy parts of both adjacent sections. On an open line, the terminal straight is extended beyond the stop for the end cars.
+
+## Running time
+
+| Setting | Metro | Regional |
+| --- | ---: | ---: |
+| Maximum speed | 80 km/h | 120 km/h |
+| Acceleration and service braking | 1 m/s² | 0.65 m/s² |
+| Curve warning below | 120 m | 150 m |
+| Cars per train | 5 | 6 |
+| Car centre spacing | 19 m | 23 m |
+| Bogie centre spacing | 13.5 m | 16.5 m |
+| Platform length | 112 m | 154 m |
+
+The local speed limit is the lower of the maximum speed and `√(a × R)`, where `R` is the radius in metres. A combined allowance `a` of 1 m/s² is used for cant and unbalanced lateral acceleration. The relationship follows the [FRA discussion of curve speed and balance](https://railroads.dot.gov/sites/fra.dot.gov/files/2026-03/Track_Structures_CM_2026_Vol_II_Ch1_Track_Safety_Standards_Subparts_A-F.pdf#page=44). A 225 m bend gives a speed limit of 15 m/s, or 54 km/h. Curve warnings are advisory and the speed rule applies to all radii.
+
+Each restriction is extended by half a train length in each direction so the lead car reaches the bend at its limit and the rear clears it before acceleration resumes. Squared speed is propagated forward under acceleration and backward under braking. Both terminal speeds are zero for each section. Within each interval, acceleration, cruising and braking times are integrated separately. The resulting elapsed times and distances are retained for animation and timetabling. Station dwell is added separately.
+
+## Reference values and limits
+
+- The [Mumbai Metro Line 12 project report](https://mmrda.maharashtra.gov.in/sites/default/files/2021-10/Metro%20Line%2012.pdf#page=38) gives the metro speed and acceleration. The [Delhi Metro schedule of dimensions](https://rb.indianrailways.gov.in/uploads/directorate/Works_planning_Dte/Delhi_Metro/DMRC/DMRC-SG%20SoD%20for%203200mm%20COACH.pdf#page=9) gives a 120 m minimum horizontal radius for elevated and at-grade running lines.
+- The [UK Intercity Express train specification](https://assets.publishing.service.gov.uk/government/uploads/system/uploads/attachment_data/file/82840/tts-redacted.pdf#page=37) illustrates the dependence of acceleration on speed. A constant 0.65 m/s² is used here as a simplification. [Siemens Viaggio Comfort technical data](https://static.dc.siemens.com/mobility/webfeature/green-mobility/files/brochure/viaggio-comfort-en.pdf#page=7) give a 150 m coupled minimum radius and a bogie spacing of roughly 72% of the car length.
+- The train lengths, spacing, regional speed limit, curve allowance and platform dimensions are game settings. The rolling stock represents generic services. No separate calculations are made for rail cant, lateral jerk, vertical curves, coupler forces, signalling blocks or clearance between lines. Very tight or closely spaced guides can still produce a layout that a real train could not negotiate.
