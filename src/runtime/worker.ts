@@ -1,5 +1,6 @@
 import { archive } from './archive.ts'
 import { prepare, type Scenario } from '../city/prepare.ts'
+import { applyMetadata, type Metadata } from '../city/metadata.ts'
 import { Game } from '../city/game.ts'
 import { accessibility } from '../city/access.ts'
 import type { City } from '../core/model.ts'
@@ -20,6 +21,7 @@ type Settings = {
 export type Request =
   | { type: 'prepare'; scenario: Scenario }
   | { type: 'compare'; spec: TrialSpec }
+  | { type: 'metadata'; changes: Metadata[] }
   | { type: 'init'; state: ReturnType<Game['save']> }
   | {
       type: 'block'
@@ -66,6 +68,9 @@ self.onmessage = ({ data }: MessageEvent<Request>) => {
       break
     case 'clear':
       game.sim.clearIncident(data.id)
+      break
+    case 'metadata':
+      applyMetadata(game.city, data.changes)
       break
     case 'edit':
       game.city = data.city

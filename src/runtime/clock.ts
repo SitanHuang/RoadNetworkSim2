@@ -60,6 +60,8 @@ export class Clock {
       this.edited = true
       this.send({ type: 'edit', city: g.city, revision: g.revision })
     }
+    const changes = g.drainMetadata()
+    if (changes.length) this.send({ type: 'metadata', changes })
     const transitWatch = g.sim.transit.watching
     if (this.watching !== transitWatch) {
       this.edited = true

@@ -50,12 +50,6 @@ export function setHeading(game: Game, editor: Editor, angle: number | undefined
 const clamp = (n: number, min: number, max: number) => Math.max(min, Math.min(max, Math.round(n)))
 function setLine(line: Line, key: string, value: number | string | boolean) {
   switch (key) {
-    case 'color':
-      line.color = String(value)
-      break
-    case 'name':
-      line.name = String(value).trim() || line.name
-      break
     case 'enabled':
       line.enabled = Boolean(value)
       break
@@ -88,6 +82,14 @@ export function changeProperty(
 ) {
   const field = key.split('/')[1]
   editor.warning = undefined
+  if (field === 'color' && editor.line)
+    return game.metadata({ type: 'line', id: editor.line, color: String(value) })
+  if (field === 'name') {
+    const name = String(value).trim()
+    if (name && editor.line) game.metadata({ type: 'line', id: editor.line, name })
+    if (name && editor.stop) game.metadata({ type: 'stop', id: editor.stop, name })
+    return
+  }
   if (field === 'angle' && editor.stop) {
     return setHeading(game, editor, clamp(Number(value), -180, 180))
   }
@@ -110,7 +112,6 @@ export function changeProperty(
         )
       if (editor.stop) {
         const stop = plan.stops.find((s) => s.id === editor.stop)!
-        if (field === 'name') stop.name = String(value).trim() || stop.name
         if (field === 'parking') stop.parking = clamp(Number(value), 0, 10000)
       }
     })
