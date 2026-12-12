@@ -10,7 +10,7 @@ The two road simulations start empty. The requests on both networks come from a 
 
 If a road is divided or replaced, a driveway is matched to the closest available driveway in the same district. A junction that still serves the district is retained where possible, with another nearby junction as a fallback. A deleted district has no access, and so its requests still count toward the total. Imported regional trips retain their original junction IDs.
 
-There is no growth, rain, incident generation or transit service during the run. Changes to the layout or restrictions can affect access. Adding a new destination to B alone produces no additional demand. A comparison therefore measures a short-term road intervention under fixed demand. It cannot predict relocation, induced travel or shifts between transport modes.
+Growth, rain, incident generation, walking and transit are disabled during the run. Changes to the layout or restrictions can affect access. Adding a new destination to B alone produces no additional demand. A comparison therefore measures a short-term road intervention under fixed demand. It cannot predict relocation, induced travel or shifts between transport modes.
 
 ## Time window
 

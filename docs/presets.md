@@ -1,6 +1,6 @@
 # Geographic maps
 
-Open **City files → Geographic maps**. Each region has a starter network and a terrain-only version. Both work offline. The original Beijing import is still available in the list of example cities.
+Open **City files → Geographic maps**. Both the starter network and the terrain-only map for each region are available offline. The original Beijing import is still available in the list of example cities.
 
 | Region | Centre (latitude, longitude) | Width | Starter transport problem |
 |---|---|---:|---|

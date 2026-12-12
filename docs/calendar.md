@@ -8,7 +8,7 @@ Under **Bookings**, set the first day, start time, venue, travellers per wave, d
 
 ## Demand allocation
 
-Each minute the ordinary origin and destination flows are summed by venue. The same daily volume is used for both directions. A share is deducted from the smooth traffic curve before it is distributed across waves. For example, if an airport attracts 2,000 daily trips per direction, the normal setting retains 1,100 on the smooth curve. The other 900 are divided into three banks of 270, 360 and 270. These are expectations. Individual trips are sampled from a Poisson process, so actual counts vary.
+Each minute the ordinary origin and destination flows are summed by venue. The same daily volume is used for both directions. A share is deducted from the smooth traffic curve before it is distributed across waves. For example, if an airport attracts 2,000 daily trips per direction, the normal setting retains 1,100 on the smooth curve. The other 900 are divided into three banks of 270, 360 and 270. Actual counts vary because individual trips are sampled from a Poisson process.
 
 | Venue | Normal allocation | Timing |
 | --- | --- | --- |
