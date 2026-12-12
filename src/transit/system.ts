@@ -7,7 +7,8 @@ import { TransitNetwork } from './network.ts'
 import { ServiceOperations } from './operations.ts'
 import { reconcile } from './reconcile.ts'
 import { transitFrame } from './frame.ts'
-import { planJourney, transitShare } from './planner.ts'
+import { beginSurvey, observeChoice } from './survey.ts'
+import { planJourney, modeChoice } from './planner.ts'
 import { passenger } from './walking.ts'
 
 const stayHours: Record<string, number> = {
@@ -37,6 +38,7 @@ export class TransitSystem {
 
   restore(state?: TransitState) {
     this.state = state ?? initialState()
+    if (this.network.lines.size) this.state.survey ??= beginSurvey(this.state.now)
     this.operations = new ServiceOperations(this.state, this.network)
     this.preview = this.cached = undefined
     this.occupied = {}
@@ -52,6 +54,7 @@ export class TransitSystem {
     this.city = city
     this.network = next
     reconcile(this.state, previous, next)
+    delete this.state.survey
     this.restore(this.state)
   }
 
@@ -65,6 +68,7 @@ export class TransitSystem {
     const { state, network } = this
     this.cached = undefined
     const road: Trip[] = []
+    const examined = new Set<number>()
     for (const trip of trips) {
       if (
         (trip.vehicle && trip.vehicle !== 'car' && trip.vehicle !== 'taxi') ||
@@ -75,8 +79,14 @@ export class TransitSystem {
         continue
       }
       network.refresh(trip.start)
-      const itinerary = planJourney(network, state, this.occupied, trip, rng)
-      if (!itinerary || rng.draw() >= transitShare(network, trip, itinerary)) {
+      examined.clear()
+      const itinerary = planJourney(network, state, this.occupied, trip, rng, examined)
+      const choice = itinerary && modeChoice(network, trip, itinerary)
+      const chosen = choice !== undefined && rng.draw() < choice.probability
+      const survey = (state.survey ??= beginSurvey(trip.start))
+      if (!survey.requests) survey.start = trip.start
+      observeChoice(survey, examined, itinerary, choice?.driving ?? Infinity, chosen)
+      if (!itinerary || !chosen) {
         road.push(trip)
         continue
       }

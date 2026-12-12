@@ -2,6 +2,7 @@ import type { Trip } from '../core/demand.ts'
 import type { Direction, Line, Rider, ServiceRun, TransitState } from './model.ts'
 import type { Pattern, TransitNetwork } from './network.ts'
 import { circuit, nextDeparture } from './network.ts'
+import { observeDeparture } from './survey.ts'
 import { holdApproach, holdDeparture, platformFree } from './signals.ts'
 import { beginWalk } from './walking.ts'
 
@@ -155,6 +156,7 @@ export class ServiceOperations {
     if (this.doorsOpen(run, time, p.line, stop) || this.held(run, time, p.line)) return
     if (!run.index && !run.retiring) this.state.counts[run.line].departures++
     this.board(run, p.line, stop, time)
+    observeDeparture(this.state, run, p.line, stop)
     run.status = 'moving'
     run.since = time
     run.until = time + p.duration[run.index]

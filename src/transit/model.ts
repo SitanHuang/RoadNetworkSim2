@@ -1,3 +1,4 @@
+import type { Survey } from './survey.ts'
 import type { Point } from '../core/model.ts'
 import type { Driveway } from '../core/frontage.ts'
 
@@ -19,7 +20,6 @@ export interface Line {
   stops: number[]
   /** The first stop occurs once, with a final section back to that stop. */
   loop?: boolean
-  enforce?: boolean
   /** Alignment points after each stop in forward order. */
   guides?: Point[][]
   enabled: boolean
@@ -149,6 +149,7 @@ export interface TransitTotals {
 export type Sample = { time: number; boarded: number; waiting: number; denied: number }
 
 export interface TransitState {
+  survey?: Survey
   now: number
   next: number
   runs: ServiceRun[]
@@ -196,6 +197,7 @@ export function initialState(): TransitState {
 }
 
 export type Intent = {
+  nextLines?: Record<number, number>
   destinations: Record<number, number>
   alight: Record<number, number>
   transfer: number
@@ -220,6 +222,8 @@ export interface PassengerView {
   ahead?: number
 }
 export interface TransitFrame {
+  survey?: Survey
+  lineQueues?: Record<number, Record<number, number>>
   time: number
   walkers: Float32Array
   walkerIds: Uint32Array

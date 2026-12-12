@@ -65,8 +65,12 @@ function parkingCost(network: TransitNetwork, trip: Trip) {
 
 // Compare the costs of the two alternatives without delaying actual arrivals.
 export function transitShare(network: TransitNetwork, trip: Trip, journey: Journey) {
+  return modeChoice(network, trip, journey).probability
+}
+
+export function modeChoice(network: TransitNetwork, trip: Trip, journey: Journey) {
   const driving = drivingTime(network, trip) + parkingCost(network, trip)
-  return 1 / (1 + Math.exp((journey.cost - driving) / 270))
+  return { driving, probability: 1 / (1 + Math.exp((journey.cost - driving) / 270)) }
 }
 
 function access(
@@ -141,6 +145,7 @@ export function planJourney(
   occupied: Record<number, number>,
   trip: Trip,
   rng?: Random,
+  examined?: Set<number>,
 ): Journey | undefined {
   const exits = network.walkRoutes(trip.destination, trip.exit)
   if (!exits.size) return
@@ -201,6 +206,7 @@ export function planJourney(
         if (!label || label.legs.some((l) => l.line === line.id)) continue
         if (!round && !label.parkingNode && approaches.get(id)!.metres > radius(line.mode)) continue
         const board = boarding(p, i, label, state, pref)
+        if (board) examined?.add(line.id)
         if (board && board.cost < (onboard?.cost ?? Infinity)) onboard = board
       }
     }

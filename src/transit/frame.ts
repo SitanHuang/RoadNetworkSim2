@@ -7,16 +7,21 @@ function intents(riders: Rider[], now: number): Intent {
     alight: Record<number, number> = {},
     examples: Record<number, Rider> = {}
   let transfer = 0
+  const nextLines: Record<number, number> = {}
   for (const r of riders) {
     if (r.ready > now) continue
     const target = r.legs[r.leg].to
     alight[target] = (alight[target] ?? 0) + 1
     destinations[r.destination] = (destinations[r.destination] ?? 0) + 1
-    if (r.leg + 1 < r.legs.length) transfer++
+    const next = r.legs[r.leg + 1]
+    if (next) {
+      transfer++
+      nextLines[next.line] = (nextLines[next.line] ?? 0) + 1
+    }
     const prior = examples[r.destination]
     if (!prior || prior.legs.length < r.legs.length) examples[r.destination] = r
   }
-  return { destinations, alight, transfer, examples }
+  return { destinations, alight, transfer, examples, nextLines }
 }
 
 export function transitFrame(
@@ -28,6 +33,7 @@ export function transitFrame(
   const { runs, totals, counts, driving, recent, now } = state
   const queues: Record<number, number> = {},
     waiting: Record<number, number> = {}
+  const lineQueues: Record<number, Record<number, number>> = {}
   const platforms: Record<number, Intent> = {}
   let walking = state.walking.length
   const positions: number[] = [],
@@ -44,6 +50,8 @@ export function transitFrame(
       }
       queues[+stop]++
       const line = rider.legs[rider.leg].line
+      const atStop = (lineQueues[line] ??= {})
+      atStop[+stop] = (atStop[+stop] ?? 0) + 1
       waiting[line] = (waiting[line] ?? 0) + 1
     }
   }
@@ -54,6 +62,8 @@ export function transitFrame(
       intent: intents(riders, now),
     })),
     watched,
+    survey: state.survey,
+    lineQueues,
     walkerIds: new Uint32Array(ids),
     totals,
     counts,
