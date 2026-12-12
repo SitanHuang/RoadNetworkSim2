@@ -18,7 +18,29 @@ The [scenario](../src/city/chicago-urban.ts) uses the following assumptions. No 
 - The 61 new districts include 36 residential sites. Each site has its own initial occupancy and covers several blocks. The [access tests](../test/chicago-urban.test.ts) check that each has street access and a walking route of up to 800 m to a station. An individual doorway can be farther away, so some residents still need to drive.
 - Capacity in each new or rescaled district is set 20% above initial occupancy. Parking costs follow the [downtown and Loop assumptions](chicago.md#sources-and-simplifications) of the original starter.
 
-## Morning traffic
+## Development and morning traffic
+
+The Urban starter uses the [City market](growth.md#development-market). The table compares it with Local on the same streets. Both start at 07:15 with a demand multiplier of 0.7 and seed 7331. The number of projects already underway depends on eligibility in each market. Residents, jobs, projects and vehicles are counts at the indicated time. Road and transit arrivals are cumulative from 07:15.
+
+| Time | Market | Residents | Jobs | Projects | On road | Queued | Road arrivals | Transit arrivals |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 07:45 | Local | 214,052 | 111,771 | 31 | 4,006 | 993 | 3,331 | 304 |
+| 07:45 | City | 215,648 | 112,512 | 89 | 4,004 | 1,055 | 3,306 | 322 |
+| 09:15 | Local | 212,551 | 112,703 | 19 | 3,316 | 907 | 25,312 | 7,916 |
+| 09:15 | City | 220,885 | 115,625 | 44 | 3,322 | 901 | 25,549 | 7,971 |
+| 11:15 | Local | 210,879 | 114,852 | 2 | 637 | 83 | 38,889 | 11,584 |
+| 11:15 | City | 231,816 | 121,062 | 13 | 656 | 85 | 39,504 | 11,795 |
+
+At 09:15 both networks had about 900 queued vehicles despite the difference of 8,334 residents. The City run reached a peak of 292 queued vehicles on eastbound I-290 at section 4516. By 11:15, 26 road trips had failed after prolonged standstills. These single runs illustrate two possible mornings. Neither is an estimate of observed Chicago traffic.
+
+```sh
+node --experimental-strip-types scripts/chicago-urban.mjs urban 0.7 240 7331 local
+node --experimental-strip-types scripts/chicago-urban.mjs urban 0.7 240 7331 city
+```
+
+## Earlier morning measurements
+
+These runs predate development markets and staggered projects.
 
 Each run began at 07:15 with a demand multiplier of 0.7. Requests count all modes since the start. The remaining columns give conditions at 07:45 after 30 minutes of warm-up. Queued vehicles are the subset travelling below 1.4 m/s. Mean speed includes these vehicles.
 
@@ -34,7 +56,7 @@ The longest urban queues in both warm-ups were on eastbound I-290 just before th
 
 ## Reproduction
 
-Run the [morning benchmark](../scripts/chicago-urban.mjs) from the repository root. The arguments select the layout, demand multiplier, simulated minutes and random seed. The four entries under `busiest` give the road name, directed section ID, mean queue and largest observed queue sampled once a minute since 07:15.
+Run the [morning benchmark](../scripts/chicago-urban.mjs) from the repository root. The arguments select the layout, demand multiplier, simulated minutes, random seed and optional development market. The four entries under `busiest` give the road name, directed section ID, mean queue and largest observed queue sampled once a minute since 07:15.
 
 ```sh
 node --experimental-strip-types scripts/chicago-urban.mjs starter 0.7 75 7331

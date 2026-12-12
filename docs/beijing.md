@@ -27,7 +27,29 @@ The northwest bend has a continuous northbound carriageway and a connection from
 
 The original blocks contain 19,320 residents, 6,116 office jobs and 6,028 retail jobs. Housing and office occupancy in the urban variant are five times as high, while retail occupancy is four times as high. This gives 96,600 residents and 54,692 jobs before growth. The 14 attractions retain their original occupancy. Each district starts at 80% of capacity. The initial demand multiplier of 0.6 leaves some capacity to absorb growth.
 
-## Morning measurements
+## Development and morning traffic
+
+Both runs start from the same streets, with staggered projects in districts eligible under the selected [development market](growth.md#development-market). The seed is 7331 and the trip multiplier is 0.6. Residents, jobs, active projects and vehicles are counts at the indicated time. Road trip failures are cumulative from 07:15.
+
+| Time | Market | Residents | Jobs | Projects | On road | On ring | Queued | Failed |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 07:45 | Local | 96,855 | 55,309 | 93 | 1,500 | 340 | 237 | 0 |
+| 07:45 | City | 97,823 | 55,641 | 122 | 1,566 | 372 | 233 | 0 |
+| 09:15 | Local | 97,688 | 57,648 | 41 | 1,392 | 313 | 244 | 12 |
+| 09:15 | City | 101,728 | 58,942 | 53 | 1,572 | 351 | 306 | 33 |
+| 11:15 | Local | 99,463 | 61,399 | 2 | 445 | 121 | 35 | 12 |
+| 11:15 | City | 107,628 | 64,119 | 18 | 475 | 104 | 42 | 35 |
+
+In the City run, 32 of the 35 failures were entry waits over 15 minutes. Of these, 21 came from 建城小区 and nine from 顺桥小区. At its morning peak, 13 vehicles were queued on road 1399 near 建城小区. The ring carried fewer vehicles at 11:15 than at 09:15 despite continued growth. A count of vehicles present at one time cannot measure throughput or capacity.
+
+```sh
+node --experimental-strip-types scripts/chicago-urban.mjs beijing 0.6 240 7331 local
+node --experimental-strip-types scripts/chicago-urban.mjs beijing 0.6 240 7331 city
+```
+
+## Earlier morning measurements
+
+These runs predate development markets and staggered projects.
 
 Each run started at 07:15. The table covers 07:45 to 08:15 after 30 minutes of warm-up. Vehicle counts are means of 30 minute-end observations. The ring column covers the 65 sections named 西二环, 北二环 and 东二环, with the same road IDs used for the original. Queues, arrivals and failed road trips cover the whole network. The last column gives elapsed wall time for the full simulated hour on the development machine under Node 22.23.1, without rendering.
 
