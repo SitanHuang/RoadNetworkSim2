@@ -10,9 +10,20 @@ For a hand-built region, choose **Flat**, or use **Image** to import a height ma
 
 Use **Align** to set the width and the world coordinates of the northwest corner. East is positive X and south is positive Y. Rescaling the region changes grades since heights are kept in metres. **Edit** changes either the water mask or the height within a polygon. Press Enter to apply and Ctrl+Z to undo. Water and height can be edited separately, so a reservoir can be drawn without losing elevations beneath it.
 
+## Alignment with a reference image
+
+1. Load a north-up image under **Trace**. Calibrate the scale with two landmarks a known distance apart. A long baseline reduces the effect of click error.
+2. Open **Terrain → Align** on a geographic map. Click a landmark on the image for which you know the WGS 84 latitude and longitude. Enter both values in decimal degrees, with west and south negative.
+3. Choose **Align to point**. Only the terrain is translated. The image, streets and scale stay fixed. **Go to coordinates** centres the view without moving the terrain.
+4. Check another landmark away from the first one. A growing mismatch may indicate a scale, orientation or projection difference. A single tie point can only correct translation.
+
+## Bridges
+
+A surface road drawn across water is divided at the banks. Each deck normally extends 4 m onto dry land. A short island can be part of the same span when a separate approach would be too short. A junction beside a bank can serve as the abutment. Streets under the span do not connect to it. Turning on **Overpass** before construction keeps the entire alignment elevated. Changing the shoreline after construction leaves existing road structures unchanged.
+
 ## Terrain model
 
-Each city has one rectangular region. Outside it the terrain is unspecified. Heights are stored in quarter metres with a lower bound of −1,024 m. Water is stored as one bit per cell. The maximum 1,024 × 1,024 grid adds about 2.84 MiB to a JSON export.
+Each city has one rectangular region. Outside it the terrain is unspecified. Heights are stored in quarter metres with a lower bound of −1,024 m. Water is stored as one bit per cell. The maximum 1,024 × 1,024 grid adds about 2.83 MiB to a JSON export.
 
 Online regions are cropped from [Web Mercator tiles](https://wiki.openstreetmap.org/wiki/Slippy_map_tilenames). The map scale is calculated at the centre, so distance distortion increases towards the northern and southern edges of large regions, particularly near the poles. The highest zoom through level 13 that fits within the cell budget is used. At central Beijing's latitude, a 12 km square has a cell size of about 15 m. A smaller cell does not imply finer source measurements.
 

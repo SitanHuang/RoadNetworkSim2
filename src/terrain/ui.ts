@@ -1,9 +1,42 @@
 import type { Game } from '../city/game.ts'
+import type { Point } from '../core/model.ts'
+import { length } from '../core/geometry.ts'
+import { slice } from '../core/network.ts'
 import type { View } from '../ui/view.ts'
 import { btn, esc, head, metres, notify, row, tabs } from '../ui/html.ts'
 import type { Paint, RoadProfile, TerrainData } from './model.ts'
-import { location, paint, sample } from './model.ts'
+import { anchor, location, paint, pointAt, profile, sample } from './model.ts'
 import { downloadTerrain, importTerrain, region } from './import.ts'
+import { waterSpans } from './crossing.ts'
+
+export function terrainReadout(map:TerrainData|undefined,p:Point) {
+  const value=sample(map,p)
+  if(!value)return ''
+  const geo=location(map,p)
+  const coordinates=geo?' · '+geo.lat.toFixed(5)+', '+geo.lon.toFixed(5):''
+  return value.elevation.toFixed(1)+' m'+(value.water?' · Water':'')+coordinates
+}
+
+export function roadReadout(map:TerrainData|undefined,path:Point[],bridge=false) {
+  if(!map||path.length<2)return ''
+  const spans=bridge?[]:waterSpans(map,path)
+  if(!spans.length) {
+    const road=profile(map,path,bridge)
+    return road?'Max '+(road.maxGrade*100).toFixed(1)+'%'+(bridge?' · Bridge':''):''
+  }
+  let grade=0,deck=0,start=0
+  function inspect(a:number,b:number,elevated:boolean) {
+    if(b>a)grade=Math.max(grade,profile(map,slice(path,a,b),elevated)?.maxGrade??0)
+  }
+  for(const {from,to} of spans) {
+    inspect(start,from,false)
+    inspect(from,to,true)
+    deck+=to-from
+    start=to
+  }
+  inspect(start,length(path),false)
+  return 'Max '+(grade*100).toFixed(1)+'% · Bridge '+metres(deck)
+}
 
 export function profileChart(road?:RoadProfile) {
   if(!road)return ''
@@ -54,6 +87,8 @@ interface State {
   mode:Mode
   tool:Paint
   level:number
+  world:{lat:number,lon:number,size:number,place:string}
+  tie?:{lat:number,lon:number}
   job?:Job
   ready?:TerrainData
   error?:string
@@ -65,13 +100,38 @@ function state(game:Game) {
   const map=game.city.terrain
   let s=panels.get(game)
   if(!s) {
-    s={mode:map?'edit':'world',map,tool:'water',level:0}
+    const {lat,lon}=map?.location??{lat:39.915,lon:116.391}
+    s={mode:map?'edit':'world',map,tool:'water',level:0,world:{lat,lon,size:12,place:'Beijing'}}
     panels.set(game,s)
   } else if(map!==s.map) {
     if(!map||s.mode!=='align')s.mode=map?'edit':'world'
+    if(s.map?.location?.lat!==map?.location?.lat||s.map?.location?.lon!==map?.location?.lon)s.tie=undefined
     s.map=map
   }
   return s
+}
+
+// The inspector is replaced on every map click. Keep coordinate edits while
+// choosing a point, changing tools or retrying a failed download.
+const bindings=new WeakMap<HTMLElement,State>()
+function rememberFields(state:State) {
+  const host=document.getElementById('panel')
+  if(!host)return
+  if(!bindings.has(host))host.addEventListener('input',event=>{
+    const input=event.target as HTMLInputElement
+    const s=bindings.get(host)!
+    const id=input.id.slice('terrain-'.length)
+    if(!input.id.startsWith('terrain-')||!input.validity.valid)return
+    if(id==='place')s.world.place=input.value
+    if(id==='lat'||id==='lon'||id==='size'&&s.mode==='world')s.world[id]=input.valueAsNumber
+    if(id==='level')s.level=input.valueAsNumber
+    if(id==='tieLat'||id==='tieLon') {
+      const {lat,lon}=s.map!.location!
+      s.tie??={lat,lon}
+      s.tie[id==='tieLat'?'lat':'lon']=input.valueAsNumber
+    }
+  })
+  bindings.set(host,state)
 }
 
 const presets:Record<string,[number,number]>={
@@ -97,14 +157,14 @@ function credits() {
   </details>`
 }
 
-function importPanel(mode:Mode,map?:TerrainData) {
-  const width=number('size','Width (km)',12,1,200)
+function importPanel({mode,map,world}:State) {
+  const width=number('size','Width (km)',mode==='world'?world.size:12,1,200)
   const base=number('min','Base level (m)',0,-1024,10000)
   if(mode==='world') {
-    const {lat,lon}=map?.location??{lat:39.915,lon:116.391}
+    const {lat,lon}=world
     return `<section><h3>World coordinates · WGS 84</h3>
       <div class="buttons"><select id="terrain-place" aria-label="Preset location">
-        ${Object.keys(presets).map(name=>'<option>'+name+'</option>').join('')}
+        ${Object.keys(presets).map(name=>'<option '+(world.place===name?'selected':'')+'>'+name+'</option>').join('')}
       </select>${button('preset','Use coordinates')}</div>
       ${number('lat','Latitude (°)',+lat.toFixed(6),-85,85)}
       ${number('lon','Longitude (°)',+lon.toFixed(6),-180,180)}
@@ -134,8 +194,6 @@ function editPanel(s:State,map:TerrainData,v:View) {
   const p=v.points.at(-1)
   const reading=p&&sample(map,p)
   const coords=reading&&p&&location(map,p)
-  const height=document.getElementById('terrain-level') as HTMLInputElement|null
-  if(height?.validity.valid)s.level=height.valueAsNumber
   return `<section><h3>Surface polygon</h3>
     ${tabs('terrain',{water:'Water',land:'Dry land',level:'Set height'},s.tool)}
     ${s.tool==='level'?number('level','Elevation (m)',s.level,-1024,10000):''}
@@ -144,6 +202,19 @@ function editPanel(s:State,map:TerrainData,v:View) {
     ${p?row('Last point',reading?reading.elevation.toFixed(1)+' m · '+(reading.water?'water':'land'):'Outside region'):''}
     ${coords?row('Latitude / longitude',coords.lat.toFixed(5)+', '+coords.lon.toFixed(5)):''}
     <div class="buttons">${button('apply','Apply polygon','solid')}${button('back','Back')}${button('clear','Clear')}</div>
+  </section>`
+}
+
+function tiePanel(s:State,map:TerrainData,v:View) {
+  if(!map.location)return ''
+  const {lat,lon}=s.tie??map.location
+  const p=v.points.at(-1)
+  return `<section><h3>Geographic anchor · WGS 84</h3>
+    <p>Click a landmark on a road or reference image. Enter its coordinates to move the terrain under that point.</p>
+    ${row('Map point',p?p.x.toFixed(1)+', '+p.y.toFixed(1)+' m':'Click on the map')}
+    ${number('tieLat','Latitude (°)',+lat.toFixed(7),-85.051,85.051)}
+    ${number('tieLon','Longitude (°)',+lon.toFixed(7),-180,180)}
+    <div class="buttons">${button('locate','Go to coordinates')}${button('tie','Align to point','solid')}</div>
   </section>`
 }
 
@@ -173,6 +244,7 @@ function progress(job:Job) {
 
 export function terrainPanel(game:Game,v:View):string {
   const s=state(game),map=s.map
+  rememberFields(s)
   const title=head('Terrain')
   if(s.job)return title+`<section><h3>Downloading terrain</h3>
     <div id="terrain-progress" data-job="${s.job.id}">${progress(s.job)}</div>
@@ -182,13 +254,13 @@ export function terrainPanel(game:Game,v:View):string {
   const modes=map?{edit:'Edit',align:'Align',world:'World',image:'Image',flat:'Flat'}:{world:'World',image:'Image',flat:'Flat'}
   const menu='<section>'+tabs('terrain',modes as Record<string,string>,s.mode)+
     (s.error?'<p class="bad" role="alert">'+esc(s.error)+'</p>':'')+'</section>'
-  if(!map||!(s.mode==='edit'||s.mode==='align')) return title+menu+importPanel(s.mode,map)
+  if(!map||!(s.mode==='edit'||s.mode==='align')) return title+menu+importPanel(s)
   return title+menu+`<section>
     ${row('Region',metres(map.cols*map.cell)+' × '+metres(map.rows*map.cell))}
     ${row('Grid',map.cols+' × '+map.rows+' · '+map.cell.toFixed(1)+' m')}
     ${map.location?row('Centre',map.location.lat.toFixed(5)+', '+map.location.lon.toFixed(5)):''}
     <div class="buttons">${button('fit','Fit terrain')}</div>
-  </section>`+(s.mode==='edit'?editPanel(s,map,v):alignPanel(map))+surfacePanel(map)+
+  </section>`+(s.mode==='edit'?editPanel(s,map,v):tiePanel(s,map,v)+alignPanel(map))+surfacePanel(map)+
     (map.location?'<section>'+credits()+'</section>':'')
 }
 
@@ -201,6 +273,7 @@ function fit(map:TerrainData,v:View) {
 export async function terrainAction(arg:string,game:Game,v:View,render:()=>void) {
   const s=state(game),map=s.map
   s.error=undefined
+  if(arg==='apply'&&s.mode==='align'&&map?.location)arg='tie'
   function install(next?:TerrainData,zoom=false) {
     game.edit(city=>{city.terrain=next})
     v.points=[]
@@ -230,9 +303,25 @@ export async function terrainAction(arg:string,game:Game,v:View,render:()=>void)
       return
     }
     case 'alignMap':install({...map!,x:value('x'),y:value('y'),cell:value('width')/map!.cols});break
+    case 'locate':case 'tie': {
+      const geo={lat:value('tieLat'),lon:value('tieLon')}
+      if(arg==='locate') {
+        const point=pointAt(map!,geo)
+        if(!sample(map,point))throw new Error('These coordinates are outside the terrain region.')
+        v.center(point)
+        v.zoom=Math.max(.5,v.zoom)
+      } else {
+        const p=v.points.at(-1)
+        if(!p)throw new Error('Choose a landmark on the map first.')
+        install(anchor(map!,geo,p))
+        notify('Terrain aligned to the selected point.')
+      }
+      break
+    }
     case 'display':install({...map!,relief:value('relief')/100,contour:Number(field('contour').value)});break
     case 'preset': {
       const [lat,lon]=presets[field('place').value]
+      Object.assign(s.world,{lat,lon})
       field('lat').value=String(lat)
       field('lon').value=String(lon)
       return
