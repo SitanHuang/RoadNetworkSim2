@@ -1,5 +1,6 @@
 import { drawLandmark, drawLot, labels as landmarkInk } from './landmarks.ts'
-import { drawPaths, drawWalkers } from '../walk/render.ts'
+import { traceWalk, pedestrianPoint } from '../walk/inspect.ts'
+import { drawCrossings, drawPaths, drawWalkers } from '../walk/render.ts'
 import { drawIncidents } from './incidents.ts'
 import { transitHighlight } from '../transit/inspect.ts'
 import { drawIntent } from './intent.ts'
@@ -181,6 +182,7 @@ export class MapRenderer {
       for(const road of roads) if(bridge===road.bridge)
         markings(ctx,game.sim.graph,road,z,v.lanesVisible,thematic)
     }
+    if(v.tool==='walk'&&z>1)drawCrossings(ctx,game.sim.transit.network.foot.crossings,z)
     drawPaths(ctx,city,z)
     const aggregate=v.vehicles&&!individual(z,v.detail)&&v.layer==='network'
     if(aggregate) drawQueues(ctx,game,v)
@@ -358,6 +360,8 @@ export class MapRenderer {
     const ctx=this.ctx,v=this.view,z=v.zoom,sim=game.sim
     v.fraction=fraction
     const selected=v.selection
+    const walker=selected?.type==='walker'?sim.walk.walkers.find(w=>w.id===selected.id):undefined
+    if(v.follow&&walker)v.center(pedestrianPoint(walker,sim.time+fraction))
     const target=selected?.type==='car'?sim.cars.get(selected.id):undefined
     const highlighted=target?target.id+'/'+target.changed+'/'+target.path.length:undefined
     if(this.highlighted!==highlighted){
@@ -451,9 +455,10 @@ export class MapRenderer {
         if(zone) stroke(ctx,[...zone.polygon,zone.polygon[0]],1.5/z,color)
       }
     }
-    drawWalkers(ctx,sim.walk,sim.time+fraction,z)
+    if(v.vehicles)drawWalkers(ctx,sim.walk,sim.time+fraction,z)
     drawTransit(ctx,game,v,fraction)
     drawIntent(ctx,game,v)
+    if(walker)traceWalk(ctx,walker,sim.time+fraction,z)
     if(selected?.type==='car'){
       const car=sim.cars.get(selected.id)
       if(car)transitHighlight(ctx,game,v,car)

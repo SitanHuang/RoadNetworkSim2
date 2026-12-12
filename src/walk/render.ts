@@ -50,3 +50,23 @@ export function drawWalkers(ctx:CanvasRenderingContext2D,walking:Walking,time:nu
   ctx.stroke()
   ctx.restore()
 }
+
+export function drawCrossings(
+  ctx:CanvasRenderingContext2D,
+  crossings:readonly {a:{x:number,y:number},b:{x:number,y:number}}[],
+  zoom:number,
+) {
+  ctx.save()
+  ctx.lineCap='butt'
+  ctx.strokeStyle='#bcdcd9'
+  ctx.lineWidth=2.6
+  ctx.setLineDash([.5,.65])
+  ctx.beginPath()
+  for(const {a,b} of crossings) {
+    ctx.moveTo(a.x,a.y)
+    ctx.lineTo(b.x,b.y)
+  }
+  ctx.globalAlpha=Math.min(.82,zoom*.4)
+  ctx.stroke()
+  ctx.restore()
+}

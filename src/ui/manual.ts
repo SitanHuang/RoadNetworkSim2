@@ -57,9 +57,10 @@ const topics:Record<string,[string,string]>={
     <li>Try reducing M1 capacity for the peak. Compare the platform queue and denied boardings before and after shortening the headway. One person can be denied boarding several times.</li></ol>
     <h3>Build a service</h3>
     <p>Under Stops, place stations beside a street. Check the entrance and platform heading. Under Lines, choose the mode and click stops in order. Reuse an existing stop for a transfer. With at least three stops, click the first stop again to close the loop. Passengers can stay aboard through that stop.</p>
-    <p>Use the curve button next to a stop to shape the track to its successor. Click points in order and check the minimum radius, curve speed and running time. Backspace removes a point. Choose Done to return to stop placement and press Enter to save.</p>
+    <p>Use the curve button next to a stop to shape the track to its successor. Click points in order and check the minimum radius, curve speed and running time. Enable Enforce rail limits to reject bends below the minimum radius and stations without enough platform space. Backspace removes a point. Choose Done to return to stop placement and press Enter to save.</p>
     <p>Bus stops need nearby street or avenue junctions with legal routes in both directions. Buses queue with traffic. A late bus can take longer to board passengers and fall further behind. Try holding bunched buses at intermediate stops.</p>`],
   walk:['Walking and parking',`
+    <p>In Select, click a pedestrian to see the origin, destination, walking route and arrival time. Click a transit passenger to inspect the complete journey. At close range in Walk, striped paths mark crossings.</p>
     <p>Local streets and avenues have sidewalks. One-way traffic leaves both walking directions available. Surface expressways, ramps and water can cut a neighbourhood off from a stop.</p>
     <h3>Reconnect a station</h3>
     <ol><li>Select the stop. Its catchment circle gives the greatest possible reach. Actual trips must have a walkable route.</li>
@@ -82,7 +83,7 @@ const topics:Record<string,[string,string]>={
     <p>Compare plans uses the same departure requests and driver traits for both layouts. Growth, transit, walking, weather and crashes are disabled for that road test. The reference lasts until you switch cities, reload or clear it.</p>`],
   models:['Movement models',`
     <h3>Following a leader</h3>
-    <p>Vehicles advance in 0.4 s steps. In the Intelligent Driver Model, acceleration depends on speed <var>v</var>, desired speed <var>v₀</var>, bumper gap <var>s</var> and desired gap <var>s*</var>.</p>
+    <p>Vehicles advance in 0.4 s steps. In the Intelligent Driver Model, acceleration depends on free acceleration <var>a</var>, speed <var>v</var>, desired speed <var>v₀</var>, bumper gap <var>s</var> and desired gap <var>s*</var>.</p>
     ${acceleration}
     <p>The desired gap includes 2 m at rest, a time headway and extra distance when closing on the leader. A red light acts like a stopped leader. A driver can brake because the next road lacks space even when the light is green. A small disturbance can propagate upstream after the original cause clears.</p>
     <h3>Route and mode choice</h3>

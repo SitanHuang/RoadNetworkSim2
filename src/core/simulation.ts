@@ -359,6 +359,10 @@ export class Simulation {
         lane.splice(i--,1)
       } else if (car.x >= edge.length && !leader) {
         t.exits++
+        if(car.parkRide) {
+          const rider=this.transit.state.driving[car.parkRide]
+          if(rider)(rider.driven??=[]).push(edge.id)
+        }
         lane.splice(i--,1)
         if (next) {
           delete car.committed

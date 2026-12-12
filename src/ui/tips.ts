@@ -90,6 +90,7 @@ const fields:Record<string,string>={
   'cal/stay':'For a return journey, wait this many minutes after the inbound wave ends.',
 
   'tx/name':'Change the name used on the transit map, timetable and passenger itineraries.',
+  'tx/enforce':'Require space for full platforms and keep the curve radius above the minimum on every rail section.',
   'tx/headway':'Minutes between scheduled departures from each terminal. Shorter gaps add service and reduce expected waiting.',
   'tx/capacity':'Maximum passengers aboard one vehicle or train. Those unable to board wait for the next departure.',
   'tx/dwell':'Minimum seconds at each intermediate stop. Heavy boarding and alighting can extend the stop.',

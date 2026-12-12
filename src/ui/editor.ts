@@ -1,5 +1,6 @@
 import { controls, Flick, wheelFactor } from './navigation.ts'
-import { transitInspect } from '../transit/inspect.ts'
+import { walkerHit } from '../walk/inspect.ts'
+import { transitWalkerHit, inspectPassenger, transitInspect } from '../transit/inspect.ts'
 import { transitClick } from '../transit/ui.ts'
 import { buildRoad } from '../terrain/crossing.ts'
 import { terrainReadout, roadReadout } from '../terrain/ui.ts'
@@ -37,6 +38,7 @@ export class Editor {
   }
 
   tool(key:Tool) {
+    if(key!=='transit')this.game.sim.transit.watch()
     this.trail=[]
     const v=this.v
     v.reset()
@@ -86,7 +88,7 @@ export class Editor {
   }
 
   remove(hit?:Selection) {
-    if(!hit || hit.type==='car'||hit.type==='node') return
+    if(!hit || hit.type==='car'||hit.type==='walker'||hit.type==='node') return
     this.game.edit(c=>{
       if(hit.type==='zone') c.zones=c.zones.filter(z=>z.id!==hit.id)
       else {
@@ -196,7 +198,15 @@ export class Editor {
         else {v.routeEnd=hit.id;this.plan()}
         break
       case 'erase':this.remove(hit);return
-      default:if(!transitInspect(game,v,p))this.inspect(hit);else this.render();return
+      default:{
+        const walker=walkerHit(game,v,p)
+        const rider=transitWalkerHit(game,v,p)
+        if(rider&&(!walker||rider.distance<=walker.distance))inspectPassenger(game,v,rider.id)
+        else if(walker)return this.inspect({type:'walker',id:walker.id})
+        else if(!transitInspect(game,v,p))return this.inspect(hit)
+        this.render()
+        return
+      }
     }
     this.render()
   }
@@ -377,6 +387,12 @@ export class Editor {
         const road=this.game.city.roads.find(r=>r.id===v.hover!.id)!
         tip.textContent=(road.name||classes[road.kind].title)+' · '+road.speed+' km/h'
       } else if(v.hover?.type==='car') tip.textContent='Vehicle '+v.hover.id
+      if(v.tool==='inspect'&&v.zoom>=.2&&v.vehicles) {
+        const walker=walkerHit(this.game,v,p)
+        const rider=transitWalkerHit(this.game,v,p)
+        if(rider&&(!walker||rider.distance<=walker.distance))tip.textContent='Passenger '+rider.id
+        else if(walker) tip.textContent='Pedestrian '+walker.id
+      }
       if(this.game.city.terrain) {
         const info=v.tool==='road'&&v.points.length?roadReadout(this.game.city.terrain,v.preview(),v.bridge):
           v.tool==='terrain'||v.tool==='measure'||v.tool==='trace'||v.tool==='road'?terrainReadout(this.game.city.terrain,v.snap??p):''

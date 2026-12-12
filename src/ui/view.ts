@@ -13,7 +13,7 @@ export const tools = { inspect:'Inspect', road:'Build roads', zone:'Land use', e
   route:'Route planner', measure:'Measure', walk:'Walking',transit:'Public transport', terrain:'Terrain', trace:'Reference image', search:'Find' }
 export const layers = { network:'Network', speed:'Traffic', flow:'Volume', zones:'Land use' }
 export type Tool = keyof typeof tools
-export type Selection = { type:'node'|'road'|'zone'|'car', id:number }
+export type Selection = { type:'node'|'road'|'zone'|'car'|'walker', id:number }
 
 export class View {
   width = 0

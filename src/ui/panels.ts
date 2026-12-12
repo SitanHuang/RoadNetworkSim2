@@ -1,3 +1,4 @@
+import { walkerDetail } from '../walk/inspect.ts'
 import { walkPanel } from '../walk/ui.ts'
 import { incidentTools } from './incidents.ts'
 import { transitItinerary } from '../transit/inspect.ts'
@@ -116,6 +117,8 @@ export function panel(game:Game,v:View) {
       ${policyPanel(z)}
       <section><div class="buttons">${z.use!=='housing'?btn('events/'+z.id,'Create event'):''}${remove}</div></section>`
   }
+  if(hit.type==='walker')return head('Pedestrian '+hit.id)+
+    `<section id="detail">${walkerDetail(game,hit.id)}</section><section>${btn('follow',v.follow?'Stop following':'Follow pedestrian','wide','Keep this pedestrian centred on the map')}</section>`
   if(hit.type==='car') return head('Vehicle '+hit.id)+
     `<section id="detail">${detail(game,hit,v)}</section><section>${btn('follow',v.follow?'Stop following':'Follow vehicle','wide')}</section>`
   return junctionPanel(game,v)
@@ -123,6 +126,7 @@ export function panel(game:Game,v:View) {
 
 export function detail(game:Game,hit:Selection,v:View) {
   const {sim,city}=game
+  if(hit.type==='walker')return walkerDetail(game,hit.id)
   if(hit.type==='zone') {
     const z=city.zones.find(z=>z.id===hit.id)!
     const gates=sim.demand.gates.get(z.id)!
