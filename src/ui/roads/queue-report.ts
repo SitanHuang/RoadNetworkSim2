@@ -1,3 +1,4 @@
+import { opposingReport } from './opposing.ts'
 import { progressionReport } from './progression.ts'
 import { spillReport } from './spillback.ts'
 import { signalReport } from './signals.ts'
@@ -57,7 +58,8 @@ export function queueReport(game: Game, minutes: number) {
     render(game, minutes, rows) +
     signalReport(game, minutes) +
     progressionReport(game, minutes) +
-    spillReport(game, minutes)
+    spillReport(game, minutes) +
+    opposingReport(game, minutes)
   reports.set(rows, result)
   return result
 }

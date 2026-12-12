@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { queueReport } from '../src/ui/roads/queue-report.ts'
 import { Game } from '../src/city/game.ts'
 import { recordRoadStats } from '../src/city/road-history.ts'
 import { speedSummary } from '../src/ui/roads/speed.ts'
@@ -100,4 +101,36 @@ test('a quiet one-way road has one row and no measured speed', () => {
   const report = speedSummary(game, game.city.roads[0], 1440)
   assert.doesNotMatch(report, /Both directions|W → 1/)
   assert.match(report.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' '), /E → 2 — 0 0\/1 0.0%/)
+})
+
+test('opposing speeds are ranked by waiting time and require observations in both directions', () => {
+  const game = new Game(corridor(), 0)
+  const { sim } = game
+  recordRoadStats(game)
+  for (const id of [5, -6, 7]) {
+    const slow = sim.traffic.get(id)!
+    const fast = sim.traffic.get(-id)!
+    const count = id === -6 ? 5 : 2
+    Object.assign(slow, { count, queue: count, speed: 0 })
+    slow.lanes[0] = Array.from(
+      { length: count },
+      () => ({ speed: 0, hold: 'yield' }) as import('../src/core/driving.ts').Car,
+    )
+    Object.assign(fast, { count: 1, queue: 0, speed: 11 })
+  }
+  for (let i = 0; i < 6; i++) {
+    for (const link of sim.traffic.values()) {
+      if (link.edge.id === -7 && i > 0) continue
+      sim.roadSamples.observe(link)
+    }
+    sim.roadSamples.endSnapshot()
+  }
+  sim.roadSamples.sample()
+  sim.tick = 150
+  recordRoadStats(game)
+  const report = queueReport(game, 15).split('class="opposing-report"')[1]
+  assert.ok(report)
+  const table = report.split('</section>')[0]
+  assert.match(table, /focus\/6.*W → 2.*0\.0%.*99\.0%.*focus\/5.*E → 2/s)
+  assert.doesNotMatch(table, /focus\/7/)
 })

@@ -13,6 +13,10 @@ import { queuePressure } from './queue-pressure.ts'
 // bands on both queue maps to distinguish brief stops from recurring ones.
 const pale = new WeakMap<object, boolean>()
 
+export function speedBand(ratio: number) {
+  return ratio < 0.2 ? 0 : ratio < 0.45 ? 1 : ratio < 0.7 ? 2 : 3
+}
+
 export function fadeSpeed(
   game: Game,
   road: Road,

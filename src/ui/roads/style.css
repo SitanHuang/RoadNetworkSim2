@@ -252,6 +252,7 @@
     border-left: 0;
   }
 }
+.opposing-report td:first-child button,
 .progression-report td:first-child button,
 .queue-report td:first-child button,
 .spill-report td:first-child button,

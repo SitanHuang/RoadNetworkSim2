@@ -4,7 +4,7 @@ import { progressionTotals, progressionBands, progressionHint } from '../roads/p
 import { timelineColor, timelineHint } from './timeline.ts'
 import { spillReading, spillTotals, spillHint, spillBands } from '../roads/spillback.ts'
 import { signalReading, signalBands, signalHint } from '../roads/signals.ts'
-import { fadeSpeed, speedHint } from '../roads/speed.ts'
+import { fadeSpeed, speedBand, speedHint } from '../roads/speed.ts'
 import type { Game } from '../../city/game.ts'
 import type { Road } from '../../core/model.ts'
 import { classes } from '../../core/model.ts'
@@ -155,7 +155,7 @@ export function roadColor(game: Game, r: Road, v: View, direction?: Edge) {
     const { count, ratio, flow } = metrics
     if (v.layer === 'speed') {
       if (!count) return '#c5cbcd'
-      const band = ratio < 0.2 ? 0 : ratio < 0.45 ? 1 : ratio < 0.7 ? 2 : 3
+      const band = speedBand(ratio)
       return band < 3 && fadeSpeed(game, r, v.mapMinutes, metrics, direction)
         ? ['#d8a496', '#e6b898', '#ddc891'][band]
         : speeds[band][0]

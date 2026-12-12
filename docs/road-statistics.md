@@ -18,6 +18,10 @@ For example, on W Roosevelt Rd (3282) in the Chicago Friday start, the combined 
 
 In the road inspector under **Queues**, one row per open direction is shown below the period buttons, even at city scale. The speed percentage and exit rate are calculated from the same [direction totals](../src/ui/roads/history.ts) as the map. **Exits** gives the total for the period. Hover over it for the rate per recorded minute. **Queued** counts ten-second readings with at least one queued vehicle, while **Storage** gives the mean share of lane space used by the queue. For eastbound traffic on 3282, a queue was present in 56 of 90 readings but occupied only 4.4% of lane space on average.
 
+**Statistics → Opposing speeds** lists up to eight sections with a solid red reading in one direction and a green reading in the other. At least three vehicle observations are required in each direction. A queue must have been recorded on the slower side. The ranking uses vehicle-minutes queued on that side, so a long delay on an otherwise quiet street can rank below a shorter delay affecting many drivers.
+
+In the same 15 minutes in Chicago, 12 sections met these criteria. On I-290 towards junction 4427 there was a queue in all 90 readings. In the preset, turns between I-290 and I-90/94 share a single junction with through traffic. The 714.2 vehicle-minutes recorded there reflect this simplification of the interchange.
+
 ## Spillback
 
 **Traffic → Spillback** highlights the road a driver could not enter because a queue occupied the receiving lane. At city scale, a dot marks the entry junction. Compare **Speed** with **Spillback** on a short street. One car at a red light can bring the average speed to zero and still leave room for incoming traffic. There can also be a long queue with no spillback readings if nobody tried to enter.
