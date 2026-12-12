@@ -1,7 +1,13 @@
 import { arrivalWord, readArrivals, type Arrivals } from '../junctions/arrivals.ts'
 import { holds, stopLineDistance, type Car, type Traffic } from './driving.ts'
 
-export type RoadSample = Partial<Arrivals> & {
+export type GreenQueues = {
+  trackedGreens: number
+  queueAtGreen: number
+  stillWaiting: number
+}
+
+export type RoadSample = Partial<Arrivals & GreenQueues> & {
   samples: number
   count: number
   speed: number
@@ -28,12 +34,15 @@ const noHolds = holds.map(() => 0)
 // Signal counts start at −256 since at least one green must have ended.
 // Values at or below −2³⁰ carry advance detector readings.
 const arrivalTag = 1 << 30
+// Two queue counts follow the number of greens with vehicle observations.
+const greenQueueTag = 1 << 20
 
 export function packSamples(rows: Map<number, RoadSample>) {
   let words = 3 * rows.size
   for (const row of rows.values()) {
     if (row.arrivals) words += 1 + row.projections!.length
     if (row.greens) words++
+    if (row.trackedGreens) words += 3
     if (row.spillback) words++
     if (!row.queue) continue
     for (const n of row.holds) if (n) words++
@@ -54,6 +63,11 @@ export function packSamples(rows: Map<number, RoadSample>) {
     }
     if (row.spillback) data[offset++] = -row.spillback
     if (row.greens) data[offset++] = -(row.greens * 256 + row.missed!)
+    if (row.trackedGreens) {
+      data[offset++] = -greenQueueTag - row.trackedGreens
+      data[offset++] = row.queueAtGreen!
+      data[offset++] = row.stillWaiting!
+    }
     const extra = offset - header - 1 + Number(!!row.arrivals)
     // The arrival tag is last. Its count gives the length of the payload
     // after the tagged words, outside the four-bit header length.
@@ -85,6 +99,12 @@ export function forEachSample(data: Int32Array, fn: (id: number, read: RoadSampl
         Object.assign(row, counts)
         row.projections = []
         for (let i = 0; i < counts.arrivals; i += 3) row.projections.push(data[offset++])
+        continue
+      }
+      if (word <= -greenQueueTag) {
+        row.trackedGreens = -word - greenQueueTag
+        row.queueAtGreen = data[offset++]
+        row.stillWaiting = data[offset++]
         continue
       }
       if (word < 0 && word > -256) {
@@ -139,10 +159,13 @@ export class RoadSamples {
     row.expectedGreen = (row.expectedGreen ?? 0) + greenFraction
   }
 
-  greenEnd(id: number, missed: boolean) {
+  greenEnd(id: number, initial: number, remaining: number) {
     const row = this.reading(id)
     row.greens = (row.greens ?? 0) + 1
-    row.missed = (row.missed ?? 0) + Number(missed)
+    row.missed = (row.missed ?? 0) + Number(remaining > 0)
+    row.trackedGreens = (row.trackedGreens ?? 0) + 1
+    row.queueAtGreen = (row.queueAtGreen ?? 0) + initial
+    row.stillWaiting = (row.stillWaiting ?? 0) + remaining
   }
 
   observe(link: Traffic, cars?: ReadonlyMap<number, Car>) {

@@ -1,18 +1,19 @@
 import { arrivalWord, readArrivals, type Arrivals } from '../junctions/arrivals.ts'
 import { holds } from '../core/driving.ts'
-import { forEachSample } from '../core/road-samples.ts'
+import { forEachSample, type GreenQueues } from '../core/road-samples.ts'
 import { Reader, Writer, type RoadArchive } from './road-archive.ts'
 
-export type QueueReport = Arrivals & {
-  samples: number
-  spillSamples: number
-  spillback: number
-  blocked: number
-  queue: number
-  greens: number
-  missed: number
-  holds: number[]
-}
+export type QueueReport = Arrivals &
+  GreenQueues & {
+    samples: number
+    spillSamples: number
+    spillback: number
+    blocked: number
+    queue: number
+    greens: number
+    missed: number
+    holds: number[]
+  }
 
 function empty(): QueueReport {
   return {
@@ -26,6 +27,9 @@ function empty(): QueueReport {
     queue: 0,
     greens: 0,
     missed: 0,
+    trackedGreens: 0,
+    queueAtGreen: 0,
+    stillWaiting: 0,
     holds: holds.map(() => 0),
   }
 }
@@ -52,16 +56,19 @@ function compress(samples: number, last: Int32Array, spillSamples: number): Minu
     ids.push(id)
     offsets.push(data.length)
     // Three bits per ten-second counter and eight per signal counter.
-    // Older minutes have zeros in both signal fields.
+    // The top five usable bits count greens with measured queue sizes.
+    // Older minutes have no such readings, even when misses were recorded.
     data.push(
       row.blocked |
         (row.samples << 3) |
         ((row.greens ?? 0) << 6) |
         ((row.missed ?? 0) << 14) |
         ((row.spillback ?? 0) << 22) |
-        (row.arrivals ? hasArrivals : 0),
+        (row.arrivals ? hasArrivals : 0) |
+        ((row.trackedGreens ?? 0) << 26),
     )
     if (row.arrivals) data.push(arrivalWord(row as Arrivals), ...row.projections!)
+    if (row.trackedGreens) data.push(row.queueAtGreen!, row.stillWaiting!)
     for (let i = 0; i < holds.length; i++)
       if (row.holds[i]) data.push(row.holds[i] * holds.length + i)
   })
@@ -96,6 +103,12 @@ function add(t: QueueReport, m: Minute, index: number, sign: number) {
     t.arrivals += sign * row.arrivals
     t.onGreen += sign * row.onGreen
     t.expectedGreen += sign * row.expectedGreen
+  }
+  const tracked = header >>> 26
+  if (tracked) {
+    t.trackedGreens += sign * tracked
+    t.queueAtGreen += sign * m.data[i++]
+    t.stillWaiting += sign * m.data[i++]
   }
   for (; i < end; i++) {
     const value = m.data[i]

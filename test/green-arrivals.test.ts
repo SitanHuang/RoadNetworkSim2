@@ -72,7 +72,7 @@ test('the rolling window keeps arrival-only minutes and weights each green share
   const log = new QueueHistory()
   for (let minute = 1; minute <= 3; minute++) {
     for (let i = 0; i < minute; i++) samples.arrival(-5, i === 0, minute / 4)
-    if (minute === 3) samples.greenEnd(-5, true)
+    if (minute === 3) samples.greenEnd(-5, 5, 2)
     samples.endSnapshot()
     samples.sample()
     log.record(minute, 1, samples.last)
@@ -104,7 +104,7 @@ test('projection times span minute boundaries without changing the number of hol
       expected.push(t)
     }
     samples.arrival(6, false, 0.4, 75)
-    samples.greenEnd(-5, true)
+    samples.greenEnd(-5, 5, 2)
     samples.endSnapshot()
     const pending = samples.save()
     const row = pending.rows[0][1]

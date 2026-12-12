@@ -16,6 +16,7 @@ function morning(preset) {
   initial.seed = 7331
   initial.conditions.frequency = 0
   game.sim.restore(initial)
+  recordRoadStats(game)
   for (let m = 0; m < 60; m++) {
     for (let t = 0; t < 60 / dt; t++) game.step()
     recordRoadStats(game)

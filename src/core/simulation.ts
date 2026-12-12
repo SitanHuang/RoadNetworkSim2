@@ -569,6 +569,7 @@ export class Simulation {
     for (const car of this.cars.values()) {
       const restored = restoreCar(car)
       if (restored === 'displaced') {
+        this.signalQueues.lost(car)
         this.displaced.push(car)
         this.cars.delete(car.id)
       } else if (!restored) {

@@ -25,10 +25,11 @@ function waitingAtRed({ lanes, edge }: Traffic) {
   return ids
 }
 
-function remains(link: Traffic, waiting: Set<number>) {
+function remaining(link: Traffic, waiting: Set<number>) {
+  let count = 0
   for (const lane of link.lanes)
-    for (const car of lane) if (car.committed === undefined && waiting.has(car.id)) return true
-  return false
+    for (const car of lane) if (car.committed === undefined && waiting.has(car.id)) count++
+  return count
 }
 
 function samePlan(a: Edge, b: Edge | undefined) {
@@ -85,7 +86,7 @@ export class SignalQueues {
         const { link, waiting } = approach
         if (active) approach.waiting = waitingAtRed(link)
         else if (waiting) {
-          samples.greenEnd(link.edge.id, remains(link, waiting))
+          samples.greenEnd(link.edge.id, waiting.size, remaining(link, waiting))
           approach.waiting = undefined
         }
       }

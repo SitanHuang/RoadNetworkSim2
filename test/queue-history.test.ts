@@ -31,6 +31,9 @@ test('quiet minutes contribute observations while missing and legacy minutes con
     spillback: 0,
     greens: 0,
     missed: 0,
+    queueAtGreen: 0,
+    stillWaiting: 0,
+    trackedGreens: 0,
     arrivals: 0,
     onGreen: 0,
     expectedGreen: 0,
@@ -46,6 +49,9 @@ test('quiet minutes contribute observations while missing and legacy minutes con
     queue: 1,
     greens: 0,
     missed: 0,
+    queueAtGreen: 0,
+    stillWaiting: 0,
+    trackedGreens: 0,
     arrivals: 0,
     onGreen: 0,
     expectedGreen: 0,
@@ -59,6 +65,9 @@ test('quiet minutes contribute observations while missing and legacy minutes con
     queue: 0,
     greens: 0,
     missed: 0,
+    queueAtGreen: 0,
+    stillWaiting: 0,
+    trackedGreens: 0,
     arrivals: 0,
     onGreen: 0,
     expectedGreen: 0,
@@ -83,6 +92,9 @@ test('the first partial minute for a new direction overrides the shared denomina
     queue: 11,
     greens: 0,
     missed: 0,
+    queueAtGreen: 0,
+    stillWaiting: 0,
+    trackedGreens: 0,
     arrivals: 0,
     onGreen: 0,
     expectedGreen: 0,
@@ -157,4 +169,38 @@ test('new roads in a shared window keep only the samples since opening', () => {
   log.record(16, 6, frame([2, sample('conflict', 8)]))
   assert.equal(log.report(2, 2, 16, 5).queue, 52)
   assert.equal(log.report(2, 2, 16, 5).samples, 72)
+})
+
+test('queue sizes cover only greens measured after an older save resumes', () => {
+  const history = new QueueHistory()
+  const legacy = { ...sample('signal', 8), greens: 1, missed: 1 }
+  history.record(1, 6, frame([5, legacy]))
+  const measured = {
+    ...legacy,
+    greens: 2,
+    trackedGreens: 2,
+    queueAtGreen: 11,
+    stillWaiting: 3,
+    arrivals: 1,
+    onGreen: 1,
+    expectedGreen: 0.5,
+    projections: [37],
+    spillback: 2,
+  }
+  history.record(2, 6, frame([5, measured]))
+  history.record(3, 6, frame([5, { ...measured, queueAtGreen: 7, stillWaiting: 2 }]))
+  const loaded = new QueueHistory()
+  loaded.restore(history.save())
+  for (const log of [history, loaded]) {
+    for (const first of [1, 1, 2, 2, 3, 3]) {
+      const row = log.report(5, first, 3)
+      assert.equal(row.greens, first === 1 ? 5 : first === 2 ? 4 : 2)
+      assert.equal(row.trackedGreens, first === 3 ? 2 : 4)
+      assert.equal(row.queueAtGreen, first === 3 ? 7 : 18)
+      assert.equal(row.stillWaiting, first === 3 ? 2 : 5)
+      assert.equal(row.arrivals, first === 3 ? 1 : 2)
+      assert.equal(row.spillback, first === 3 ? 2 : 4)
+      assert.equal(row.queue, 8 * (4 - first))
+    }
+  }
 })

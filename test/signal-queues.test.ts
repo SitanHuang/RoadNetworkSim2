@@ -36,6 +36,8 @@ test('a queue that crosses before the end of green clears even if other cars hav
   recordRoadStats(game)
   assert.equal(report(game).greens, 1)
   assert.equal(report(game).missed, 0)
+  assert.equal(report(game).queueAtGreen, 2)
+  assert.equal(report(game).stillWaiting, 0)
 })
 
 test('only a queue at the line with an onward movement starts an observation', () => {
@@ -76,6 +78,8 @@ test('a stopped follower still approaching the line at the end of green counts o
   for (const copy of [game, Game.load(JSON.parse(JSON.stringify(game.save())))]) {
     assert.equal(report(copy).greens, 1)
     assert.equal(report(copy).missed, 1)
+    assert.equal(report(copy).queueAtGreen, 3)
+    assert.equal(report(copy).stillWaiting, 2)
     assert.equal(report(copy).queue, 0)
     assert.equal(report(copy).samples, 1)
   }
@@ -102,6 +106,8 @@ test('a blocked exit leaves a queue after a complete green across a worker resta
   recordRoadStats(display)
   assert.equal(report(display).greens, 1)
   assert.equal(report(display).missed, 1)
+  assert.equal(report(display).queueAtGreen, 1)
+  assert.equal(report(display).stillWaiting, 1)
 })
 
 test('unrelated edits retain a queue in progress but changing its signal plan drops that observation', () => {
@@ -151,4 +157,27 @@ test('a downstream loss leaves the upstream crossing in the completed green', ()
   recordRoadStats(game)
   assert.equal(report(game).greens, 1)
   assert.equal(report(game).missed, 0)
+})
+
+test('a driver displaced by a narrowing cannot count as crossing on green', () => {
+  const game = road()
+  game.edit((city) => {
+    city.roads[0].lanes = 2
+  })
+  const { sim } = game
+  for (let i = 0; i < 2; i++)
+    sim.request({ source: 8, destination: 9, purpose: 'Work', origin: 1, target: 4, start: 54 })
+  sim.step(0, true)
+  for (const car of sim.cars.values()) Object.assign(car, { x: 397, speed: 0 })
+  sim.block(6, 0, 1, 150, 'Works')
+  while (sim.time < 60) sim.step(0, true)
+  assert.equal(sim.signalQueues.save()[0][1].length, 2)
+  game.edit((city) => {
+    city.roads[0].lanes = 1
+  })
+  assert.equal(sim.displaced.length, 1)
+  while (sim.time < 120) sim.step(0, true)
+  recordRoadStats(game)
+  assert.equal(report(game).greens, 0)
+  assert.equal(report(game).queueAtGreen, 0)
 })

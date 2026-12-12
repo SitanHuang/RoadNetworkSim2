@@ -36,7 +36,8 @@ const end = counts()
 for (const [index, { edge }] of ramps.entries()) {
   const { id } = edge
   const { exits } = historicalTotals(game, id, minutes)
-  const { greens, missed, spillback, spillSamples, queue } = queueReadings(game, id, minutes)
+  const { greens, missed, spillback, spillSamples, queue, queueAtGreen, stillWaiting } =
+    queueReadings(game, id, minutes)
   console.log(
     JSON.stringify({
       id,
@@ -46,6 +47,8 @@ for (const [index, { edge }] of ramps.entries()) {
       exits,
       greens,
       missed,
+      queueAtGreen,
+      stillWaiting,
       spillback,
       spillSamples,
       queuedMinutes: queue / 6,
