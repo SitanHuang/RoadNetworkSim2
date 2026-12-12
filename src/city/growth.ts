@@ -1,4 +1,5 @@
 import type { City, Kind, Point, Road, Use, Zone } from '../core/model.ts'
+import { nameDistrict } from './names.ts'
 import { uses } from '../core/model.ts'
 import { area, at, center, distance, inside, length } from '../core/geometry.ts'
 import { dryConnection } from '../terrain/model.ts'
@@ -87,6 +88,7 @@ export function district(city: City, polygon: Point[], use: Use, density: number
   const id = city.next++
   const occupied = special.includes(use) ? capacity : Math.round(capacity * 0.4)
   const zone: Zone = { id, name: `${uses[use]} ${id}`, use, polygon, capacity, occupied }
+  nameDistrict(city,zone)
   city.zones.push(zone)
   return zone
 }

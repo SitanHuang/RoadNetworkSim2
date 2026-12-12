@@ -8,6 +8,7 @@ import { classes } from '../core/model.ts'
 import type { Kind, Point, Road, Use } from '../core/model.ts'
 import { addRoad, moveNode, removeRoad, reverseRoad } from '../core/network.ts'
 import { develop, district, frontage } from '../city/growth.ts'
+import { nameNew } from '../city/names.ts'
 import { corridorIds } from '../city/game.ts'
 import type { Game } from '../city/game.ts'
 import type { Tool, Selection, View } from './view.ts'
@@ -21,6 +22,7 @@ function side(road:Road,p:Point) {
 }
 
 export class Editor {
+  chainName=''
   game:Game
   v:View
   render:()=>void
@@ -91,6 +93,7 @@ export class Editor {
   private road(p:Point) {
     const {v,game}=this
     if(!v.points.length) {
+      this.chainName=''
       v.points=[p]
       if(v.shape==='arc') {
         const n=v.hover
@@ -107,6 +110,7 @@ export class Editor {
     game.edit(c=>{
       const segments=addRoad(c,line,v.kind,{name:v.roadName,speed:v.speed,lanes:v.lanes,
         oneWay:v.oneWay,bridge})
+      this.chainName=nameNew(c,segments,this.chainName)
       if(game.policy.auto) develop(c,segments)
       end=segments.at(-1)!.points.at(-1)!
     })
@@ -194,7 +198,7 @@ export class Editor {
       if(action==='reverse') reverseRoad(r)
       else {
         const group=corridorIds(c,r.id)
-        for(const section of c.roads) if(group.has(section.id)) section.name=r.name
+        for(const section of c.roads) if(group.has(section.id)) {section.name=r.name;section.generated=r.generated}
       }
     })
     this.v.dirty=true

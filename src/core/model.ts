@@ -1,3 +1,4 @@
+import type { Generated, Naming } from '../city/names.ts'
 import type { CalendarPlan } from '../events/calendar.ts'
 import type { WalkPlan } from '../walk/model.ts'
 import type { TransitPlan } from '../transit/model.ts'
@@ -27,6 +28,7 @@ export const classes = {
 }
 export type Kind = keyof typeof classes
 export interface Road {
+  generated?:Generated
   policy?: PolicyRule
   id: number
   name: string
@@ -47,6 +49,7 @@ export const uses = {
 }
 export type Use = keyof typeof uses
 export interface Zone {
+  generated?:Generated
   policy?: PolicyRule
   id: number
   name: string
@@ -63,6 +66,7 @@ export interface City {
   nodes: Junction[]
   roads: Road[]
   zones: Zone[]
+  naming?:Naming
   boundary?:number
   calendar?:CalendarPlan
   walk?: WalkPlan

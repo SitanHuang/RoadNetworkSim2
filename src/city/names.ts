@@ -1,0 +1,76 @@
+import type { City, Road, Zone } from '../core/model.ts'
+
+export type Naming='en'|'zh'|'off'
+export type Generated={group:number,label:string}
+
+const packs={
+  en:{
+    roots:'Ash Birch Brook Cedar Cherry Church Clay Crown Dale Elm Fern Field Glen Green Hart Hazel Heath Hill King Lake Linden Maple Mill Oak Park Pine Quarry Reed Ridge River Rose Silver Spring Stone Swan Vale Water West Willow Wood'.split(' '),
+    ends:'bank bourne bridge brook bury cliff crest dale field ford gate haven hill land mere mill moor ridge side stone ton vale view well wick wood'.split(' '),
+    street:[' Street',' Road',' Lane'],avenue:[' Avenue',' Boulevard'],ramp:[' Slip Road',' Link'],highway:[' Expressway',' Parkway'],
+    housing:[' Heights',' Park',' Green',' Common'],office:[' Centre',' Square'],retail:[' Market',' Arcade'],
+    school:[' Academy',' School'],stadium:[' Stadium',' Arena'],airport:[' Airport'],industry:[' Works',' Industrial Park'],
+    leisure:[' Gardens',' Park'],hospital:[' Hospital']
+  },
+  zh:{
+    roots:[...'东南西北望清金银平永新长安建海文朝春华景林柳石云玉白双松青秀桥龙月香紫嘉明顺兴锦天'],
+    ends:[...'安和平盛兴宁华春园湖城桥湾河山林阳源门新岭台苑里溪泉'],
+    street:['路','街','巷'],avenue:['大街','大道'],ramp:['匝道','联络线'],highway:['高速公路','快速路'],
+    housing:['家园','新村','小区','苑'],office:['中心','商务区'],retail:['广场','商街'],
+    school:['中学','小学'],stadium:['体育场','体育中心'],airport:['机场'],industry:['工业园','科技园'],
+    leisure:['公园','文化园'],hospital:['医院']
+  }
+}
+
+function label(city:City,object:Road|Zone,group:number,used:Set<string>) {
+  const pack=packs[city.naming==='zh'?'zh':'en']
+  const suffixes=pack['kind'in object?object.kind:object.use]
+  const start=Math.imul(group,0x9e3779b9)>>>0
+  const suffix=suffixes[(start>>>10)%suffixes.length]
+  const size=pack.roots.length*pack.ends.length
+  for(let i=0;i<size;i++){
+    const index=(start+i*31)%size
+    const first=pack.roots[index%pack.roots.length]
+    const end=pack.ends[Math.floor(index/pack.roots.length)]
+    const name=first+end+suffix
+    if(first.toLowerCase()!==end&&!used.has(name))return name
+  }
+  return pack.roots[group%pack.roots.length]+group+suffix
+}
+
+function active(city:City) {return city.naming&&city.naming!=='off'}
+
+export function nameDistrict(city:City,zone:Zone) {
+  if(!active(city))return
+  zone.name=label(city,zone,zone.id,new Set(city.zones.map(z=>z.name)))
+  zone.generated={group:zone.id,label:zone.name}
+}
+
+export function nameNew(city:City,roads:Road[],continuation='') {
+  const first=roads[0]
+  if(!active(city)||first.name)return first.name
+  const existing=continuation&&city.roads.find(r=>r.name===continuation&&r.kind===first.kind)
+  const group=existing&&existing.generated?.group||first.id
+  const name=existing?existing.name:label(city,first,group,new Set(city.roads.map(r=>r.name)))
+  for(const road of roads) {
+    road.name=name
+    road.generated={group,label:name}
+  }
+  return name
+}
+
+export function renameGenerated(city:City) {
+  if(!active(city))return
+  const all=[...city.roads,...city.zones]
+  const used=new Set(all.filter(e=>e.generated?.label!==e.name).map(e=>e.name))
+  const groups=new Map<number,string>()
+  for(const e of all) {
+    if(!e.generated||e.generated.label!==e.name)continue
+    const {group}=e.generated
+    const name=groups.get(group)??label(city,e,group,used)
+    groups.set(group,name)
+    used.add(name)
+    e.generated={group,label:name}
+    e.name=name
+  }
+}
