@@ -10,6 +10,8 @@ import { length } from './geometry.ts'
 import type { City, Junction, Road } from './model.ts'
 
 export interface Edge {
+  arrival:number
+  departure:number
   disruption:number
   forbidden:number
   index: number
@@ -106,7 +108,7 @@ export class Graph {
         const from = this.nodes.get(reverse ? road.b : road.a)!
         const to = this.nodes.get(reverse ? road.a : road.b)!
         const edge: Edge = {
-          index: this.edges.size,forbidden:0,disruption:0,
+          arrival:0,departure:0,index: this.edges.size,forbidden:0,disruption:0,
           id: reverse ? -road.id : road.id, road, from, to, length:total,
           profile:grade,...alignment(road,total,reverse,grade),
           setback:2,limit:road.speed/3.6, start: angle(road,reverse), end: angle(road,!reverse)+Math.PI,
@@ -121,6 +123,9 @@ export class Graph {
       const node = this.nodes.get(id)!
       const roads = arms.get(id)!
       if (!roads.length) continue
+      const sorted=roads.slice().sort((a,b)=>angle(a,a.b===id)-angle(b,b.b===id))
+      for(const e of incoming)e.arrival=2*sorted.indexOf(e.road)
+      for(const e of this.outgoing.get(id)!)e.departure=2*sorted.indexOf(e.road)+1
       const main = roads.find(r => r.id === node.priority) ??
         roads.reduce((a,b) => a.lanes*a.speed >= b.lanes*b.speed ? a : b)
       const axis = angle(main,main.b === id)

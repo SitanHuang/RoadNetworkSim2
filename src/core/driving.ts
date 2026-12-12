@@ -57,6 +57,14 @@ export function advance(car: Car, dt: number, limit: number, gap: number, leader
   car.standstill = car.speed < .4 ? car.standstill+dt : 0
 }
 
+export function turnLane(edge:Edge,exit:Edge) {
+  const merge=mergeLane(edge,exit)
+  if(merge!==undefined && edge.road.kind==='highway')return merge
+  const movement=turn(edge,exit)
+  if(movement==='left')return 0
+  if(movement==='right')return edge.road.lanes-1
+}
+
 export function chooseLane(traffic: Traffic, exit?: Edge) {
   const lanes = traffic.lanes
   if (lanes.length === 1) return 0
@@ -67,11 +75,8 @@ export function chooseLane(traffic: Traffic, exit?: Edge) {
     return best
   }
   if (exit) {
-    const diverge=mergeLane(traffic.edge,exit)
-    if(diverge!==undefined)return diverge
-    const movement = turn(traffic.edge,exit)
-    if (movement === 'left') return 0
-    if (movement === 'right') return lanes.length-1
+    const preferred=turnLane(traffic.edge,exit)
+    if(preferred!==undefined)return preferred
   }
   let best = 0
   for (let i=1; i<lanes.length; i++) {
@@ -93,13 +98,15 @@ export function changeLane(t:Traffic,car:Car,index:number,time:number,exit?:Edge
   if(block?.vehicle===car.id||car.committed!==undefined)return
   const avoid=block&&block.lane===car.lane&&block.x>=car.x&&block.x-car.x<150
   if(!avoid&&(car.x<15 || edge.length-car.x<35 || (car.lastLaneChange??-10)>time-5)) return
-  if(!avoid&&exit && (turn(edge,exit)!=='straight'||mergeLane(edge,exit)!==undefined)) return
+  const target=exit&&turnLane(edge,exit)
+  if(!avoid&&target===car.lane)return
   const leader=current[index-1]
-  if(!avoid&&(!leader || leader.x-car.x>100))return
+  if(!avoid&&target===undefined&&(!leader || leader.x-car.x>100))return
   const before=following(car,leader,edge.limit)
   const politeness=.1+.35*(car.gap-.9)/.9
   let best=.2, to=car.lane, at=0
   for(let side=-1;side<=1;side+=2) {
+    if(!avoid&&target!==undefined&&side!==Math.sign(target-car.lane))continue
     const lane=lanes[car.lane+side]
     if(!lane || block&&block.lane===car.lane+side&&block.x>=car.x)continue
     let low=0,high=lane.length
@@ -114,7 +121,7 @@ export function changeLane(t:Traffic,car:Car,index:number,time:number,exit?:Edge
     if(after< -4)continue
     const braking=rear?following(rear,car,edge.limit):0
     if(braking< -4)continue
-    const gain=(avoid?100:0)+after-before+(rear?politeness*(braking-following(rear,ahead,edge.limit)):0)
+    const gain=(avoid||target!==undefined?100:0)+after-before+(rear?politeness*(braking-following(rear,ahead,edge.limit)):0)
     if(gain>best) {best=gain;to=car.lane+side;at=low}
   }
   if(to===car.lane)return

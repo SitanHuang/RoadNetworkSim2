@@ -5,6 +5,7 @@ import type { Incident, IncidentLog } from './incidents.ts'
 import { speedAt, approachSpeed, radiusAt } from './alignment.ts'
 import { gradeAt } from '../terrain/model.ts'
 import { TransitSystem } from '../transit/system.ts'
+import { conflicts } from '../junctions/conflicts.ts'
 import { canJoinRing } from '../junctions/control.ts'
 import { size, bits, vehicleFor } from './vehicles.ts'
 import { Demand, Random } from './demand.ts'
@@ -20,7 +21,7 @@ import { at, project } from './geometry.ts'
 
 export const dt = .4
 type EntryPlan={path:number[],curb:boolean,reconsider:number}
-type Reservation={until:number, approach:number, exit:number, lane:number, through:boolean}
+type Reservation={until:number, from:number, incoming:number, exit:number, lane:number}
 const perMinute = 60/dt
 
 export class Simulation {
@@ -223,16 +224,28 @@ export class Simulation {
     }
   }
 
-  private mayEnter(car: Car, edge: Edge, exit: Edge, lane:number) {
-    if (edge.control === 'free') return true
+  private exitLane(car:Car,edge:Edge,next:Traffic) {
+    if(car.committed!==undefined)return car.committed
+    if(next.block)return chooseLane(next)
+    const exit=next.edge
+    const merge=mergeLane(edge,exit)
+    if(merge!==undefined&&exit.road.kind==='highway')return merge
+    const movement=turn(edge,exit)
+    if(movement==='right')return next.lanes.length-1
+    if(movement==='left')return 0
+    if(edge.road.kind===exit.road.kind)return Math.min(car.lane,next.lanes.length-1)
+    return chooseLane(next,this.graph.edges.get(car.path[2]))
+  }
+
+  private mayEnter(car: Car, edge: Edge, exit: Edge, laneIndex:number) {
     if (!green(edge,this.time)) return false
     const held=this.busy.get(edge.to.id)
     if(held)for(const movement of held) {
       if(movement.until<=this.time)continue
-      if(movement.exit===exit.id && movement.lane===lane)return false
-      if(!movement.through || turn(edge,exit)!=='straight')return false
-      if(Math.abs(Math.cos(edge.end-movement.approach))<.9)return false
+      const from=this.graph.edges.get(movement.from),to=this.graph.edges.get(movement.exit)
+      if(from&&to&&conflicts(edge,exit,laneIndex,from,to,movement.lane,car.lane,movement.incoming))return false
     }
+    if(edge.control==='free')return true
     if(edge.road.roundabout && edge.road.kind==='ramp' && !edge.primary && edge.control==='priority')
       return canJoinRing(car,edge,this.graph.incoming,this.traffic)
     if(edge.control==='stop' && (edge.to.rules?.[edge.road.id]!=='stop'||car.standstill<1))return car.standstill>=1
@@ -243,18 +256,20 @@ export class Simulation {
       if (!other.primary && !left) continue
       for (const lane of this.traffic.get(other.id)!.lanes) {
         const head = lane[0]
-        if (head && head.speed > 1 && other.length-head.x < head.speed*3) return false
+        if(!head||head.speed<=1||other.length-head.x>=head.speed*3)continue
+        const next=this.traffic.get(head.path[1])
+        if(next&&conflicts(edge,exit,laneIndex,other,next.edge,this.exitLane(head,other,next),car.lane,head.lane))return false
       }
     }
     return true
   }
 
   private reserve(edge:Edge,exit:Edge,lane:number,car:Car) {
-    if(edge.control==='free')return
+    if(edge.control==='free'&&edge.road.lanes<=exit.road.lanes&&edge.next.length===1&&
+      this.graph.incoming.get(edge.to.id)!.every(e=>e===edge||e.road===exit.road))return
     const held=this.busy.get(edge.to.id)?.filter(r=>r.until>this.time)??[]
     const duration=Math.max(edge.control==='stop'?1.6:.7,Math.min(4,edge.setback/Math.max(3,car.speed)))
-    held.push({until:this.time+duration,approach:edge.end,exit:exit.id,lane,
-      through:edge.control!=='stop'&&turn(edge,exit)==='straight'})
+    held.push({until:this.time+duration,from:edge.id,incoming:car.lane,exit:exit.id,lane})
     this.busy.set(edge.to.id,held)
   }
 
@@ -275,24 +290,22 @@ export class Simulation {
       if (!leader && car.path.length>1) {
         if (car.committed===undefined && this.time-car.lastCheck > 140+car.id%90 && remaining < 120 && car.profile !== 2) this.reroute(car,edge)
         next = this.traffic.get(car.path[1])!
-        const merge=mergeLane(edge,next.edge)
-        const same=turn(edge,next.edge)==='straight'&&edge.road.kind===next.edge.road.kind
-        if(car.committed!==undefined)index=car.committed
-        else if(next.block)index=chooseLane(next)
-        else if(merge!==undefined&&next.edge.road.kind==='highway')index=merge
-        else if(same)index=Math.min(car.lane,next.lanes.length-1)
-        else index=chooseLane(next,this.graph.edges.get(car.path[2]))
+        index=this.exitLane(car,edge,next)
         const tail = next.lanes[index].at(-1)
         const obstruction=next.block?.lane===index?next.block.x:Infinity
         const space=Math.min(tail?tail.x-size(tail.vehicle):Infinity,obstruction)
         const need=Math.min(next.edge.length*.7,line+size(car.vehicle)/2)
-        admitted=car.committed!==undefined || (space>=need && this.mayEnter(car,edge,next.edge,index))
-        if(!admitted)gap=Math.max(0,remaining-line+2)
+        const clear=car.committed!==undefined||this.mayEnter(car,edge,next.edge,index)
+        admitted=car.committed!==undefined || clear&&space>=need
+        // A moving tail can clear the box before this car arrives. Follow
+        // it at its measured speed but withhold entry until space is free.
+        const clearing=tail && space<obstruction && tail.speed>1 && remaining-line>car.speed*dt+1
+        if(!clear || !admitted&&!clearing)gap=Math.max(0,remaining-line+2)
         else if(space<Infinity) {
           gap=Math.max(0,remaining+space)
           speed=space<obstruction?tail!.speed:0
         }
-      } else if(leader&&car.committed===undefined&&car.path.length>1&&remaining>=line&&remaining-line+2<gap) {
+      } else if(leader&&car.committed===undefined&&car.path.length>1&&remaining>=line&&remaining-line+2<gap&&(!green(edge,this.time)||remaining-line<=car.speed*dt+1)) {
         gap=remaining-line+2
         speed=0
       }
@@ -426,7 +439,7 @@ export class Simulation {
     // Stagger decisions over five ticks so a platoon does not switch at once.
     for(const t of this.traffic.values()) {
       if(t.lanes.length===1)continue
-      for(const lane of t.lanes) for(let i=lane.length-1;i>=(t.block?0:1);i--) {
+      for(const lane of t.lanes) for(let i=lane.length-1;i>=0;i--) {
         const car=lane[i]
         if((car.id+this.tick)%5===0)
           changeLane(t,car,i,this.time,this.graph.edges.get(car.path[1]))

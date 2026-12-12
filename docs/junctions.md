@@ -8,6 +8,12 @@ Under **Priority**, each arrival can inherit the axis rule, take priority, yield
 
 For a 60 s cycle with a 60% main share, main traffic gets 33 s of green and cross traffic gets 21 s. Each group gives up 3 s for clearance. The offset is added to the simulation clock before taking the remainder modulo the cycle, so a larger offset advances the phase. The vertical line marks the current phase and the amber strips mark times when both groups are held. This combines the separate change and clearance intervals discussed in [FHWA's Traffic Signal Timing Manual, chapter 5](https://ops.fhwa.dot.gov/publications/fhwahop08024/chapter5.htm) into a fixed game interval.
 
+## Simultaneous movements
+
+Incoming and outgoing lanes are ordered clockwise around the junction. Two movements with distinct arms conflict if their endpoints alternate. At a merge, both drivers cannot claim the same exit lane, and their paths must retain the lane order. At a split, a driver turning across another lane has to wait. A short reservation covers travel from the stop line into the junction. This is a topological approximation to the [movement conflicts described in the FHWA Traffic Signal Timing Manual](https://ops.fhwa.dot.gov/publications/fhwahop08024/chapter4.htm).
+
+On priority approaches, gap checks use the planned exit of each approaching driver. A right turn into a free outside lane can therefore proceed beside through traffic on the opposite carriageway. At uncontrolled junctions there is no signal or priority wait. Occupied paths and insufficient downstream storage can still prevent entry. A moving queue tail beyond the junction is treated as a moving leader until the vehicle reaches the stop line.
+
 ## Roundabouts
 
 At a junction with at least three open arms, choose **Design roundabout**. Adjust the outer diameter and number of lanes in the preview. The dashed circle passes through the ends of the splitter islands. A conversion may require a smaller diameter for short arms or a larger one for closely spaced entries. A bridge endpoint, external connection, conflict with another at-grade road or crossing of mapped water prevents construction.
