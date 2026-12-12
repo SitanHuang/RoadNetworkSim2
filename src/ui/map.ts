@@ -18,6 +18,7 @@ import { drawLabels } from './map/labels.ts'
 import { drawRulers, updateGuides, updateScale } from './map/guides.ts'
 import { drawTraffic } from './map/traffic.ts'
 import { drawPreview, drawSelection } from './map/interaction.ts'
+import { drawPlacePreview } from './preview.ts'
 
 export { colors } from './map/drawing.ts'
 export { roadMetrics } from './map/network.ts'
@@ -251,5 +252,6 @@ export class MapRenderer {
     if (!muted) drawIncidents(ctx, game, z)
     drawJunction(ctx, game, v)
     drawPreview(ctx, game, v)
+    drawPlacePreview(ctx, game, v)
   }
 }

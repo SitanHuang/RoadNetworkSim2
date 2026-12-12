@@ -1,3 +1,4 @@
+import { bindPreviews } from './ui/preview.ts'
 import { displayClock, demandClock } from './ui/demand-clock.ts'
 import { example, scenario } from './city/examples.ts'
 import { checkpoint } from './city/checkpoint.ts'
@@ -530,21 +531,13 @@ async function change(target: HTMLInputElement) {
 }
 
 function bind() {
+  bindPreviews(el('panel'), () => game, v, render)
   const execute = (s: string) => action(s).catch(report)
   document.addEventListener('pointermove', (e) => {
     const target = e.target as Element
     const plot = target.closest<SVGSVGElement>('.plot')
     if (plot) track(plot, e.clientX, game)
-    const link = target.closest<HTMLElement>(
-      '[data-action^="node-id/"],[data-action^="focus/"],[data-action^="zone-id/"]',
-    )
-    if (link) {
-      const [cmd, id] = link.dataset.action!.split('/')
-      v.hover = {
-        type: cmd === 'focus' ? 'road' : cmd === 'node-id' ? 'node' : 'zone',
-        id: Number(id),
-      }
-    } else if (target !== map.canvas) v.hover = undefined
+    if (target !== map.canvas) v.hover = undefined
   })
   // A focus change can rebuild the inspector between pointerdown and click.
   // Keep the intended command if its original button was removed by blur.
