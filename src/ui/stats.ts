@@ -117,6 +117,7 @@ export function track(plot: SVGSVGElement, clientX: number, game: Game) {
       ? undefined
       : game.sim.history.samples.find((row) => row.time === target)
   const root = plot.closest('.plots') ?? plot.parentElement!
+  if (root instanceof HTMLElement) root.dataset.tracked = 'true'
   for (const svg of root.querySelectorAll<SVGSVGElement>('.plot')) {
     const cursor = svg.querySelector<SVGPathElement>('.cross')!
     cursor.style.display = sample ? 'block' : 'none'
@@ -157,7 +158,7 @@ export function bottlenecks(game: Game, n = 6) {
     .sort((a, b) => b.queue - a.queue || b.edge.delay - a.edge.delay)
     .slice(0, n)
   if (!busy.length) return '<p style="padding:6px 10px">No vehicles queued at the last sample.</p>'
-  return `<table><thead><tr><th>Approach</th><th>To</th><th>Veh</th><th>km/h</th><th>+ s</th></tr></thead>
+  return `<table><thead><tr><th>Approach</th><th>To</th><th title="Vehicles below 5 km/h">Queued</th><th title="Mean speed on the approach">km/h</th><th title="Estimated delay used in routing">Delay s</th></tr></thead>
     <tbody>${busy
       .map(
         ({
@@ -181,7 +182,18 @@ export function updateOverview(panel: HTMLElement, game: Game, minutes: number, 
   }
   // The native select must stay mounted while its popup has focus.
   const next = document.createElement('template')
-  next.innerHTML = overview(game, minutes)
+  const history = panel.querySelector<HTMLElement>('[data-live="history"]')!
+  const last = game.sim.history.samples.at(-1)
+  const revision = [minutes, last?.time, game.baseline?.at(-1)?.time, game.baseline?.length].join(
+    '/',
+  )
+  const refresh =
+    force ||
+    (!history.matches(':hover') &&
+      (history.dataset.revision !== revision || history.dataset.tracked))
+  next.innerHTML = overview(game, minutes, Boolean(refresh))
+  if (refresh)
+    next.content.querySelector<HTMLElement>('[data-live="history"]')!.dataset.revision = revision
   for (const content of next.content.querySelectorAll<HTMLElement>('[data-live]')) {
     const current = panel.querySelector<HTMLElement>(`[data-live="${content.dataset.live}"]`)!
     if (!force && current.matches('.plots:hover,:has(tr[data-road]:hover)')) continue
@@ -196,7 +208,7 @@ export function activeEvents(game: Game) {
   return manual.length + scheduled.filter((w) => w.start <= time).length
 }
 
-function overview(game: Game, minutes: number) {
+function overview(game: Game, minutes: number, includeHistory = true) {
   const { speed, count, queue, population } = snapshot(game)
   const sim = game.sim,
     h = sim.history.samples.slice(-minutes),
@@ -208,7 +220,7 @@ function overview(game: Game, minutes: number) {
   ) => `<div class="row"><span style="color:${inks[k]}">${series[k]}${units[k] ? ' (' + units[k] + ')' : ' (veh)'}</span>
     <b class="readout" data-readout="${k}">${last ? +last[k].toFixed(1) : '—'}</b></div>
     ${chart(h, k, 318, labels ? 91 : 80, game.baseline, labels, minutes)}`
-  return `<div class="dock" data-live="network">${group('Network state', `<span class="mono">${game.city.roads.length} links</span>`)}
+  return `<div class="dock" data-live="network">${group('Network now', `<span class="mono">${game.city.roads.length} links</span>`)}
     <div class="values">
       ${row('On road', num(count))}${row('Queued', num(queue))}
       ${row('Speed', speed.toFixed(1) + ' km/h')}${row('Awaiting entry', num(sim.pending.length))}
@@ -216,14 +228,14 @@ function overview(game: Game, minutes: number) {
       ${sim.incidents.active.length ? btn('events', sim.incidents.active.length + ' lane closures', 'danger') : ''}
       ${game.policy.mode === 'budget' ? row('Balance', num(game.policy.balance)) : ''}
     </div></div>
-    <div class="dock">${group('Time series', select('trend', '', minutes, { 15: '15 min', 30: '30 min', 60: '1 h', 180: '3 h' }) + btn('stats', icon('expand', 14), 'clear', 'Expand statistics'))}
-      <div class="plots" data-live="history">${h.length ? plot('active') + plot('speed') + plot('stopped', true) : '<p>Sampling every minute</p>'}</div>
+    <div class="dock">${group('Time series', select('trend', '', minutes, { 15: '15 min', 30: '30 min', 60: '1 h', 180: '3 h', 360: '6 h', 720: '12 h', 1440: '24 h' }) + btn('stats', icon('expand', 14), 'clear', 'Expand statistics'))}
+      ${includeHistory ? `<div class="plots" data-live="history">${h.length ? plot('active') + plot('speed') + plot('stopped', true) : '<p>Sampling every minute</p>'}</div>` : ''}
     </div>
-    <div class="dock" data-live="queues">${group('Queues by approach', '<span class="mono">10 s</span>')}${bottlenecks(game)}</div>
-    <div class="dock" data-live="trips">${group('Trip performance', '<span class="mono">1 min</span>')}
-    <div class="values">${row('Arrivals', last?.arrivals ?? 0)}${row('Delay', num(last?.delay ?? 0) + ' s')}
-      ${row('Mean trip', ((last?.mean ?? 0) / 60).toFixed(1) + ' min')}${row('90th pct.', ((last?.p90 ?? 0) / 60).toFixed(1) + ' min')}
-      ${row('Completed', num(sim.completed))}${row('Failed', num(sim.failed))}
+    <div class="dock" data-live="queues">${group('Queues by approach', '<span class="mono">every 10 s</span>')}${bottlenecks(game)}</div>
+    <div class="dock" data-live="trips">${group('Road trips', '<span class="mono">last full minute</span>')}
+    <div class="values">${row('Arrivals', last?.arrivals ?? 0)}${row('Mean delay', last?.arrivals ? num(last.delay) + ' s' : '—')}
+      ${row('Mean trip', last?.arrivals ? (last.mean / 60).toFixed(1) + ' min' : '—')}${row('90th pct.', last?.arrivals ? (last.p90 / 60).toFixed(1) + ' min' : '—')}
+      ${row('Completed · all time', num(sim.completed))}${row('Failed · all time', num(sim.failed))}
     </div></div>`
 }
 
@@ -300,7 +312,7 @@ export function analytics(game: Game, windowSize: number, key: Series) {
       .slice(0, 8)
   return `${head('Traffic statistics', 'close')}
   <section>
-    <div class="row">${tabs('window', { '15': '15 min', '60': '1 hour', '360': '6 hours', '1440': '24 hours' }, String(windowSize))}
+    <div class="row">${tabs('window', { 15: '15m', 30: '30m', 60: '1h', 180: '3h', 360: '6h', 720: '12h', 1440: '24h' }, String(windowSize))}
     <div class="line">${btn('trial/open', 'Compare plans')}${btn('baseline', base ? 'Replace baseline' : 'Pin baseline')}${base ? btn('unpin', 'Clear') : ''}${btn('csv', 'Export CSV')}</div></div>
     <p>Averages over ${samples.length} one-minute samples. ${base?.length ? `Changes use the ${base.length} samples ending at ${clock(base.at(-1)!.time)}. The dashed line is the baseline.` : 'Pin the current period to compare it with a later one.'}</p>
     <div class="stats">${(Object.keys(series) as Series[]).map(comparison).join('')}</div>
@@ -317,8 +329,8 @@ export function analytics(game: Game, windowSize: number, key: Series) {
       })
       .join('')}</div>
     <div><h3>Current queues</h3>${bottlenecks(game, 6)}</div>
-    <div><h3>Trip accounting</h3>${row('Arrived', num(game.sim.completed))}${row('Unable to complete', num(game.sim.failed))}
-    ${row('Waiting for space', num(game.sim.pending.length))}${row('Route changes in period', num(samples.reduce((a, b) => a + b.rerouted, 0)))}
+    <div><h3>Trip accounting</h3>${row('Arrived · all time', num(game.sim.completed))}${row('Failed · all time', num(game.sim.failed))}
+    ${row('Waiting for space now', num(game.sim.pending.length))}${row('Route changes in period', num(samples.reduce((a, b) => a + b.rerouted, 0)))}
     <p>Queued vehicles travel below 5 km/h. Delay includes time waiting to enter and time lost below the speed limit. P90 is the 90th percentile of completed trip times per minute.</p></div>
   </div></section>${unresolved(game)}${transitStats(game)}`
 }

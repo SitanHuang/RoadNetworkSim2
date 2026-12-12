@@ -20,7 +20,7 @@ export function demandClock(game: Game) {
     head('Demand time', 'close') +
     `<section>
   <p>Hold routine trips and external traffic at a time of day. The clock keeps running, so traffic can build up and clear. Existing trips keep their destinations.</p>
-  <div class="buttons">${preset('live', 'Follow clock', held === undefined)}${preset('now', 'Hold now · ' + now)}</div>
+  <div class="buttons">${preset('live', 'Follow clock', held === undefined)}${preset('now', 'Hold current time')}</div>
   <div class="buttons">${preset('08:00', 'Morning · 08:00', held === 480)}${preset('12:00', 'Noon · 12:00', held === 720)}${preset('17:30', 'Evening · 17:30', held === 1050)}</div>
   <label class="row"><span>Custom time</span><input type="time" required id="demand-at" value="${held === undefined ? now : clock(held * 60)}"></label>
   <div class="buttons">${btn('demand/custom', 'Hold custom time', 'solid')}</div>
