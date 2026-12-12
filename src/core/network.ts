@@ -1,0 +1,221 @@
+import type { City, Junction, Kind, Point, Road } from './model.ts'
+import { classes } from './model.ts'
+import { at, center, distance, length, project } from './geometry.ts'
+
+const SNAP = 1
+const MIN = 6
+const OVERLAP = 2
+const TOO_SHORT = `Roads must be at least ${MIN} m long.`
+const TOO_CLOSE = `Junctions must be at least ${MIN} m apart.`
+
+type Options = Partial<Pick<Road, 'name' | 'lanes' | 'speed' | 'oneWay' | 'bridge'>>
+// A junction on the new road: an existing node, a split of an existing road at pos, or a new node.
+type Cut = { along: number, point: Point, node?: number, road?: Road, pos?: number }
+
+export function addRoad(city: City, points: Point[], kind: Kind, options: Options = {}): Road[] {
+  const pts: Point[] = []
+  for (const p of points) if (!pts.length || distance(p, pts[pts.length - 1]) > 1e-6) pts.push({ x: p.x, y: p.y })
+  if (pts.length < 2) throw new Error('A road needs at least two distinct points.')
+  const closed = pts.length > 2 && distance(pts[0], pts[pts.length - 1]) <= SNAP
+  if (closed) pts[pts.length - 1] = pts[0]
+  const total = length(pts)
+  if (total < MIN) throw new Error(TOO_SHORT)
+  if (crossesItself(pts, closed)) throw new Error('A road cannot cross itself.')
+  const bridge = options.bridge ?? false
+
+  const start = endCut(city, pts[0], 0)
+  const end = closed ? { ...start, along: total } : endCut(city, pts[pts.length - 1], total)
+  const cuts = [start, end]
+  if (!bridge) {
+    for (const r of city.roads) if (!r.bridge)
+      for (const x of crossings(pts, r.points)) cuts.push(roadCut(city, r, x.pos, x.along, x.point))
+    for (const n of city.nodes) {
+      const hit = project(pts, n)
+      if (hit.distance <= SNAP && city.roads.some(r => !r.bridge && (r.a === n.id || r.b === n.id)))
+        cuts.push({ along: hit.along, point: { x: n.x, y: n.y }, node: n.id })
+    }
+  }
+
+  const free = (c: Cut) => (c === start || c === end) && c.node === undefined && !c.road
+  const merged: Cut[] = []
+  for (const c of cuts.sort((a, b) => a.along - b.along)) {
+    const prev = merged[merged.length - 1]
+    if (!prev || c.along - prev.along >= MIN) merged.push(c)
+    else if (same(prev, c) || free(c)) continue
+    else if (free(prev)) merged[merged.length - 1] = c
+    else throw new Error(TOO_CLOSE)
+  }
+  if (merged.length < 2) throw new Error(TOO_SHORT)
+
+  const groups = new Map<Road, Cut[]>()
+  for (const c of merged) if (c.road) groups.set(c.road, [...groups.get(c.road) ?? [], c])
+  for (const [road, list] of groups) split(city, road, list)
+  for (const c of merged) c.node ??= merged.find(o => o.point === c.point && o.node !== undefined)?.node ?? addNode(city, c.point).id
+  for (let i = merged.length - 2; i >= 0; i--) if (merged[i].node === merged[i + 1].node) {
+    const along = (merged[i].along + merged[i + 1].along) / 2, point = at(pts, along)
+    merged.splice(i + 1, 0, { along, point, node: addNode(city, point).id })
+  }
+
+  const defaults = classes[kind]
+  return merged.slice(1).map((c, i) => {
+    const road: Road = {
+      id: city.next++, name: options.name ?? '', a: merged[i].node!, b: c.node!,
+      points: slice(pts, merged[i].along, c.along), kind,
+      lanes: options.lanes ?? defaults.lanes, oneWay: options.oneWay ?? defaults.oneWay,
+      speed: options.speed ?? defaults.speed, bridge, closed: false
+    }
+    pin(city, road)
+    if (length(road.points) < MIN) throw new Error(TOO_SHORT)
+    if (city.roads.some(r => r.bridge === bridge && overlaps(road, r))) throw new Error('The new road would overlap an existing road.')
+    city.roads.push(road)
+    return road
+  })
+}
+
+export function removeRoad(city: City, id: number): void {
+  const i = city.roads.findIndex(r => r.id === id)
+  if (i < 0) throw new Error('That road no longer exists.')
+  const [road] = city.roads.splice(i, 1)
+  for (const n of [road.a, road.b]) {
+    const j = city.nodes.findIndex(x => x.id === n)
+    if (j < 0) continue
+    if (!city.roads.some(r => r.a === n || r.b === n)) { city.nodes.splice(j, 1); continue }
+    const node = city.nodes[j]
+    node.banned = node.banned.filter(pair => !pair.includes(id))
+    if (node.priority === id) delete node.priority
+  }
+  for (const z of city.zones) if (z.frontage === id) delete z.frontage
+}
+
+export function moveNode(city: City, id: number, p: Point): void {
+  const n = city.nodes.find(x => x.id === id)
+  if (!n) throw new Error('That junction no longer exists.')
+  if (city.nodes.some(o => o !== n && distance(o, p) <= SNAP)) throw new Error('Junctions cannot be placed on top of each other.')
+  const dx = p.x - n.x, dy = p.y - n.y
+  n.x = p.x
+  n.y = p.y
+  for (const r of city.roads) if (r.a === id || r.b === id) {
+    const m = marks(r.points), total = m[m.length - 1]
+    r.points = r.points.map((q, i) => {
+      const w = r.a === id ? 1 - m[i] / total : m[i] / total
+      return { x: q.x + dx * w, y: q.y + dy * w }
+    })
+    pin(city, r)
+    if (length(r.points) < MIN) throw new Error(TOO_SHORT)
+  }
+}
+
+export function reverseRoad(road: Road): void {
+  [road.a, road.b] = [road.b, road.a]
+  road.points.reverse()
+}
+
+function endCut(city: City, p: Point, along: number): Cut {
+  const n = city.nodes.filter(o => distance(o, p) <= SNAP).sort((a, b) => distance(a, p) - distance(b, p))[0]
+  if (n) return { along, point: { x: n.x, y: n.y }, node: n.id }
+  let best: { road: Road, hit: ReturnType<typeof project> } | undefined
+  for (const road of city.roads) {
+    const hit = project(road.points, p)
+    if (hit.distance <= SNAP && (!best || hit.distance < best.hit.distance)) best = { road, hit }
+  }
+  return best ? roadCut(city, best.road, best.hit.along, along, best.hit.point) : { along, point: p }
+}
+
+function roadCut(city: City, road: Road, pos: number, along: number, point: Point): Cut {
+  const total = length(road.points)
+  if (pos >= MIN && pos <= total - MIN) return { along, point, road, pos }
+  const n = node(city, pos < total / 2 ? road.a : road.b)
+  return { along, point: { x: n.x, y: n.y }, node: n.id }
+}
+
+function same(a: Cut, b: Cut) {
+  return (a.node !== undefined && a.node === b.node) || (!!a.road && a.road === b.road && Math.abs(a.pos! - b.pos!) < MIN)
+}
+
+// Splits road at every cut, keeping its id on the piece at road.a and retargeting references at road.b.
+function split(city: City, road: Road, cuts: Cut[]) {
+  const stops: Cut[] = []
+  for (const c of cuts.sort((a, b) => a.pos! - b.pos!)) {
+    const last = stops[stops.length - 1]
+    if (last && c.pos! - last.pos! < 1e-6) c.node = last.node
+    else if (last && c.pos! - last.pos! < MIN) throw new Error(TOO_CLOSE)
+    else { c.node = addNode(city, c.point).id; stops.push(c) }
+  }
+  const line = road.points, b = road.b, pieces = [road]
+  road.b = stops[0].node!
+  road.points = slice(line, 0, stops[0].pos!)
+  stops.forEach((s, i) => {
+    const next = stops[i + 1]
+    pieces.push({ ...road, id: city.next++, a: s.node!, b: next ? next.node! : b, points: slice(line, s.pos!, next ? next.pos! : length(line)) })
+  })
+  for (const r of pieces) pin(city, r)
+  city.roads.push(...pieces.slice(1))
+  const last = pieces[pieces.length - 1].id, far = node(city, b)
+  far.banned = far.banned.map(([x, y]): [number, number] => [x === road.id ? last : x, y === road.id ? last : y])
+  if (far.priority === road.id) far.priority = last
+  for (const z of city.zones) if (z.frontage === road.id) {
+    const c = center(z.polygon)
+    z.frontage = pieces.reduce((best, r) => project(r.points, c).distance < project(best.points, c).distance ? r : best).id
+  }
+}
+
+function addNode(city: City, p: Point): Junction {
+  const n: Junction = { id: city.next++, x: p.x, y: p.y, control: 'auto', cycle: 60, split: 0.5, offset: 0, banned: [] }
+  city.nodes.push(n)
+  return n
+}
+
+function node(city: City, id: number) {
+  return city.nodes.find(n => n.id === id)!
+}
+
+function pin(city: City, road: Road) {
+  const a = node(city, road.a), b = node(city, road.b)
+  road.points[0] = { x: a.x, y: a.y }
+  road.points[road.points.length - 1] = { x: b.x, y: b.y }
+}
+
+function overlaps(road: Road, other: Road) {
+  const total = length(road.points)
+  return [0.25, 0.5, 0.75].every(f => project(other.points, at(road.points, f * total)).distance < OVERLAP)
+}
+
+function marks(points: Point[]) {
+  const out = [0]
+  for (let i = 1; i < points.length; i++) out.push(out[i - 1] + distance(points[i - 1], points[i]))
+  return out
+}
+
+function slice(points: Point[], from: number, to: number): Point[] {
+  const m = marks(points), out = [at(points, from)]
+  for (let i = 1; i < points.length - 1; i++) if (m[i] > from + 1e-6 && m[i] < to - 1e-6) out.push({ ...points[i] })
+  out.push(at(points, to))
+  return out
+}
+
+function intersect(p: Point, p2: Point, q: Point, q2: Point): [number, number] | undefined {
+  const rx = p2.x - p.x, ry = p2.y - p.y, sx = q2.x - q.x, sy = q2.y - q.y
+  const d = rx * sy - ry * sx
+  if (!d) return
+  const qx = q.x - p.x, qy = q.y - p.y
+  const t = (qx * sy - qy * sx) / d, u = (qx * ry - qy * rx) / d
+  const e = 1e-9
+  return t >= -e && t <= 1 + e && u >= -e && u <= 1 + e ? [t, u] : undefined
+}
+
+function crossings(a: Point[], b: Point[]) {
+  const ma = marks(a), mb = marks(b), out: { along: number, pos: number, point: Point }[] = []
+  for (let i = 1; i < a.length; i++) for (let j = 1; j < b.length; j++) {
+    const t = intersect(a[i - 1], a[i], b[j - 1], b[j])
+    if (!t) continue
+    const along = ma[i - 1] + t[0] * (ma[i] - ma[i - 1])
+    out.push({ along, pos: mb[j - 1] + t[1] * (mb[j] - mb[j - 1]), point: at(a, along) })
+  }
+  return out
+}
+
+function crossesItself(p: Point[], closed: boolean) {
+  for (let i = 1; i < p.length; i++) for (let j = i + 2; j < p.length; j++)
+    if (!(closed && i === 1 && j === p.length - 1) && intersect(p[i - 1], p[i], p[j - 1], p[j])) return true
+  return false
+}
