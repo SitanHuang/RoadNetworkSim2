@@ -1,4 +1,4 @@
-import { at, inside, length, project } from './geometry.ts'
+import { area, at, center, inside, length, mix, project } from './geometry.ts'
 import { bounds, SpatialIndex } from './space.ts'
 import type { City, Point, Road, Zone } from './model.ts'
 import type { TerrainData } from '../terrain/model.ts'
@@ -110,4 +110,74 @@ export function streetLots(city:City) {
     }
   }
   return { lots,access }
+}
+
+// Carry a frontage point's distance along the road and its offset from the
+// local tangent into the new alignment. Free-standing districts stay fixed.
+export function moveFrontage(city:City,road:Road,previous:Point[]) {
+  const ratio=length(road.points)/length(previous)
+  function heading(line:Point[],d:number) {
+    const a=at(line,d-.5),b=at(line,d+.5)
+    return Math.atan2(b.y-a.y,b.x-a.x)
+  }
+  for(const z of city.zones)if(z.frontage===road.id) {
+    z.polygon=z.polygon.map(p=>{
+      const {along,point}=project(previous,p)
+      const d=along*ratio
+      const angle=heading(road.points,d)-heading(previous,along)
+      const q=at(road.points,d),c=Math.cos(angle),s=Math.sin(angle)
+      const x=p.x-point.x,y=p.y-point.y
+      return {x:q.x+c*x-s*y,y:q.y+s*x+c*y}
+    })
+  }
+}
+
+type Station=Point&{d:number}
+
+function clip(points:Station[],limit:number,after:boolean) {
+  const result:Station[]=[]
+  for(let i=0,j=points.length-1;i<points.length;j=i++) {
+    const a=points[j],b=points[i]
+    const p=after?a.d>=limit:a.d<=limit
+    const q=after?b.d>=limit:b.d<=limit
+    if(p!==q)result.push({...mix(a,b,(limit-a.d)/(b.d-a.d)),d:limit})
+    if(q)result.push(b)
+  }
+  return result
+}
+
+// Cut each street-side block at the new junctions and keep the original ID
+// on the largest fragment. Capacity is apportioned by surviving frontage area.
+export function splitFrontage(city:City,line:Point[],pieces:Road[],clearance:number) {
+  let cursor=0
+  const ranges=pieces.map((road,i)=>{
+    const span=length(road.points),gap=Math.min(clearance,span/4)
+    const from=cursor+(i?gap:0)
+    cursor+=span
+    return {road,from,to:cursor-(i+1<pieces.length?gap:0)}
+  })
+  const zones=city.zones.filter(z=>z.frontage===pieces[0].id)
+  for(const z of zones) {
+    const points=z.polygon.map(p=>({...p,d:project(line,p).along}))
+    const parts=ranges.map(({road,from,to})=>{
+      const polygon=clip(clip(points,from,true),to,false).map(({x,y})=>({x,y}))
+      return {frontage:road.id,polygon,size:area(polygon)}
+    }).filter(p=>p.size>1).sort((a,b)=>b.size-a.size).slice(0,z.capacity)
+    if(!parts.length) {
+      const c=center(z.polygon)
+      z.frontage=pieces.reduce((a,b)=>project(a.points,c).distance<project(b.points,c).distance?a:b).id
+      continue
+    }
+    const ratio=z.occupied/z.capacity
+    let remaining=z.capacity,size=parts.reduce((s,p)=>s+p.size,0)
+    for(const [i,part] of parts.entries()) {
+      const limit=remaining-(parts.length-1-i)
+      const capacity=Math.min(limit,Math.max(1,Math.round(remaining*part.size/size)))
+      const change={frontage:part.frontage,polygon:part.polygon,capacity,occupied:ratio*capacity}
+      if(i)city.zones.push({...z,...change,id:city.next++,policy:structuredClone(z.policy)})
+      else Object.assign(z,change)
+      remaining-=capacity
+      size-=part.size
+    }
+  }
 }

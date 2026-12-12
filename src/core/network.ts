@@ -1,6 +1,7 @@
 import type { City, Junction, Kind, Point, Road } from './model.ts'
 import { classes } from './model.ts'
-import { at, center, distance, length, project } from './geometry.ts'
+import { at, distance, length, project } from './geometry.ts'
+import { moveFrontage, splitFrontage } from './frontage.ts'
 
 const SNAP = 1
 const MIN = 6
@@ -49,14 +50,15 @@ export function addRoad(city: City, points: Point[], kind: Kind, options: Option
 
   const groups = new Map<Road, Cut[]>()
   for (const c of merged) if (c.road) groups.set(c.road, [...groups.get(c.road) ?? [], c])
-  for (const [road, list] of groups) split(city, road, list)
+  const defaults = classes[kind]
+  const lanes=(options.lanes??defaults.lanes)*((options.oneWay??defaults.oneWay)?1:2)
+  for (const [road, list] of groups) split(city, road, list,lanes*1.75+4)
   for (const c of merged) c.node ??= merged.find(o => o.point === c.point && o.node !== undefined)?.node ?? addNode(city, c.point).id
   for (let i = merged.length - 2; i >= 0; i--) if (merged[i].node === merged[i + 1].node) {
     const along = (merged[i].along + merged[i + 1].along) / 2, point = at(pts, along)
     merged.splice(i + 1, 0, { along, point, node: addNode(city, point).id })
   }
 
-  const defaults = classes[kind]
   return merged.slice(1).map((c, i) => {
     const road: Road = {
       id: city.next++, name: options.name ?? '', a: merged[i].node!, b: c.node!,
@@ -84,6 +86,7 @@ export function removeRoad(city: City, id: number): void {
     if (node.priority === id) delete node.priority
     if (node.rules) delete node.rules[id]
   }
+  city.zones=city.zones.filter(z=>!z.automatic||z.frontage!==id)
   for (const z of city.zones) if (z.frontage === id) delete z.frontage
 }
 
@@ -92,17 +95,19 @@ export function moveNode(city: City, id: number, p: Point): void {
   if (!n) throw new Error('That junction no longer exists.')
   if (city.nodes.some(o => o !== n && distance(o, p) <= SNAP)) throw new Error('Junctions cannot be placed on top of each other.')
   const dx = p.x - n.x, dy = p.y - n.y
-  n.x = p.x
-  n.y = p.y
   for (const r of city.roads) if (r.a === id || r.b === id) {
+    const previous=r.points
     const m = marks(r.points), total = m[m.length - 1]
     r.points = r.points.map((q, i) => {
       const w = r.a === id ? 1 - m[i] / total : m[i] / total
       return { x: q.x + dx * w, y: q.y + dy * w }
     })
-    pin(city, r)
+    r.points[r.a===id?0:r.points.length-1]={x:p.x,y:p.y}
     if (length(r.points) < MIN) throw new Error(TOO_SHORT)
+    moveFrontage(city,r,previous)
   }
+  n.x=p.x
+  n.y=p.y
 }
 
 export function reverseRoad(road: Road): void {
@@ -133,7 +138,7 @@ function same(a: Cut, b: Cut) {
 }
 
 // Splits road at every cut, keeping its id on the piece at road.a and retargeting references at road.b.
-function split(city: City, road: Road, cuts: Cut[]) {
+function split(city: City, road: Road, cuts: Cut[],clearance:number) {
   const stops: Cut[] = []
   for (const c of cuts.sort((a, b) => a.pos! - b.pos!)) {
     const last = stops[stops.length - 1]
@@ -146,7 +151,8 @@ function split(city: City, road: Road, cuts: Cut[]) {
   road.points = slice(line, 0, stops[0].pos!)
   stops.forEach((s, i) => {
     const next = stops[i + 1]
-    pieces.push({ ...road, id: city.next++, a: s.node!, b: next ? next.node! : b, points: slice(line, s.pos!, next ? next.pos! : length(line)) })
+    pieces.push({ ...road, id: city.next++, a: s.node!, b: next ? next.node! : b,
+      policy:structuredClone(road.policy),points: slice(line, s.pos!, next ? next.pos! : length(line)) })
   })
   for (const r of pieces) pin(city, r)
   city.roads.push(...pieces.slice(1))
@@ -157,10 +163,7 @@ function split(city: City, road: Road, cuts: Cut[]) {
     far.rules[last]=far.rules[road.id]
     delete far.rules[road.id]
   }
-  for (const z of city.zones) if (z.frontage === road.id) {
-    const c = center(z.polygon)
-    z.frontage = pieces.reduce((best, r) => project(r.points, c).distance < project(best.points, c).distance ? r : best).id
-  }
+  splitFrontage(city,line,pieces,clearance)
 }
 
 function addNode(city: City, p: Point): Junction {
