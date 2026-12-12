@@ -28,3 +28,19 @@ Once arrivals begin, expected turnout for that match is retained through road ed
 The arrival profile rises towards the event and the departure profile peaks early in the release. A two-hour arrival wave sends 68.75% of its trips in the last hour, within the 62–82% range of the stadium examples in FHWA table 5-15a. The curves use beta distributions with shape parameters (3, 2) and (2, 4). The integral over each simulation step determines the expected trip count.
 
 **Peak** divides the highest hourly rate of the wave by the estimated supply for that event. Road supply is based on local street and avenue links within 320 m of the venue. Each is counted once. The [FHWA reference saturation flow](https://ops.fhwa.dot.gov/publications/fhwahop08024/chapter3.htm) of 1,900 passenger cars per lane per hour is multiplied by the scheduled green fraction, or 0.65 at other junctions. A further 45% share is allowed for event traffic. For each nearby scheduled transit line, 55% of nominal one-direction capacity is added. These allowances are game assumptions. The access estimate uses straight-line stop coverage and excludes ordinary traffic, actual vehicle loads and downstream bottlenecks. Actual travellers still compete for space on roads and at stops, and a missed connection can leave a passenger in a queue.
+
+## Stadium departures
+
+In **Events → Venue settings**, select a stadium and choose a **Departure pattern**. The [FHWA handbook on planned special events](https://ops.fhwa.dot.gov/publications/fhwaop04010/chapter7_01.htm) discusses activities after the event as a way to spread departures. The participation shares and timing below are game assumptions. No one is held in a vehicle queue by this setting.
+
+| Pattern | Expected share per group | Extra stay by group | Mean extra stay | Last group finishes leaving |
+| --- | ---: | --- | ---: | ---: |
+| Standard | 100% | None | 0 min | +60 min |
+| Two groups | 50% | 0 or 20 min | 10 min | +80 min |
+| Three groups | One third | 0, 20 or 40 min | 20 min | +100 min |
+
+Time is measured from the final whistle. Each group follows the original one-hour departure curve after its extra stay. For a given time interval, the [expected share](../src/events/profile.ts) is the mean of the group shares in that interval. The forecast and the trip generator use the same integral. The combined peak for overlapping groups is estimated from the busiest second and expressed as an hourly rate. Five-minute bars are shown against the standard curve.
+
+Once the first departure interval is simulated, the pattern is stored with the attendance forecast for the current match. Edits, undo and reload retain that pattern. The setting for future matches is stored in the city calendar by venue ID. Ordinary stadium activity, bookings and one-time waves are independent of this setting.
+
+For the [Chicago comparison](chicago-day.md#departure-patterns-at-soldier-field), the number of timeouts and the peak entrance queue are lower with three groups. The mean stay increases by 20 minutes. These extra minutes are spent at the venue before requesting a trip and are excluded from trip delay. The **Road entry** link covers the latest three hours of observations for all journeys from the selected venue, including routine trips. Use the recorded period beside the link to check coverage.

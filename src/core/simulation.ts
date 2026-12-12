@@ -554,7 +554,7 @@ export class Simulation {
     this.pending = state.pending
     this.junctions.restore(state.busy)
     this.demand.events = state.events
-    if (state.attendance) this.demand.calendar.attendance = state.attendance
+    if (state.attendance) this.demand.calendar.restoreAttendance(this.time, state.attendance)
     else this.demand.forecast(this.time).commitMatches(this.time)
     this.init()
     if (state.incidents) {

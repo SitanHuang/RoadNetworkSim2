@@ -1,8 +1,11 @@
+import { fraction, releaseMinutes, type ReleaseGroups } from './profile.ts'
 import { center, distance } from '../core/geometry.ts'
 import { VenueAccess } from './access.ts'
 import type { City, Zone } from '../core/model.ts'
 import type { Graph } from '../core/routes.ts'
 import type { Random } from '../core/demand.ts'
+
+export { fraction } from './profile.ts'
 
 export interface Booking {
   id: number
@@ -21,6 +24,7 @@ export interface CalendarPlan {
   intensity: number
   disabled: number[]
   bookings: Booking[]
+  releaseGroups?: Record<number, ReleaseGroups>
 }
 
 export type Emit = (home: Zone, site: Zone, outbound: boolean, purpose: string) => void
@@ -40,6 +44,7 @@ export type Wave = {
   title: string
   home?: Zone
   booking?: number
+  groups?: ReleaseGroups
   start: number
   duration: number
   outbound: boolean
@@ -49,26 +54,18 @@ export type Wave = {
   transit: number
 }
 
-// Integrate the full timestep. Late arrivals follow a beta(3,2) profile
-// and the faster release at the end follows beta(2,4).
-export function fraction(
-  wave: Pick<Wave, 'outbound' | 'start' | 'duration'>,
-  time: number,
-  dt: number,
-) {
-  const cumulative = (t: number) => {
-    const x = Math.max(0, Math.min(1, (t - wave.start) / wave.duration))
-    return wave.outbound ? 1 - (1 - x) ** 4 * (1 + 4 * x) : x ** 3 * (4 - 3 * x)
-  }
-  return cumulative(time + dt) - cumulative(time)
-}
-
 // A venue has the same programme after a reload. Variation in take-up and
 // realised traffic is supplied by the demand generator's own random stream.
 function draw(site: number, date: number) {
   let s = Math.imul(site, 0x9e3779b1) ^ Math.imul(date + 13, 0x85ebca6b)
   s = Math.imul(s ^ (s >>> 16), 0xc2b2ae35)
   return ((s ^ (s >>> 13)) >>> 0) / 4294967296
+}
+
+const matchMinutes = 110
+
+function kickoff(date: number, spread: number) {
+  return (date % 7 === 1 ? 14 : 19) * 60 + 15 * Math.floor(4 * spread)
 }
 
 function reserve(site: Zone, date: number, level: number) {
@@ -94,10 +91,14 @@ function reserve(site: Zone, date: number, level: number) {
 
 type Distribution = { homes: Zone[]; weights: number[]; total: number }
 
-export type Attendance = { date: number; volumes: Record<number, number> }
+export type Attendance = {
+  date: number
+  volumes: Record<number, number>
+  released?: Record<number, ReleaseGroups>
+}
 
 export class EventCalendar {
-  attendance: Attendance = { date: -1, volumes: {} }
+  attendance: Attendance = { date: -1, volumes: {}, released: {} }
   plan: CalendarPlan
   private homes: Zone[]
   private zones: Map<number, Zone>
@@ -154,16 +155,32 @@ export class EventCalendar {
     return share ? flow * (1 - share) : flow
   }
 
+  restoreAttendance(time: number, attendance: Attendance) {
+    this.attendance = attendance
+    if (attendance.released) return
+    // Earlier saves used a single group. A later setting must not
+    // generate a second tail after the crowd has already left.
+    const { date, volumes } = attendance
+    const released: Record<number, ReleaseGroups> = {}
+    for (const id of Object.keys(volumes).map(Number)) {
+      const end = date * day + (kickoff(date, draw(id, date)) + matchMinutes) * 60
+      if (end < time) released[id] = 1
+    }
+    this.attendance = { date, volumes, released }
+  }
+
   // Once arrivals start, a new exit or bus line can help the crowd leave
   // but cannot change the expected size of that match. Forecasts for later
   // days still use the latest transport supply.
   commitMatches(time: number) {
     const date = Math.floor(time / day)
-    if (this.attendance.date !== date) this.attendance = { date, volumes: {} }
+    if (this.attendance.date !== date) this.attendance = { date, volumes: {}, released: {} }
     for (const site of this.managed) {
-      if (site.use !== 'stadium' || this.attendance.volumes[site.id] !== undefined) continue
+      if (site.use !== 'stadium' || this.attendance.released?.[site.id] !== undefined) continue
       this.automatic(site, date, (wave) => {
-        if (!wave.outbound && time >= wave.start) this.attendance.volumes[site.id] = wave.volume
+        if (time < wave.start) return
+        if (!wave.outbound) this.attendance.volumes[site.id] ??= wave.volume
+        else (this.attendance.released ??= {})[site.id] = wave.groups!
       })
     }
   }
@@ -182,6 +199,7 @@ export class EventCalendar {
       outbound: boolean,
       trips: number,
       purpose: string,
+      groups?: ReleaseGroups,
     ) => {
       if (trips <= 0) return
       const start = dayStart + minutes * 60
@@ -192,6 +210,7 @@ export class EventCalendar {
         duration: duration * 60,
         outbound,
         volume: trips,
+        groups,
         purpose,
         ...this.access.supply(site, start),
       })
@@ -222,7 +241,7 @@ export class EventCalendar {
         break
       }
       case 'stadium': {
-        const start = (date % 7 === 1 ? 14 : 19) * 60 + 15 * Math.floor(4 * spread)
+        const start = kickoff(date, spread)
         const { road, transit } = this.access.supply(site, dayStart + start * 60)
         const attendance = Math.min(
           site.capacity * (0.45 + 0.4 * spread),
@@ -235,7 +254,20 @@ export class EventCalendar {
           committed ??
           Math.min(site.capacity, volume + Math.max(0, attendance - base) * this.plan.intensity)
         slot('Match', start - 120, 120, false, crowd, 'Event')
-        slot('Final whistle', start + 110, 60, true, crowd, 'Event')
+        // Once departures start, keep the same cumulative distribution
+        // for this match even if settings change during the release.
+        const frozen =
+          date === this.attendance.date ? this.attendance.released?.[site.id] : undefined
+        const groups = frozen ?? this.plan.releaseGroups?.[site.id] ?? 1
+        slot(
+          'Final whistle',
+          start + matchMinutes,
+          releaseMinutes(groups),
+          true,
+          crowd,
+          'Event',
+          groups,
+        )
         break
       }
     }
@@ -271,6 +303,20 @@ export class EventCalendar {
         })
       if (direction !== 'out') slot(start, false)
       if (direction !== 'in') slot(direction === 'both' ? start + duration + stay : start, true)
+    }
+  }
+
+  nextRelease(id: number, from: number, scale: number) {
+    const site = this.managed.find((s) => s.id === id)
+    if (!site || site.use !== 'stadium' || !scale || !this.population) return
+    const end = from + day * 7
+    for (let date = Math.floor(from / day); date * day < end; date++) {
+      let release: Wave | undefined
+      this.automatic(site, date, (wave) => {
+        if (wave.outbound && wave.start + wave.duration > from && wave.start < end)
+          release = { ...wave, volume: wave.volume * scale }
+      })
+      if (release) return release
     }
   }
 
