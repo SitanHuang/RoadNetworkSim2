@@ -1,6 +1,18 @@
 // The same keys are used by the editors and the dialog controls. Form names
 // used only by the comparison worker are kept under trial/.
 const fields: Record<string, string> = {
+  'road-edit/scope':
+    'Changing scope replaces the selection. Named road includes disconnected sections with the same name.',
+  'road-edit/speed': 'Leave blank to preserve the speed limit on each section.',
+  'road-edit/lanes':
+    'Leave blank to preserve lane counts. On a two-way road this applies to both directions.',
+  'road-edit/name': 'The corridor name is searchable. Individual street names remain on the map.',
+  'road-edit/keep':
+    'Keep each setting that differs from its saved default. Other settings on the same section can still change.',
+  'road-edit/save':
+    'Keep these sections together for future edits. Each section can belong to one saved corridor.',
+  'road-edit/access':
+    'Replace the section rules, leave them unchanged or remove them. District restrictions still apply.',
   'section/metres':
     'Distance along the road from the selected junction. Leave at least 6 m at each end.',
   'section/lanes':
@@ -205,6 +217,8 @@ const fields: Record<string, string> = {
 }
 
 export function fieldTip(key: string) {
+  if (key.startsWith('road-edit/allow/'))
+    return 'Clear the box to restrict this class during the selected hours.'
   if (key.startsWith('turn/'))
     return 'Allow vehicles from the selected approach to take this exit. Other approaches keep their own turn rules.'
   if (key.startsWith('allow/') && !fields[key])

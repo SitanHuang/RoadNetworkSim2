@@ -100,7 +100,7 @@ export function drawRoads(
   { thematic, muted }: Overlays,
 ) {
   const z = v.zoom,
-    chosen = v.selection
+    chosen = v.roadEdit ? undefined : v.selection
   const target = chosen?.type === 'car' ? game.sim.cars.get(chosen.id) : undefined
   const highlight = new Set((target?.path ?? v.path).map(Math.abs))
   const split = !muted && separateDirections(v)

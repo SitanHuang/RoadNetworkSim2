@@ -91,6 +91,7 @@ export function initBar() {
 }
 
 function helpTopic(editor: Editor) {
+  if (editor.v.roadEdit) return 'roads'
   if (editor.v.catchment) return 'access'
   const { tool, selection, layer } = editor.v
   if (tool === 'transit') {
@@ -143,6 +144,14 @@ export function bindShortcuts(
       e.preventDefault()
       execute('help/' + helpTopic(editor))
       return
+    }
+    if (v.roadEdit && !dialog.open) {
+      if (key === 'escape' || (key === 'enter' && e.target instanceof HTMLInputElement)) {
+        e.preventDefault()
+        execute(key === 'escape' ? 'road-edit/cancel' : 'road-edit/apply')
+        return
+      }
+      if (key === 'delete' || key === 'backspace') return
     }
     if (v.section && !dialog.open) {
       if (key === 'escape' || (key === 'enter' && !(e.target instanceof HTMLButtonElement))) {

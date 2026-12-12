@@ -1,4 +1,6 @@
 import { selectEntrance, accessHint } from '../transit/access-map.ts'
+import { applyRoadEdit, corridorFor, disband } from '../city/road-corridors.ts'
+import { RoadDraft } from './roads/road-draft.ts'
 import { SectionDraft } from './roads/section.ts'
 import { growthHint } from './development-overview.ts'
 import { controls, Flick, wheelFactor } from './navigation.ts'
@@ -209,9 +211,18 @@ export class Editor {
     }
   }
 
-  private click(p: Point) {
+  private click(p: Point, shift: boolean) {
     const { game, v } = this
     const hit = v.hover
+    if (v.roadEdit) {
+      const d = v.roadEdit
+      if (hit?.type === 'road') d.pick(hit.id, shift)
+      else if (hit?.type === 'node') d.setEnd(d.endpoint, hit.id)
+      else return
+      v.dirty = true
+      this.render()
+      return
+    }
     if (v.section) {
       if (v.section.pick(p, v)) this.render()
       return
@@ -302,6 +313,51 @@ export class Editor {
     bg.y = a.y + (bg.y - a.y) * ratio
     this.tool('trace')
     notify('Scale calibrated. The first point stayed fixed.')
+  }
+
+  editRoads(action: string, id: number) {
+    const { v, game } = this
+    if (action === 'find') this.inspect({ type: 'road', id }, true)
+    const anchor = v.selection!.id
+    const d = v.roadEdit
+    if (action === 'open' || action === 'find') {
+      v.intent = 'off'
+      v.roadEdit = new RoadDraft(
+        game.city,
+        game.city.roads.find((r) => r.id === anchor)!,
+      )
+      v.roadEdit.fit(v)
+    } else if (action === 'reset') {
+      const group = corridorFor(game.city, anchor)!
+      game.edit((c) => applyRoadEdit(c, new Set([anchor]), group.defaults))
+    } else if (d) {
+      if (action === 'fit') d.fit(v)
+      if (action === 'queue') {
+        d.focus = id
+        const edge = game.sim.graph.edges.get(id)!
+        v.center(at(edge.road.points, edge.length / 2))
+        v.zoom = Math.max(0.5, Math.min(3, (Math.min(v.width, v.height) * 0.75) / edge.length))
+        return
+      }
+      if (action === 'from' || action === 'to') d.endpoint = action
+      if (action === 'swap') {
+        ;[d.from, d.to] = [d.to, d.from]
+        d.choose('stretch')
+      }
+      if (action === 'apply') {
+        for (const input of el('panel').querySelectorAll('input'))
+          if (!input.reportValidity()) return
+        d.apply(game)
+        notify('Applied to ' + d.ids.size + ' sections. Ctrl+Z undoes the change.')
+        this.inspect({ type: 'road', id: d.ids.has(anchor) ? anchor : d.roads[0].id })
+        return
+      }
+      if (action === 'disband') game.edit((c) => disband(c, d.group!.id))
+      if (action === 'cancel' || action === 'disband') v.roadEdit = undefined
+    }
+    v.dirty = true
+    this.render()
+    el('panel').scrollTop = 0
   }
 
   sectionAction(action: string) {
@@ -489,7 +545,7 @@ export class Editor {
       const tip = el('tip')
       tip.textContent = ''
       if (down && start && (dragging || distance(q, down) > 4)) {
-        if (!dragging && !button && v.tool === 'inspect' && v.hover?.type === 'node')
+        if (!v.roadEdit && !dragging && !button && v.tool === 'inspect' && v.hover?.type === 'node')
           v.dragging = v.hover.id
         dragging = true
         if (v.dragging) v.pointer = p
@@ -524,7 +580,13 @@ export class Editor {
       else if (v.hover?.type === 'zone' && v.layer === 'growth')
         tip.textContent = growthHint(this.game, v.hover.id, v.growthMetric)
       else tip.textContent = ''
-      if (v.timeline === undefined && v.tool === 'inspect' && v.zoom >= 0.2 && v.vehicles) {
+      if (
+        !v.roadEdit &&
+        v.timeline === undefined &&
+        v.tool === 'inspect' &&
+        v.zoom >= 0.2 &&
+        v.vehicles
+      ) {
         const walker = walkerHit(this.game, v, p)
         const rider = transitWalkerHit(this.game, v, p)
         if (rider && (!walker || rider.distance <= walker.distance))
@@ -570,14 +632,15 @@ export class Editor {
         } else if (dragging) {
           if (v.tool === 'trace') this.render()
           else v.releasePan(flick.shift(e.timeStamp, controls.momentum))
-        } else if (button === 2 && v.section) this.sectionAction('cancel')
+        } else if (button === 2 && v.roadEdit) this.editRoads('cancel', 0)
+        else if (button === 2 && v.section) this.sectionAction('cancel')
         else if (button === 2 && v.stationWalk && v.tool === 'walk') {
           v.points = []
           this.render()
         } else if (button === 2) this.tool(v.points.length ? v.tool : 'inspect')
         else if (button === 0) {
           v.aim(this.game, p, e.altKey, e.shiftKey)
-          this.click(v.snap!)
+          this.click(v.snap!, e.shiftKey)
         }
       } catch (error) {
         report(error)

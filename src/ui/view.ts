@@ -42,6 +42,7 @@ export class View {
   dirty = true
   layer: keyof typeof layers = 'network'
   growthMetric: import('../city/growth-report.ts').GrowthMetric = 'forecast'
+  roadEdit?: import('./roads/road-draft.ts').RoadDraft
   section?: import('./roads/section.ts').SectionDraft
   catchment?: import('./catchment.ts').Catchment
   districtMinutes = 0
@@ -221,6 +222,7 @@ export class View {
   reset() {
     this.stopMotion()
     this.stationWalk = undefined
+    this.roadEdit = undefined
     this.section = undefined
     this.catchment = undefined
     this.intent = 'off'
@@ -303,17 +305,21 @@ export class View {
       const zone = city.zones.findLast((z) => inside(z.polygon, p))
       return zone ? { type: 'zone', id: zone.id } : undefined
     }
-    if (this.tool === 'inspect' && (this.layer === 'growth' || this.layer === 'zones')) {
+    if (
+      !this.roadEdit &&
+      this.tool === 'inspect' &&
+      (this.layer === 'growth' || this.layer === 'zones')
+    ) {
       const district = city.zones.findLast((zone) => inside(zone.polygon, p))
       if (district) return { type: 'zone', id: district.id }
     }
     let hit: Selection | undefined
     let best = 10 / this.zoom
     const nearby = this.nearby(city, p, Math.max(24, (this.tool === 'zone' ? 45 : 20) / this.zoom))
-    if (this.timeline === undefined)
+    if (this.timeline === undefined && (!this.roadEdit || this.roadEdit.scope === 'stretch'))
       for (const n of nearby.nodes) {
         const d = distance(p, n)
-        if (d < best) {
+        if (d < best && (!this.roadEdit || this.roadEdit.chain.nodes.includes(n.id))) {
           hit = { type: 'node', id: n.id }
           best = d
         }
@@ -386,7 +392,7 @@ export class View {
       return
     }
     if (free && this.tool === 'road') return
-    this.hover = this.pick(game, p)
+    this.hover = this.pick(game, p, !this.roadEdit)
     if (this.tool !== 'road') return
     const origin = this.points.at(-1)
     if (origin && constrained) {

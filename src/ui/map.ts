@@ -54,6 +54,7 @@ export function backgroundSettings(v: View, highlighted?: string) {
     v.detail,
     individual(v.zoom, v.detail),
     v.follow,
+    !!v.roadEdit,
     v.selection?.type,
     v.selection?.id,
     highlighted,

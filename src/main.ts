@@ -8,6 +8,7 @@ import { developmentOverview } from './ui/development-overview.ts'
 import { accessAction } from './ui/catchment.ts'
 import { bindPreviews, previewPlace } from './ui/preview.ts'
 import { districtId } from './ui/district-modes.ts'
+import { estimates } from './ui/roads/road-edit.ts'
 import { displayClock, demandClock } from './ui/demand-clock.ts'
 import { example, scenario } from './city/examples.ts'
 import { checkpoint } from './city/checkpoint.ts'
@@ -88,11 +89,13 @@ function updateToolbar() {
   el('mode').textContent = studying ? 'Walk access' : tools[v.tool]
   el('hint').textContent = studying
     ? 'Click an entrance to trace the walk   ·   Esc returns to the stop'
-    : v.section
-      ? 'Click the road to move the cut   ·   Enter applies   ·   Esc cancels'
-      : v.catchment
-        ? 'Select an origin to compare travel costs   ·   Esc returns to the district'
-        : hints[v.tool]
+    : v.roadEdit
+      ? 'Click to toggle a section   ·   Shift-click adds an alignment   ·   Esc cancels'
+      : v.section
+        ? 'Click the road to move the cut   ·   Enter applies   ·   Esc cancels'
+        : v.catchment
+          ? 'Select an origin to compare travel costs   ·   Esc returns to the district'
+          : hints[v.tool]
   document
     .querySelectorAll<HTMLButtonElement>('#tools button,#layers button,#edit button')
     .forEach((b) => {
@@ -111,7 +114,14 @@ function render() {
   runtime.watchDistrict(v.districtMinutes ? undefined : districtId(game, v.selection))
   if (v.timeline !== undefined && v.tool === 'inspect') updateTimelinePanel(game, v)
   else el('panel').innerHTML = panel(game, v)
-  if (v.timeline === undefined && !v.section && !v.catchment && v.selection && editor.trail.length)
+  if (
+    v.timeline === undefined &&
+    !v.section &&
+    !v.roadEdit &&
+    !v.catchment &&
+    v.selection &&
+    editor.trail.length
+  )
     el('panel')
       .querySelector('.head')
       ?.insertAdjacentHTML(
@@ -158,6 +168,8 @@ function update() {
     el('closures').innerHTML = incidentList(game, v.selection?.id)
   if (el('intent') && !el('intent').matches(':hover'))
     el('intent').innerHTML = intentDetail(game, v)
+  if (v.roadEdit && el('road-estimates') && !el('road-estimates').matches(':has(button:hover)'))
+    el('road-estimates').innerHTML = estimates(game, v.roadEdit)
   if (v.tool === 'walk') updateWalk(game)
   if (v.tool === 'transit') updateTransit(game, v)
   if (modal === 'events' && dialog.open) updateCalendar(game)
@@ -467,6 +479,9 @@ async function action(command: string) {
       show('corridor-view', corridor!.html())
       corridor!.center(el('modal'))
       break
+    case 'road-edit':
+      editor.editRoads(arg, Number(context))
+      break
     case 'section':
       editor.sectionAction(arg)
       break
@@ -485,6 +500,7 @@ async function action(command: string) {
       editor.plan()
       break
     case 'timeline':
+      v.roadEdit = undefined
       v.section = undefined
       if (arg === 'open' && (v.tool !== 'inspect' || (v.selection && v.selection.type !== 'road')))
         editor.tool('inspect')
@@ -719,6 +735,14 @@ async function change(target: HTMLInputElement) {
     }
     return
   }
+  if (key?.startsWith('road-edit/')) {
+    if (target.type === 'checkbox' || target.tagName === 'SELECT') {
+      v.roadEdit?.update(key.slice(10), target)
+      v.dirty = true
+      render()
+    }
+    return
+  }
   if (!key || key.startsWith('section/')) return
   if (!target.reportValidity() || (target.type === 'number' && !target.value)) return
   const value =
@@ -815,6 +839,17 @@ function bind() {
       target.validity.valid
     )
       timing?.change(target.dataset.field.slice(7), target.valueAsNumber)
+    if (
+      v.roadEdit &&
+      target.dataset.field?.startsWith('road-edit/') &&
+      (target.type === 'text' || target.type === 'number')
+    ) {
+      v.roadEdit.update(target.dataset.field.slice(10), target)
+      if (el('bulk-cost'))
+        el('bulk-cost').textContent = v.roadEdit.charge.toLocaleString('en-US', {
+          maximumFractionDigits: 0,
+        })
+    }
     if (target.dataset.field?.startsWith('section/')) v.section?.update(game)
     if (target.id === 'query') el('results').innerHTML = search(game.city, target.value)
   })

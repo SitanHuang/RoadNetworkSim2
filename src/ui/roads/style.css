@@ -594,3 +594,27 @@
   height: 13px;
   border-left: 2px solid var(--ink);
 }
+
+.road-edit-button {
+  padding: 5px 12px;
+  border-bottom: 1px solid var(--line);
+}
+.road-edit-button button {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.road-edit-button + .row {
+  padding: 0 12px;
+}
+#road-estimates th,
+#road-estimates td {
+  padding: 4px;
+  font-size: 11px;
+}
+#road-estimates .ref {
+  min-height: 15px;
+  padding: 0;
+  font-size: inherit;
+  text-decoration: underline;
+}

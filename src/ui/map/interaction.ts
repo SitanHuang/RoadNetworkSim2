@@ -1,3 +1,4 @@
+import { drawDraft } from '../roads/road-edit.ts'
 import { drawDriveways } from './driveways.ts'
 import type { Game } from '../../city/game.ts'
 import type { View } from '../view.ts'
@@ -33,6 +34,7 @@ export function drawSelection(ctx: Context, game: Game, v: View) {
 export function drawPreview(ctx: Context, game: Game, v: View) {
   const sim = game.sim,
     z = v.zoom
+  if (v.roadEdit) return drawDraft(ctx, game, v, v.roadEdit)
   if (v.section) return v.section.draw(ctx, v)
   if (v.routeStart) dot(ctx, sim.graph.nodes.get(v.routeStart)!, 6 / z, accent)
   if (v.routeEnd) dot(ctx, sim.graph.nodes.get(v.routeEnd)!, 6 / z, '#ba4d25')

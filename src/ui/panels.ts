@@ -1,3 +1,4 @@
+import { draftPanel, editButton } from './roads/road-edit.ts'
 import { sectionTool } from './roads/section.ts'
 import { catchmentPanel } from './catchment.ts'
 import { connectionsPanel } from './market.ts'
@@ -61,6 +62,19 @@ export function search(city: City, q: string) {
   const rows = city.zones
     .filter((z) => z.id === id || match(z.name))
     .map((z) => btn('zone-id/' + z.id, icon('zone') + esc(z.name), 'flat'))
+  if (query)
+    for (const group of city.corridors ?? []) {
+      if (!match(group.name)) continue
+      const roads = city.roads.filter((r) => r.corridor === group.id)
+      if (roads.length)
+        rows.unshift(
+          btn(
+            'road-edit/find/' + roads[0].id,
+            icon('road') + esc(group.name) + ' · Corridor · ' + roads.length,
+            'flat',
+          ),
+        )
+    }
   if (query) {
     for (const node of city.nodes) {
       const label = node.name || node.gateway?.name || ''
@@ -99,6 +113,7 @@ export function search(city: City, q: string) {
 
 export function panel(game: Game, v: View) {
   const { city, sim } = game
+  if (v.roadEdit) return draftPanel(v.roadEdit, game)
   if (v.section) return v.section.panel(game)
   if (v.catchment) return catchmentPanel(v.catchment)
   if (v.tool === 'walk') return walkPanel(game, v)
@@ -159,7 +174,7 @@ export function panel(game: Game, v: View) {
     const r = city.roads.find((r) => r.id === hit.id)!
     const n = corridorIds(city, r.id).size
     // The first update fills the live section before the inspector is painted.
-    return `${head(name(r))}<section id="detail"></section>
+    return `${head(name(r))}${editButton(game, r)}<section id="detail"></section>
       <div class="buttons">${btn('corridor-view/' + r.id, 'Corridor history…', '', 'Compare queues and speeds along adjoining road sections over time')}${r.closed ? '' : btn('timing/open/' + r.id, 'Signal timing…', '', 'Plot fixed signals along this road and edit offsets')}</div>
       ${intentPanel(game, v)}
       <section>${input('name', 'Name', r.name, 'maxlength="80"')}
