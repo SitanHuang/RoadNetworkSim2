@@ -20,12 +20,11 @@ const click = (cmd) =>
     .first()
     .click()
 const field = (key) => page.locator('[data-field="' + key + '"]')
-const key = (k) => page.keyboard.press(k)
+const duration = Number(process.argv[3] ?? 8) * 1000
 const shot = async (name) => {
   await page.waitForTimeout(300)
   await page.screenshot({ path: '/tmp/' + name + '.png' })
 }
-const tap = (x, y) => page.mouse.click(x, y)
 const txt = (id) => page.locator('#' + id).innerText()
 try {
   page.setDefaultTimeout(35000)
@@ -43,42 +42,53 @@ try {
   console.log((await txt('panel')).slice(0, 160), await txt('fps'))
   await shot('regional')
   for (const move of [false, true]) {
-    const res = await page.evaluate(async (move) => {
-      const el = document.getElementById('map')
-      const start = performance.now()
-      const stamps = []
-      const ticks = () => Number(document.getElementById('clock').dataset.tick)
-      const first = ticks()
-      if (move)
-        el.dispatchEvent(new WheelEvent('wheel', { deltaY: -100, clientX: 500, clientY: 450 }))
-      for (let i = 0; performance.now() - start < 8000; i++) {
-        if (move && i % 3 === 0)
-          el.dispatchEvent(
-            new WheelEvent('wheel', {
-              deltaY: Math.sin(i / 25) * 10,
-              clientX: 500 + Math.cos(i / 58) * 300,
-              clientY: 450,
-            }),
-          )
-        await new Promise((r) => requestAnimationFrame(r))
-        stamps.push(performance.now())
-      }
-      const dt = (performance.now() - start) / 1000
-      const times = stamps
-        .slice(1)
-        .map((x, i) => x - stamps[i])
-        .sort((a, b) => a - b)
-      return {
-        dt,
-        elapsed: (ticks() - first) * 0.4,
-        frames: stamps.length,
-        fps: stamps.length / dt,
-        p95: times[Math.floor(times.length * 0.95)],
-        worst: times.at(-1),
-      }
-    }, move)
+    const res = await page.evaluate(
+      async ({ move, duration }) => {
+        const el = document.getElementById('map')
+        const start = performance.now()
+        const stamps = []
+        const ticks = () => Number(document.getElementById('clock').dataset.tick)
+        const first = ticks()
+        if (move)
+          el.dispatchEvent(new WheelEvent('wheel', { deltaY: -100, clientX: 500, clientY: 450 }))
+        for (let i = 0; performance.now() - start < duration; i++) {
+          if (move && i % 3 === 0)
+            el.dispatchEvent(
+              new WheelEvent('wheel', {
+                deltaY: Math.sin(i / 25) * 10,
+                clientX: 500 + Math.cos(i / 58) * 300,
+                clientY: 450,
+              }),
+            )
+          await new Promise((r) => requestAnimationFrame(r))
+          stamps.push(performance.now())
+        }
+        const dt = (performance.now() - start) / 1000
+        const times = stamps
+          .slice(1)
+          .map((x, i) => x - stamps[i])
+          .sort((a, b) => a - b)
+        return {
+          dt,
+          elapsed: (ticks() - first) * 0.4,
+          frames: stamps.length,
+          fps: stamps.length / dt,
+          p95: times[Math.floor(times.length * 0.95)],
+          worst: times.at(-1),
+          over100ms: times.filter((ms) => ms > 100).length,
+        }
+      },
+      { move, duration },
+    )
     console.log(move ? 'wheel' : 'static', res)
   }
+  const name = await txt('name')
+  await page.reload()
+  await page.waitForFunction(
+    (expected) => document.querySelector('#name')?.textContent === expected,
+    name,
+  )
+  console.log('Reopened autosave', name, await txt('clock'))
   assert.deepEqual(failures, [])
 } finally {
   await browser.close()
