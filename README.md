@@ -10,7 +10,9 @@ On the [index.html](index.html) page, click **Download raw file** and open the s
 
 In **Linton**, press **T** to see road speeds. Click a road under **Queues by approach** to inspect it. Open **Statistics → Compare plans** to test a change to the signals.
 
-Click the city name to switch maps. Try **Millbrook** to grow a town from a few streets, or open **Chicago · Friday → 20:45 · Match end** and plan a shuttle for the crowd leaving Soldier Field.
+Click the city name to switch maps. Try **Millbrook** to grow a town, **Beijing · Urban** for the Second Ring interchanges or **Chicago · Urban** for the morning commute. Open **Growth** to see where homes and jobs are being added.
+
+Under **Chicago · Friday**, choose **18:30 · Rush hour** to compare routes and boardings since morning, or **20:45 · Match end** to plan a shuttle for the crowd leaving Soldier Field.
 
 ![Chicago metro lines near the Loop, with service intervals, passenger counts and platform queues](docs/screenshots/chicago.png)
 

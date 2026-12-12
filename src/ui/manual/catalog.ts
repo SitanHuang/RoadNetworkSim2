@@ -11,6 +11,8 @@ const examples: Pages = {
   examples: [
     'Example cities and scenarios',
     `<p>Click the city name at top left for <b>City files</b>. Your current city is saved before switching. The geographic examples use simplified networks and simulated demand. Each can also be opened with terrain alone.</p>
+    <h3>Urban morning</h3>
+    <p><b>Beijing · Urban</b> extends the original northern and eastern Second Ring streets with paired gateways. Traffic between gateways competes with local trips. Use Volume to follow the approaches into the city. <b>Chicago · Urban</b> adds neighbourhoods near stations and increases residential and job density. Compare a train’s peak load with queues on parallel roads. Both cities start at 07:15 and open at 07:45 after a fresh half hour of demand.</p>
     <h3>Chicago · Friday</h3>
     <p>The three checkpoints come from the same run. Choose <b>12:00 · Lunch</b>, <b>18:30 · Rush hour</b> or <b>20:45 · Match end</b>. Traffic, waiting passengers and prior statistics are included. Close Help and press Ctrl+F to find Soldier Field. The outbound wave starts at 21:05. Follow a requested exit to Museum Campus Drive and compare vehicles waiting for access with vehicles already on the street.</p>
     <h3>Chicago Loop stations</h3>
@@ -61,13 +63,13 @@ export const groups: Record<string, string[]> = {
   'Public transport': [...Object.keys(transit), ...Object.keys(passengers)],
   'City development': ['town', 'growth', 'gateways', 'events'],
   Maps: ['maps', 'world', 'trace'],
-  Analysis: ['stats', 'comparison', 'demand', 'vehicles', 'models'],
+  Analysis: ['stats', 'split', 'comparison', 'demand', 'vehicles', 'models'],
 }
 
 export const related: Record<string, string[]> = {
   start: ['traffic', 'junctions', 'comparison'],
   examples: ['stations', 'events', 'traffic'],
-  controls: ['keys', 'files', 'stats'],
+  controls: ['keys', 'files', 'stats', 'demand'],
   keys: ['controls', 'roads', 'lines'],
   files: ['examples', 'trace', 'world'],
   roads: ['interchanges', 'junctions', 'town'],
@@ -86,13 +88,14 @@ export const related: Record<string, string[]> = {
   rail: ['stations', 'lines', 'transit'],
   schedule: ['riders', 'lines', 'restrictions'],
   transfers: ['stations', 'walk', 'riders'],
-  riders: ['schedule', 'transfers', 'models'],
+  riders: ['split', 'schedule', 'transfers', 'models'],
   walk: ['transfers', 'parking', 'maps'],
   parking: ['stations', 'walk', 'models'],
   maps: ['world', 'trace', 'interchanges'],
   world: ['maps', 'trace', 'files'],
   trace: ['world', 'maps', 'roads'],
-  stats: ['traffic', 'comparison', 'riders'],
+  split: ['riders', 'traffic', 'gateways', 'demand'],
+  stats: ['traffic', 'split', 'comparison', 'riders'],
   comparison: ['stats', 'junctions', 'start'],
   demand: ['town', 'events', 'models'],
   vehicles: ['restrictions', 'route', 'models'],

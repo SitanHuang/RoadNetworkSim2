@@ -53,6 +53,12 @@ test('search resolves player questions, control names and diagnostic messages in
     'P+R': 'parking',
     Bézier: 'roads',
     footbridge: 'walk',
+    'inbound outbound': 'split',
+    'mode split': 'split',
+    'fixed rush hour': 'demand',
+    'journey origins': 'riders',
+    boardings: 'riders',
+    'rolling average': 'stats',
     'platform length': 'stations',
   }))
     assert.equal(searchIndex(real, query)[0]?.id, page, query)

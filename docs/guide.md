@@ -7,7 +7,8 @@ Open [index.html](../index.html) in a desktop browser. The game, manual, example
 Click the city name in the top left to open **City files**. A snapshot is saved before you switch cities.
 
 - Start in **Millbrook** to grow a town. Extend an avenue with **R**, add side streets and press **Z** to show land use and assign districts. In **City**, leave **Develop new roads** on for automatic frontage development.
-- In **Linton**, press **T** and select a queued approach. Inspect the first vehicle in a lane to see what is holding it. Pin the current layout in **Statistics → Compare plans**, edit a junction and run the comparison with the same departures.
+- Use **Growth** to compare [construction and access](growth.md). Try **[Beijing · Urban](beijing.md)** for the Second Ring interchanges or **[Chicago · Urban](chicago-urban.md)** for peak congestion near the Loop. In Statistics, compare [inbound and through traffic](journeys.md) with trips within the city.
+- In **Linton**, press **T** and select a queued approach. Inspect the first vehicle in a lane to see what is holding it. Open [Corridor history](corridor.md) to trace the queue upstream. Pin the current layout in **Statistics → Compare plans**, edit a junction and run the comparison with the same departures.
 - In **[Chicago](chicago.md)**, press **U** to pick a service on the map. Look for trips between the western branches that require a transfer downtown and try a crosstown route. Under **Chicago · Friday**, select **20:45 · Match end** to work on the stadium queues near Soldier Field.
 - Open **Northmoor** to follow a public transport trip. Press **U** to inspect a line or a train and check where its passengers will get off.
 - Choose **Beijing · original** for the imported road layout. The geographic presets for Chicago, Beijing, San Francisco and Las Vegas have separate starter networks and terrain-only versions. Press **I** to align a local reference image.

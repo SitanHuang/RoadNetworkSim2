@@ -28,6 +28,9 @@ export const city: Record<string, [string, string]> = {
   growth: [
     'Growth and budget',
     `
+    <h3>Growth map</h3>
+    <p>In Select, choose <b>Growth</b>. The plots record residents and jobs every five minutes for up to 24 hours. The figures above each plot give the net change over the displayed period, including edits. Hover over a district name to locate it. Right-click to centre the map or click to inspect the district.</p>
+    <p><b>Next hour</b> colours the map by projected change as a fraction of capacity. The table ranks districts by the number of people moving in or out. <b>Construction</b> shows projects in progress and districts at their limit. For a constrained district, inspect the cause before adding roads. <b>Access</b> lists the least accessible districts first. <b>Density</b> compares residents or occupied jobs per hectare.</p>
     <h3>Occupancy</h3>
     <p>Select a district to edit <b>Capacity</b> and <b>In use</b>. Capacity changes preserve the occupied fraction. To expand a site without adding trips immediately, note the old count and restore it under In use after increasing capacity.</p>
     <p>Residential, Office, Commercial and Industrial districts start around 40% full. Schools, hospitals, attractions, airports and stadiums start full and keep their assigned occupancy. In <b>City → Automatic names</b>, English and 中文 apply to generated road and district names. Custom names are retained.</p>
@@ -35,9 +38,13 @@ export const city: Record<string, [string, string]> = {
     <ul>
       <li><b>Access and jobs</b> favours housing near jobs and services, and workplaces near residents. A shortage of residents can leave offices empty even on a fast road.</li>
       <li><b>Planned growth</b> allows districts to fill towards capacity regardless of access. Trips can still fail if the network is incomplete.</li>
-      <li><b>Hold occupancy</b> keeps current counts while demand varies by time of day. <b>Growth multiplier</b> changes the pace of development. <b>Trip multiplier</b> changes the rate of new trips.</li>
+      <li><b>Hold occupancy</b> keeps current counts while demand varies by time of day. <b>Development pace</b> sets the number of development hours per city hour when growth is enabled. <b>Trip multiplier</b> changes the rate of new trips.</li>
       <li><b>Access with budget</b> adds construction costs, upkeep and taxes to Access and jobs.</li>
     </ul>
+    <h3>Construction</h3>
+    <p>Enable <b>Allow denser development</b> under Access and jobs or Access with budget. In a new city, the default pace is 8×. Older saves keep their previous pace and begin with expansion off. A manual capacity change checks <b>Lock capacity</b>. Clear it to allow construction again.</p>
+    <p>Inspect a district under <b>Development</b>. Every five minutes, some of the gap between current occupancy and the target is closed. The one-hour estimate assumes access, jobs per worker and the budget stay unchanged. For example, if homes cannot fill because of a shortage of jobs, try adding offices on a connecting street.</p>
+    <p>Construction requires at least 80% access and both occupancy and its target must reach 80% of capacity. Progress pauses if these conditions lapse or the city goes into debt. After 24 development hours (three city hours at 8×), up to 20% more space becomes available. New occupants move in gradually. Better access can raise the density limit at 90% and 96%.</p>
     <h3>Access score</h3>
     <p>Access is recalculated after layout edits and every five simulated minutes. For each activity, the quickest reachable destination is used. Road delays, legal turns, walks, waits and transfers matter. A 20-minute cost scores about 37% for that activity. Housing scores combine work, shopping and other activities. A high score does not guarantee a seat or a job.</p>
     <h3>Road costs</h3>
@@ -75,11 +82,28 @@ export const city: Record<string, [string, string]> = {
     <h3>Weather and crashes</h3>
     <p>In <b>City</b>, heavy rain lowers desired speed by 12% and increases desired following time by 25%. Light rain has half the effect. Rain also raises crash risk. Set <b>Crash exposure</b> to Off to isolate the effect of rain on driving.</p>`,
   ],
+  split: [
+    'Inbound and outbound trips by mode',
+    `<p>Select a district or an external connection to compare journeys by mode. The percentages are shares of each column. A journey that passes through a district is counted only at its origin and destination.</p>
+    <h3>District mode split</h3>
+    <table><tr><th>Selection</th><th>Trips counted</th></tr>
+    <tr><td>Now</td><td>Active journeys, including people awaiting road access, walking to a platform, waiting, riding or walking to their destination.</td></tr>
+    <tr><td>15m to 24h</td><td>Trips completed in the recorded period. A departure at 07:50 that arrives at 08:10 enters both totals in the minute of arrival.</td></tr>
+    <tr><td>External connection</td><td><b>Into city</b> counts journeys starting at this gateway. <b>Out of city</b> counts journeys ending here. A through trip contributes at each gateway.</td></tr></table>
+    <p>Each journey counts once per endpoint. A change from one metro line to another still counts as Metro. A bus followed by a metro ride counts as Mixed, as does park and ride. Access walks are included in the transit journey. <b>Walk only</b> includes journeys made entirely on foot.</p>
+    <p><b>Line bus</b> counts scheduled bus passengers. <b>Other bus</b> includes road trips such as school buses. Only successful trips enter the completed totals. Counts are saved for up to a day. For older saves, collection starts when the city opens.</p>
+    <h3>Road modes and directions</h3>
+    <p>Under <b>Modes</b> on a road, each column points towards a junction. A bus with 20 riders counts as one vehicle. The car leg of a park and ride journey counts under Park &amp; ride. A vehicle can contribute exits on several roads during one trip.</p>
+    <p>Use <b>Road travel patterns</b> to trace the remaining road routes of individual trips. Scheduled services have their own passenger views in Transit.</p>`,
+  ],
   stats: [
     'Traffic statistics',
     `
     <h3>Network state and map layers</h3>
     <p><b>Network</b> shows individual vehicles at street scale and groups of stopped vehicles farther out. Change <b>City → Traffic detail</b> to override the display. The same trips continue at either scale. <b>Traffic</b> compares speed with the road limit. <b>Volume</b> counts recent exits. A blocked street can have low volume despite a long queue.</p>
+    <h3>Rolling averages on Traffic and Volume</h3>
+    <p>Choose a period in the map legend. <b>Live</b> uses the last ten-second speed sample or the last full minute of exits. Select <b>15m</b> through <b>24h</b> for a rolling average. For periods over three hours, readings are grouped into quarter hours. The first group is omitted if it starts outside the period. The legend gives the minutes recorded within that period. Vehicle positions remain live.</p>
+    <p>Traffic is weighted by the vehicles seen in each minute and uses the limit at that time. Grey roads have no speed reading. Volume is the mean number of exits per minute across both directions, including quiet minutes.</p>
     <h3>Waiting, queued and failed trips</h3>
     <table><thead><tr><th>Measure</th><th>Meaning</th></tr></thead><tbody>
       <tr><td>Waiting</td><td>Awaiting space to enter a road</td></tr>
@@ -90,7 +114,10 @@ export const city: Record<string, [string, string]> = {
     </tbody></table>
     <p>For a growing backlog, open <b>Statistics → Waiting to enter</b> and select the origin. In a district, click a <b>Requested exit</b> to inspect its lanes. A road trip can fail after 15 minutes awaiting entry or 10 minutes at a standstill without an active lane blockage. Check <b>Recent failures</b> for missing access or illegal routes before adding lanes.</p>
     <h3>Time series</h3>
-    <p>Choose 15 minutes to three hours beside <b>Time series</b>. Hover to read the same minute across plots. Approach queues are sampled every ten seconds. Select a road name for its details or the number under <b>To</b> for the downstream junction.</p>
+    <p>Choose 15 minutes to 24 hours beside <b>Time series</b>. Hover to read the same minute across plots. Approach queues are sampled every ten seconds. Select a road name for its details or the number under <b>To</b> for the downstream junction.</p>
+    <p><b>Road trips</b> gives the arrival count, mean delay and trip times for the last complete minute. Completed and failed totals cover the entire city history. A scheduled bus run and a drive to a station are excluded from those totals.</p>
+    <h3>Journeys by mode</h3>
+    <p>In <b>Statistics</b>, choose a reporting period and scroll to the journey chart. Choose <b>Internal</b> for trips within the city, <b>Inbound</b> for arrivals from a gateway, <b>Outbound</b> for trips to a gateway or <b>Through</b> for journeys between gateways. A share is calculated within that group. Use counts to locate peak arrivals, shares to compare modes, or select one mode for a separate scale. Hover over a bar for the time and totals. Each completed journey counts once at the destination, including arrivals at gateways. A trip by car and train counts as mixed. Boardings and vehicles passing a road section are measured separately.</p>
     <p><b>Statistics</b> covers up to 24 hours. Delay includes entry waits and time lost below the limit. P90 is the 90th percentile of that minute’s completed trip times. The summary averages these minute values. Both delay and P90 read zero in minutes without arrivals, so check arrivals alongside them.</p>
     <p><b>Pin baseline</b> preserves the current period as a dashed line for later comparison. <b>Export CSV</b> includes all retained minute samples regardless of the selected window.</p>`,
   ],

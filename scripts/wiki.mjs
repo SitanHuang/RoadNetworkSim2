@@ -26,6 +26,9 @@ try {
   await click('help')
   await shot('contents')
   for (const [q, expected] of [
+    ['mode split', 'Inbound and outbound trips by mode'],
+    ['fixed rush hour', 'Trip generation and destinations'],
+    ['boardings', 'Passengers, loads and demand'],
     ['platform', 'Stations and platforms'],
     ['metro vs regional', 'Bus, metro and regional rail'],
     ['exit full', 'Road queues and demand'],

@@ -62,11 +62,13 @@ export const maps: Record<string, [string, string]> = {
     <h3>Navigation</h3>
     <p>Drag the background in <b>Select</b> or use the middle button while drawing. Wheel or pinch to zoom about the pointer. <kbd>F</kbd> fits the road network. To see the entire region beyond the roads, choose <b>Terrain → Edit → Fit terrain</b>.</p>
     <p>In <b>City → Map</b>, increase <b>Zoom sensitivity</b> for short touchpad gestures. Set <b>Pan momentum</b> to None for precise placement. These settings and <b>Appearance</b> are saved in the browser.</p>
+    <p>Hover over a linked district, stop, road or line in the right panel to see its location. For a place outside the view, the arrow gives its direction and distance from the map centre. Right-click the name to centre the map at the current zoom. The selected journey stays open and any active camera follow ends.</p>
     <h3>Names and visibility</h3>
     <p><b>Find</b> (<kbd>Ctrl+F</kbd> on the map) matches any part of a road or district name. Roads with the same name share one result. Under <b>City → Automatic names</b>, switching between English and 中文 updates generated names and preserves manual edits. Off leaves existing names in place.</p>
     <p><b>Junction markers</b> show where roads connect. <b>Emphasise lanes</b> changes their drawn width. Under <b>Traffic detail</b>, By scale switches from individual vehicles to queues as you zoom out. Turning off <b>Traffic overlay</b> hides traffic while trips continue.</p>
     <h3>Clock and performance</h3>
     <p><kbd>Space</kbd> pauses or resumes. Choosing a speed or pressing <kbd>[</kbd> or <kbd>]</kbd> resumes at the selected rate. Time stops while the tab is hidden. Pause before opening a dialog if you want to hold the clock.</p>
+    <p>Click the clock to hold routine demand at a particular time of day, such as the morning peak. The city clock continues to advance. Choose <b>Follow clock</b> to resume daily variation.</p>
     <p>The lower-right speed measures simulated seconds per real second over four seconds. It turns red below 80% of the target. Reduce the speed if the clock falls behind. For low display frame rates, try <b>Queues only</b> or hide <b>Occupied lots</b>.</p>`,
   ],
 }

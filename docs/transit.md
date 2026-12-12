@@ -18,7 +18,9 @@ Changing a line's stops, opening or closing a loop, taking the line out of servi
 
 In **Select** or **Transit**, zoom in until pedestrians appear as teal dots. Click a passenger walking to a stop, changing lines or walking from a stop. The same passenger stays selected while waiting, riding and changing lines. **Locate** centres the map on the person or the vehicle carrying them. The passenger panel includes elapsed time, queue position and the remaining walking distance for the current leg. A and B mark the trip endpoints.
 
-Select a train car to see passengers grouped by final destination and by the stop where they will leave this train. The blue district fills and counts refer to the final destinations. Grey counts beside stops include passengers changing lines. Select a destination row for one example itinerary. The solid line follows the service, and dashed teal lines show access, changes and the final walk. A bus can be inspected from its road vehicle or from the line's vehicle table.
+Select a stop for people waiting there, a vehicle for those aboard, or **Riders** for all passengers aboard a line in both directions. **Origins** groups journeys by starting district or gateway (A). Boarding stops (+) and previous lines describe access to the current service. **Destinations** groups journeys by final destination (B), alighting stop (−) and next transfer. When a passenger transfers, the boarding and alighting stops refer to the selected leg. A and B refer to the whole journey.
+
+Hover over a linked name to preview the place, or right-click to centre the map without changing selection. For a place outside the view, the distance is measured from the map centre. Click a district or gateway in the passenger list to trace one example journey. The solid line follows the service, and dashed teal lines show access, changes and the final walk. A bus can be inspected from its road vehicle or from the line's vehicle table.
 
 Select a stop to see its walking radius, current queue, onward destinations and parking occupancy. A positive P+R capacity allows road access, subject to space and a pedestrian connection. In **Statistics**, each passenger journey is counted once, even if part of it involves driving, two separate boardings and a walk. In the line totals, boardings and missed boarding attempts are counted separately. A passenger passed by two full buses contributes two denials.
 
@@ -32,9 +34,11 @@ Each load is the sum of recorded passenger counts on departure divided by the su
 
 Select a service name below a station to switch lines. A duration beside the name indicates a walk to a different stop. Open **Transfers** to compare the quickest connections across the network. Select a cell to inspect the interchange. The transfer times exclude the wait for the next departure.
 
-In **Riders**, passengers aboard all vehicles on the line are grouped by their next transfer, final destination and alighting stop. Only passengers changing services appear in the first group. Choose a destination to trace one current journey. The group counts refer to the entire service even when one route is highlighted.
+In the service list, **Headway** is the scheduled interval between departures in each direction. **Waiting now** counts passengers ready to board across the line. For **Now**, waiting and onboard counts are snapshots. Choose a duration from 15 minutes to 24 hours for boardings, denials and mean wait, or **All** for totals since the line opened. When a shorter period has been recorded, the time covered appears below the count. Each boarding counts, including transfers. On the network chart, bars count boardings during each five-minute interval, the line gives the number waiting at its start and dots count denials. The newest interval is still open.
 
-In **Demand**, searches and departures are counted since the last network revision. Line totals include earlier service. A name or colour change preserves both samples, as does the hourly check of bus routes against road access rules.
+For **Route** and **Demand**, searches and departures are accumulated by minute. A timed report includes the current minute and omits the partial minute before the start of the period. To calculate mean costs, paired costs are summed and divided by the total number of paired observations. With **All**, these measurements start at the last network revision. Line totals include earlier service.
+
+On **Riders** and at a stop, timed reports group actual boardings by origin, destination, boarding stop, intended alighting stop and connecting service. Intended transfers can differ from actual transfers after an interruption. **Live** uses the current passenger list, so only live selections allow individual inspection.  A name or colour change preserves both samples, as does the hourly check of bus routes against road access rules.
 
 | Measure | Counting rule |
 | --- | --- |

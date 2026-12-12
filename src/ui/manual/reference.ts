@@ -22,6 +22,7 @@ const shortcuts = [
   ['Trace image', 'I'],
   ['Finish / cancel', 'Enter / Esc'],
   ['End chain', 'Right-click'],
+  ['Centre a linked place', 'Right-click its name in the inspector'],
   ['Previous selection', 'Backspace'],
   ['Fit map', 'F'],
   ['Find a name', 'Ctrl + F'],
@@ -46,7 +47,7 @@ export const reference: Pages = {
     <p>If you are outside Linton, click the city name at the top left and choose <b>Linton</b>. The morning commute is already under way. Press <kbd>Space</kbd> to pause while you inspect it.</p>
     <h3>Relieve a queue</h3>
     <ol><li>Choose <b>Traffic</b>. In <b>Queues by approach</b>, hover over the longest queue. Click its road name and choose <b>Planned use</b>. The thicker lines carry more of those trips. Click a destination to see where it lies, then press Backspace to return.</li>
-    <li>On the road panel, check <b>Queues</b> for the constraint on the first car. Under <b>Turns</b>, follow its planned exit. Use <b>Demand</b> to trace traffic back to its origins and <b>History</b> to compare directions over the last half hour.</li>
+    <li>On the road panel, check <b>Queues</b> for the constraint on the first car. Under <b>Turns</b>, follow its planned exit. Use <b>Demand</b> to trace traffic back to its origins and <b>History</b> to compare directions over a period you choose.</li>
     <li>Open the downstream junction from the road panel. Inspect its permitted exits and the queues on the other approaches. If the exit is full, follow the road through to the next junction before adding green time.</li>
     <li>Open <b>Statistics → Compare plans → Pin current plan</b>. Return to the map. At a signal, try increasing the main share by five percentage points or change the offset at the next signal.</li>
     <li>Run the comparison and check both directions. A lower mean trip time can hide a longer queue on a side street. Check how many travellers finished and how many missed the deadline.</li></ol>
@@ -56,6 +57,10 @@ export const reference: Pages = {
   demand: [
     'Trip generation and destinations',
     `<p>A trip starts with an origin, a destination, a purpose and a departure time. One person can drive, walk or take several services. The return journey is sampled separately, so an office worker who arrived in the morning has no guaranteed trip home that evening.</p>
+    <h3>Fixed demand time and rush hour</h3>
+    <p>Click the clock at the top of the map. Choose <b>Morning · 08:00</b>, <b>Noon · 12:00</b>, <b>Evening · 17:30</b> or enter a time and click <b>Hold custom time</b>. Choose <b>Hold current time</b> to keep the demand profile for the current minute. The time beside <b>Demand</b> is used for new routine trips and gateway flows. Select <b>Follow clock</b> to restore the daily pattern.</p>
+    <p>For a sustained morning peak, hold demand at 08:00 and set <b>City → Development → Hold occupancy</b>. Existing journeys continue. Let queues develop before comparing roads. Departures still vary, and signals, events, timetables and access rules follow the advancing city clock. A line can close for the night while commuters are still trying to reach work.</p>
+    <p>The setting is saved with the city. In <b>Compare plans</b>, the demand setting in the reference plan applies to both runs.</p>
     <h3>Daily demand</h3>
     <p>These rates are per resident in each direction at full supply, before the trip multiplier. For example, 1,000 residents support about 400 outward work trips per day if there are enough accessible jobs. Departures vary even at a constant rate.</p>
     <table><tr><th>Purpose</th><th>Daily rate</th><th>Distance scale</th></tr>

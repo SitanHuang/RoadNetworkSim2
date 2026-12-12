@@ -4,7 +4,7 @@ export const streets: Record<string, [string, string]> = {
     `
     <p>A section runs from one junction or road end to the next. A single name can cover many sections. Press <kbd>R</kbd> to draw a chain of sections. Each endpoint commits the section and starts the next. Right-click to end the chain.</p>
     <h3>Road class defaults</h3>
-    <table><thead><tr><th>Class</th><th>Lanes per way</th><th>Limit</th><th>Use</th></tr></thead><tbody>
+    <table><thead><tr><th>Class</th><th>Lanes per direction</th><th>Limit</th><th>Use</th></tr></thead><tbody>
       <tr><td>Street</td><td>1</td><td>40 km/h</td><td>Local access and housing</td></tr>
       <tr><td>Avenue</td><td>2</td><td>60 km/h</td><td>Through traffic with shops and offices</td></tr>
       <tr><td>Expressway</td><td>3</td><td>100 km/h</td><td>Long trips and regional connections</td></tr>
@@ -78,7 +78,7 @@ export const streets: Record<string, [string, string]> = {
       <tr><td>Veh / Queue</td><td>Vehicles on the section and the subset travelling below 1.4 m/s (about 5 km/h). Vehicles waiting to enter from a district are counted separately there.</td></tr>
       <tr><td>km/h</td><td>Mean speed of the vehicles present. A dash indicates an empty section.</td></tr>
       <tr><td>Exits/min</td><td>Departures during the last complete minute, including trips that ended here.</td></tr>
-      <tr><td>+ s</td><td>Smoothed delay used in routing. It is updated every ten simulated seconds and can remain high after a queue clears.</td></tr>
+      <tr><td>Delay s</td><td>Smoothed delay used in routing. It is updated every ten simulated seconds and can remain high after a queue clears.</td></tr>
     </tbody></table>
     <h3>Traffic jams and queue causes</h3>
     <p>Under <b>Queues</b>, each lane runs from entry on the left to exit on the right. Click <b>First in queue</b> for the leading slow vehicle in that lane or the <b>Longest stop</b> time for the longest uninterrupted stop on that approach.</p>
@@ -89,18 +89,22 @@ export const streets: Record<string, [string, string]> = {
     </ul>
     <h3>Movements and trends</h3>
     <p><b>Turns</b> groups vehicles by their next move. <b>Ahead</b> is the receiving queue at the last ten-second sample. <b>End</b> includes trips finishing at a driveway. <b>Demand</b> lists purposes and the top four origins and destinations per direction. Scheduled buses occupy lanes but are excluded from Demand.</p>
-    <p><b>History</b> retains up to 30 minutes since opening the city. A speed gap means no vehicles or no reading. Splitting the road starts a new series for the shorter sections. Signal edits preserve the series.</p>`,
+    <p><b>Modes</b> compares vehicles present now with total exits by vehicle class. The time buttons apply to exits and to <b>History</b>. A line bus counts as one vehicle even if it carries 50 passengers.</p>
+    <h3>Corridor history</h3>
+    <p>Select a road and open <b>Corridor history</b>. Each row is a section in travel order. Time runs from left to right. Select a direction and compare <b>Speed</b> with <b>Queue</b>. For a queue that spills upstream, look for high values that begin near the bottom and spread towards the top in later columns. Hover over a cell for its time and reading. Select a section to inspect the downstream junction and turn rules.</p>
+    <p>The corridor follows the straightest legal continuations in the same road class. The return direction can follow other streets when turns are banned. A grey gap may mean that a section had no observed speed or that its endpoints changed.</p>
+    <p><b>History</b> covers up to 24 hours. For periods up to three hours, the chart shows one reading per minute. Longer periods use 15-minute averages. Speeds are weighted by the number of vehicles observed. A speed gap means no vehicles or no reading. Splitting the road starts a new series for the shorter sections. Signal edits preserve the series.</p>`,
   ],
   route: [
     'Route and Measure',
     `
     <h3>Private car routes</h3>
     <p>Press <kbd>P</kbd> and click two distinct junctions. The highlighted route assumes a private car with a preference for travel time. <b>Reverse</b> swaps the endpoints. <b>Recalculate</b> uses current delays and access rules. Click any listed section to inspect it.</p>
-    <p><b>Length</b> follows the road curves. <b>Free flow</b> allows for bends and climbs. <b>Current delay</b> adds up the smoothed section delays. The route choice also accounts for turns, junction controls and lane closures, so the two time readings alone cannot predict arrival time.</p>
+    <p><b>Length</b> follows the road curves. <b>Free flow</b> allows for bends and climbs. <b>Estimated time</b> includes turns, signals, stops, yields and incident delays. A signal wait is averaged over a cycle, including clearance. A particular driver can arrive on green and pass straight through. <b>Extra congestion</b> includes only observed delay above the ordinary control wait, so a red light is counted once. Select a movement with a time penalty to inspect the junction.</p>
     <p>To test a banned turn, start one junction upstream and end beyond the exit. Starting at the junction itself omits the incoming approach. For <b>No drivable route</b>, check one-way arrows, turn bans, bridge connections and vehicle access at the current hour. Use <b>Walk → Route test</b> for pedestrians.</p>
     <h3>Actual journeys</h3>
     <p>Click a vehicle in Select to see its preference and remaining route. Drivers differ in their perception of delays and preference for main roads. A driver committed to a familiar route may stay on it even when a detour looks faster.</p>
-    <p>On a road, <b>Travel patterns → On road</b> covers trips using the section now. <b>Planned use</b> also includes active trips due to pass through it. Thicker lines indicate more shared journeys. Click a destination to locate it.</p>
+    <p>On a road, <b>Road travel patterns → On road</b> covers trips using the section now. <b>Planned use</b> also includes active trips due to pass through it. Thicker lines indicate more shared journeys. Click a destination to locate it.</p>
     <h3>Distance and area</h3>
     <p>Press <kbd>M</kbd> and click successive points. Length follows straight segments between clicks, so place extra points around bends. For area in hectares, the last point is joined to the first automatically. Click the first point again to include that side in the length. Backspace removes one point. Right-click clears the measurement.</p>`,
   ],

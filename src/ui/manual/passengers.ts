@@ -15,11 +15,20 @@ export const passengers: Pages = {
   riders: [
     'Passengers, loads and demand',
     `<p>Open <b>Transit → Lines</b> and select a service. To see street traffic behind the route, clear <b>Fade roads and hide traffic</b>. In <b>Runs</b>, select a vehicle for its current load. Each carriage displays the same occupied share because capacity is assigned per train.</p>
+    <h3>Headway, waiting and boardings</h3>
+    <p>Headway is the scheduled time between departures in each direction. Waiting now counts passengers ready to board at all stops on the line. Select <b>Now</b> for the current queue and load. For a count of <b>Boardings</b> across all stops and both directions, choose <b>15m</b> through <b>24h</b> or <b>All</b> since opening. A shorter recording time appears beneath the count when the selected period is incomplete. Mean wait covers people who boarded during that period. A passenger who changes from bus to metro contributes one boarding to each line and one completed journey after the last walk.</p>
+    <p>In <b>Demand → Before boarding</b>, passengers on earlier legs still need another service before their transfer to this line. On foot includes walks to the first stop and between platforms. Driving counts journeys to station parking. Only people ready to board count as waiting. A choice and the resulting boarding can fall in different reporting periods.</p>
+    <p>In the chart for all lines, bars count boardings per five minutes. The line gives the queue at the start of each interval. Dots count denied boardings. The last interval is still in progress.</p>
     <h3>Route and Riders</h3>
-    <p><b>Route</b> lists people waiting for this service in either direction. ↓ follows the stop order and ↑ runs in reverse. Load is the share of seats and standing places used across recorded departures. Hover for peak loads. A dash means no sample, a blank means a terminal and 0% means empty departures.</p>
-    <p><b>Riders</b> groups passengers on board by next transfer, final destination and alighting stop. Choose a destination for an example itinerary. Dashed lines mark walks. A rider who leaves the train downtown may still have a second ride to the airport.</p>
+    <p><b>Route</b> lists people waiting for this service in either direction. ↓ follows the stop order and ↑ runs in reverse. Load is the share of seats and standing places used across departures in the selected period. With <b>All</b>, loads cover the time since the last network edit. Hover for peak loads. A dash means no sample, a blank means a terminal and 0% means empty departures.</p>
+    <h3>Journey origins and destinations</h3>
+    <p>Select a stop for passengers waiting there, a vehicle for passengers aboard it or <b>Riders</b> for everyone aboard the line in both directions. Switch between <b>Origins</b> and <b>Destinations</b>.</p>
+    <ul><li><b>A</b> marks where journeys began. A plus sign marks where passengers board this service. Previous line lists the services they used to reach it.</li>
+    <li><b>B</b> marks final destinations. A minus sign marks where passengers leave this service. Next transfer lists onward lines.</li></ul>
+    <p>Choose <b>Live</b> to follow a person. To trace a day of travel, choose <b>24h</b> at a stop or on a line. Historical counts include people who boarded during that period. Their intended alighting stops and transfers are shown even if the trip was interrupted later. A missed boarding adds no passenger to the map. At city scale, only the largest flows are labelled. Zoom in or select a district to see smaller counts.</p>
+    <p>Hover over a district or stop name to locate it. Right-click to centre the map without leaving the panel. In Live, click an origin or destination for one example itinerary and select <b>Inspect passenger</b> to follow that person. Dashed lines indicate walking legs.</p>
     <h3>Empty lines and low ridership</h3>
-    <p>Under <b>Demand</b>, compare successive counts since the last network edit. Boardings can include earlier layouts.</p>
+    <p>Under <b>Demand</b>, compare the successive counts over the same period as on Route. Mean costs use requests for which both driving and transit were available. Timed reports include the current minute and can span edits. Choose <b>All</b> to study decisions since the last network edit. Service totals since opening include earlier layouts.</p>
     <table><tr><th>Small count</th><th>Checks</th></tr>
     <tr><td>Eligible requests</td><td>Check activity and the time of day. Walking-only trips and service vehicles are excluded.</td></tr>
     <tr><td>Boarding considered</td><td>Check hours, station access, transfers and the walk from the last stop to the destination.</td></tr>
