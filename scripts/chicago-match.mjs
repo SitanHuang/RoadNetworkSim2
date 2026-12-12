@@ -14,6 +14,11 @@ const early = process.argv[2] === '--early'
 const preset = early ? 'noon' : 'match'
 const data = await readFile(`src/presets/chicago-${preset}.json.gz`, 'base64')
 
+const parts = early ? ['noon'] : ['noon', 'rush', 'match']
+const demand = await Promise.all(
+  parts.map((name) => readFile(`src/presets/chicago-demand-${name}.json.gz`, 'base64')),
+)
+
 const departures = process.argv[2] === '--departures'
 const minutes = departures ? 180 : 105
 const save = departures || early ? undefined : process.argv[2]
@@ -37,7 +42,7 @@ function shuttle(game, city, venue) {
 }
 
 async function run(plan) {
-  const game = await checkpoint(data)
+  const game = await checkpoint(data, demand)
   const { sim } = game
   const site = game.city.zones.find((z) => z.name === 'Soldier Field')
   let bus

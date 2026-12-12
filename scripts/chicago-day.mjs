@@ -1,8 +1,6 @@
 // node --experimental-strip-types scripts/chicago-day.mjs [hours] [seed] [checkpoint directory]
 import assert from 'node:assert/strict'
-import { writeFileSync } from 'node:fs'
-import { join } from 'node:path'
-import { gzipSync } from 'node:zlib'
+import { fridayFiles } from './friday-files.mjs'
 import { scenario } from '../src/city/examples.ts'
 import { recordRoadStats } from '../src/city/road-history.ts'
 import { prepare } from '../src/city/prepare.ts'
@@ -11,7 +9,7 @@ import { dt } from '../src/core/simulation.ts'
 
 const minutes = Math.round(60 * Number(process.argv[2] ?? 24))
 const seed = Number(process.argv[3] ?? 7331)
-const output = process.argv[4]
+const output = process.argv[4] && fridayFiles(process.argv[4])
 const checkpoints = new Map([
   ['12:00', 'noon'],
   ['18:30', 'rush'],
@@ -173,11 +171,7 @@ for (let minute = 1; minute <= minutes; minute++) {
   const current = sample()
   minuteStats.push(current)
   const id = checkpoints.get(current.time)
-  if (output && id)
-    writeFileSync(
-      join(output, 'chicago-' + id + '.json.gz'),
-      gzipSync(JSON.stringify(game.save()), { level: 9 }),
-    )
+  if (output && id) output(id, game.save())
   if (minute % 15 && minute !== minutes) continue
 
   const cumulative = totals()

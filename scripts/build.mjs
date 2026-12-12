@@ -20,7 +20,7 @@ const bundle = await build({
 })
 const html = await readFile('src/index.html', 'utf8')
 const checkpoints = await Promise.all(
-  ['noon', 'rush', 'match'].map(async (id) => {
+  ['noon', 'rush', 'match', 'demand-noon', 'demand-rush', 'demand-match'].map(async (id) => {
     const data = await readFile('src/presets/chicago-' + id + '.json.gz', 'base64')
     return `<script id="chicago-${id}" type="application/octet-stream">${data}</script>`
   }),

@@ -159,7 +159,9 @@ mkdir -p /tmp/chicago-checkpoints
 node --experimental-strip-types scripts/chicago-day.mjs 13.5 7331 /tmp/chicago-checkpoints
 ```
 
-The files `chicago-noon.json.gz`, `chicago-rush.json.gz` and `chicago-match.json.gz` contain compressed simulation saves for the HTML build. Use **City files → Export JSON** to create a portable city file from a checkpoint.
+Each start consists of a compressed simulation save and the road demand recorded up to that time. The morning records are shared across all three starts. For example, `chicago-rush.json.gz` is loaded with `chicago-demand-noon.json.gz` and `chicago-demand-rush.json.gz`. When regenerating the presets, copy all six files from the same run. **City files → Export JSON** includes the available records in a single portable file.
+
+To check the evening records, open the 18:30 start and search for **W 18th St · exit**. Under **Demand → Pairs → 15m**, the 97 exits from 18:15 to 18:30 comprise 92 private cars, four taxis and one truck. Of these exits, 61 were for events. Select the count of four beside Lincoln Park and Soldier Field to locate both districts and the ramp. The [offline browser test](../scripts/demand-play.mjs) repeats this inspection after a save and reload.
 
 One JSON object is written per line. After the initial settings, an interval record is written every 15 simulated minutes and at the end of a shorter interval. The final records give run totals and one row per line.
 

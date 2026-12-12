@@ -1,3 +1,4 @@
+import { roadDemand, roadExits } from '../src/ui/roads/history.ts'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { readFile } from 'node:fs/promises'
@@ -7,13 +8,30 @@ import { checkpoint } from '../src/city/checkpoint.ts'
 
 test('Friday starts include earlier traffic history and resume from the same running city', async () => {
   let previous = 0
+  const demand: string[] = []
   for (const [id, minutes] of [
     ['noon', 720],
     ['rush', 1110],
     ['match', 1245],
   ] as const) {
     const data = await readFile('src/presets/chicago-' + id + '.json.gz', 'base64')
-    const game = await checkpoint(data)
+    demand.push(await readFile('src/presets/chicago-demand-' + id + '.json.gz', 'base64'))
+    const game = await checkpoint(data, demand)
+    for (const edge of [4440, 4372, -4372, 564]) {
+      const report = roadDemand(game, edge, 1440)
+      const { counts } = roadExits(game, edge, 1440)
+      assert.equal(report.minutes, minutes - 435)
+      assert.equal(report.last, minutes)
+      assert.equal(
+        report.total + counts.scheduledBus,
+        Object.values(counts).reduce((n, v) => n + v, 0),
+      )
+    }
+    if (id === 'rush') {
+      const ramp = roadDemand(game, 4440, 15)
+      assert.equal(ramp.total, 97)
+      assert.deepEqual(ramp.pairs[0], { source: 4641, destination: 4636, count: 4 })
+    }
     const { sim } = game
     assert.equal(sim.time, minutes * 60)
     assert.equal(recordedMinutes(game, 1440), minutes - 435)

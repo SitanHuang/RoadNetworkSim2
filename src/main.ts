@@ -235,8 +235,14 @@ function layer(key: typeof v.layer) {
 }
 
 async function startExample(key: string) {
-  if (['chicago-noon', 'chicago-rush', 'chicago-match'].includes(key))
-    return checkpoint(el(key).textContent!)
+  const friday = ['chicago-noon', 'chicago-rush', 'chicago-match']
+  const index = friday.indexOf(key)
+  if (index >= 0) {
+    const demand = friday
+      .slice(0, index + 1)
+      .map((id) => el(id.replace('chicago-', 'chicago-demand-')).textContent!)
+    return checkpoint(el(key).textContent!, demand)
+  }
   if (key !== 'chicago' && !key.endsWith('-urban')) return example(key)
   const setup = scenario(key)
   show(
