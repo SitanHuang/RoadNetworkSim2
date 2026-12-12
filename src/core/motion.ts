@@ -1,5 +1,5 @@
 import type { Car, Traffic } from './driving.ts'
-import { advance } from './driving.ts'
+import { advance, stopLineDistance } from './driving.ts'
 import { size } from './vehicles.ts'
 import { green } from './routes.ts'
 import { speedAt, approachSpeed } from './alignment.ts'
@@ -46,7 +46,7 @@ function constraints(
   let gap = front - car.x - (leader ? size(leader.vehicle) : 0)
   let speed = leader?.speed ?? 0
   const remaining = edge.length - car.x
-  const stopDistance = Math.min(edge.length * 0.6, edge.setback + (size(car.vehicle) - 5) / 2)
+  const stopDistance = stopLineDistance(edge, car)
   let next: Traffic | undefined
   let admitted = false
   let index = 0

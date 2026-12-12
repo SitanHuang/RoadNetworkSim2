@@ -166,7 +166,7 @@ export function recordRoadStats(game: Game) {
   log.map.clear()
   const { last, lastSamples } = game.sim.roadSamples
   log.demand.record(minute, game.sim.roadDemand.last)
-  log.constraints.record(minute, lastSamples, last)
+  log.constraints.record(minute, lastSamples, last, game.sim.roadSamples.lastSpillSamples)
   const observations = new Map<number, RoadSample>()
   forEachSample(last, (id, reading) => observations.set(id, reading))
   const newQuarter = markMinute(log, minute)

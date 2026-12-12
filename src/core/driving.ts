@@ -4,6 +4,10 @@ import { turn } from './routes.ts'
 import type { Edge } from './routes.ts'
 import type { Trip } from './demand.ts'
 
+export function stopLineDistance(edge: Edge, car: Car) {
+  return Math.min(edge.length * 0.6, edge.setback + (size(car.vehicle) - 5) / 2)
+}
+
 export const holds = [
   'clear',
   'signal',

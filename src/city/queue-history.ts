@@ -4,6 +4,8 @@ import { Reader, Writer, type RoadArchive } from './road-archive.ts'
 
 export type QueueReport = {
   samples: number
+  spillSamples: number
+  spillback: number
   blocked: number
   queue: number
   greens: number
@@ -12,31 +14,51 @@ export type QueueReport = {
 }
 
 function empty(): QueueReport {
-  return { samples: 0, blocked: 0, queue: 0, greens: 0, missed: 0, holds: holds.map(() => 0) }
+  return {
+    samples: 0,
+    spillSamples: 0,
+    spillback: 0,
+    blocked: 0,
+    queue: 0,
+    greens: 0,
+    missed: 0,
+    holds: holds.map(() => 0),
+  }
 }
 
-type Minute = { samples: number; ids: Int32Array; offsets: Int32Array; data: Int32Array }
+type Minute = {
+  samples: number
+  spillSamples: number
+  ids: Int32Array
+  offsets: Int32Array
+  data: Int32Array
+}
 
 // The shared sample count includes quiet directions. Only queues and
 // directions opened during the minute require a separate entry.
-function compress(samples: number, last: Int32Array): Minute {
+function compress(samples: number, last: Int32Array, spillSamples: number): Minute {
   const ids: number[] = [],
     offsets: number[] = [],
     data: number[] = []
   forEachSample(last, (id, row) => {
-    if (!row.greens && !row.blocked && row.samples === samples) return
+    if (!row.spillback && !row.greens && !row.blocked && row.samples === samples) return
     ids.push(id)
     offsets.push(data.length)
     // Three bits per ten-second counter and eight per signal counter.
     // Older minutes have zeros in both signal fields.
     data.push(
-      row.blocked | (row.samples << 3) | ((row.greens ?? 0) << 6) | ((row.missed ?? 0) << 14),
+      row.blocked |
+        (row.samples << 3) |
+        ((row.greens ?? 0) << 6) |
+        ((row.missed ?? 0) << 14) |
+        ((row.spillback ?? 0) << 22),
     )
     for (let i = 0; i < holds.length; i++)
       if (row.holds[i]) data.push(row.holds[i] * holds.length + i)
   })
   return {
     samples,
+    spillSamples,
     ids: Int32Array.from(ids),
     offsets: Int32Array.from(offsets),
     data: Int32Array.from(data),
@@ -51,10 +73,13 @@ function add(t: QueueReport, m: Minute, index: number, sign: number) {
   const start = m.offsets[index],
     end = m.offsets[index + 1] ?? m.data.length
   const header = m.data[start]
-  t.samples += sign * (((header >>> 3) & 7) - m.samples)
+  const readings = (header >>> 3) & 7
+  t.samples += sign * (readings - m.samples)
+  t.spillSamples += sign * (Math.min(readings, m.spillSamples) - m.spillSamples)
+  t.spillback += sign * ((header >>> 22) & 7)
   t.blocked += sign * (header & 7)
   t.greens += sign * ((header >>> 6) & 255)
-  t.missed += sign * (header >>> 14)
+  t.missed += sign * ((header >>> 14) & 255)
   for (let i = start + 1; i < end; i++) {
     const value = m.data[i]
     const count = sign * Math.floor(value / holds.length)
@@ -67,10 +92,12 @@ class Window {
   first = 0
   last = -1
   samples = 0
+  spillSamples = 0
   rows = new Map<number, QueueReport>()
 
   include(minute: Minute, sign: number) {
     this.samples += sign * minute.samples
+    this.spillSamples += sign * minute.spillSamples
     for (let i = 0; i < minute.ids.length; i++) {
       const id = minute.ids[i]
       let row = this.rows.get(id)
@@ -79,13 +106,18 @@ class Window {
         this.rows.set(id, row)
       }
       add(row, minute, i, sign)
-      if (!row.samples && !row.blocked && !row.greens) this.rows.delete(id)
+      if (!row.samples && !row.blocked && !row.greens && !row.spillback) this.rows.delete(id)
     }
   }
 
   report(id: number) {
     const row = this.rows.get(id) ?? empty()
-    return { ...row, samples: this.samples + row.samples, holds: row.holds.slice() }
+    return {
+      ...row,
+      samples: this.samples + row.samples,
+      spillSamples: this.spillSamples + row.spillSamples,
+      holds: row.holds.slice(),
+    }
   }
 }
 
@@ -115,9 +147,9 @@ export class QueueHistory {
     this.limit = limit
   }
 
-  record(minute: number, samples: number, last: Int32Array) {
+  record(minute: number, samples: number, last: Int32Array, spillSamples = samples) {
     this.partial.clear()
-    this.store(minute, samples ? compress(samples, last) : undefined)
+    this.store(minute, samples ? compress(samples, last, spillSamples) : undefined)
   }
 
   private store(minute: number, row?: Minute) {
@@ -173,6 +205,7 @@ export class QueueHistory {
     for (const [minute, row] of this.minutes) {
       if (minute < first || minute > last) continue
       out.samples += row.samples
+      out.spillSamples += row.spillSamples
       const i = lookup(row, id)
       if (i >= 0) add(out, row, i, 1)
     }
@@ -187,7 +220,8 @@ export class QueueHistory {
     for (const [minute, row] of this.minutes) {
       writer.put(minute - before)
       before = minute
-      writer.put(row.samples)
+      // In older saves only the low three bits are present.
+      writer.put(row.samples | (row.spillSamples << 3))
       writer.put(row.ids.length)
       writer.put(row.data.length)
       let id = 0
@@ -217,7 +251,9 @@ export class QueueHistory {
     let minute = 0
     for (let n = input.get(); n > 0; n--) {
       minute += input.get()
-      const samples = input.get(),
+      const coverage = input.get(),
+        samples = coverage & 7,
+        spillSamples = coverage >>> 3,
         count = input.get(),
         length = input.get()
       if (count * 2 + length > input.remaining) throw new Error('Incomplete queue history.')
@@ -233,7 +269,7 @@ export class QueueHistory {
         for (let j = input.get(); j > 0; j--) data[cursor++] = input.get()
       }
       if (cursor !== length) throw new Error('Invalid queue history length.')
-      this.store(minute, { samples, ids, offsets, data })
+      this.store(minute, { samples, spillSamples, ids, offsets, data })
     }
     if (input.remaining) throw new Error('Unexpected data at the end of the queue history.')
   }

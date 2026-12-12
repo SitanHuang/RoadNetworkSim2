@@ -352,7 +352,7 @@ export class Simulation {
   private measure(updateDelay = true) {
     for (const link of this.traffic.values()) {
       measureTraffic(link, updateDelay)
-      if (updateDelay && link.count) this.roadSamples.observe(link)
+      if (updateDelay && link.count) this.roadSamples.observe(link, this.cars)
     }
     if (updateDelay) this.roadSamples.endSnapshot()
     this.graph.refresh()

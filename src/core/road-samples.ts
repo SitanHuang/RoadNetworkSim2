@@ -1,4 +1,4 @@
-import { holds, type Traffic } from './driving.ts'
+import { holds, stopLineDistance, type Car, type Traffic } from './driving.ts'
 
 export type RoadSample = {
   samples: number
@@ -6,12 +6,13 @@ export type RoadSample = {
   speed: number
   queue: number
   blocked: number
+  spillback?: number
   greens?: number
   missed?: number
   holds: number[]
 }
 
-type Snapshot = { samples: number; rows: [number, RoadSample][] }
+type Snapshot = { samples: number; spillSamples?: number; rows: [number, RoadSample][] }
 
 const speedScale = 1_000_000
 const noHolds = holds.map(() => 0)
@@ -19,11 +20,13 @@ const noHolds = holds.map(() => 0)
 // Each direction needs an ID, a speed and a header. The low ten header
 // bits hold the sample count (3), blocked count (3) and number of
 // extra words (4). Each nonzero constraint takes one positive word.
-// A negative word stores the number of queued greens and missed greens.
+// Words −1 through −6 count blocked entry readings on the receiving road.
+// Signal counts start at −256 since at least one green must have ended.
 export function packSamples(rows: Map<number, RoadSample>) {
   let words = 3 * rows.size
   for (const row of rows.values()) {
     if (row.greens) words++
+    if (row.spillback) words++
     if (!row.queue) continue
     for (const n of row.holds) if (n) words++
   }
@@ -41,6 +44,7 @@ export function packSamples(rows: Map<number, RoadSample>) {
         if (n) data[offset++] = n * holds.length + i
       }
     }
+    if (row.spillback) data[offset++] = -row.spillback
     if (row.greens) data[offset++] = -(row.greens * 256 + row.missed!)
     const extra = offset - header - 1
     data[header] = (row.count << 10) | (row.samples << 7) | (row.blocked << 4) | extra
@@ -62,6 +66,10 @@ export function forEachSample(data: Int32Array, fn: (id: number, read: RoadSampl
     const row: RoadSample = { samples, count, speed, queue: 0, blocked, holds: causes }
     while (offset < end) {
       const word = data[offset++]
+      if (word < 0 && word > -256) {
+        row.spillback = -word
+        continue
+      }
       if (word < 0) {
         row.greens = -word >>> 8
         row.missed = -word & 255
@@ -83,6 +91,9 @@ function empty(samples: number): RoadSample {
 // observation period. Earlier quiet readings still count towards the mean.
 export class RoadSamples {
   private samples = 0
+  private spillSamples = 0
+  private receiving = new Set<number>()
+  lastSpillSamples = 0
   private pending = new Map<number, RoadSample>()
   lastSamples = 0
   last = new Int32Array(0)
@@ -102,7 +113,7 @@ export class RoadSamples {
     row.missed = (row.missed ?? 0) + Number(missed)
   }
 
-  observe(link: Traffic) {
+  observe(link: Traffic, cars?: ReadonlyMap<number, Car>) {
     if (!link.count) return
     const row = this.reading(link.edge.id)
     row.speed = (row.speed * row.count + link.speed * link.count) / (row.count + link.count)
@@ -111,6 +122,20 @@ export class RoadSamples {
     row.blocked++
     row.queue += link.queue
     for (const lane of link.lanes) {
+      const head = lane[0]
+      if (head?.hold === 'storage' && head.speed < 1.4 && head.blockedBy !== undefined) {
+        const edge = link.edge
+        const tail = cars?.get(head.blockedBy)
+        // A storage constraint can be visible well before the stop line.
+        // Count a driver only within one standstill gap of the line.
+        if (
+          tail &&
+          tail.speed < 1.4 &&
+          tail.path[0] === head.path[1] &&
+          edge.length - head.x <= stopLineDistance(edge, head) + 2
+        )
+          this.receiving.add(head.path[1])
+      }
       // Lane order runs from the junction back towards the entry.
       let cause = -1
       for (const car of lane) {
@@ -122,11 +147,19 @@ export class RoadSamples {
   }
 
   endSnapshot() {
+    for (const id of this.receiving) {
+      const row = this.reading(id)
+      row.spillback = (row.spillback ?? 0) + 1
+    }
+    this.receiving.clear()
+    this.spillSamples++
     this.samples++
     for (const row of this.pending.values()) row.samples++
   }
 
   sample() {
+    this.lastSpillSamples = this.spillSamples
+    this.spillSamples = 0
     this.lastSamples = this.samples
     this.last = packSamples(this.pending)
     this.samples = 0
@@ -144,10 +177,13 @@ export class RoadSamples {
   save(): Snapshot {
     const rows: [number, RoadSample][] = []
     for (const [id, row] of this.pending) rows.push([id, { ...row, holds: row.holds.slice() }])
-    return { samples: this.samples, rows }
+    return { samples: this.samples, spillSamples: this.spillSamples, rows }
   }
 
   restore(data?: Snapshot) {
+    this.spillSamples = data?.spillSamples ?? 0
+    this.lastSpillSamples = 0
+    this.receiving.clear()
     this.samples = data?.samples ?? 0
     this.pending = new Map(data?.rows)
     this.lastSamples = 0

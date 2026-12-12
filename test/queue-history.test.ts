@@ -27,6 +27,8 @@ test('quiet minutes contribute observations while missing and legacy minutes con
   counts[holds.indexOf('conflict')] = 1
   assert.deepEqual(log.report(-5, 1, 7), {
     samples: 16,
+    spillSamples: 16,
+    spillback: 0,
     greens: 0,
     missed: 0,
     blocked: 4,
@@ -35,6 +37,8 @@ test('quiet minutes contribute observations while missing and legacy minutes con
   })
   assert.deepEqual(log.report(5, 1, 7), {
     samples: 16,
+    spillSamples: 16,
+    spillback: 0,
     blocked: 1,
     queue: 1,
     greens: 0,
@@ -43,6 +47,8 @@ test('quiet minutes contribute observations while missing and legacy minutes con
   })
   assert.deepEqual(log.report(6, 1, 7), {
     samples: 16,
+    spillSamples: 16,
+    spillback: 0,
     blocked: 0,
     queue: 0,
     greens: 0,
@@ -62,6 +68,8 @@ test('the first partial minute for a new direction overrides the shared denomina
   assert.equal(log.report(8, 2, 3).samples, 9)
   assert.deepEqual(log.report(5, 2, 3), {
     samples: 8,
+    spillSamples: 8,
+    spillback: 0,
     blocked: 5,
     queue: 11,
     greens: 0,
