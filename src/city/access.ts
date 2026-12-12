@@ -50,15 +50,20 @@ function transitTimes(sim:Simulation,targets:number[],origins:Zone[]) {
   const access=new Map<number,number>(),bus=new Map<number,number>()
   for(let round=0;round<3;round++) {
     const next=new Map<number,number>()
-    for(const {line,stops,duration} of network.patterns.values()) {
+    for(const {line,stops,duration,offsets} of network.patterns.values()) {
       if(nextDeparture(line,sim.time)-sim.time>line.headway)continue
       const limit=radius(line.mode)
       let onward=Infinity
-      for(let i=stops.length-1;i>0;i--) {
+      // On a loop the first pass finds the onward cost through stop one.
+      // Record each origin on the second pass, after that cost is known.
+      const sections=stops.length-1
+      for(let step=line.loop?2*sections:sections;step>0;step--) {
+        const i=step>sections?step-sections:step
         const exit=exits.get(stops[i])??Infinity
         const last=round?transfers.get(stops[i])??Infinity:exit<=limit?1.7*walking(exit):Infinity
-        onward=Math.min(last,onward+line.dwell)+duration[i-1]*(line.mode==='bus'?1.15:1)
-        if(!isFinite(onward))continue
+        const dwell=offsets[i]-offsets[i-1]-duration[i-1]
+        onward=Math.min(last,onward+dwell)+duration[i-1]*(line.mode==='bus'?1.15:1)
+        if(step>sections||!isFinite(onward))continue
         const cost=onward+1.8*line.headway/2
         minimum(line.mode==='bus'?bus:access,stops[i-1],cost)
         if(round<2)for(const [stop,t] of network.connections.get(stops[i-1])!)

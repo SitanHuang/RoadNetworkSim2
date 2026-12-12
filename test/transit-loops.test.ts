@@ -121,3 +121,27 @@ test('a loop keeps a bounded fleet through repeated circuits and opening it canc
   assert.equal(sim.state.runs.length,0)
 })
 
+
+test('residential access includes the through ride and scheduled dwell independent of the first stop',()=>{
+  const {game,loop}=ring()
+  let home=0
+  game.edit(city=>{
+    for(const road of city.roads) road.closed=true
+    for(const [index,use] of [[5,'housing'],[1,'office']] as const) {
+      const {x,y}=city.nodes[index]
+      const id=city.next++
+      if(use==='housing') home=id
+      city.zones.push({id,use,name:use,capacity:500,occupied:300,
+        polygon:[{x:x-15,y:y-15},{x:x+15,y:y-15},{x:x+15,y:y+15},{x:x-15,y:y+15}]})
+    }
+  })
+  const {offsets,duration}=game.sim.transit.network.patterns.get(loop.id)!
+  const cost=offsets[6]-offsets[5]+duration[0]+.9*loop.headway
+  const score=game.access.get(home)!
+  assert.ok(Math.abs(score-Math.exp(-cost/1200))<1e-8)
+  game.edit(city=>{
+    const stops=city.transit!.lines[0].stops
+    stops.push(...stops.splice(0,3))
+  })
+  assert.ok(Math.abs(game.access.get(home)!-score)<1e-8)
+})
