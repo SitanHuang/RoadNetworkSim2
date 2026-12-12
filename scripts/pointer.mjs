@@ -48,10 +48,13 @@ try {
     const error = await page.evaluate(() => {
       const map = document.querySelector('#map'),
         rect = map.getBoundingClientRect()
-      const scale = map.width / rect.width
-      const x = Math.round((563 - rect.left) * scale),
-        y = Math.round((379 - rect.top) * scale)
-      const d = Math.ceil(8 * scale),
+      const scaleX = map.width / rect.width
+      const scaleY = map.height / rect.height
+      const cursorX = (563 - rect.left) * scaleX
+      const cursorY = (379 - rect.top) * scaleY
+      const x = Math.round(cursorX),
+        y = Math.round(cursorY)
+      const d = Math.ceil(8 * Math.max(scaleX, scaleY)),
         w = 2 * d + 1
       const data = map.getContext('2d').getImageData(x - d, y - d, w, w).data
       let sx = 0,
@@ -59,17 +62,16 @@ try {
         n = 0
       for (let i = 0; i < w * w; i++) {
         if (data[i * 4 + 1] - data[i * 4] > 60 && data[i * 4 + 3] > 150) {
-          sx += (i % w) - d
-          sy += Math.floor(i / w) - d
+          sx += x + (i % w) - d + 0.5 - cursorX
+          sy += y + Math.floor(i / w) - d + 0.5 - cursorY
           n++
         }
       }
-      return Math.hypot(sx, sy) / n / scale
+      return Math.hypot(sx / scaleX, sy / scaleY) / n
     })
     console.log('Scale', deviceScaleFactor, 'pointer error', error, 'CSS px')
     assert.ok(error < 1)
-    // Keep a stationary cursor over the map after a fast release. Read the
-    // world coordinates under it on every frame, including the first coast.
+    // After release, keep the cursor still and check for a reversal over 60 frames.
     await page.mouse.down({ button: 'middle' })
     await page.mouse.move(723, 299, { steps: 3 })
     await page.mouse.up({ button: 'middle' })

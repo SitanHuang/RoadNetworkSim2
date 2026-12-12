@@ -90,7 +90,7 @@ export class View {
 
   panTo(point: Point) {
     this.coast = this.targetZoom = undefined
-    this.destination = point
+    this.destination = { x: point.x, y: point.y }
   }
 
   releasePan(shift: Point) {
