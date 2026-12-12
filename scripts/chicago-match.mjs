@@ -1,4 +1,5 @@
-// Repeat the last Chicago checkpoint with one change at a time.
+import { matchActivity } from '../src/city/active-journeys.ts'
+import { admissionSeconds } from '../src/core/entry-queues.ts'
 import { readFile, writeFile } from 'node:fs/promises'
 import assert from 'node:assert/strict'
 import { defaults } from '../src/events/calendar.ts'
@@ -8,11 +9,13 @@ import { recordRoadStats } from '../src/city/road-history.ts'
 import { service } from '../src/transit/model.ts'
 import { dt } from '../src/core/simulation.ts'
 
-const data = await readFile('src/presets/chicago-match.json.gz', 'base64')
+const early = process.argv[2] === '--early'
+const preset = early ? 'noon' : 'match'
+const data = await readFile(`src/presets/chicago-${preset}.json.gz`, 'base64')
 
 const departures = process.argv[2] === '--departures'
 const minutes = departures ? 180 : 105
-const save = departures ? undefined : process.argv[2]
+const save = departures || early ? undefined : process.argv[2]
 
 function shuttle(game, city, venue) {
   const plan = city.transit
@@ -48,6 +51,9 @@ async function run(plan) {
         for (const r of city.roads) if (r.name === 'Museum Campus Drive') r.lanes = 2
     })
   if (bus) assert.ok(sim.transit.network.patterns.has(bus))
+  while (sim.time < 20.75 * 3600) game.step()
+  const priorBoardings = sim.transit.state.counts[bus]?.boarded ?? 0
+  const priorDenied = sim.transit.state.counts[bus]?.denied ?? 0
   const venue = sim.demand
     .forecast(sim.time)
     .timeline(sim.time, 7200, game.scale)
@@ -84,10 +90,12 @@ async function run(plan) {
   for (let i = 0; i < (minutes * 60) / dt; i++) {
     game.step()
     if (save && plan === 'original' && sim.tick % (60 / dt) === 0) recordRoadStats(game)
-    if (i % 5 === 4) {
-      const waiting = sim.pending.filter((t) => t.source === site.id && t.busRun === undefined)
+    if (i % (admissionSeconds / dt) === 0) {
+      const waiting = sim.pending.filter(
+        (t) => t.source === site.id && t.busRun === undefined && t.purpose !== 'Regional',
+      )
       counts.pending = waiting.filter((t) => t.parkRide === undefined && t.start >= start).length
-      vehicleSeconds += waiting.length * 2
+      vehicleSeconds += waiting.length * admissionSeconds
       peak = Math.max(peak, waiting.length)
       counts.peakPending = Math.max(counts.peakPending, counts.pending)
     }
@@ -100,8 +108,15 @@ async function run(plan) {
   const riders = sim.transit.state.counts[bus]
   if (save && plan === 'original') await writeFile(save, JSON.stringify({ state: game.save() }))
   const peakForecast = peakRate(venue)
+  const match = matchActivity(sim).find((row) => row.venue === site.id)
+  assert.equal(match.estimated, 0)
+  assert.ok(match.arrived > 0)
+  assert.equal(match.requested, match.arrived)
+  assert.deepEqual(match.leaving, match.byMode)
+  assert.ok(match.returned + match.active <= match.requested)
   return {
     ...counts,
+    match,
     ...(departures && {
       groups: venue.groups,
       peakPerHour: Math.round(peakForecast.rate),
@@ -121,8 +136,9 @@ async function run(plan) {
     inTraffic: [...sim.cars.values()].filter(
       (t) => t.start >= start && t.source === site.id && !t.parkRide,
     ).length,
-    boardings: riders?.boarded ?? 0,
-    denied: riders?.denied ?? 0,
+    priorBoardings,
+    boardings: (riders?.boarded ?? 0) - priorBoardings,
+    denied: (riders?.denied ?? 0) - priorDenied,
     cityTransit: totals.chosen - transitStart,
     cityTransitLost: totals.lost - transitLosses,
     cityArrived: sim.completed - completed,
@@ -131,7 +147,11 @@ async function run(plan) {
 }
 
 let expected
-for (const plan of departures ? ['original', 2, 3] : ['original', 'widen', 'shuttle']) {
+for (const plan of early
+  ? ['shuttle']
+  : departures
+    ? ['original', 2, 3]
+    : ['original', 'widen', 'shuttle']) {
   const result = await run(plan)
   expected ??= result.forecast
   assert.equal(result.forecast, expected)
