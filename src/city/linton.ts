@@ -82,7 +82,7 @@ export function linton() {
   block('Linton College','school',1120,555,637,206,191)
   block('Lime Park','housing',1270,77,850,163,316)
   zone('Old Mill','housing',1040,[292,1100],[482,1100],[482,1340],[285,1340],[210,1272],[210,1210],[292,1210])
-  block('St Anne’s','hospital',320,815,435,335,148)
+  block('St Anne’s','hospital',320,815,435,154,148)
   block('Central','retail',1430,815,640,338,291)
   block('Civic Quarter','office',1980,1210,421,385,346)
   block('East Market','office',1170,1420,820,435,280)

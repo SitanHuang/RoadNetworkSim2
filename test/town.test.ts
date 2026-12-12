@@ -2,6 +2,16 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { linton } from '../src/city/linton.ts'
 import { Game } from '../src/city/game.ts'
+import { center, inside, project } from '../src/core/geometry.ts'
+
+test('the hospital footprint stays clear of Wren Street',()=>{
+  const city=linton()
+  const hospital=city.zones.find(z=>z.use==='hospital')!
+  const p=center(hospital.polygon)
+  const roads=city.roads.filter(r=>r.name==='Wren Street')
+  assert.ok(roads.length)
+  for(const road of roads)assert.ok(!inside(hospital.polygon,project(road.points,p).point))
+})
 
 test('the demonstration town has reachable districts and a working morning peak',()=>{
   const g = new Game(linton(),7.5*3600)
