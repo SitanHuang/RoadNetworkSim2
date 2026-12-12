@@ -65,7 +65,7 @@ export class FrameWriter {
     const walk=sim.walk.frame(this.nextWalker)
     this.nextWalker=sim.walk.state.next
     return {walk,incidents:sim.incidents,transit:sim.transit.frame(),positions,changed,removed,links,growth,history,reset,
-      tick:sim.tick,failed:sim.failed,completed:sim.completed,pending:sim.pending}
+      tick:sim.tick,failed:sim.failed,losses:sim.losses,completed:sim.completed,pending:sim.pending}
   }
 }
 
@@ -83,6 +83,7 @@ export function applyFrame(game:Game,frame:Frame) {
   sim.graph.setHour(Math.floor(sim.time/3600)%24)
   sim.completed=frame.completed
   sim.failed=frame.failed
+  sim.losses=frame.losses
   sim.pending=frame.pending
   if(frame.reset) sim.cars.clear()
   for(const id of frame.removed) sim.cars.delete(id)

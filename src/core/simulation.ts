@@ -12,6 +12,8 @@ import { Demand, Random } from './demand.ts'
 import type { Trip } from './demand.ts'
 import { advance, chooseLane, changeLane } from './driving.ts'
 import type { Car, Traffic } from './driving.ts'
+import { lossLog, recordLoss } from './losses.ts'
+import type { Reason } from './losses.ts'
 import { History } from './history.ts'
 import type { City } from './model.ts'
 import { Graph, green, turn } from './routes.ts'
@@ -42,6 +44,7 @@ export class Simulation {
   next = 1
   completed = 0
   failed = 0
+  losses = lossLog()
   private busy = new Map<number,Reservation[]>()
 
   constructor(city: City, start = 7*3600, seed = Math.random()*2**32) {
@@ -126,10 +129,11 @@ export class Simulation {
     this.history.finish(car,this.time+dt)
   }
 
-  private fail(trip:Trip) {
+  private fail(trip:Trip,reason:Reason) {
     this.observeTrip?.(trip,undefined)
     this.transit.finish(trip,this.time,false)
     if(trip.busRun!==undefined||trip.parkRide!==undefined)return
+    recordLoss(this.losses,trip,this.time,reason)
     this.failed++
     this.history.failed++
   }
@@ -182,7 +186,8 @@ export class Simulation {
     if(!plan || plan.reconsider<=this.time)plan=this.entryPlan(trip)
     if(!plan || this.time-start>900) {
       this.plans.delete(trip)
-      this.fail(trip)
+      const missing=!trip.entry&&trip.origin<0||!trip.exit&&trip.target<0
+      this.fail(trip,plan?'entry':missing?'access':'route')
       return true
     }
     const {path,curb}=plan
@@ -349,7 +354,7 @@ export class Simulation {
         this.cars.delete(car.id)
         lane.splice(i--,1)
       } else if (car.standstill > 600 && !t.block) {
-        this.fail(car)
+        this.fail(car,'standstill')
         this.cars.delete(car.id)
         lane.splice(i--,1)
       } else if (car.x >= edge.length && !leader) {
@@ -416,7 +421,7 @@ export class Simulation {
         const lane=this.traffic.get(edge.id)!.lanes[car.lane]
         lane.splice(lane.indexOf(car),1)
         this.cars.delete(car.id)
-        this.fail(car)
+        this.fail(car,'policy')
       }
     }
   }
@@ -512,7 +517,7 @@ export class Simulation {
         if(car.exit) car.target=this.graph.edges.get(car.exit.edge)!.to.id
       }
       if(!t || !this.graph.nodes.has(car.target)) {
-        this.fail(car)
+        this.fail(car,'edit')
         this.cars.delete(car.id)
         continue
       }
@@ -530,7 +535,7 @@ export class Simulation {
         const atExit=car.exit && car.exit.edge===t.edge.id && car.exit.x>=car.x
         const remaining=atExit?[]:this.graph.route(t.edge.to.id,car.target,car.profile,t.edge.id,car.exit?.edge,car.vehicle,car.driver?.perception)
         if(!remaining) {
-          this.fail(car)
+          this.fail(car,'edit')
           this.cars.delete(car.id)
           continue
         }
@@ -551,7 +556,7 @@ export class Simulation {
   save() {
     return {
       incidents:this.incidents,conditions:this.conditions,hazards:this.hazards.state,
-      tick:this.tick,next:this.next,seed:this.rng.state,completed:this.completed,failed:this.failed,
+      tick:this.tick,next:this.next,seed:this.rng.state,completed:this.completed,failed:this.failed,losses:this.losses,
       cars:[...this.cars.values()],pending:this.pending,plans:this.pending.map(t=>this.plans.get(t)??null),events:this.demand.events,history:this.history,
       walk:this.walk.state,transit:this.transit.state,
       busy:[...this.busy],traffic:[...this.traffic].map(([id,t]) =>
@@ -566,6 +571,7 @@ export class Simulation {
     this.rng.state = state.seed
     this.completed = state.completed
     this.failed = state.failed
+    this.losses = state.losses??lossLog()
     this.history = Object.assign(new History(),state.history)
     this.transit.restore(state.transit)
     this.walk.restore(state.walk)

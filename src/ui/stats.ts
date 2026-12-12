@@ -1,4 +1,7 @@
 import { transitStats } from '../transit/stats.ts'
+import { reasons } from '../core/losses.ts'
+import type { Reason } from '../core/losses.ts'
+import { names } from '../core/vehicles.ts'
 import { endpoint } from '../core/external.ts'
 import type { Game } from '../city/game.ts'
 import type { Summary } from '../core/history.ts'
@@ -126,9 +129,39 @@ export function overview(game:Game,minutes:number) {
     </div></div>`
 }
 
+function place(game:Game,id:number) {
+  const label=endpoint(game.city,id)
+  if(id<0&&game.sim.graph.nodes.has(-id))return btn('node-id/'+(-id),esc(label??'Junction '+(-id)),'ref')
+  return label===undefined?'Removed':btn('zone-id/'+id,esc(label),'ref')
+}
+
+function unresolved(game:Game) {
+  const {time,pending,losses}=game.sim
+  const sources=new Map<number,{count:number,earliest:number}>()
+  for(const trip of pending) {
+    const value=sources.get(trip.source)??{count:0,earliest:time}
+    value.count++
+    value.earliest=Math.min(value.earliest,trip.start)
+    sources.set(trip.source,value)
+  }
+  const waiting=[...sources].sort((a,b)=>a[1].earliest-b[1].earliest).slice(0,6)
+  const totals=Object.entries(losses.counts).filter(([,n])=>n).map(([key,n])=>row(reasons[key as Reason],num(n))).join('')
+  if(!waiting.length&&!totals)return ''
+  return `<section><div class="grid">
+    <div><h3>Waiting to enter · longest waits</h3>${waiting.map(([id,v])=>
+      row(place(game,id),num(v.count)+' waiting · '+num(time-v.earliest)+' s')).join('')||'<p>No pending road entries.</p>'}</div>
+    <div><h3>Failed road trips · recorded causes</h3>${totals||'<p>No recorded failures.</p>'}</div></div>
+    ${totals?`<h3 class="journey">Recent failures</h3><table><thead><tr><th>Time</th><th>From</th><th>To</th><th>Vehicle</th><th>Last road</th><th>Cause</th></tr></thead>
+    <tbody>${losses.recent.slice(0,8).map(entry=>{
+      const road=entry.road&&game.city.roads.find(r=>r.id===entry.road)
+      return `<tr><td>${clock(entry.time)}</td><td>${place(game,entry.source)}</td><td>${place(game,entry.destination)}</td>
+        <td>${names[entry.vehicle]}</td><td>${road?btn('focus/'+road.id,esc(road.name||'Road '+road.id),'ref'):'—'}</td><td>${reasons[entry.reason]}</td></tr>`
+    }).join('')}</tbody></table>`:''}</section>`
+}
+
 export function analytics(game:Game,windowSize:number,key:Series) {
   const h=game.sim.history, samples=h.samples.slice(-windowSize), base=game.baseline?.slice(-windowSize)
-  const zone=(id:string)=>esc(endpoint(game.city,Number(id))??'Removed')
+  const zone=(id:string)=>place(game,Number(id))
   function average(s:Summary[],k:Series) {
     return s.reduce((sum,v)=>sum+v[k],0)/(s.length||1)
   }
@@ -157,5 +190,5 @@ export function analytics(game:Game,windowSize:number,key:Series) {
     <div><h3>Trip accounting</h3>${row('Arrived',num(game.sim.completed))}${row('Unable to complete',num(game.sim.failed))}
     ${row('Waiting for space',num(game.sim.pending.length))}${row('Route changes in period',num(samples.reduce((a,b)=>a+b.rerouted,0)))}
     <p>Queued vehicles travel below 5 km/h. Delay includes time waiting to enter and time lost below the speed limit. P90 is the 90th percentile of completed trip times per minute.</p></div>
-  </div></section>${transitStats(game)}`
+  </div></section>${unresolved(game)}${transitStats(game)}`
 }
