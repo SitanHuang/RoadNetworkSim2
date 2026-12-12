@@ -93,6 +93,8 @@ Browser tests are optional development tools. Set `PLAYWRIGHT_MODULE` to an inst
 | `node scripts/reporting.mjs` | Chicago line totals, time periods, passenger maps, mode shares and map controls at 1366 × 768 |
 | `node scripts/wiki.mjs` | Search, article navigation, small-window layout and station construction from the offline instructions |
 | `node scripts/pointer.mjs` | Anchor and rendered pointer position after wheel zoom and dragging at three device scale factors, plus a 60-frame check for reversal after release |
+| `node scripts/station-play.mjs` | Station access, a disconnected proposal and a seven-entrance gain after a footbridge edit in Beijing |
+| `node scripts/timeline-play.mjs` | Chicago quarter-hour map, ranking, peak selection, keyboard and dark theme |
 | `node scripts/themes.mjs` | Button and input contrast in both themes, including active and hovered transit controls |
 | `node scripts/chicago-play.mjs` | Offline Chicago startup, transfers, line choices and loads, map visibility, service colour edits and reload |
 | `STADIUM=1 node scripts/chicago-play.mjs` | Run the stadium checkpoint to 21:30, inspect the waiting vehicles and open the busiest requested exit |
@@ -111,4 +113,3 @@ Browser tests are optional development tools. Set `PLAYWRIGHT_MODULE` to an inst
 | `node scripts/frames.mjs /tmp/grid.json` | Stationary and zooming frame intervals with a live worker |
 
 For a visual review, compare the same junction at street, district and city scales. Check approaching vehicles against the stop bars, ramp joins, bridge occlusion and the location of queues. Inspect a moving car and compare the remaining path with the turn rules. At a station, compare the onboard count with the alighting distribution. Try both themes at laptop resolution. Reopen the last save with the network disabled before a release.
-
