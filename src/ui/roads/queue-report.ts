@@ -1,3 +1,4 @@
+import { signalReport } from './signals.ts'
 import type { Game } from '../../city/game.ts'
 import type { Edge } from '../../core/routes.ts'
 import { btn, clock, esc, num } from '../html.ts'
@@ -50,7 +51,7 @@ export function queueReport(game: Game, minutes: number) {
   const rows = queueRanking(game, minutes)
   const cached = reports.get(rows)
   if (cached) return cached
-  const result = render(game, minutes, rows)
+  const result = render(game, minutes, rows) + signalReport(game, minutes)
   reports.set(rows, result)
   return result
 }

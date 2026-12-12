@@ -1,3 +1,5 @@
+import { roadDetail } from '../src/ui/roads/inspection.ts'
+import { queueReport } from '../src/ui/roads/queue-report.ts'
 import { speeds } from '../src/ui/map/drawing.ts'
 import { packSamples } from '../src/core/road-samples.ts'
 import assert from 'node:assert/strict'
@@ -163,4 +165,41 @@ test('five readings of one short stop stay pale while persistent blockage with n
   assert.match(roadHint(game, road, view), /0% of limit.*1 exit[^s].*5 of 90.*0.1%/s)
   assert.match(roadHint(game, game.city.roads[1], view), /0 exits.*90 of 90/s)
   assert.match(mapWindowButtons(view), /ten-second readings/)
+})
+
+test('the signal map distinguishes a single missed green from recurring missed greens', () => {
+  const city = corridor()
+  city.nodes[1].control = 'signal'
+  const game = new Game(city, 54)
+  recordRoadStats(game)
+  const v = new View()
+  v.layer = 'speed'
+  v.trafficMetric = 'signals'
+  v.mapMinutes = 15
+  const roadSection = game.city.roads[0]
+  assert.doesNotMatch(mapWindowButtons(v), /map-window\/0"/)
+  assert.match(roadHint(game, roadSection, v), /No queued greens/)
+  const { sim } = game
+  function minute(missed: boolean) {
+    sim.roadSamples.greenEnd(5, missed)
+    sim.roadSamples.endSnapshot()
+    sim.roadSamples.sample()
+    sim.tick = (Math.floor(sim.tick / 150) + 1) * 150
+    recordRoadStats(game)
+  }
+  minute(false)
+  assert.match(roadHint(game, roadSection, v), /0 of 1/)
+  minute(true)
+  const once = roadColor(game, roadSection, v)
+  assert.match(roadHint(game, roadSection, v), /1 of 2/)
+  minute(true)
+  assert.notEqual(roadColor(game, roadSection, v), once)
+  assert.match(roadHint(game, roadSection, v), /2 of 3/)
+  assert.match(roadDetail(game, roadSection, v), /2 of 3/)
+  assert.match(queueReport(game, 15), /Missed greens/)
+  for (let i = 0; i < 15; i++) minute(false)
+  assert.match(roadHint(game, roadSection, v), /0 of 15/)
+  assert.equal(roadHint(game, roadSection, v).includes('2 of 3'), false)
+  v.mapMinutes = 60
+  assert.match(roadHint(game, roadSection, v), /2 of 18/)
 })

@@ -1,3 +1,4 @@
+import { signalTotals, greenLabel, signalBands, greenDefinition } from '../roads/signals.ts'
 import { frequencyBands } from '../roads/queue-frequency.ts'
 import { pressureBands } from '../roads/queue-pressure.ts'
 import { growthColours } from '../development-overview.ts'
@@ -20,6 +21,7 @@ function legend(
   { aggregate, zoning }: Overlays,
 ): readonly (readonly [string, string])[] {
   if (catchment) return catchment.legend
+  if (layer === 'speed' && trafficMetric === 'signals') return signalBands
   if (layer === 'growth') return growthColours[growthMetric]
   if (layer === 'speed' && trafficMetric === 'frequency') return frequencyBands
   if (layer === 'speed')
@@ -61,13 +63,14 @@ const grouped =
 
 export function mapWindowButtons(v: View) {
   const frequency = v.layer === 'speed' && v.trafficMetric === 'frequency'
+  const signals = v.layer === 'speed' && v.trafficMetric === 'signals'
   const pressure = v.layer === 'speed' && v.trafficMetric === 'queue'
   const toggle =
     v.layer === 'speed'
       ? btn(
           'traffic-metric/speed',
           'Speed',
-          pressure || frequency ? '' : 'on',
+          pressure || frequency || signals ? '' : 'on',
           'Mean speed as a share of the limit. Slow roads appear pale with fewer than three vehicle observations. In historical views, they also appear pale when queues occur in under 10% of readings and use under 4% of storage on average in each direction.',
         ) +
         btn(
@@ -81,24 +84,27 @@ export function mapWindowButtons(v: View) {
           'Frequency',
           frequency ? 'on' : '',
           'Share of ten-second readings with a queue. The more frequently queued direction sets the colour.',
-        )
+        ) +
+        btn('traffic-metric/signals', 'Signals', signals ? 'on' : '', greenDefinition)
       : ''
   const live = pressure
     ? 'Queue at the latest ten-second sample'
     : v.layer === 'flow'
       ? 'Vehicle exits in the last complete minute, both directions'
       : 'Mean speed at the latest 10-second sample, relative to the speed limit'
-  const metric = frequency
-    ? 'Share of ten-second readings with at least one vehicle under 5 km/h'
-    : pressure
-      ? 'Mean queue as a share of directional storage, including quiet minutes'
-      : v.layer === 'flow'
-        ? 'Mean exits per minute in both directions'
-        : 'Mean speed from ten-second readings, weighted by vehicle observations relative to each minute’s speed limit'
+  const metric = signals
+    ? greenDefinition
+    : frequency
+      ? 'Share of ten-second readings with at least one vehicle under 5 km/h'
+      : pressure
+        ? 'Mean queue as a share of directional storage, including quiet minutes'
+        : v.layer === 'flow'
+          ? 'Mean exits per minute in both directions'
+          : 'Mean speed from ten-second readings, weighted by vehicle observations relative to each minute’s speed limit'
   return (
     toggle +
     [0, 15, 30, 60, 180, 360, 720, 1440]
-      .filter((duration) => duration || !frequency)
+      .filter((duration) => duration || !(frequency || signals))
       .map((duration) =>
         btn(
           'map-window/' + duration,
@@ -113,7 +119,7 @@ export function mapWindowButtons(v: View) {
   )
 }
 
-function mapControls(v: View, samples: number) {
+function mapControls(v: View, samples: number, signalText: string) {
   const controls = document.createElement('div')
   controls.className = 'map-windows'
   controls.setAttribute('role', 'group')
@@ -122,18 +128,23 @@ function mapControls(v: View, samples: number) {
   if (v.mapMinutes) {
     const info = document.createElement('span')
     const frequency = v.layer === 'speed' && v.trafficMetric === 'frequency'
-    info.textContent = frequency
-      ? samples
-        ? samples.toLocaleString('en-US') + ' samples'
-        : 'No ten-second history'
-      : samples
-        ? samples + '/' + v.mapMinutes + ' min'
-        : 'Waiting for first minute'
+    const signals = v.layer === 'speed' && v.trafficMetric === 'signals'
+    info.textContent = signals
+      ? signalText
+      : frequency
+        ? samples
+          ? samples.toLocaleString('en-US') + ' samples'
+          : 'No ten-second history'
+        : samples
+          ? samples + '/' + v.mapMinutes + ' min'
+          : 'Waiting for first minute'
     if (v.vehicles && individual(v.zoom, v.detail)) info.textContent += ' · Live vehicles'
     info.title =
-      (frequency
-        ? 'Ten-second readings with or without a queue. Older saves may have fewer readings.'
-        : 'Minutes recorded within this period. New roads may have fewer readings.') +
+      (signals
+        ? greenDefinition
+        : frequency
+          ? 'Ten-second readings with or without a queue. Older saves may have fewer readings.'
+          : 'Minutes recorded within this period. New roads may have fewer readings.') +
       (v.mapMinutes > 180 ? ' ' + grouped : '') +
       (v.layer === 'speed' && v.trafficMetric === 'speed'
         ? ' Grey roads had no observed vehicles.'
@@ -152,7 +163,17 @@ export function updateGuides(game: Game, v: View, layers: Overlays) {
     : layers.thematic && v.mapMinutes
       ? recordedMinutes(game, v.mapMinutes)
       : 0
+  const signals =
+    layers.thematic && v.layer === 'speed' && v.trafficMetric === 'signals'
+      ? signalTotals(game, v.mapMinutes)
+      : undefined
+  const signalText = signals
+    ? signals.greens
+      ? 'Missed ' + greenLabel(signals)
+      : 'No queued greens recorded'
+    : ''
   const version = [
+    signalText,
     v.layer,
     v.growthMetric,
     v.catchment?.minutes,
@@ -177,7 +198,7 @@ export function updateGuides(game: Game, v: View, layers: Overlays) {
       return entry
     }),
   )
-  if (layers.thematic) key.append(mapControls(v, samples))
+  if (layers.thematic) key.append(mapControls(v, samples, signalText))
 }
 
 export function drawRulers(ctx: Context, v: View, ratio: number) {

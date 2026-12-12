@@ -219,7 +219,12 @@ function setRoadPeriod(minutes: number) {
 
 function syncRoadPeriod() {
   if (v.layer !== 'speed' && v.layer !== 'flow') return
-  if (!v.mapMinutes && v.layer === 'speed' && v.trafficMetric === 'frequency') v.mapMinutes = 15
+  if (
+    !v.mapMinutes &&
+    v.layer === 'speed' &&
+    (v.trafficMetric === 'frequency' || v.trafficMetric === 'signals')
+  )
+    v.mapMinutes = 15
   if (!v.mapMinutes) return
   v.roadMinutes = v.mapMinutes
   if ((v.selection?.type === 'road' || v.selection?.type === 'node') && el('detail'))
@@ -383,7 +388,8 @@ async function action(command: string) {
       if (context === 'entry') {
         if (key === 'focus') setRoadPeriod(Number(period))
         else v.districtMinutes = Number(period)
-      } else if (key === 'focus' && dialog.open && modal === 'stats') setRoadPeriod(windowSize)
+      } else if ((key === 'focus' || key === 'node-id') && dialog.open && modal === 'stats')
+        setRoadPeriod(windowSize)
       dialog.close()
       editor.inspect(
         { type: key === 'focus' ? 'road' : key === 'zone-id' ? 'zone' : 'node', id },

@@ -246,13 +246,14 @@
     border-top: 1px solid var(--line);
   }
   #legend .map-windows button {
-    flex: 1;
+    flex: 1 0 auto;
   }
   #legend .map-windows button:first-child {
     border-left: 0;
   }
 }
-.queue-report td:first-child button {
+.queue-report td:first-child button,
+.signal-report td:first-child button {
   max-width: 188px;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -275,6 +276,7 @@
   width: 58px;
   text-align: right;
 }
+.signal-report .road-share,
 .road-stats .road-share {
   height: 7px;
   background: var(--line);
@@ -427,4 +429,12 @@
   font-size: 11px;
   min-height: 18px;
   padding: 0;
+}
+.signal-report .road-share {
+  min-width: 132px;
+}
+.signal-report .road-share i {
+  display: block;
+  height: 100%;
+  background: var(--alert);
 }

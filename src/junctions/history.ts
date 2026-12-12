@@ -1,3 +1,4 @@
+import { greenDefinition, greenLabel } from '../ui/roads/signals.ts'
 import type { Game } from '../city/game.ts'
 import { holds } from '../core/driving.ts'
 import { btn, num, esc } from '../ui/html.ts'
@@ -32,9 +33,18 @@ export function approachHistory(game: Game, arms: Arm[], minutes: number) {
       `<td title="${detail}">${bar}</td><td>${vehicleMinutes(queue.queue)}</td><td>${vehicleMinutes(red)}</td><td>${num(queue.samples)}</td></tr>`
     )
   })
+  const greens = readings
+    .filter((r) => r.queue?.greens)
+    .map(({ key, queue, edge }) => {
+      const arm = btn('focus/' + edge.road.id, key, 'ref', 'Inspect road ' + edge.road.id)
+      return `<tr><td>${arm}</td><td>${greenLabel(queue!)}</td><td>${((100 * queue!.missed) / queue!.greens).toFixed(1)}%</td></tr>`
+    })
+  const signals = greens.length
+    ? `<table><thead><tr><th>Arm</th><th>Missed greens</th><th>Share</th></tr></thead><tbody>${greens.join('')}</tbody></table><p>${greenDefinition}</p>`
+    : ''
   return `<div class="road-stats"><h3>Approach history</h3>
     ${roadWindowButtons(minutes)}
     <table class="approach-history"><thead><tr><th>Arm</th><th title="Vehicles leaving this section, including driveway arrivals">Exits</th><th>Queue</th><th>All</th><th>Red</th><th title="Ten-second queue readings, including empty streets">Obs.</th></tr></thead>
     <tbody>${rows.join('')}</tbody></table>
-    <p>All and Red are vehicle-minutes in queues. Orange counts the whole lane queue when its first slow vehicle is held at red. Obs. counts ten-second readings. Timing edits keep earlier readings.</p></div>`
+    <p>All and Red are vehicle-minutes in queues. Orange counts the whole lane queue when its first slow vehicle is held at red. Obs. counts ten-second readings. Timing edits keep earlier readings.</p>${signals}</div>`
 }

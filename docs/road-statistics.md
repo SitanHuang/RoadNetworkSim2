@@ -16,6 +16,14 @@ For a rolling period, the queue count is averaged over recorded minutes in each 
 
 Under **Queues**, each vehicle below the threshold is counted against the constraint on the first slow vehicle in its lane. For example, if five cars wait behind a red light while one waits at a blocked exit, the signal accounts for five of the six queued observations. The constraint is recorded when the queue is sampled. A driver may have been held by a signal initially and still be waiting for the car ahead to move after the light turns green.
 
+## Signals
+
+Select **Traffic → Signals** to distinguish frequent stops from [queues that remain after green](junctions.md#missed-greens). The fraction is the number of greens that left at least one member of the original queue behind the stop line divided by the number that began with a queue. A green open at the end of the period is excluded.
+
+A grey section has no eligible records. Teal means the original queue always cleared, and amber means one miss. For two or more misses, orange means below 25% and red means at least 25%. These are display thresholds. The higher band determines the colour, with the higher fraction used to break a tie. At city scale, markers identify junctions with misses. The total in the legend covers all approaches across the city.
+
+In **Statistics → Missed greens**, up to eight approaches are ranked by number of misses and then by fraction. Select a direction to inspect its signal or the road name to check for blocked exits. The reporting period is retained.
+
 ## Queues
 
 Each lane is drawn from left to right in the direction of travel. Lane 1 is nearest the median. Vehicle positions are drawn to scale, with a minimum mark width so individual vehicles remain visible on long roads. Vehicles travelling below 1.4 m/s (about 5 km/h) are counted as queued.

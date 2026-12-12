@@ -1,3 +1,4 @@
+import { signalTotals, signalReading, signalBands, signalHint } from '../roads/signals.ts'
 import { fadeSpeed, speedEvidence } from '../roads/speed.ts'
 import type { Game } from '../../city/game.ts'
 import type { City, Road, Point, Zone } from '../../core/model.ts'
@@ -38,6 +39,10 @@ export function roadHint(game: Game, road: Road, v: View) {
   if (road.closed) return name + ' · Closed'
   if (v.layer !== 'speed' && v.layer !== 'flow') return name + ' · ' + road.speed + ' km/h'
   const prefix = name + ' · ' + mapPeriod(v.mapMinutes) + ' · '
+  if (v.layer === 'speed' && v.trafficMetric === 'signals') {
+    const reading = signalReading(game, road, v.mapMinutes)
+    return prefix + (reading ? signalHint(reading) : 'No queued greens recorded')
+  }
   if (v.layer === 'speed' && v.trafficMetric === 'frequency') {
     const reading = queueFrequency(game, road, v.mapMinutes)
     return prefix + (reading ? frequencyHint(reading) : 'No ten-second history')
@@ -139,6 +144,8 @@ export function visibleRoads(city: City, v: View) {
 
 export function roadColor(game: Game, r: Road, v: View) {
   if (r.closed) return '#b94a33'
+  if (v.layer === 'speed' && v.trafficMetric === 'signals')
+    return signalBands[signalReading(game, r, v.mapMinutes)?.band ?? 0][0]
   if (v.layer === 'speed' && v.trafficMetric === 'frequency') {
     const reading = queueFrequency(game, r, v.mapMinutes)
     if (!reading) return '#e0e4e6'
@@ -210,5 +217,20 @@ export function drawRoads(
     if (muted) continue
     for (const road of roads)
       if (bridge === road.bridge) markings(ctx, game.sim.graph, road, z, v.lanesVisible, thematic)
+  }
+
+  if (!muted && v.layer === 'speed' && v.trafficMetric === 'signals' && z < 0.2) {
+    // At city scale a short signal approach can be narrower than a pixel.
+    // Mark the stop end once per junction, with the most severe band.
+    const markers = new Map<number, { point: Point; band: number }>()
+    for (const { edge, band } of signalTotals(game, v.mapMinutes).rows) {
+      const point = edge.to
+      if ((markers.get(point.id)?.band ?? 0) < band) markers.set(point.id, { point, band })
+    }
+    for (const { point, band } of markers.values()) {
+      const radius = band === 2 ? 2.5 : 4
+      dot(ctx, point, (radius + 1.2) / z, '#fff')
+      dot(ctx, point, radius / z, signalBands[band][0])
+    }
   }
 }

@@ -44,7 +44,7 @@ export class View {
   growthMetric: import('../city/growth-report.ts').GrowthMetric = 'forecast'
   catchment?: import('./catchment.ts').Catchment
   districtMinutes = 0
-  trafficMetric: 'speed' | 'queue' | 'frequency' = 'speed'
+  trafficMetric: 'speed' | 'queue' | 'frequency' | 'signals' = 'speed'
   mapMinutes = 0
   roadMinutes = 60
   tool: Tool = 'inspect'

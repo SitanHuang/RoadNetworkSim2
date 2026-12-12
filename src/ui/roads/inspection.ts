@@ -1,3 +1,4 @@
+import { signalSummary } from './signals.ts'
 import { speedSummary } from './speed.ts'
 import { entryBreakdown } from './entry-report.ts'
 import { roadEntries } from './entries.ts'
@@ -185,6 +186,7 @@ function page(game: Game, rows: Direction[], tab: string, view: View) {
   return (
     roadWindowButtons(minutes) +
     speedSummary(game, rows[0].edge.road, minutes) +
+    signalSummary(game, rows[0].edge.road, minutes) +
     '<h3>Live queues</h3>' +
     roadEntries(game, rows[0].edge.road.id) +
     rows.map((r) => queueTable(game, r)).join('') +
