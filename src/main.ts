@@ -254,7 +254,7 @@ async function startExample(key: string) {
       .map((id) => el(id.replace('chicago-', 'chicago-demand-')).textContent!)
     return checkpoint(el(key).textContent!, demand)
   }
-  if (key !== 'chicago' && !key.endsWith('-urban')) return example(key)
+  if (key !== 'chicago' && key !== 'beijing-inner' && !key.endsWith('-urban')) return example(key)
   const setup = scenario(key)
   show(
     'prepare',

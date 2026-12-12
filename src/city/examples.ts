@@ -1,3 +1,4 @@
+import { innerBeijing } from './beijing-inner.ts'
 import { prepare, type Scenario } from './prepare.ts'
 import { linton } from './linton.ts'
 import { populatedBeijing } from './beijing-urban.ts'
@@ -17,6 +18,7 @@ export function scenario(key: string): Scenario {
     linton,
     beijing,
     'beijing-urban': populatedBeijing,
+    'beijing-inner': innerBeijing,
     'chicago-urban': populatedChicago,
     millbrook: starter,
     northmoor: () => installTransit(metropolis()),
@@ -27,12 +29,17 @@ export function scenario(key: string): Scenario {
   city.naming = region === 'capital' || region === 'beijing' ? 'zh' : 'en'
   city.walk = { enabled: true, share: 0.6, paths: [] }
 
-  const rates: Record<string, number> = { linton: 1.45, northmoor: 0.4, 'beijing-urban': 0.6 }
+  const rates: Record<string, number> = {
+    linton: 1.45,
+    northmoor: 0.4,
+    'beijing-urban': 0.6,
+    'beijing-inner': 0.55,
+  }
   const minutes = key === 'empty' || terrainOnly ? 0 : 30
-  const urban = kind === 'urban'
+  const urban = kind === 'urban' || key === 'beijing-inner'
   return {
     city,
-    market: urban ? 'city' : undefined,
+    market: key === 'beijing-inner' ? 'regional' : urban ? 'city' : undefined,
     ongoingProjects: urban,
     scale: geographic ? 0.7 : (rates[key] ?? 1),
     minutes,

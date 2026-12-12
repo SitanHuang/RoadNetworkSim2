@@ -2,7 +2,7 @@
 
 **Beijing · original** is the [2021 map](../src/city/beijing.ts) converted at 75 m per grid unit. The northern and eastern sections of the Second Ring Road are present, with part of the western section. The southern half of the ring was never drawn. The original has no external trips. Several expressways end in separate one-way stubs, and a road that runs off the map without a destination has little use for local traffic.
 
-**Beijing · Urban** starts from a fresh copy of that layout. The [changes](../src/city/beijing-urban.ts) apply only to this starter, so imports and saved cities retain their own geometry. The names, occupancy, road limits and gateway rates are scenario assumptions. No calibration to Beijing traffic counts was performed.
+**Beijing · Urban** starts from a fresh copy of that layout. The [changes](../src/city/beijing-urban.ts) also form the basis for [Inner city](#beijing--inner-city). Imports and saved cities retain their own geometry. The names, occupancy, road limits and gateway rates are scenario assumptions. No calibration to Beijing traffic counts was performed.
 
 ## External connections
 
@@ -91,3 +91,29 @@ done
 ```
 
 Each pending request contributes two seconds of waiting at each admission pass. A request offered a gap several times counts once under `requestsOfferedGap`. Through time runs from arrival on the section to departure onto the next section. Trips entering from a driveway on the section or ending on it are excluded from through time.
+
+## Beijing · Inner city
+
+Use **City files → Urban morning → Beijing · Inner city** for a complete ring and [four metro lines](beijing-metro.md). A fresh copy of Urban is used for each start. The two southern terminals are replaced by [continuous carriageways](../src/city/second-ring.ts), so a trip can pass through the former boundary without leaving the map. The two directions together cover 60.5 km. Beijing’s [published length](https://www.beijing.gov.cn/ywdt/gzdt/202607/t20260715_4764951.html) is 32.7 km for one circuit. The added streets, interchange shapes and district boundaries are schematic.
+
+The six added interchanges are diamonds. Each one has an exit and an entrance on each side. The two ramp junctions on the surface road share a signal offset and allocate 62% of the cycle to the cross street, including clearance. The through lanes on the ring have priority over entering traffic. A ramp queue can still block an outside lane. The [Beijing traffic police account of the northwest ring](https://jtgl.beijing.gov.cn/jgj/jgxx/94246/95332/543382620/index.html) describes this problem at a single-lane exit.
+
+Through demand at the six retained gateways is doubled relative to Urban. The six new gateways each have peak settings of 500 entering, 250 leaving and 960 through trips per hour. A multiplier of 0.55 is applied to trip generation. The [Regional development market](growth.md#development-market) allows construction in neighbourhoods with longer access times.
+
+The [district settings](../src/city/beijing-districts.ts) include parking costs around the business and shopping areas. Roads inside the Third Ring fall within the [city’s first parking tariff area](https://www.beijing.gov.cn/fwcj/jiage/jtfw1/65c1eb9a11a82834a863963a.html). Parking is represented in equivalent seconds of driving for mode choice. The assigned costs, population, gateway rates and development pace are game settings. The results below are simulated and have not been fitted to observed counts.
+
+### Morning run
+
+Run `node --experimental-strip-types scripts/beijing-inner.mjs 150 7331` from the project root. Traffic is sampled once a minute with crashes disabled. Each row gives mean vehicle counts over the preceding 15 minutes. Mean speed on the ring is weighted by vehicle count. Residents are counted at the end of the interval. Transit trips and boardings accumulate from 07:15. A trip is counted when the route is chosen, and each boarding is counted when the passenger enters a train, including transfers.
+
+| End | Residents | On road | On ring | Queued on ring | Ring km/h | Transit trips | Boardings |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 07:45 | 231,903 | 4,119 | 772 | 23 | 71.4 | 701 | 532 |
+| 08:15 | 234,332 | 5,788 | 933 | 44 | 68.5 | 1,660 | 1,640 |
+| 08:45 | 236,931 | 6,838 | 1,067 | 258 | 54.0 | 2,658 | 2,870 |
+| 09:00 | 238,304 | 6,804 | 1,105 | 308 | 51.1 | 3,104 | 3,434 |
+| 09:45 | 242,431 | 4,233 | 718 | 157 | 55.5 | 3,982 | 4,690 |
+
+At 09:00, 147 vehicles were queued on the southbound approach to the 阜成门桥 exit. By 09:45, 54,558 road trips had ended successfully, 146 requests had expired after 15 minutes without space to enter the network and 10 vehicles had timed out after a ten-minute standstill. Of the expired requests, 76 were from 月坛北里 and 56 from the 阜成路 gateway. Neither 月坛北里 nor the neighbouring 百万庄 had a driveway within an 800 m walk of a metro platform.
+
+To investigate the two queues separately, inspect **月坛北里** for entry waits and **阜成门桥出口** for the receiving junction. For a comparison, save the city before the peak and try a second way out of 月坛北里. Check both the number of expired requests and the delay on the streets that receive the diverted traffic.

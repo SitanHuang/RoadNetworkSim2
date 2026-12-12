@@ -21,7 +21,8 @@ export function files(game: Game, saves: Entry[]) {
     <p>Your current city will be saved before switching.</p>
   </section><section><h3>Urban morning · 07:45</h3>
     <div class="buttons">${btn('new/beijing-urban', 'Beijing · Urban', '', 'Inspect the Second Ring interchanges and regional traffic')}${btn('new/chicago-urban', 'Chicago · Urban', '', 'Compare seven metro services with travel by road')}</div>
-    <p>Beijing starts with about 97,000 residents and regional connections. Chicago starts with over 180,000 residents and new neighbourhoods around stations. The first half hour is simulated before the map opens.</p>
+    <div class="buttons">${btn('new/beijing-inner', 'Beijing · Inner city', '', 'Follow both directions of the Second Ring and four metro lines')}</div>
+    <p>Beijing · Urban has 97,000 residents and Chicago · Urban has over 180,000. Beijing · Inner city has 230,000 residents, a complete Second Ring and four metro lines. Each map opens after half an hour of simulated traffic.</p>
   </section><section><h3>Geographic maps · offline</h3>
     ${Object.entries({
       sf: 'San Francisco',
