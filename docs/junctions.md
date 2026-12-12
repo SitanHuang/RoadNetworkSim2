@@ -8,6 +8,33 @@ Under **Priority**, each arrival can inherit the axis rule, take priority, yield
 
 For a 60 s cycle with a 60% main share, main traffic gets 33 s of green and cross traffic gets 21 s. Each group gives up 3 s for clearance. The offset is added to the simulation clock before taking the remainder modulo the cycle, so a larger offset advances the phase. The vertical line marks the current phase and the amber strips mark times when both groups are held. This combines the separate change and clearance intervals discussed in [FHWA's Traffic Signal Timing Manual, chapter 5](https://ops.fhwa.dot.gov/publications/fhwahop08024/chapter5.htm) into a fixed game interval.
 
+## Vehicle detection
+
+Choose **Timing → Vehicle detection** at a signal. The [controller](../src/junctions/actuated.ts) is shared by all incoming arms. Vehicles on either street can request green. A request is present while at least one vehicle is within 15 m of its stop line and still needs to cross. Vehicles committed to the crossing and those ending their trip on the approach are excluded.
+
+Green remains on the current group until there is a request on the other group. After at least 7 s of green, a gap of 3 s without a detection on the green approaches allows a change. If traffic continues, **Main limit** and **Cross limit** determine how much longer the respective greens can last after the opposing request. The timer resets if the request disappears. All approaches then have red for 3 s at each change. Durations are rounded up to the next 0.4 s simulation step.
+
+The minimum green, passage interval and maximum timer follow the actuated control described in the [FHWA Traffic Signal Timing Manual, sections 5.3 and 5.4](https://ops.fhwa.dot.gov/publications/fhwahop08024/chapter5.htm). The detection length, timing values and default limits of 35 s and 25 s are game assumptions. There are two vehicle groups. Pedestrian calls, separate turn phases and coordinated offsets during detection are outside this model.
+
+Detector state is updated after vehicle movement. The resulting phase is used for every lane in the next step, and the same state is sent to the display and included in saves. Detection starts from the current fixed phase. If a vehicle is already waiting on the opposing approach, clearance can begin immediately. If an edit exchanges the two groups, their names are swapped in the phase record so the same physical approaches retain green. If the groups overlap after an edit, the junction is cleared before the new main phase.
+
+## Approach history
+
+The period is shared with the selected road and historical traffic maps. Each bar represents queued vehicle-minutes estimated from [ten-second observations](road-statistics.md). Six observations of one queued vehicle contribute one vehicle-minute. The orange portion counts the entire queue in a lane if the first slow vehicle is held at red. It can include drivers who would have had to wait for space even under green. Exits include vehicles reaching driveways before the junction. Compare observation counts before comparing arms added at different times.
+
+For a test with the Chicago 18:30 checkpoint, run `node --experimental-strip-types scripts/signal-study.mjs`. Each run lasts 15 minutes. Only the selected junction was changed in each replay. The same graph rebuild was applied to the fixed plan. The script counts vehicles below 1.4 m/s on every simulation step, so the totals can differ from the estimates in the inspector.
+
+| Approach | Timing | Green (s) | Peak queue | Queued vehicle-minutes | Exits |
+| --- | --- | ---: | ---: | ---: | ---: |
+| W 18th St exit → 4230 | Fixed | 430 | 18 | 96 | 124 |
+| W 18th St exit → 4230 | Detection | 857 | 8 | 4 | 161 |
+| W North Ave exit → 2145 | Fixed | 408 | 4 | 12 | 39 |
+| W North Ave exit → 2145 | Detection | 416 | 4 | 4 | 38 |
+| W Washington St → 563 | Fixed | 408 | 1 | 0 | 2 |
+| W Washington St → 563 | Detection | 579 | 1 | 0 | 2 |
+
+At junction 4230 the Jefferson Street approaches lost most of their green. There were four exits from these approaches with fixed timing and three with detection. A cross-street queue persisted through 35 s of red with detection. On Washington Street, queued time rounded to zero under both plans. These runs share a starting state, but route choices, arrivals and random draws can diverge during the replay. For a test with paired requests, use [Compare plans](comparison.md).
+
 ## Simultaneous movements
 
 Incoming and outgoing lanes are ordered clockwise around the junction. Two movements with distinct arms conflict if their endpoints alternate. At a merge, both drivers cannot claim the same exit lane, and their paths must retain the lane order. At a split, a driver turning across another lane has to wait. A short reservation covers travel from the stop line into the junction. This is a topological approximation to the [movement conflicts described in the FHWA Traffic Signal Timing Manual](https://ops.fhwa.dot.gov/publications/fhwahop08024/chapter4.htm).
