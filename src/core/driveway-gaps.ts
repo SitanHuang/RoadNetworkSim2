@@ -42,6 +42,16 @@ function courtesy(
   return { id: car.id, until: time + offerSeconds }
 }
 
+export function insertionGap(queue: Car[], front: number, length: number) {
+  let slot = queue.length
+  while (slot && queue[slot - 1].x < front) slot--
+  const leader = queue[slot - 1]
+  const follower = queue[slot]
+  const ahead = leader && leader.x - front < size(leader.vehicle) + frontClearance
+  const behind = follower && front - follower.x < length + rearClearance + follower.speed * 1.5
+  return { slot, ahead, behind }
+}
+
 // Requests retain the offer across saves. The lookup by yielding driver
 // is needed only during movement between successive admission passes.
 export class DrivewayGaps {
@@ -88,12 +98,7 @@ export class DrivewayGaps {
       return
     }
     const queue = link.lanes[lane]
-    let slot = queue.length
-    while (slot && queue[slot - 1].x < front) slot--
-    const leader = queue[slot - 1]
-    const follower = queue[slot]
-    const ahead = leader && leader.x - front < size(leader.vehicle) + frontClearance
-    const behind = follower && front - follower.x < length + rearClearance + follower.speed * 1.5
+    const { slot, ahead, behind } = insertionGap(queue, front, length)
     if (!ahead && !behind) return slot
     if (front > 0) {
       const wait: EntryWait = { lane, reason: ahead ? (behind ? 'both' : 'front') : 'back' }

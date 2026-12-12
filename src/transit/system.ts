@@ -10,7 +10,7 @@ import { counts, initialState, loseRider } from './model.ts'
 import type { TransitState, TransitFrame, Rider } from './model.ts'
 import { TransitNetwork } from './network.ts'
 import { ServiceOperations } from './operations.ts'
-import { reconcile } from './reconcile.ts'
+import { reconcile, type Relocate } from './reconcile.ts'
 import { transitFrame } from './frame.ts'
 import { beginSurvey, minuteSurvey, observeChoice } from './survey.ts'
 import { planJourney, modeChoice } from './planner.ts'
@@ -69,17 +69,17 @@ export class TransitSystem {
     for (const line of this.network.lines.values()) this.state.counts[line.id] ??= counts()
   }
 
-  replace(city: City, graph: Graph) {
+  replace(city: City, graph: Graph, relocate?: Relocate) {
     delete this.state.survey
-    this.rebuild(city, graph)
+    this.rebuild(city, graph, relocate)
   }
 
-  private rebuild(city: City, graph: Graph) {
+  private rebuild(city: City, graph: Graph, relocate?: Relocate) {
     const previous = this.network,
       next = new TransitNetwork(city, graph, city === this.city ? previous.foot : undefined)
     this.city = city
     this.network = next
-    reconcile(this.state, previous, next)
+    reconcile(this.state, previous, next, relocate)
     this.restore(this.state)
   }
 

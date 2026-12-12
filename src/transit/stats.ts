@@ -23,6 +23,7 @@ export function journeySummary(game: Game) {
   let roadActive = 0
   for (const car of sim.cars.values()) if (passenger(car)) roadActive++
   for (const trip of sim.pending) if (passenger(trip)) roadActive++
+  for (const car of sim.displaced) if (passenger(car)) roadActive++
   const completed = t.completed + t.roadCompleted + walk.completed
   const active = t.chosen - t.completed - t.lost + roadActive + walk.chosen - walk.completed
   const lost = t.lost + t.roadLost

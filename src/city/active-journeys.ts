@@ -23,6 +23,7 @@ function eachJourney(
     road(car)
   }
   for (const pending of sim.pending) roadTrip(pending)
+  for (const car of sim.displaced) roadTrip(car)
   for (const car of sim.cars.values()) roadTrip(car)
   for (const w of sim.walk.walkers) walking(w)
   const { state } = sim.transit

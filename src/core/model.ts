@@ -83,6 +83,8 @@ export interface Zone {
   /** Generalised cost of parking at this destination, in equivalent seconds of driving. */
   parkingSeconds?: number
   frontage?: number
+  /** Original district for matching entrances across a frontage split. */
+  splitFrom?: number
   automatic?: boolean
 }
 export interface City {

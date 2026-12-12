@@ -1,3 +1,4 @@
+import type { Zone } from '../core/model.ts'
 import type { Trip } from '../core/demand.ts'
 import type { Driveway } from '../core/frontage.ts'
 import { at, distance } from '../core/geometry.ts'
@@ -9,22 +10,38 @@ function entrance(sim: Simulation, where: Driveway) {
 }
 
 // A split or a roundabout can change the road under a driveway. Match by
-// position within the same district before falling back to junction access.
-export function matchAccess(before: Simulation, after: Simulation) {
-  const driveways = new Map<Driveway, Driveway | undefined>()
+// position across the resulting pieces. Stop at the nearest ancestor
+// that already existed in the reference plan.
+export function matchAccess(before: Simulation, after: Simulation, zones: Zone[]) {
+  const parents = new Map(zones.map((z) => [z.id, z.splitFrom]))
+  const pieces = new Map<number, number[]>()
+  for (const z of zones) {
+    let id = z.id
+    while (!before.demand.gates.has(id)) {
+      const parent = parents.get(id)
+      if (parent === undefined || parent >= id) break
+      id = parent
+    }
+    if (id !== z.id) {
+      if (!pieces.has(id)) pieces.set(id, [id])
+      pieces.get(id)!.push(z.id)
+    }
+  }
+  const driveways = new Map<Driveway, { zone: number; entry: Driveway } | undefined>()
   function driveway(zone: number, old?: Driveway) {
     if (!old) return
     if (!driveways.has(old)) {
       const point = entrance(before, old)
-      let best: Driveway | undefined,
+      let best: { zone: number; entry: Driveway } | undefined,
         nearest = Infinity
-      for (const option of after.demand.driveways.get(zone) ?? []) {
-        const gap = distance(point, entrance(after, option))
-        if (gap < nearest || (gap === nearest && option.edge === old.edge)) {
-          best = option
-          nearest = gap
+      for (const part of pieces.get(zone) ?? [zone])
+        for (const option of after.demand.driveways.get(part) ?? []) {
+          const gap = distance(point, entrance(after, option))
+          if (gap < nearest || (gap === nearest && option.edge === old.edge)) {
+            best = { zone: part, entry: option }
+            nearest = gap
+          }
         }
-      }
       driveways.set(old, best)
     }
     return driveways.get(old)
@@ -52,14 +69,20 @@ export function matchAccess(before: Simulation, after: Simulation) {
 
   return (trip: Trip): Trip => {
     const regional = trip.purpose === 'Regional'
-    const origin = gate(trip.source, trip.origin, regional)
-    const target = gate(trip.destination, trip.target, regional, origin)
+    const departure = driveway(trip.source, trip.entry)
+    const arrival = driveway(trip.destination, trip.exit)
+    const source = departure?.zone ?? trip.source
+    const destination = arrival?.zone ?? trip.destination
+    const origin = gate(source, trip.origin, regional)
+    const target = gate(destination, trip.target, regional, origin)
     return {
       ...trip,
       origin,
       target,
-      entry: driveway(trip.source, trip.entry),
-      exit: driveway(trip.destination, trip.exit),
+      source,
+      destination,
+      entry: departure?.entry,
+      exit: arrival?.entry,
     }
   }
 }

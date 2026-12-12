@@ -1,8 +1,9 @@
-import { at, project } from './geometry.ts'
+import { at, distance, project } from './geometry.ts'
 import type { Driveway } from './frontage.ts'
 import type { Graph } from './routes.ts'
 import type { Traffic, Car } from './driving.ts'
-import { bits } from './vehicles.ts'
+import { insertionGap, obstructed } from './driveway-gaps.ts'
+import { bits, size } from './vehicles.ts'
 
 // Match positions on the old alignment to the edited network. A segment
 // with the same endpoints keeps its relative position. After a split the
@@ -18,13 +19,26 @@ export function relocation(
     const current = graph.edges.get(old.id)
     if (current && old.from.id === current.from.id && old.to.id === current.to.id)
       return { edge: current.id, x: (location.x * current.length) / old.length }
-    const point = at(old.road.points, old.id > 0 ? location.x : old.length - location.x)
+    const along = old.id > 0 ? location.x : old.length - location.x
+    const point = at(old.road.points, along)
     let best = 1,
       found
     for (const candidate of graph.edges.values()) {
-      if (Math.sign(candidate.id) !== Math.sign(old.id)) continue
+      if (
+        candidate.road.bridge !== old.road.bridge ||
+        Math.sign(candidate.id) !== Math.sign(old.id)
+      )
+        continue
       const snap = project(candidate.road.points, point)
       if (snap.distance < best) {
+        // Several roads can meet at this point. Check a second point
+        // inside the common span before accepting a shared endpoint.
+        const step = Math.min(along, snap.along) >= 1 ? -1 : 1
+        if (snap.distance < 1e-6) {
+          if (step > 0 && Math.min(old.length - along, candidate.length - snap.along) < 1) continue
+          const next = at(old.road.points, along + step)
+          if (distance(next, at(candidate.road.points, snap.along + step)) > 1e-6) continue
+        }
         best = snap.distance
         found = { edge: candidate.id, x: old.id > 0 ? snap.along : candidate.length - snap.along }
       }
@@ -41,6 +55,7 @@ export function relocation(
     if (!t || !graph.nodes.has(car.target)) {
       return false
     }
+    const crossing = car.committed === undefined ? undefined : relocate({ edge: car.path[1], x: 1 })
     car.x = where!.x
     // Keep a driver's planned route if every remaining movement is legal.
     // A local edit should only trigger searches for the affected drivers.
@@ -73,14 +88,35 @@ export function relocation(
       car.path = [t.edge.id, ...remaining]
     }
     if (
-      !valid ||
-      (car.committed !== undefined &&
+      car.committed !== undefined &&
+      (old.to.id !== t.edge.to.id ||
+        crossing?.edge !== car.path[1] ||
         car.committed >= (traffic.get(car.path[1])?.lanes.length ?? 0))
     )
       delete car.committed
-    car.lane = Math.min(car.lane, t.lanes.length - 1)
+    if (car.lane >= t.lanes.length) {
+      delete car.previousLane
+      delete car.lastLaneChange
+      return 'displaced' as const
+    }
     t.lanes[car.lane].push(car)
     return true
   }
   return { relocate, restoreCar }
+}
+
+// A removed lane may already be occupied. Keep the original lane index
+// until a gap opens, so undo can restore a waiting driver to that lane.
+export function rejoin(link: Traffic, car: Car) {
+  const length = size(car.vehicle)
+  for (let index = link.lanes.length - 1; index >= 0; index--) {
+    if (obstructed(link, index, car.x, length)) continue
+    const queue = link.lanes[index]
+    const { slot, ahead, behind } = insertionGap(queue, car.x, length)
+    if (ahead || behind) continue
+    car.lane = index
+    queue.splice(slot, 0, car)
+    return true
+  }
+  return false
 }

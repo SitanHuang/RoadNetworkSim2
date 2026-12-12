@@ -30,7 +30,7 @@ import type { Edge } from './routes.ts'
 import { admissionSeconds } from './entry-queues.ts'
 import { EntryHistory } from './entry-history.ts'
 import { Admission } from './admission.ts'
-import { relocation } from './relocation.ts'
+import { relocation, rejoin } from './relocation.ts'
 
 export const dt = 0.4
 const perMinute = 60 / dt
@@ -49,6 +49,7 @@ export class Simulation {
   traffic = new Map<number, Traffic>()
   cars = new Map<number, Car>()
   pending: Trip[] = []
+  displaced: Car[] = []
   private admission = new Admission()
   history: History
   roadMix = new RoadMix()
@@ -358,37 +359,59 @@ export class Simulation {
     this.graph.refresh()
   }
 
+  private returnToTraffic(elapsed: number) {
+    if (!this.displaced.length) return
+    this.displaced = this.displaced.filter((car) => {
+      car.delay += elapsed
+      car.standstill += elapsed
+      const link = this.traffic.get(car.path[0])!
+      if (!rejoin(link, car)) {
+        car.speed = 0
+        if (car.standstill <= 600 || link.block) return true
+        this.signalQueues.lost(car)
+        this.fail(car, 'standstill')
+        return false
+      }
+      this.cars.set(car.id, car)
+      if (this.graph.hasAccessRules) this.checkRoute(car)
+      if (this.cars.has(car.id)) this.reserveCrossing(car)
+      return false
+    })
+  }
+
   private refreshPolicies() {
     if (!this.graph.hasAccessRules) return
     this.admission.invalidate()
     // A save can fall on the hour, before the first step under the new rules.
     // On restore the masks are current but the vehicles still need rerouting.
     this.graph.setHour(Math.floor(this.time / 3600) % 24)
-    for (const car of this.cars.values()) {
-      const mask = bits[car.vehicle ?? 'car']
-      if (!car.path.some((id, i) => i > 0 && this.graph.edges.get(id)!.forbidden & mask)) continue
-      const edge = this.graph.edges.get(car.path[0])!
-      const path = this.graph.route(
-        edge.to.id,
-        car.target,
-        car.profile,
-        edge.id,
-        car.exit?.edge,
-        car.vehicle,
-        car.driver?.perception,
-      )
-      if (path) {
-        if (car.path[1] !== path[0]) delete car.committed
-        car.path = [edge.id, ...path]
-        car.changed++
-        this.history.rerouted++
-      } else {
-        const lane = this.traffic.get(edge.id)!.lanes[car.lane]
-        lane.splice(lane.indexOf(car), 1)
-        this.cars.delete(car.id)
-        this.signalQueues.lost(car)
-        this.fail(car, 'policy')
-      }
+    for (const car of this.cars.values()) this.checkRoute(car)
+  }
+
+  private checkRoute(car: Car) {
+    const mask = bits[car.vehicle ?? 'car']
+    if (!car.path.some((id, i) => i > 0 && this.graph.edges.get(id)!.forbidden & mask)) return
+    const edge = this.graph.edges.get(car.path[0])!
+    const path = this.graph.route(
+      edge.to.id,
+      car.target,
+      car.profile,
+      edge.id,
+      car.exit?.edge,
+      car.vehicle,
+      car.driver?.perception,
+    )
+    if (path) {
+      if (car.path[1] !== path[0]) delete car.committed
+      car.path = [edge.id, ...path]
+      car.changed++
+      this.history.rerouted++
+    } else {
+      const lane = this.traffic.get(edge.id)!.lanes[car.lane]
+      lane.splice(lane.indexOf(car), 1)
+      this.cars.delete(car.id)
+      this.signalQueues.lost(car)
+      this.fail(car, 'policy')
     }
   }
 
@@ -413,6 +436,7 @@ export class Simulation {
       if (entry.end <= this.time) this.clearIncident(entry.id)
       else if (this.tick % 25 === 0) this.attach(entry)
     }
+    this.returnToTraffic(dt)
     if (this.tick % 9000 === 0) this.refreshPolicies()
     if (!controlled) {
       this.heldDemand = demandMinute !== undefined
@@ -465,7 +489,7 @@ export class Simulation {
     this.signalQueues.update(this.time, this.roadSamples)
     if (this.tick % 25 === 0) this.measure()
     if (this.tick % perMinute === 0) {
-      this.history.sample(this.time, this.pending.length, this.traffic)
+      this.history.sample(this.time, this.pending.length + this.displaced.length, this.traffic)
       this.districtTrips.sample(this.time)
       this.entryHistory.sample(this.time)
       this.roadMix.sample()
@@ -484,7 +508,8 @@ export class Simulation {
     this.signals = new ActuatedSignals(this.graph, this.time, previousGraph)
     this.graph.setHour(Math.floor(this.time / 3600) % 24)
     this.commutes.replace(city)
-    this.transit.replace(city, this.graph)
+    const { relocate, restoreCar } = relocation(previous, this.graph, this.traffic)
+    this.transit.replace(city, this.graph, relocate)
     this.walk.replace(city, this.transit.network.foot)
     const events = this.demand.events
     const attendance = this.demand.calendar.attendance
@@ -509,7 +534,6 @@ export class Simulation {
       }
     }
     for (const id of this.traffic.keys()) if (!previous.has(id)) this.roadSamples.start(id)
-    const { relocate, restoreCar } = relocation(previous, this.graph, this.traffic)
     this.matches.replace(city, relocate)
     this.incidents.active = this.incidents.active.filter((entry) => {
       const next = relocate(entry)
@@ -535,17 +559,34 @@ export class Simulation {
       }
       if (trip.exit) trip.exit = relocate(trip.exit)
     }
+    for (const car of this.displaced) this.cars.set(car.id, car)
+    this.displaced = []
     for (const car of this.cars.values()) {
-      if (!restoreCar(car)) {
+      const restored = restoreCar(car)
+      if (restored === 'displaced') {
+        this.displaced.push(car)
+        this.cars.delete(car.id)
+      } else if (!restored) {
         this.signalQueues.lost(car)
         this.fail(car, 'edit')
         this.cars.delete(car.id)
       }
     }
     this.sortLanes()
+    for (const car of this.cars.values()) this.reserveCrossing(car)
+    this.returnToTraffic(0)
     this.signals.update(this.time, this.traffic)
     this.signalQueues.update(this.time, this.roadSamples)
     this.measure(false)
+  }
+
+  private reserveCrossing(car: Car) {
+    if (car.committed !== undefined) {
+      // The front of this car has already crossed the stop line.
+      const incoming = this.graph.edges.get(car.path[0])!
+      const exit = this.graph.edges.get(car.path[1])!
+      this.junctions.reserve(this, incoming, exit, car.committed, car)
+    }
   }
 
   private sortLanes() {
@@ -566,6 +607,7 @@ export class Simulation {
       losses: this.losses,
       cars: [...this.cars.values()],
       pending: this.pending,
+      displaced: this.displaced,
       plans: this.admission.snapshot(this.pending),
       events: this.demand.events,
       attendance: this.demand.calendar.attendance,
@@ -615,6 +657,7 @@ export class Simulation {
     this.transit.restore(state.transit)
     this.walk.restore(state.walk)
     this.pending = state.pending
+    this.displaced = state.displaced ?? []
     this.junctions.restore(state.busy)
     this.signals.restore(state.phases)
     this.demand.events = state.events

@@ -137,6 +137,7 @@ export class FrameWriter {
       losses: sim.losses,
       completed: sim.completed,
       pending: sim.pending,
+      displaced: sim.displaced,
     }
   }
 }
@@ -167,6 +168,7 @@ export function applyFrame(game: Game, frame: Frame) {
   sim.failed = frame.failed
   sim.losses = frame.losses
   sim.pending = frame.pending
+  sim.displaced = frame.displaced
   sim.commutes.counts = frame.commuteCounts
   if (frame.matchCounts) sim.matches.display(frame.matchCounts)
   if (frame.reset) sim.cars.clear()

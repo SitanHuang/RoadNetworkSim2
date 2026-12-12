@@ -247,7 +247,13 @@ export function splitFrontage(city: City, line: Point[], pieces: Road[], clearan
         occupied: ratio * capacity,
       }
       if (i)
-        city.zones.push({ ...z, ...change, id: city.next++, policy: structuredClone(z.policy) })
+        city.zones.push({
+          ...z,
+          ...change,
+          splitFrom: z.id,
+          id: city.next++,
+          policy: structuredClone(z.policy),
+        })
       else Object.assign(z, change)
       remaining -= capacity
       size -= part.size

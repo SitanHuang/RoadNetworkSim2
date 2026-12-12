@@ -5,6 +5,7 @@ import { moveFrontage, splitFrontage } from './frontage.ts'
 
 const SNAP = 1
 const MIN = 6
+export { MIN as minimumRoadLength }
 const OVERLAP = 2
 const TOO_SHORT = `Roads must be at least ${MIN} m long.`
 const TOO_CLOSE = `Junctions must be at least ${MIN} m apart.`
@@ -207,6 +208,19 @@ function same(a: Cut, b: Cut) {
   )
 }
 
+export function splitRoad(city: City, id: number, from: 'a' | 'b', metres: number, lanes?: number) {
+  const road = city.roads.find((r) => r.id === id)!
+  const total = length(road.points)
+  if (metres < MIN || total - metres < MIN) throw new Error(TOO_SHORT)
+  const pos = from === 'a' ? metres : total - metres
+  const point = at(road.points, pos)
+  if (city.nodes.some((n) => distance(n, point) <= SNAP)) throw new Error(TOO_CLOSE)
+  const pieces = split(city, road, [{ pos, point, along: pos }], 0)
+  const selected = pieces[from === 'a' ? 0 : 1]
+  if (lanes !== undefined) selected.lanes = lanes
+  return selected
+}
+
 // Splits road at every cut, keeping its id on the piece at road.a and retargeting references at road.b.
 function split(city: City, road: Road, cuts: Cut[], clearance: number) {
   const stops: Cut[] = []
@@ -236,7 +250,8 @@ function split(city: City, road: Road, cuts: Cut[], clearance: number) {
     })
   })
   for (const r of pieces) pin(city, r)
-  city.roads.push(...pieces.slice(1))
+  // Equal-rank approaches retain their order when the far piece gets a new ID.
+  city.roads.splice(city.roads.indexOf(road) + 1, 0, ...pieces.slice(1))
   const last = pieces[pieces.length - 1].id,
     far = node(city, b)
   far.banned = far.banned.map(([x, y]): [number, number] => [
@@ -249,6 +264,7 @@ function split(city: City, road: Road, cuts: Cut[], clearance: number) {
     delete far.rules[road.id]
   }
   splitFrontage(city, line, pieces, clearance)
+  return pieces
 }
 
 function addNode(city: City, p: Point): Junction {

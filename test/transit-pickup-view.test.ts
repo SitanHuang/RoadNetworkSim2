@@ -1,3 +1,4 @@
+import { splitRoad } from '../src/core/network.ts'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { Game } from '../src/city/game.ts'
@@ -171,4 +172,18 @@ test('the journey overlay ends at the home driveway before, during and after the
   rider.drive = 80
   game.sim.cars.clear()
   check(false)
+})
+
+test('a returning rider keeps the home driveway when the road is split before pickup', () => {
+  const { game, state, lot, rider } = returning()
+  state.parked[lot.id] = [rider.pickup!.until]
+  state.walking.push(rider)
+  game.edit((city) => splitRoad(city, 5, 'a', 120))
+  assert.deepEqual(rider.exit, { edge: -5, x: 70 })
+  const { sim } = game
+  sim.transit.step(100, sim.pending)
+  assert.deepEqual(sim.pending.find((t) => t.parkRide === rider.id)?.exit, rider.exit)
+  game.undo()
+  assert.deepEqual(rider.exit, { edge: -5, x: 350 })
+  assert.deepEqual(sim.pending.find((t) => t.parkRide === rider.id)?.exit, rider.exit)
 })

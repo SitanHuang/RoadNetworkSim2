@@ -1,10 +1,18 @@
+import type { Driveway } from '../core/frontage.ts'
 import { loseRider } from './model.ts'
 import type { Rider, TransitState } from './model.ts'
 import type { TransitNetwork } from './network.ts'
 import { movementTime } from './signals.ts'
 
+export type Relocate = (location: Driveway) => Driveway | undefined
+
 // Preserve compatible journeys and rescale active trains to the new running times.
-export function reconcile(state: TransitState, previous: TransitNetwork, next: TransitNetwork) {
+export function reconcile(
+  state: TransitState,
+  previous: TransitNetwork,
+  next: TransitNetwork,
+  relocate?: Relocate,
+) {
   const { departures, driving, queues, parked } = state
   const cancelled = new Set<number>()
   for (const old of previous.lines.values()) {
@@ -37,7 +45,15 @@ export function reconcile(state: TransitState, previous: TransitNetwork, next: T
       delete state.activity[old.id]
     }
   }
+  function updateDriveways(r: Rider) {
+    if (!relocate) return
+    if (r.entry) r.entry = relocate(r.entry)
+    if (r.exit) r.exit = relocate(r.exit)
+  }
+  // A rider walking back to a parked car still needs the home driveway.
+  for (const rider of state.walking) updateDriveways(rider)
   const keep = (r: Rider) => {
+    updateDriveways(r)
     if (!r.legs.slice(r.leg).some((l) => cancelled.has(l.line))) return true
     loseRider(state, r)
     return false

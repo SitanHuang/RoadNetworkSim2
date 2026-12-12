@@ -257,6 +257,7 @@ function overview(game: Game, minutes: number, includeHistory = true) {
     <div class="values">
       ${row('On road', num(count))}${row('Queued', num(queue))}
       ${row('Speed', speed.toFixed(1) + ' km/h')}${row('Awaiting entry', num(sim.pending.length))}
+      ${sim.displaced.length ? row('Waiting after road edit', num(sim.displaced.length)) : ''}
       ${row('Residents', num(population))}${row('Active events', btn('events', num(activeEvents(game)), 'ref', 'Inspect active and upcoming demand waves'))}
       ${sim.incidents.active.length ? btn('events', sim.incidents.active.length + ' lane closures', 'danger') : ''}
       ${game.policy.mode === 'budget' ? row('Balance', num(game.policy.balance)) : ''}
@@ -378,7 +379,7 @@ export function analytics(
     }</div>
     <div><h3>Current queues</h3>${bottlenecks(game, 6)}</div>
     <div><h3>Trip accounting</h3>${row('Arrived · all time', num(game.sim.completed))}${row('Failed · all time', num(game.sim.failed))}
-    ${row('Waiting for space now', num(game.sim.pending.length))}${row('Route changes in period', num(samples.reduce((a, b) => a + b.rerouted, 0)))}
+    ${row('Waiting for space now', num(game.sim.pending.length + game.sim.displaced.length))}${row('Route changes in period', num(samples.reduce((a, b) => a + b.rerouted, 0)))}
     <p>Queued vehicles travel below 5 km/h. Delay includes time waiting to enter and time lost below the speed limit. Delay and P90 trip time above are based on all recorded road arrivals in the period. Each point on the graph covers one minute. Speed is weighted by vehicle count.</p></div>
   </div></section>${unresolved(game)}${transitStats(game, windowSize)}`
 }
