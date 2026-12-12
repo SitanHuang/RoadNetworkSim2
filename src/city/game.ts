@@ -177,6 +177,8 @@ export class Game {
       if (old.construction !== undefined) z.construction = old.construction
       if (old.floorRatio !== undefined) z.floorRatio = old.floorRatio
     }
+    // Undo restores the layout while trip records still refer to later IDs.
+    entry.city.next = Math.max(entry.city.next, this.city.next)
     this.apply(entry.city, redo ? entry.charge : -entry.charge)
   }
 

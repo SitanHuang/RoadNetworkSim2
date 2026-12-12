@@ -94,3 +94,22 @@ test('worker updates include the capacity and progress of each project', async (
   applyFrame(display, structuredClone(new FrameWriter().write(game)))
   assert.deepEqual(display.city.zones, game.city.zones)
 })
+
+test('new work after undo cannot inherit the history of a removed district', () => {
+  const game = new Game(corridor())
+  const add = () =>
+    game.edit((city) => {
+      city.zones.push({ ...structuredClone(city.zones[0]), id: city.next++ })
+    })
+  add()
+  const id = game.city.zones.at(-1)!.id
+  game.sim.losses.entryByOrigin[id] = 3
+  game.undo()
+  game.undo(true)
+  assert.equal(game.city.zones.at(-1)!.id, id)
+  game.undo()
+  add()
+  const replacement = game.city.zones.at(-1)!.id
+  assert.ok(replacement > id)
+  assert.equal(game.sim.losses.entryByOrigin[replacement], undefined)
+})
