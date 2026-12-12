@@ -48,3 +48,32 @@ test('the hit target follows the drawn lane and frame interpolation',()=>{
   assert.deepEqual(v.pick(g,{x:170,y:0}),{type:'road',id:5})
   assert.deepEqual(v.pick(g,{x:193,y:-8}),{type:'road',id:5})
 })
+
+test('a flick preserves the full drag and coasts without reversing at any frame rate',()=>{
+  for(const zoom of [.02,1,8])for(const step of [1/144,1/60,.045]){
+    const view=new View()
+    view.zoom=zoom
+    view.panTo({x:-100/zoom,y:75/zoom})
+    view.animate(step)
+    view.panTo({x:-160/zoom,y:80/zoom})
+    view.releasePan({x:240,y:-60})
+    for(let i=0;i<2/step;i++){
+      const {x,y}=view
+      view.animate(step)
+      assert.ok(view.x<=x && view.y>=y)
+    }
+    assert.ok(Math.abs(view.x*zoom+400)<.001)
+    assert.ok(Math.abs(view.y*zoom-140)<.001)
+  }
+})
+
+test('grabbing the map cancels all remaining momentum',()=>{
+  const view=new View()
+  view.panTo({x:-80,y:32})
+  view.releasePan({x:160,y:-50})
+  view.animate(.03)
+  view.stopMotion()
+  const {x,y}=view
+  assert.equal(view.animate(.016),false)
+  assert.deepEqual({x:view.x,y:view.y},{x,y})
+})

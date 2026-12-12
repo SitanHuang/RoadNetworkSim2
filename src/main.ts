@@ -123,7 +123,7 @@ async function action(command:string) {
     case 'tool':editor.tool(arg as Tool);break
     case 'inspect':editor.tool('inspect');break
     case 'layer':layer(arg as typeof v.layer);break
-    case 'fit':editor.coast=undefined;v.follow=false;v.fit(game);break
+    case 'fit':v.follow=false;v.fit(game);break
     case 'in':v.zoomBy(1.4);break
     case 'out':v.zoomBy(1/1.4);break
     case 'pause':playback.toggle(game.sim.time);break

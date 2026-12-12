@@ -42,7 +42,6 @@ export class Editor {
     this.trail=[]
     const v=this.v
     v.reset()
-    this.coast=undefined
     v.tool=key
     el('tip').textContent=''
     el('map').style.cursor=key==='inspect'?'default':'crosshair'
@@ -56,7 +55,6 @@ export class Editor {
     const {revision,scroll,...view}=prev
     if(revision!==this.game.revision){this.tool('inspect');return}
     this.v.reset()
-    this.coast=undefined
     Object.assign(this.v,view)
     this.render()
     el('panel').scrollTop=scroll
@@ -70,7 +68,6 @@ export class Editor {
       if(this.trail.length>32)this.trail.shift()
     } else this.trail=[]
     v.reset()
-    this.coast=undefined
     v.tool='inspect'
     v.selection=hit
     el('panel').scrollTop=0
@@ -301,21 +298,9 @@ export class Editor {
   }
 
   refreshPointer?:()=>void
-  coast?:Point
 
   animate(delta:number) {
-    let moving=this.v.animate(delta)
-    if(this.coast) {
-      const v=this.v, shift=this.coast
-      const decay=Math.exp(-delta/.105)
-      v.x-=shift.x*(1-decay)/v.zoom
-      v.y-=shift.y*(1-decay)/v.zoom
-      shift.x*=decay
-      shift.y*=decay
-      if(Math.hypot(shift.x,shift.y)<.12)this.coast=undefined
-      moving=v.dirty=true
-    }
-    if(moving)this.refreshPointer?.()
+    if(this.v.animate(delta))this.refreshPointer?.()
   }
 
   private bind() {
@@ -336,7 +321,6 @@ export class Editor {
       v.follow=false
       const delta=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?v.height:1)
       cursor=e
-      this.coast=undefined
       v.zoomBy(wheelFactor(delta,e.ctrlKey,controls.sensitivity),point(e))
     },{passive:false})
     map.addEventListener('pointerleave',()=>{
@@ -348,7 +332,6 @@ export class Editor {
       if(document.activeElement instanceof HTMLElement) document.activeElement.blur()
       map.setPointerCapture(e.pointerId)
       v.stopMotion()
-      this.coast=undefined
       down=point(e)
       flick.start(down,e.timeStamp)
       start=v.world(down)
@@ -406,7 +389,8 @@ export class Editor {
     map.addEventListener('pointercancel',()=>{down=start=v.dragging=undefined;dragging=false})
     map.addEventListener('pointerup',e=>{
       if(!down) return
-      if(dragging)aim(e)
+      cursor=e
+      if(dragging||distance(point(e),down)>4)aim(e)
       down=undefined
       try {
         const p=v.world(point(e))
@@ -417,10 +401,7 @@ export class Editor {
           this.inspect({type:'node',id})
         } else if(dragging) {
           if(v.tool==='trace') this.render()
-          else {
-            const shift=flick.shift(e.timeStamp,controls.momentum)
-            if(shift.x||shift.y)this.coast=shift
-          }
+          else v.releasePan(flick.shift(e.timeStamp,controls.momentum))
         } else if(button===2) this.tool(v.points.length?v.tool:'inspect')
         else if(button===0) {
           v.aim(this.game,p,e.altKey,e.shiftKey)

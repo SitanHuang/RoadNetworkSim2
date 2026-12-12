@@ -55,6 +55,26 @@ try {
     })
     console.log('Scale',deviceScaleFactor,'pointer error',error,'CSS px')
     assert.ok(error<1)
+    // Keep a stationary cursor over the map after a fast release. Read the
+    // world coordinates under it on every frame, including the first coast.
+    await page.mouse.down({button:'middle'})
+    await page.mouse.move(723,299,{steps:3})
+    await page.mouse.up({button:'middle'})
+    const samples=await page.evaluate(async()=>{
+      const coords=[]
+      for(let frame=0;frame<60;frame++){
+        await new Promise(requestAnimationFrame)
+        const fields=document.querySelector('#position').textContent.trim().split(/\s+/)
+        coords.push([Number(fields[1]),Number(fields[3])])
+      }
+      return coords
+    })
+    const origin=initial.trim().split(/\s+/)
+    assert.ok(samples.at(-1)[0]<Number(origin[1]) && samples.at(-1)[1]>Number(origin[3]))
+    for(let i=1;i<samples.length;i++){
+      const [x,y]=samples[i], [beforeX,beforeY]=samples[i-1]
+      assert.ok(x<=beforeX && y>=beforeY,'Map reversed at frame '+i+' from '+samples[i-1]+' to '+samples[i])
+    }
     assert.deepEqual(errors,[])
     await page.close()
   }

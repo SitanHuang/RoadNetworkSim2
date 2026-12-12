@@ -59,6 +59,7 @@ export class View {
 
   fraction=0
   private destination?:Point
+  private coast?:Point
   private targetZoom?:number
   private anchor?:Point
   private indexed?:City
@@ -67,21 +68,46 @@ export class View {
   private decks=new Map<Road,Road[]>()
 
   stopMotion() {
-    this.destination=this.targetZoom=undefined
+    this.coast=this.destination=this.targetZoom=undefined
   }
 
   zoomBy(factor:number,anchor?:Point) {
-    this.destination=undefined
+    this.coast=this.destination=undefined
     this.anchor=anchor
     this.targetZoom=Math.max(.003,Math.min(16,(this.targetZoom??this.zoom)*factor))
   }
 
   panTo(point:Point) {
-    this.targetZoom=undefined
+    this.coast=this.targetZoom=undefined
     this.destination=point
   }
 
+  releasePan(shift:Point) {
+    if(shift.x||shift.y)this.coast={x:-shift.x/this.zoom,y:-shift.y/this.zoom}
+  }
+
+  private advanceCoast(seconds:number) {
+    const remaining=this.coast!
+    const finished=Math.hypot(remaining.x,remaining.y)*this.zoom<.05
+    const fraction=finished?1:1-Math.exp(-seconds/.105)
+    const dx=remaining.x*fraction,dy=remaining.y*fraction
+    this.x+=dx
+    this.y+=dy
+    // A final pointer sample may arrive between frames. Move its target
+    // with the camera so the unfinished drag cannot undo the coast.
+    if(this.destination){
+      this.destination.x+=dx
+      this.destination.y+=dy
+    }
+    remaining.x-=dx
+    remaining.y-=dy
+    if(finished)this.coast=undefined
+    this.dirty=true
+  }
+
   animate(seconds:number) {
+    const coasting=!!this.coast
+    if(coasting)this.advanceCoast(seconds)
     if(this.targetZoom!==undefined) {
       const log=Math.log(this.targetZoom/this.zoom)
       const done=Math.abs(log)<.0005
@@ -95,7 +121,7 @@ export class View {
       this.y+=dy*amount
       if(done)this.destination=undefined
       this.dirty=true
-    } else return false
+    } else return coasting
     return true
   }
 
