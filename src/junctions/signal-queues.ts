@@ -39,6 +39,7 @@ function samePlan(a: Edge, b: Edge | undefined) {
     a.from.id === b.from.id &&
     a.to.id === b.to.id &&
     a.primary === b.primary &&
+    a.greenDelay === b.greenDelay &&
     a.to.cycle === b.to.cycle &&
     a.to.offset === b.to.offset &&
     a.to.split === b.to.split &&
@@ -69,7 +70,7 @@ export class SignalQueues {
       const { id, cycle, offset, split, actuated } = edge.to
       const key = actuated
         ? id + '/' + edge.primary
-        : [cycle, offset, split, edge.primary].join('/')
+        : [cycle, offset, split, edge.primary, edge.greenDelay].join('/')
       const group = groups.get(key)
       if (group) group.arms.push(arm)
       else groups.set(key, { edge, active: green(edge, time), arms: [arm] })

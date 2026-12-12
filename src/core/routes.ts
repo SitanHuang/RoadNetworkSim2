@@ -1,3 +1,4 @@
+import { applyAdvanceGreen } from '../junctions/advance-green.ts'
 import { reverseRamp } from './ramps.ts'
 import { alignment } from './alignment.ts'
 import { profile } from '../terrain/model.ts'
@@ -31,6 +32,7 @@ export interface Edge {
   end: number
   control: Exclude<Junction['control'], 'auto'>
   phase?: Phase
+  greenDelay?: number
   controlWait: number
   primary: boolean
   delay: number
@@ -68,9 +70,10 @@ export function green(edge: Edge, time: number) {
   if (edge.phase) return edge.phase.clearing === undefined && edge.phase.main === edge.primary
   const { cycle, split, offset } = edge.to
   const phase = (time + offset) % cycle
+  const delay = edge.greenDelay ?? 0
   return edge.primary
-    ? phase < cycle * split - clearance
-    : phase >= cycle * split && phase < cycle - clearance
+    ? phase >= delay && phase < cycle * split - clearance
+    : phase >= cycle * split + delay && phase < cycle - clearance
 }
 
 function setback(edge: Edge, arms: Road[]) {
@@ -89,7 +92,7 @@ function setback(edge: Edge, arms: Road[]) {
 export function redDuration(edge: Edge) {
   const { cycle, split, actuated } = edge.to
   if (actuated) return (edge.primary ? actuated.cross : actuated.main) + 2 * clearance
-  return cycle * (edge.primary ? 1 - split : split) + clearance
+  return cycle * (edge.primary ? 1 - split : split) + clearance + (edge.greenDelay ?? 0)
 }
 
 function controlWait(edge: Edge) {
@@ -218,6 +221,10 @@ export class Graph {
           : Math.abs(Math.cos(edge.end - axis)) > Math.SQRT1_2
         edge.setback = setback(edge, roads)
         applyRules(edge)
+      }
+      if (control === 'signal' && node.advanceGreen && !node.actuated)
+        applyAdvanceGreen(incoming, node.advanceGreen.road, node.advanceGreen.seconds)
+      for (const edge of incoming) {
         edge.controlWait = controlWait(edge)
         for (const exit of this.outgoing.get(id)!) {
           if (

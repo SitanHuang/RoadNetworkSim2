@@ -32,6 +32,7 @@ function changed(a: Edge, b: Edge) {
   const x = a.to,
     y = b.to
   return (
+    a.greenDelay !== b.greenDelay ||
     x.cycle !== y.cycle ||
     x.split !== y.split ||
     x.offset !== y.offset ||

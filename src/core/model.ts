@@ -16,6 +16,7 @@ export interface Junction extends Point {
   name?: string
   rules?: Record<number, 'stop' | 'yield' | 'priority'>
   control: Control
+  advanceGreen?: { road: number; seconds: number }
   actuated?: { main: number; cross: number }
   cycle: number
   split: number

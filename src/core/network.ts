@@ -143,6 +143,7 @@ export function removeRoad(city: City, id: number): void {
     }
     const node = city.nodes[j]
     node.banned = node.banned.filter((pair) => !pair.includes(id))
+    if (node.advanceGreen?.road === id) delete node.advanceGreen
     if (node.priority === id) delete node.priority
     if (node.rules) delete node.rules[id]
   }
@@ -258,6 +259,7 @@ function split(city: City, road: Road, cuts: Cut[], clearance: number) {
     x === road.id ? last : x,
     y === road.id ? last : y,
   ])
+  if (far.advanceGreen?.road === road.id) far.advanceGreen.road = last
   if (far.priority === road.id) far.priority = last
   if (far.rules?.[road.id]) {
     far.rules[last] = far.rules[road.id]

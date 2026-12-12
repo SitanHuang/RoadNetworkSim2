@@ -64,8 +64,9 @@ const mod = (t: number, cycle: number) => ((t % cycle) + cycle) % cycle
 export function greenWindow(edge: Edge, offsets?: Offsets) {
   const { cycle, split, id, offset } = edge.to
   const boundary = cycle * split
-  const phase = edge.primary ? 0 : boundary
-  const duration = (edge.primary ? boundary : cycle - boundary) - clearance
+  const delay = edge.greenDelay ?? 0
+  const phase = (edge.primary ? 0 : boundary) + delay
+  const duration = (edge.primary ? boundary : cycle - boundary) - clearance - delay
   return { start: mod(phase - (offsets?.get(id) ?? offset), cycle), duration }
 }
 
