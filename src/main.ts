@@ -1,4 +1,5 @@
 import { emptyCity } from './core/model.ts'
+import { Clock } from './runtime/clock.ts'
 import { dt } from './core/simulation.ts'
 import { Game } from './city/game.ts'
 import { starter,metropolis } from './city/scenarios.ts'
@@ -13,12 +14,12 @@ import { analytics, overview, strip, track } from './ui/stats.ts'
 import type { Series } from './ui/stats.ts'
 import { citySettings, files, events, help } from './ui/dialogs.ts'
 import { btn, clock, el, icon, notify, report, select } from './ui/html.ts'
-import { download, entries, pack, read, store } from './ui/storage.ts'
+import { download, entries, read, store } from './ui/storage.ts'
 import type { Save } from './ui/storage.ts'
 
 const v=new View(), map=new MapRenderer(v)
 const dialog=document.querySelector('dialog')!
-let game:Game, editor:Editor
+let game:Game, editor:Editor, runtime:Clock
 let paused=false, speed=5, trend=30, series:Series='speed', windowSize=60
 let modal='', lastSave=0, frames=0, accumulator=0, previous=0, lastUI=0, lastCount=0
 const speeds=[1,2,5,10,20,60,120,300]
@@ -74,6 +75,7 @@ function update() {
   const sim=game.sim
   el('day').textContent='Day '+(1+Math.floor(sim.time/86400))
   el('clock').textContent=clock(sim.time)
+  el('clock').dataset.tick=String(sim.tick)
   const home=v.tool==='inspect'&&!v.selection
   if(home && !el('panel').querySelector('.plots:hover,tr[data-road]:hover,select:focus')) el('panel').innerHTML=overview(game,trend)
   el('summary').innerHTML=home?'':strip(game)
@@ -89,7 +91,9 @@ function show(key:string,html:string) {
 }
 
 function load(next:Game,camera?:Save['camera']) {
+  runtime?.dispose()
   game=next
+  runtime=new Clock(game,report)
   if(!editor) editor=new Editor(game,v,render)
   editor.game=game
   if(camera) Object.assign(v,camera)
@@ -101,8 +105,14 @@ function load(next:Game,camera?:Save['camera']) {
   lastSave=performance.now()
 }
 
+async function snapshot() {
+  const {x,y,zoom}=v
+  return {state:await runtime.snapshot(),camera:{x,y,zoom}}
+}
+
 async function save(id=String(Date.now())) {
-  await store(id,pack(game,v))
+  const save=await snapshot()
+  await store(id,save)
   lastSave=performance.now()
   if(id!=='auto') notify('Snapshot saved in this browser.')
 }
@@ -176,7 +186,7 @@ async function action(command:string) {
       if(confirm('Delete this saved snapshot?')) {await store(arg);await action('files')}
       break
     case 'open':el('open').click();break
-    case 'export':download(game.city.name+'.json',JSON.stringify(pack(game,v)),'application/json');break
+    case 'export':download(game.city.name+'.json',JSON.stringify(await snapshot()),'application/json');break
     case 'csv':{
       const samples=game.sim.history.samples
       if(!samples.length) throw new Error('The first minute has not finished yet.')
@@ -306,17 +316,9 @@ function bind() {
 }
 
 function frame(now:number) {
-  const delta=Math.min(.12,(now-previous)/1000)
+  const delta=previous?Math.max(0,(now-previous)/1000):0
   previous=now
-  if(!paused && !document.hidden) {
-    accumulator+=Math.max(0,delta)*speed
-    const start=performance.now()
-    while(accumulator>=dt){
-      game.step()
-      accumulator-=dt
-      if(performance.now()-start>9){accumulator=Math.min(accumulator,dt);break}
-    }
-  }
+  accumulator=runtime.update(paused||document.hidden?0:delta*speed)
   map.draw(game,accumulator)
   if(now-lastUI>=650) {update();lastUI=now}
   frames++

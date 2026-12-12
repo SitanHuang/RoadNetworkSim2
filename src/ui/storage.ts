@@ -1,13 +1,7 @@
 import type { Game } from '../city/game.ts'
-import type { View } from './view.ts'
 
 export type Save = {state:ReturnType<Game['save']>, camera:{x:number,y:number,zoom:number}}
 export type Entry = {id:string,name:string,when:number,time:number}
-
-export function pack(game:Game,view:View): Save {
-  const {x,y,zoom}=view
-  return {state:game.save(),camera:{x,y,zoom}}
-}
 
 function database() {
   return new Promise<IDBDatabase>((resolve,reject)=>{

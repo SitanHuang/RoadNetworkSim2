@@ -1,3 +1,4 @@
+import { writeFileSync } from 'node:fs'
 import { emptyCity } from '../src/core/model.ts'
 import { Game } from '../src/city/game.ts'
 import { linton } from '../src/city/linton.ts'
@@ -68,3 +69,5 @@ const p=f=>+stepTimes[Math.floor(f*stepTimes.length)].toFixed(2)
 console.log({active:sim.cars.size,completed:sim.completed,failed:sim.failed,ms:Math.round(ms),
   speedup:+(Number(seconds)*1000/ms).toFixed(1),p50:p(.5),p95:p(.95),p99:p(.99),
   max:+stepTimes.at(-1).toFixed(2),timers,heapMB:Math.round(process.memoryUsage().heapUsed/1e6)})
+
+if(process.argv[5]) writeFileSync(process.argv[5],JSON.stringify({state:game.save()}))

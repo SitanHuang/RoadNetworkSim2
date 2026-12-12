@@ -1,0 +1,54 @@
+import { Game } from '../city/game.ts'
+import type { City } from '../core/model.ts'
+import type { Policy } from '../city/growth.ts'
+import type { Surge } from '../core/demand.ts'
+import { FrameWriter } from './frames.ts'
+
+type Settings={name:string,scale:number,policy:Policy,events:Surge[]}
+export type Request=
+  | {type:'init',state:ReturnType<Game['save']>}
+  | {type:'edit',city:City,revision:number}
+  | {type:'settings',settings:Settings}
+  | {type:'advance',steps:number,buffer?:ArrayBuffer}
+  | {type:'snapshot',id:number}
+
+let game:Game,revision=0
+let writer=new FrameWriter()
+const scope=self as unknown as {postMessage:(value:unknown,transfer?:ArrayBuffer[])=>void}
+
+self.onmessage=({data}:MessageEvent<Request>)=>{
+  switch(data.type) {
+    case 'init':
+      game=Game.load(data.state)
+      break
+    case 'edit':
+      game.city=data.city
+      game.sim.replace(game.city)
+      revision=data.revision
+      writer=new FrameWriter()
+      break
+    case 'settings': {
+      const {policy,events,name,scale}=data.settings
+      game.policy=policy
+      game.scale=scale
+      game.city.name=name
+      game.sim.demand.events=events
+      break
+    }
+    case 'advance': {
+      const start=performance.now()
+      for(let i=0;i<data.steps;i++) {
+        game.step()
+        if(performance.now()-start>25)break
+      }
+      const frame=writer.write(game,data.buffer)
+      const buffers=[frame.positions.buffer as ArrayBuffer]
+      if(frame.links)buffers.push(frame.links.buffer as ArrayBuffer)
+      scope.postMessage({type:'frame',revision,frame},buffers)
+      break
+    }
+    case 'snapshot':
+      scope.postMessage({type:'snapshot',id:data.id,state:game.save()})
+      break
+  }
+}
