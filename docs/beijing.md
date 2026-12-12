@@ -1,0 +1,43 @@
+# Beijing road scenarios
+
+**Beijing · original** is the [2021 map](../src/city/beijing.ts) converted at 75 m per grid unit. The northern and eastern sections of the Second Ring Road are present, with part of the western section. The southern half of the ring was never drawn. The original has no external trips. Several expressways end in separate one-way stubs, and a road that runs off the map without a destination has little use for local traffic.
+
+**Beijing · Urban** starts from a fresh copy of that layout. The [changes](../src/city/beijing-urban.ts) apply only to this starter, so imports and saved cities retain their own geometry. The names, occupancy, road limits and gateway rates are scenario assumptions. No calibration to Beijing traffic counts was performed.
+
+## External connections
+
+At seven sites, a pair of one-way carriageways meets at one external junction. A trip may begin or end there. The return turn is prohibited because it would allow a driver to skip an interchange by leaving and re-entering the city. The eighth gateway uses the existing two-way spur in the southeast.
+
+| Gateway | Inbound junction | Outbound junction |
+| --- | ---: | ---: |
+| 北向联络线 | 244 | 243 |
+| 机场方向 | 105 | 102 |
+| 东二环南段 | 481 | 476 |
+| 西北联络线 | 290 | 289 |
+| 西二环南段 | 262 | 267 |
+| 西向联络线 | 301 | 263 |
+| 东向联络线 | 450 | 457 |
+| 东南联络线 | 480 | 480 |
+
+The paired sites have peak settings of 320 inbound trips, 160 outbound trips and 440 through trips per hour. The southeast spur has half these settings. Actual starts vary with [time of day](../src/core/external.ts), the demand multiplier and random draws. The airport label indicates the direction of travel. No airport terminal is included.
+
+The northwest bend has a continuous northbound carriageway and a connection from the surface street at junction 277. A new return ramp at junction 478 gives traffic from the southeast spur a route into the city. Several one-way service streets now carry traffic in both directions so that all district access junctions can be used for departures and arrivals. At expressway merges, drivers on ramps yield to through traffic. Expressways have an 80 km/h limit and ramps have a 50 km/h limit.
+
+## Population and demand
+
+The original blocks contain 19,320 residents, 6,116 office jobs and 6,028 retail jobs. Housing and office occupancy in the urban variant are five times as high, while retail occupancy is four times as high. This gives 96,600 residents and 54,692 jobs before growth. The 14 attractions retain their original occupancy. Each district starts at 80% of capacity. The initial demand multiplier of 0.6 leaves some capacity to absorb growth.
+
+## Morning measurements
+
+Each run started at 07:15. The table covers 07:45 to 08:15 after 30 minutes of warm-up. Vehicle counts are means of 30 minute-end observations. The ring column covers the 65 sections named 西二环, 北二环 and 东二环, with the same road IDs used for the original. Queues, arrivals and failed road trips cover the whole network. The last column gives elapsed wall time for the full simulated hour on the development machine under Node 22.23.1, without rendering.
+
+| Map | Demand | Seed | Active vehicles | On ring | Queued | Arrivals | Failed | Wall time |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Original | 1 | 333 | 314 | 47 | 38 | 1,365 | 17 | 3.5 s |
+| Urban | 0.6 | 333 | 1,766 | 396 | 304 | 5,840 | 9 | 17.8 s |
+| Urban | 0.6 | 9831 | 1,774 | 400 | 313 | 5,894 | 9 | 16.1 s |
+| Urban | 0.75 | 333 | 2,760 | 460 | 899 | 6,802 | 77 | 27.7 s |
+
+With seed 333, 52 ring sections recorded exits in the original and all 65 did in the urban variant. The busiest section, road 861, recorded 212 and 930 exits respectively at default demand. Raising urban demand to 0.75 increased queues substantially while exits on this section rose to 955.
+
+For repeat measurements, construct a fresh game at 07:15 with walking enabled at share 0.6. Set the demand multiplier and `game.sim.rng.state` before the first step. Set `game.sim.conditions.frequency` to zero to exclude crashes from the comparison. Keep normal growth enabled. Run 150 steps per minute and take observations after each minute. The [network tests](../test/beijing-urban.test.ts) cover all ordered gateway pairs, district access, ramp continuity and merge priority.
