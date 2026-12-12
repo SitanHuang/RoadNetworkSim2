@@ -280,6 +280,10 @@ button.corridor-link {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+.timing-panel tr.timing-focus {
+  background: var(--faint);
+  box-shadow: inset 3px 0 var(--accent);
+}
 .timing-panel td {
   padding-block: 2px;
 }

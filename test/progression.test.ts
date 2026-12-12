@@ -1,3 +1,4 @@
+import { arrivalProfile } from '../src/junctions/arrival-profile.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { corridor } from './fixture.ts'
@@ -131,4 +132,37 @@ test('the predicted window agrees with the simulation clock across mixed phases 
     }
     assert.ok(Math.abs(computed.width - longest) < 1e-7)
   }
+})
+
+test('arrival profiles keep early platoons together as draft greens cross cycle zero', () => {
+  const { edges } = signals()
+  const edge = edges[0]
+  edge.primary = true
+  edge.to.offset = 5
+  const times = [52, 54, 55, 60, 81.8, 82, 75, 92, 115]
+  const profile = arrivalProfile(edge, times, new Map([[edge.to.id, 10]]))
+  assert.equal(profile.current, 5)
+  assert.equal(profile.draft, 6)
+  assert.equal(
+    profile.bins.reduce((a, b) => a + b),
+    times.length,
+  )
+  assert.equal(profile.bins[0], 0)
+  assert.equal(profile.bins[15], 2)
+  assert.equal(profile.bins[12], 1)
+  assert.equal(profile.currentStart, 15)
+  assert.equal(profile.draftStart, 10)
+  assert.equal(profile.duration, 27)
+})
+
+test('a draft that starts just before the plotted cycle ends wraps to the beginning', () => {
+  const { edges } = signals()
+  const edge = edges[0]
+  edge.primary = false
+  const profile = arrivalProfile(edge, [9.8, 10, 29, 35, 37, 60], new Map([[edge.to.id, 20]]))
+  assert.equal(profile.draftStart, 55)
+  assert.equal(profile.current, 2)
+  assert.equal(profile.draft, 3)
+  assert.equal(profile.bins[0], 0)
+  assert.equal(profile.bins[55], 1)
 })
