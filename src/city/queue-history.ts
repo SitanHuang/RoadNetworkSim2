@@ -1,8 +1,9 @@
+import { arrivalWord, readArrivals, type Arrivals } from '../junctions/arrivals.ts'
 import { holds } from '../core/driving.ts'
 import { forEachSample } from '../core/road-samples.ts'
 import { Reader, Writer, type RoadArchive } from './road-archive.ts'
 
-export type QueueReport = {
+export type QueueReport = Arrivals & {
   samples: number
   spillSamples: number
   spillback: number
@@ -15,6 +16,9 @@ export type QueueReport = {
 
 function empty(): QueueReport {
   return {
+    arrivals: 0,
+    onGreen: 0,
+    expectedGreen: 0,
     samples: 0,
     spillSamples: 0,
     spillback: 0,
@@ -34,14 +38,17 @@ type Minute = {
   data: Int32Array
 }
 
-// The shared sample count includes quiet directions. Only queues and
+const hasArrivals = 1 << 25
+
+// The shared sample count includes quiet directions. Only queues, signal readings and
 // directions opened during the minute require a separate entry.
 function compress(samples: number, last: Int32Array, spillSamples: number): Minute {
   const ids: number[] = [],
     offsets: number[] = [],
     data: number[] = []
   forEachSample(last, (id, row) => {
-    if (!row.spillback && !row.greens && !row.blocked && row.samples === samples) return
+    if (!row.arrivals && !row.spillback && !row.greens && !row.blocked && row.samples === samples)
+      return
     ids.push(id)
     offsets.push(data.length)
     // Three bits per ten-second counter and eight per signal counter.
@@ -51,8 +58,10 @@ function compress(samples: number, last: Int32Array, spillSamples: number): Minu
         (row.samples << 3) |
         ((row.greens ?? 0) << 6) |
         ((row.missed ?? 0) << 14) |
-        ((row.spillback ?? 0) << 22),
+        ((row.spillback ?? 0) << 22) |
+        (row.arrivals ? hasArrivals : 0),
     )
+    if (row.arrivals) data.push(arrivalWord(row as Arrivals), ...row.projections!)
     for (let i = 0; i < holds.length; i++)
       if (row.holds[i]) data.push(row.holds[i] * holds.length + i)
   })
@@ -80,7 +89,15 @@ function add(t: QueueReport, m: Minute, index: number, sign: number) {
   t.blocked += sign * (header & 7)
   t.greens += sign * ((header >>> 6) & 255)
   t.missed += sign * ((header >>> 14) & 255)
-  for (let i = start + 1; i < end; i++) {
+  let i = start + 1
+  if (header & hasArrivals) {
+    const row = readArrivals(m.data[i++])
+    i += Math.ceil(row.arrivals / 3)
+    t.arrivals += sign * row.arrivals
+    t.onGreen += sign * row.onGreen
+    t.expectedGreen += sign * row.expectedGreen
+  }
+  for (; i < end; i++) {
     const value = m.data[i]
     const count = sign * Math.floor(value / holds.length)
     t.holds[value % holds.length] += count
@@ -106,7 +123,8 @@ class Window {
         this.rows.set(id, row)
       }
       add(row, minute, i, sign)
-      if (!row.samples && !row.blocked && !row.greens && !row.spillback) this.rows.delete(id)
+      if (!row.arrivals && !row.samples && !row.blocked && !row.greens && !row.spillback)
+        this.rows.delete(id)
     }
   }
 
@@ -210,6 +228,24 @@ export class QueueHistory {
       if (i >= 0) add(out, row, i, 1)
     }
     return out
+  }
+
+  arrivalTimes(id: number, first: number, last: number) {
+    const times: number[] = []
+    for (const [minute, row] of this.minutes) {
+      if (minute < first || minute > last) continue
+      const index = lookup(row, id)
+      if (index < 0) continue
+      const offset = row.offsets[index]
+      if (!(row.data[offset] & hasArrivals)) continue
+      const { arrivals } = readArrivals(row.data[offset + 1])
+      for (let n = 0; n < arrivals; n++) {
+        const word = row.data[offset + 2 + Math.floor(n / 3)]
+        const ticks = (word >>> (10 * (n % 3))) & 1023
+        times.push((minute - 1) * 60 + ticks / 5)
+      }
+    }
+    return times
   }
 
   save(): RoadArchive | undefined {

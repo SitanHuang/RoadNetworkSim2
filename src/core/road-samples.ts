@@ -1,11 +1,15 @@
+import { arrivalWord, readArrivals, type Arrivals } from '../junctions/arrivals.ts'
 import { holds, stopLineDistance, type Car, type Traffic } from './driving.ts'
 
-export type RoadSample = {
+export type RoadSample = Partial<Arrivals> & {
   samples: number
   count: number
   speed: number
   queue: number
   blocked: number
+  // Three projected times per word in fifths of a second from the start
+  // of the detection minute. A projection can fall in the next minute.
+  projections?: number[]
   spillback?: number
   greens?: number
   missed?: number
@@ -22,9 +26,13 @@ const noHolds = holds.map(() => 0)
 // extra words (4). Each nonzero constraint takes one positive word.
 // Words −1 through −6 count blocked entry readings on the receiving road.
 // Signal counts start at −256 since at least one green must have ended.
+// Values at or below −2³⁰ carry advance detector readings.
+const arrivalTag = 1 << 30
+
 export function packSamples(rows: Map<number, RoadSample>) {
   let words = 3 * rows.size
   for (const row of rows.values()) {
+    if (row.arrivals) words += 1 + row.projections!.length
     if (row.greens) words++
     if (row.spillback) words++
     if (!row.queue) continue
@@ -46,7 +54,13 @@ export function packSamples(rows: Map<number, RoadSample>) {
     }
     if (row.spillback) data[offset++] = -row.spillback
     if (row.greens) data[offset++] = -(row.greens * 256 + row.missed!)
-    const extra = offset - header - 1
+    const extra = offset - header - 1 + Number(!!row.arrivals)
+    // The arrival tag is last. Its count gives the length of the payload
+    // after the tagged words, outside the four-bit header length.
+    if (row.arrivals) {
+      data[offset++] = -arrivalTag - arrivalWord(row as Arrivals)
+      for (const word of row.projections!) data[offset++] = word
+    }
     data[header] = (row.count << 10) | (row.samples << 7) | (row.blocked << 4) | extra
   }
   return data
@@ -66,6 +80,13 @@ export function forEachSample(data: Int32Array, fn: (id: number, read: RoadSampl
     const row: RoadSample = { samples, count, speed, queue: 0, blocked, holds: causes }
     while (offset < end) {
       const word = data[offset++]
+      if (word <= -arrivalTag) {
+        const counts = readArrivals(-word - arrivalTag)
+        Object.assign(row, counts)
+        row.projections = []
+        for (let i = 0; i < counts.arrivals; i += 3) row.projections.push(data[offset++])
+        continue
+      }
       if (word < 0 && word > -256) {
         row.spillback = -word
         continue
@@ -105,6 +126,17 @@ export class RoadSamples {
       this.pending.set(id, row)
     }
     return row
+  }
+
+  arrival(id: number, onGreen: boolean, greenFraction: number, seconds = 0) {
+    const row = this.reading(id)
+    const projections = (row.projections ??= [])
+    const n = row.arrivals ?? 0
+    if (n % 3 === 0) projections.push(0)
+    projections[projections.length - 1] |= Math.round(seconds * 5) << (10 * (n % 3))
+    row.arrivals = n + 1
+    row.onGreen = (row.onGreen ?? 0) + Number(onGreen)
+    row.expectedGreen = (row.expectedGreen ?? 0) + greenFraction
   }
 
   greenEnd(id: number, missed: boolean) {
@@ -176,7 +208,8 @@ export class RoadSamples {
 
   save(): Snapshot {
     const rows: [number, RoadSample][] = []
-    for (const [id, row] of this.pending) rows.push([id, { ...row, holds: row.holds.slice() }])
+    for (const [id, row] of this.pending)
+      rows.push([id, { ...row, holds: row.holds.slice(), projections: row.projections?.slice() }])
     return { samples: this.samples, spillSamples: this.spillSamples, rows }
   }
 

@@ -1,3 +1,4 @@
+import { detectArrival } from '../junctions/arrivals.ts'
 import { SignalQueues } from '../junctions/signal-queues.ts'
 import { RoadDemand } from './road-demand.ts'
 import { ActuatedSignals } from '../junctions/actuated.ts'
@@ -284,6 +285,8 @@ export class Simulation {
         dt,
         rain,
       )
+      if (edge.control === 'signal' && car.path.length > 1)
+        detectArrival(this.roadSamples, edge, before, car.x, this.time, dt)
       if (
         !controlled &&
         !link.block &&
@@ -332,6 +335,8 @@ export class Simulation {
           car.approach = edge.id
           car.approachLane = car.lane
           car.path.shift()
+          if (next.edge.control === 'signal' && car.path.length > 1)
+            detectArrival(this.roadSamples, next.edge, before - edge.length, car.x, this.time, dt)
           car.lane = index
           if (car.lastLaneChange !== undefined) car.previousLane = index
           next.lanes[index].push(car)

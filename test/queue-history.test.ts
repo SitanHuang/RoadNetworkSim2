@@ -31,6 +31,9 @@ test('quiet minutes contribute observations while missing and legacy minutes con
     spillback: 0,
     greens: 0,
     missed: 0,
+    arrivals: 0,
+    onGreen: 0,
+    expectedGreen: 0,
     blocked: 4,
     queue: 10,
     holds: counts,
@@ -43,6 +46,9 @@ test('quiet minutes contribute observations while missing and legacy minutes con
     queue: 1,
     greens: 0,
     missed: 0,
+    arrivals: 0,
+    onGreen: 0,
+    expectedGreen: 0,
     holds: cause('leader', 1),
   })
   assert.deepEqual(log.report(6, 1, 7), {
@@ -53,6 +59,9 @@ test('quiet minutes contribute observations while missing and legacy minutes con
     queue: 0,
     greens: 0,
     missed: 0,
+    arrivals: 0,
+    onGreen: 0,
+    expectedGreen: 0,
     holds: cause('clear', 0),
   })
   assert.equal(log.report(6, 4, 6).samples, 0)
@@ -74,6 +83,9 @@ test('the first partial minute for a new direction overrides the shared denomina
     queue: 11,
     greens: 0,
     missed: 0,
+    arrivals: 0,
+    onGreen: 0,
+    expectedGreen: 0,
     holds: cause('closure', 11),
   })
   assert.equal(log.report(9, 1, 3).samples, 18)
