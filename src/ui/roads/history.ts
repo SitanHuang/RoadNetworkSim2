@@ -119,6 +119,7 @@ function include(log: Log, slot: Direction, totals: WindowTotals, minute: number
   if (!row) return
   const k = (minute % ring) * minuteStride
   const n = sign * row[k + 2]
+  totals.queue += sign * row[k + 1]
   totals.exits += sign * row[k]
   totals.count += n
   if (n) totals.relativeSpeed += (n * row[k + 3]) / row[k + 4]
@@ -127,6 +128,7 @@ function include(log: Log, slot: Direction, totals: WindowTotals, minute: number
 function mapTotals(log: Log, slot: Direction, duration: number, first: number) {
   const { minute } = log
   const last = slot.window
+  if (last?.duration === duration && last.minute === minute) return last
   const grouped = duration > detailed
   if (
     last &&
@@ -139,7 +141,7 @@ function mapTotals(log: Log, slot: Direction, duration: number, first: number) {
     last.minute = minute
     return last
   }
-  const totals = { minute, duration, samples: 0, exits: 0, count: 0, relativeSpeed: 0 }
+  const totals = { minute, duration, samples: 0, exits: 0, count: 0, queue: 0, relativeSpeed: 0 }
   first = Math.max(slot.first, first)
   if (grouped) {
     for (const { start, end, samples, index } of log.periods) {
@@ -147,6 +149,7 @@ function mapTotals(log: Log, slot: Direction, duration: number, first: number) {
       totals.samples += samplesSince(log, samples, start, first)
       if (!slot.data) continue
       const q = index * bucketStride
+      totals.queue += slot.data.quarters[q + 1]
       totals.exits += slot.data.quarters[q]
       totals.count += slot.data.quarters[q + 2]
       totals.relativeSpeed += slot.data.relative[index]
@@ -158,12 +161,19 @@ function mapTotals(log: Log, slot: Direction, duration: number, first: number) {
   return totals
 }
 
+export function averageQueue(game: Game, id: number, minutes: number) {
+  const log = history(game)
+  const slot = log.directions.get(id)
+  if (!slot) return
+  const totals = mapTotals(log, slot, minutes, firstRoadMinute(game, minutes))
+  if (totals.samples) return totals.queue / totals.samples
+}
+
 // Only visible roads are reduced. A pan, zoom or change between speed and
 // volume reuses the same result until the next sample or network edit.
 export function historicalRoad(game: Game, road: Road, minutes: number) {
   const log = history(game)
   if (log.mapMinutes !== minutes) {
-    log.archive = undefined
     log.map.clear()
     log.mapMinutes = minutes
   }

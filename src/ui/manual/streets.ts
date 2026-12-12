@@ -78,6 +78,7 @@ export const streets: Record<string, [string, string]> = {
       <tr><td>Veh / Queue</td><td>Vehicles on the section and the subset travelling below 1.4 m/s (about 5 km/h). Vehicles waiting to enter from a district are counted separately there.</td></tr>
       <tr><td>km/h</td><td>Mean speed of the vehicles present. A dash indicates an empty section.</td></tr>
       <tr><td>Exits/min</td><td>Departures during the last complete minute, including trips that ended here.</td></tr>
+      <tr><td>Queue storage used</td><td>Estimated lane space used by slow vehicles in each direction, at 7 m per vehicle. A turning lane can fill before the rest of the road.</td></tr>
       <tr><td>Delay s</td><td>Smoothed delay used in routing. It is updated every ten simulated seconds and can remain high after a queue clears.</td></tr>
     </tbody></table>
     <h3>Traffic jams and queue causes</h3>

@@ -43,6 +43,7 @@ export class View {
   layer: keyof typeof layers = 'network'
   growthMetric: import('../city/growth-report.ts').GrowthMetric = 'forecast'
   districtMinutes = 0
+  trafficMetric: 'speed' | 'queue' = 'speed'
   mapMinutes = 0
   roadMinutes = 60
   tool: Tool = 'inspect'

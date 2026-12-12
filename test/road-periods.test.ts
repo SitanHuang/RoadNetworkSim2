@@ -280,3 +280,39 @@ test('rolling quarter maps agree with minute observations after days of skipped 
     assert.ok(Math.abs(actual.ratio - ratio) < 1e-9)
   }
 })
+
+test('the queue map follows the busier direction and includes quiet minutes in its estimate', () => {
+  const { game, sample } = scene()
+  const road = game.city.roads[1]
+  const v = new View()
+  v.layer = 'speed'
+  v.trafficMetric = 'queue'
+  assert.match(mapWindowButtons(v), /traffic-metric\/queue/)
+  sample(1, 0, 1, 0)
+  assert.match(roadHint(game, road, v), /1 queued.*2% of storage/)
+  Object.assign(game.sim.traffic.get(-6)!, { queue: 30, count: 30, speed: 0 })
+  sample(2, 0, 10, 0)
+  assert.match(roadHint(game, road, v), /30 queued.*53% of storage/)
+  Object.assign(game.sim.traffic.get(-6)!, { queue: 0, count: 0 })
+  sample(3, 0, 0)
+  for (const minutes of [15, 180, 360, 1440]) {
+    v.mapMinutes = minutes
+    assert.match(roadHint(game, road, v), /10.0 queued.*18% of storage/)
+  }
+})
+
+test('a stopped car on a long street is shown as a light speed sample, not a full queue', () => {
+  const { game, sample } = scene()
+  const road = game.city.roads[1]
+  const v = new View()
+  v.layer = 'speed'
+  v.zoom = 0.3
+  const ctx = { beginPath() {}, moveTo() {}, lineTo() {}, stroke() {} } as CanvasRenderingContext2D
+  sample(1, 0, 1, 0)
+  drawRoads(ctx, game, v, [road], overlays(v))
+  assert.notEqual(ctx.strokeStyle, speeds[0][0])
+  assert.match(roadHint(game, road, v), /0% of limit.*1 vehicle/)
+  sample(2, 0, 10, 0)
+  drawRoads(ctx, game, v, [road], overlays(v))
+  assert.equal(ctx.strokeStyle, speeds[0][0])
+})

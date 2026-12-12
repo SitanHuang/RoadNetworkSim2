@@ -1,3 +1,4 @@
+import { pressureBands } from '../roads/queue-pressure.ts'
 import { growthColours } from '../development-overview.ts'
 import { uses, type Use } from '../../core/model.ts'
 import type { Game } from '../../city/game.ts'
@@ -13,11 +14,12 @@ function scaleInterval(z: number) {
 }
 
 function legend(
-  { layer, growthMetric }: View,
+  { layer, growthMetric, trafficMetric }: View,
   { aggregate, zoning }: Overlays,
 ): readonly (readonly [string, string])[] {
   if (layer === 'growth') return growthColours[growthMetric]
-  if (layer === 'speed') return speeds
+  if (layer === 'speed')
+    return trafficMetric === 'queue' ? pressureBands : [...speeds, ['#d8a496', 'Pale · 1–2 obs.']]
   if (layer === 'flow') return flows
   if (aggregate)
     return [
@@ -52,26 +54,47 @@ const grouped =
   'Readings are grouped by quarter hour. The first quarter is omitted if it starts before the selected period.'
 
 export function mapWindowButtons(v: View) {
-  const live =
-    v.layer === 'flow'
+  const pressure = v.layer === 'speed' && v.trafficMetric === 'queue'
+  const toggle =
+    v.layer === 'speed'
+      ? btn(
+          'traffic-metric/speed',
+          'Speed',
+          pressure ? '' : 'on',
+          'Mean speed as a share of the limit. Faded slow roads have fewer than three vehicle observations.',
+        ) +
+        btn(
+          'traffic-metric/queue',
+          'Queues',
+          pressure ? 'on' : '',
+          'Estimated share of lane length occupied by queues in the busier direction, at 7 m per vehicle',
+        )
+      : ''
+  const live = pressure
+    ? 'Queue at the latest ten-second sample'
+    : v.layer === 'flow'
       ? 'Vehicle exits in the last complete minute, both directions'
       : 'Mean speed at the latest 10-second sample, relative to the speed limit'
-  const metric =
-    v.layer === 'flow'
+  const metric = pressure
+    ? 'Mean queue as a share of directional storage, including quiet minutes'
+    : v.layer === 'flow'
       ? 'Mean exits per minute in both directions'
       : 'Mean speed relative to the limit at each sample, weighted by vehicle count'
-  return [0, 15, 30, 60, 180, 360, 720, 1440]
-    .map((duration) =>
-      btn(
-        'map-window/' + duration,
-        mapPeriod(duration),
-        v.mapMinutes === duration ? 'on' : '',
-        duration
-          ? mapPeriod(duration) + ' · ' + metric + (duration > 180 ? '. ' + grouped : '')
-          : live,
-      ),
-    )
-    .join('')
+  return (
+    toggle +
+    [0, 15, 30, 60, 180, 360, 720, 1440]
+      .map((duration) =>
+        btn(
+          'map-window/' + duration,
+          mapPeriod(duration),
+          v.mapMinutes === duration ? 'on' : '',
+          duration
+            ? mapPeriod(duration) + ' · ' + metric + (duration > 180 ? '. ' + grouped : '')
+            : live,
+        ),
+      )
+      .join('')
+  )
 }
 
 function mapControls(v: View, samples: number) {
@@ -87,7 +110,9 @@ function mapControls(v: View, samples: number) {
     info.title =
       'Minutes recorded within this period. New roads may have fewer readings.' +
       (v.mapMinutes > 180 ? ' ' + grouped : '') +
-      (v.layer === 'speed' ? ' Grey roads had no observed vehicles.' : '')
+      (v.layer === 'speed' && v.trafficMetric === 'speed'
+        ? ' Grey roads had no observed vehicles.'
+        : '')
     controls.append(info)
   }
   return controls
@@ -99,6 +124,7 @@ export function updateGuides(game: Game, v: View, layers: Overlays) {
   const version = [
     v.layer,
     v.growthMetric,
+    v.trafficMetric,
     layers.aggregate,
     layers.zoning,
     v.mapMinutes,

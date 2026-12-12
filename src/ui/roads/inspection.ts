@@ -1,3 +1,4 @@
+import { storageShare } from './queue-pressure.ts'
 import { heading, junction } from './direction.ts'
 import type { Game } from '../../city/game.ts'
 import { endpoint } from '../../core/external.ts'
@@ -140,6 +141,7 @@ function queueTable(game: Game, d: Direction) {
     ? `<div class="bad">${esc(d.block.kind)} · Lane ${d.block.lane + 1} · ${metres(d.block.x)} from entry</div>`
     : ''
   return `<div class="road-line"><b>${junction(edge)} · ${state}</b><span>Longest stop ${wait}</span></div>
+    ${d.queued ? `<div class="road-line" title="Queued vehicles at 7 m each divided by the combined length of lanes in this direction"><span>Queue storage used</span><span>≈${num(storageShare(edge, d.queued) * 100)}%</span></div>` : ''}
     <table class="road-lanes"><thead><tr>
     <th>Lane</th><th>Entry → exit</th><th>Queue</th><th>First in queue</th>
     </tr></thead><tbody>${rows.join('')}</tbody></table>${incident}${mainTurn(game, d)}${downstream.join('')}`

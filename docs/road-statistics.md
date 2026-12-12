@@ -2,6 +2,14 @@
 
 Press **T** and click a road name under **Queues by approach**. The direction in the road inspector is the compass bearing between the two ends of the selected section, followed by the downstream junction number. Click the number to inspect that junction. Press **Backspace** to return to the road.
 
+## Speed, queue storage and flow
+
+**Traffic → Speed** compares the observed mean speed across both directions with the posted limit. Below 20% the road is red, even if the only car is waiting at a light. Pale colours indicate one or two vehicle observations. A vehicle present at two successive samples counts twice. **Volume** measures exits per minute. A road blocked at its exit can have low volume and a long queue at the same time.
+
+**Traffic → Queues** compares the two directions and shows the higher share of lane space occupied by slow vehicles. The reference length of 7 m includes a 5 m car and a 2 m gap. For example, four slow vehicles on a 140 m approach with two lanes use about 10% of its storage. Long vehicles and uneven lane use can block a lane sooner. Red means over 40% of queue storage, so it gives an early warning of a queue reaching the previous junction. None of these colours measure the maximum number of vehicles that can pass per hour.
+
+For a rolling period, the queue count is averaged over recorded minutes in each direction before the two directions are compared. The current length and lane count are used even when the layout has changed. Quiet minutes count towards the average and missing samples are omitted.
+
 ## Queues
 
 Each lane is drawn from left to right in the direction of travel. Lane 1 is nearest the median. Vehicle positions are drawn to scale, with a minimum mark width so individual vehicles remain visible on long roads. Vehicles travelling below 1.4 m/s (about 5 km/h) are counted as queued.

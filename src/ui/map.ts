@@ -30,6 +30,7 @@ export function backgroundSettings(v: View, highlighted?: string) {
     v.layer,
     v.growthMetric,
     v.mapMinutes,
+    v.trafficMetric,
     v.tool,
     v.muteRoads,
     v.labels,

@@ -4,6 +4,8 @@ import { classes } from '../../core/model.ts'
 import type { View } from '../view.ts'
 import { growthPaint } from '../development-overview.ts'
 import { mapPeriod } from './guides.ts'
+import { queuePressure, pressureBands } from '../roads/queue-pressure.ts'
+import { heading } from '../roads/direction.ts'
 import { historicalRoad } from '../roads/history.ts'
 import { drawLandmark, drawLot } from '../landmarks.ts'
 import { visibleZone } from './zones.ts'
@@ -34,13 +36,26 @@ export function roadHint(game: Game, road: Road, v: View) {
   if (road.closed) return name + ' · Closed'
   if (v.layer !== 'speed' && v.layer !== 'flow') return name + ' · ' + road.speed + ' km/h'
   const prefix = name + ' · ' + mapPeriod(v.mapMinutes) + ' · '
+  if (v.layer === 'speed' && v.trafficMetric === 'queue') {
+    const pressure = queuePressure(game, road, v.mapMinutes)
+    if (!pressure) return prefix + 'No readings'
+    const { edge, queued, share } = pressure
+    return (
+      prefix +
+      heading(edge) +
+      ' · ' +
+      queued.toFixed(v.mapMinutes ? 1 : 0) +
+      ' queued · ≈' +
+      Math.round(100 * share) +
+      '% of storage'
+    )
+  }
   const metrics = mapMetrics(game, road, v)
   if (!metrics) return prefix + 'No readings'
   if (v.layer === 'flow') return prefix + metrics.flow.toFixed(v.mapMinutes ? 1 : 0) + ' veh/min'
-  return (
-    prefix +
-    (metrics.count ? Math.round(metrics.ratio * 100) + '% of limit' : 'No vehicles observed')
-  )
+  if (!metrics.count) return prefix + 'No vehicles observed'
+  const unit = v.mapMinutes ? 'vehicle observations' : metrics.count === 1 ? 'vehicle' : 'vehicles'
+  return prefix + Math.round(metrics.ratio * 100) + '% of limit · ' + metrics.count + ' ' + unit
 }
 
 export function drawZones(
@@ -114,12 +129,21 @@ export function visibleRoads(city: City, v: View) {
 
 function roadColor(game: Game, r: Road, v: View) {
   if (r.closed) return '#b94a33'
+  if (v.layer === 'speed' && v.trafficMetric === 'queue') {
+    const data = queuePressure(game, r, v.mapMinutes)
+    if (!data) return '#c5cbcd'
+    const { share } = data
+    return pressureBands[share > 0.4 ? 3 : share > 0.18 ? 2 : share >= 0.04 ? 1 : 0][0]
+  }
   if (v.layer === 'speed' || v.layer === 'flow') {
     const metrics = mapMetrics(game, r, v)
     if (!metrics) return '#c5cbcd'
     const { count, ratio, flow } = metrics
-    if (v.layer === 'speed')
-      return count ? speeds[ratio < 0.2 ? 0 : ratio < 0.45 ? 1 : ratio < 0.7 ? 2 : 3][0] : '#c5cbcd'
+    if (v.layer === 'speed') {
+      if (!count) return '#c5cbcd'
+      const band = ratio < 0.2 ? 0 : ratio < 0.45 ? 1 : ratio < 0.7 ? 2 : 3
+      return count < 3 && band < 3 ? ['#d8a496', '#e6b898', '#ddc891'][band] : speeds[band][0]
+    }
     return flows[flow < 5 ? 0 : flow < 15 ? 1 : flow < 30 ? 2 : 3][0]
   }
   return r.kind === 'street' ? '#353a3f' : '#171b20'

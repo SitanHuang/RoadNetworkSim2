@@ -32,6 +32,7 @@ export type WindowTotals = {
   samples: number
   exits: number
   count: number
+  queue: number
   relativeSpeed: number
 }
 

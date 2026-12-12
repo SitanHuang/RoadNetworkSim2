@@ -353,6 +353,10 @@ async function action(command: string) {
     case 'replan':
       editor.plan()
       break
+    case 'traffic-metric':
+      v.trafficMetric = arg as typeof v.trafficMetric
+      v.dirty = true
+      break
     case 'map-window':
       v.mapMinutes = id
       v.dirty = true
