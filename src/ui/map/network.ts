@@ -2,6 +2,7 @@ import type { Game } from '../../city/game.ts'
 import type { City, Road, Point, Zone } from '../../core/model.ts'
 import type { View } from '../view.ts'
 import { drawLandmark, drawLot } from '../landmarks.ts'
+import { visibleZone } from './zones.ts'
 import { joinRamp, markings } from '../markings.ts'
 import { bridgeCasing, pavement } from '../roadways.ts'
 import { width } from '../scale.ts'
@@ -28,6 +29,8 @@ export function drawZones(
 ) {
   const z = v.zoom
   for (const zone of game.city.zones) {
+    // Allow for setbacks and buildings on both sides of a boundary road.
+    if (!visibleZone(zone.polygon, v, 128)) continue
     const selected = v.selection?.type === 'zone' && v.selection.id === zone.id
     const color = colors[zone.use]
     if (zoning || selected) {

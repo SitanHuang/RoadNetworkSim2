@@ -6,6 +6,7 @@ import { pavement } from '../roadways.ts'
 import { width } from '../scale.ts'
 import type { View } from '../view.ts'
 import { stroke, dot, ink, type Context, type Overlays } from './drawing.ts'
+import { visibleZone } from './zones.ts'
 import { drawZoneAccess } from './network.ts'
 
 type Reserve = (point: Point, w: number, h: number) => boolean
@@ -63,10 +64,12 @@ function drawZoneLabels(
     z = v.zoom,
     chosen = v.selection
   for (const zone of city.zones) {
+    if (chosen?.type === 'zone' && chosen.id === zone.id)
+      drawZoneAccess(ctx, game, zone, center(zone.polygon), z)
+    if (!labels || !visibleZone(zone.polygon, v, (zone.name.length * 6 + 20) / z)) continue
     const p = center(zone.polygon)
-    if (chosen?.type === 'zone' && chosen.id === zone.id) drawZoneAccess(ctx, game, zone, p, z)
     const size = Math.sqrt(area(zone.polygon)) * z
-    if (!labels || size < 42 || (zone.automatic && size < 130)) continue
+    if (size < 42 || (zone.automatic && size < 130)) continue
     if (zone.name.startsWith('Block ') && !zoning) continue
     const text = zone.name.toUpperCase()
     const tw = text.length * (/[^\x00-\x7F]/.test(text) ? 11 : 6.65)
@@ -112,6 +115,10 @@ function drawRoadLabels(
 ) {
   const z = v.zoom
   for (const road of roads) {
+    const arrow =
+      road.oneWay && !road.closed && (z > 0.45 || v.tool === 'road') && (z <= 1.4 || thematic)
+    const name = labels && (z > 0.55 || road.kind !== 'street') ? road.name : ''
+    if (!name && !arrow) continue
     const line = pavement(game.sim.graph, road)
     const len = length(line),
       w = width(road, z, v.lanesVisible)
@@ -122,13 +129,7 @@ function drawRoadLabels(
     ctx.save()
     ctx.translate(p.x, p.y)
     ctx.rotate(a)
-    if (
-      road.oneWay &&
-      !road.closed &&
-      (z > 0.45 || v.tool === 'road') &&
-      (z <= 1.4 || thematic) &&
-      len * z > 32
-    ) {
+    if (arrow && len * z > 32) {
       stroke(
         ctx,
         [
@@ -140,8 +141,7 @@ function drawRoadLabels(
         'white',
       )
     }
-    const name = road.name
-    if (labels && name && len * z > name.length * 6 + 28 && (z > 0.55 || road.kind !== 'street')) {
+    if (name && len * z > name.length * 6 + 28) {
       if (Math.cos(a) < 0) ctx.rotate(Math.PI)
       const y = -(w / 2 + 9) / z
       const sign = Math.cos(a) < 0 ? -1 : 1
