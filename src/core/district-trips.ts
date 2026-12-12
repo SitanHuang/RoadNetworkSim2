@@ -28,6 +28,24 @@ export function districtCounts() {
 const stride = 32
 const day = 24 * 3600
 
+// A sampled minute never changes. Cache its totals outside the save and
+// worker frame so a redraw only scans newly received district entries.
+const arrivals = new WeakMap<Minute, Counts>()
+
+function cityArrivals(minute: Minute) {
+  const cached = arrivals.get(minute)
+  if (cached) return cached
+  const counts = districtCounts()
+  const { entries } = minute
+  for (let i = 0; i < entries.length; i += 2) {
+    // Masking preserves the slot for negative gateway keys too.
+    const slot = entries[i] & (stride - 1)
+    if (slot % 2 === 0) counts[districtModes[slot >>> 1]] += entries[i + 1]
+  }
+  arrivals.set(minute, counts)
+  return counts
+}
+
 function firstEntry(entries: number[], key: number) {
   let left = 0,
     right = entries.length / 2
@@ -78,6 +96,33 @@ export class DistrictTrips {
 
   private expire() {
     while (this.samples.length && this.samples[0].time <= this.since) this.samples.shift()
+  }
+
+  get recordedMinutes() {
+    return (this.until - this.since) / 60
+  }
+
+  citywide(minutes: number, intervalMinutes: number) {
+    const until = this.until
+    const since = Math.max(this.since, until - minutes * 60)
+    const interval = intervalMinutes * 60
+    const totals = districtCounts()
+    const length = Math.ceil((until - since) / interval)
+    const bins = Array.from({ length }, (_, i) => {
+      const end = until - (length - 1 - i) * interval
+      return { since: Math.max(since, end - interval), until: end, counts: districtCounts() }
+    })
+    for (let i = this.samples.length - 1; i >= 0; i--) {
+      const sample = this.samples[i]
+      if (sample.time <= since) break
+      const bin = bins[length - 1 - Math.floor((until - sample.time) / interval)]
+      const counts = cityArrivals(sample)
+      for (const mode of districtModes) {
+        bin.counts[mode] += counts[mode]
+        totals[mode] += counts[mode]
+      }
+    }
+    return { since, until, bins, totals }
   }
 
   totals(id: number, minutes: number) {

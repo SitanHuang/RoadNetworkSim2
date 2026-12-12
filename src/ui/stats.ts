@@ -6,6 +6,9 @@ import { endpoint } from '../core/external.ts'
 import type { Game } from '../city/game.ts'
 import type { Summary } from '../core/history.ts'
 import { btn, select, clock, esc, head, metric, num, row, tabs, icon } from './html.ts'
+import { journeyPlot, trackJourney, type JourneyMode } from './journey-plot.ts'
+
+export type { JourneyMode }
 
 export const series = {
   active: 'Vehicles',
@@ -105,6 +108,7 @@ export function chart(
 }
 
 export function track(plot: SVGSVGElement, clientX: number, game: Game) {
+  if (plot.classList.contains('journey-plot')) return trackJourney(plot)
   const rect = plot.getBoundingClientRect(),
     width = plot.viewBox.baseVal.width
   const fraction = (((clientX - rect.left) / rect.width) * width - 36) / (width - 55)
@@ -285,7 +289,7 @@ function unresolved(game: Game) {
     }</section>`
 }
 
-export function analytics(game: Game, windowSize: number, key: Series) {
+export function analytics(game: Game, windowSize: number, key: Series, mode: JourneyMode = 'all') {
   const h = game.sim.history,
     samples = h.samples.slice(-windowSize),
     base = game.baseline?.slice(-windowSize)
@@ -318,6 +322,7 @@ export function analytics(game: Game, windowSize: number, key: Series) {
     <div class="stats">${(Object.keys(series) as Series[]).map(comparison).join('')}</div>
   </section>
   <section>${tabs('series', series, key)}<div class="plots"><div class="row"><span>${series[key]} (${units[key] || 'veh'})</span><b class="readout" data-readout="${key}"></b></div>${chart(samples, key, 910, 180, base, true, windowSize)}</div></section>
+  ${journeyPlot(game.sim.districtTrips, windowSize, mode)}
   <section><div class="grid">
     <div><h3>Completed trips by purpose · all time</h3>${top(h.purposes)
       .map(([p, n]) => row(esc(p), num(n)))

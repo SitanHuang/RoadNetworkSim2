@@ -29,7 +29,7 @@ import { detail, panel, search } from './ui/panels.ts'
 import { recordRoadStats } from './ui/roads/history.ts'
 import { setRoadStats } from './ui/roads/inspection.ts'
 import { analytics, updateOverview, strip, track } from './ui/stats.ts'
-import type { Series } from './ui/stats.ts'
+import type { Series, JourneyMode } from './ui/stats.ts'
 import { manual, ManualReader } from './ui/manual.ts'
 import { citySettings, files, events } from './ui/dialogs.ts'
 import { btn, clock, el, notify, report } from './ui/html.ts'
@@ -52,6 +52,7 @@ let game: Game, editor: Editor, runtime: Clock
 const playback = new Playback()
 let trend = 30,
   series: Series = 'speed',
+  journeyMode: JourneyMode = 'all',
   windowSize = 60
 let reader: ManualReader | undefined
 let modal = '',
@@ -107,7 +108,7 @@ function update() {
   if (v.tool === 'transit') updateTransit(game, v)
   if (modal === 'events' && dialog.open) updateCalendar(game)
   if (modal === 'stats' && dialog.open && !dialog.querySelector('.plots:hover,tr[data-road]:hover'))
-    el('modal').innerHTML = analytics(game, windowSize, series)
+    el('modal').innerHTML = analytics(game, windowSize, series, journeyMode)
 }
 
 function show(key: string, html: string) {
@@ -251,6 +252,10 @@ async function action(command: string) {
       playback.shift(id, game.sim.time)
       break
 
+    case 'journey-mode':
+      journeyMode = arg as JourneyMode
+      update()
+      break
     case 'series':
       series = arg as Series
       update()
@@ -441,7 +446,7 @@ async function action(command: string) {
       else render()
       break
     case 'stats':
-      show(key, analytics(game, windowSize, series))
+      show(key, analytics(game, windowSize, series, journeyMode))
       break
     case 'cal':
       calendarAction(game, command)
