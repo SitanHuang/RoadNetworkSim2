@@ -7,6 +7,21 @@ export const phaseSeconds = 86400
 const occupancyTime = 2 * phaseSeconds
 const minimumFill = 0.8
 
+export type Market = 'local' | 'city' | 'regional'
+
+// Choose a response that reaches 80% at the selected equivalent trip
+// time. Keep the original exponential score for local development.
+function response(minutes: number) {
+  return (1 / minimumFill - 1) / Math.expm1(minutes / 20)
+}
+
+const coefficients = { city: response(10), regional: response(15) }
+
+export function marketAccess(access: number, market?: Market) {
+  if (!market || market === 'local') return access
+  return access === 0 ? 0 : 1 / (1 + (coefficients[market] * (1 - access)) / access)
+}
+
 // Gross floor area per resident or job in square metres. The three floor
 // area ratios are scenario settings for increasing levels of access.
 const floorSpace: Partial<Record<Use, { perPlace: number; ratios: number[] }>> = {
@@ -67,8 +82,8 @@ function constructionStatus(
 export function growthTarget(zone: Zone, policy: Policy, balance: Balance, access?: number) {
   const floor = floorSpace[zone.use]
   const planned = policy.mode === 'planned'
-  const reach = planned ? 1 : access
-  if (!floor || reach === undefined) return
+  if (!floor || (!planned && access === undefined)) return
+  const reach = planned ? 1 : marketAccess(access ?? 0, policy.market)
   const { capacity, occupied } = zone
   const demand = zone.use === 'housing' ? balance.ratio : 1 / balance.ratio
   const reachable = capacity * reach

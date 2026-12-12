@@ -1,5 +1,5 @@
 import type { City, Kind, Point, Road, Use, Zone } from '../core/model.ts'
-import { advanceZone, develops, growthBalance, workerShare } from './development.ts'
+import { type Market, advanceZone, develops, growthBalance, workerShare } from './development.ts'
 import { nameDistrict } from './names.ts'
 import { uses } from '../core/model.ts'
 import { area, at, center, distance, inside, length } from '../core/geometry.ts'
@@ -12,6 +12,7 @@ export { growthBalance, growthTarget } from './development.ts'
 export type Policy = {
   mode: 'access' | 'planned' | 'fixed' | 'budget'
   pace: number
+  market?: Market
   densify?: boolean
   /** Minute of day used for routine and gateway demand when the profile is held. */
   demandMinute?: number

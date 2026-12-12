@@ -1,4 +1,4 @@
-import { prepare } from './prepare.ts'
+import { prepare, type Scenario } from './prepare.ts'
 import { linton } from './linton.ts'
 import { populatedBeijing } from './beijing-urban.ts'
 import { populatedChicago } from './chicago-urban.ts'
@@ -8,7 +8,7 @@ import { emptyCity } from '../core/model.ts'
 import { installTransit } from '../transit/scenario.ts'
 import { preset } from '../presets/index.ts'
 
-export function scenario(key: string) {
+export function scenario(key: string): Scenario {
   const [region, kind] = key.split('-')
   const terrainOnly = kind === 'terrain'
   const geographic =
@@ -29,7 +29,14 @@ export function scenario(key: string) {
 
   const rates: Record<string, number> = { linton: 1.45, northmoor: 0.4, 'beijing-urban': 0.6 }
   const minutes = key === 'empty' || terrainOnly ? 0 : 30
-  return { city, scale: geographic ? 0.7 : (rates[key] ?? 1), minutes }
+  const urban = kind === 'urban'
+  return {
+    city,
+    market: urban ? 'city' : undefined,
+    ongoingProjects: urban,
+    scale: geographic ? 0.7 : (rates[key] ?? 1),
+    minutes,
+  }
 }
 
 export function example(key: string) {

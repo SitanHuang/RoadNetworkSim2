@@ -1,7 +1,13 @@
 import type { Game } from './game.ts'
 import type { Zone } from '../core/model.ts'
 import { area } from '../core/geometry.ts'
-import { growthBalance, growthTarget, projectedChange, phaseSeconds } from './development.ts'
+import {
+  marketAccess,
+  growthBalance,
+  growthTarget,
+  projectedChange,
+  phaseSeconds,
+} from './development.ts'
 
 export type GrowthMetric = 'forecast' | 'construction' | 'access' | 'density'
 
@@ -16,8 +22,8 @@ type District = {
 
 export function developmentReport(game: Game) {
   const balance = growthBalance(game.city)
-  const residents = { count: balance.residents, capacity: 0, change: 0 }
-  const jobs = { count: balance.jobs, capacity: 0, change: 0 }
+  const residents = { count: balance.residents, capacity: 0, change: 0, target: 0 }
+  const jobs = { count: balance.jobs, capacity: 0, change: 0, target: 0 }
   const districts: District[] = []
   let building = 0
   for (const zone of game.city.zones) {
@@ -28,10 +34,18 @@ export function developmentReport(game: Game) {
     const total = zone.use === 'housing' ? residents : jobs
     total.capacity += zone.capacity
     total.change += change
+    total.target += plan.target
     if (plan.status === 'building') building++
     const density = (10000 * zone.occupied) / Math.max(1, area(zone.polygon))
     const progress = Math.floor((100 * (zone.construction ?? 0)) / phaseSeconds)
-    districts.push({ zone, change, access, density, progress, plan })
+    districts.push({
+      zone,
+      change,
+      access: marketAccess(access, game.policy.market),
+      density,
+      progress,
+      plan,
+    })
   }
   return { residents, jobs, workers: balance.workers, districts, building }
 }
