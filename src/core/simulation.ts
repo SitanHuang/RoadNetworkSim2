@@ -1,3 +1,4 @@
+import { usableDriveway } from './frontage.ts'
 import { MatchVisits } from '../events/visits.ts'
 import { congestion, roadTime } from './travel-time.ts'
 import { RoadMix } from './road-mix.ts'
@@ -408,7 +409,9 @@ export class Simulation {
             const match = this.commutes.take(trip, this.rng)
             if (match) trip.commute = match
           }
-        this.pending.push(...this.transit.assign(this.walk.assign(fresh, this.rng), this.rng))
+        this.pending.push(
+          ...this.transit.assign(this.walk.assign(fresh, this.rng), this.rng, this.pending),
+        )
       }
       this.admission.beginPass()
       if (this.pending.length) this.pending = this.pending.filter((trip) => !this.spawn(trip))
@@ -447,7 +450,6 @@ export class Simulation {
     this.graph = new Graph(city)
     this.graph.setHour(Math.floor(this.time / 3600) % 24)
     this.commutes.replace(city)
-    this.matches.replace(city)
     this.transit.replace(city, this.graph)
     this.walk.replace(city, this.transit.network.foot)
     const events = this.demand.events
@@ -473,6 +475,7 @@ export class Simulation {
     }
     for (const id of this.traffic.keys()) if (!previous.has(id)) this.roadSamples.start(id)
     const { relocate, restoreCar } = relocation(previous, this.graph, this.traffic)
+    this.matches.replace(city, relocate)
     this.incidents.active = this.incidents.active.filter((entry) => {
       const next = relocate(entry)
       if (!next) return false
@@ -484,7 +487,17 @@ export class Simulation {
     this.graph.refresh()
     for (const trip of this.pending) {
       delete trip.entryWait
-      if (trip.entry) trip.entry = relocate(trip.entry)
+      if (trip.entry || trip.inactiveEntry) {
+        const previousEntry = trip.entry ?? trip.inactiveEntry!
+        const entry = relocate(previousEntry) ?? previousEntry
+        if (usableDriveway(this.graph, entry)) {
+          trip.entry = entry
+          delete trip.inactiveEntry
+        } else {
+          trip.inactiveEntry = entry
+          delete trip.entry
+        }
+      }
       if (trip.exit) trip.exit = relocate(trip.exit)
     }
     for (const car of this.cars.values()) {

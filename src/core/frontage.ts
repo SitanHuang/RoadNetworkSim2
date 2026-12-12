@@ -1,3 +1,4 @@
+import type { Graph } from './routes.ts'
 import { area, at, center, inside, length, mix, project } from './geometry.ts'
 import { bounds, SpatialIndex } from './space.ts'
 import type { City, Point, Road, Zone } from './model.ts'
@@ -59,6 +60,21 @@ function entrances(row: Lot[], road: Road, pitch: number, total: number, out: Dr
   }
 }
 
+function hasFrontage(r: Road) {
+  return !r.roundabout && !r.bridge && r.kind !== 'highway' && r.kind !== 'ramp'
+}
+
+export function usableDriveway(graph: Graph, entry: Driveway) {
+  const edge = graph.edges.get(entry.edge)
+  return (
+    edge &&
+    hasFrontage(edge.road) &&
+    edge.length >= 32 &&
+    entry.x >= 13 &&
+    entry.x <= edge.length - 13
+  )
+}
+
 export function streetLots(city: City) {
   const zones = new SpatialIndex<Zone>(200)
   const frontages = new Map<number, Zone[]>()
@@ -75,7 +91,7 @@ export function streetLots(city: City) {
   const roads = new SpatialIndex<Road>(200)
   for (const r of city.roads) if (!r.bridge) roads.insert(r, bounds(r.points, 80))
   for (const r of city.roads) {
-    if (r.roundabout || r.bridge || r.kind === 'highway' || r.kind === 'ramp') continue
+    if (!hasFrontage(r)) continue
     const total = length(r.points)
     if (total < 32) continue
     const adjacent = zones.within(bounds(r.points))

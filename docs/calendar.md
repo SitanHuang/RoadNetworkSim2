@@ -35,10 +35,14 @@ An automatic stadium visit begins when the traveller arrives. The [visit record]
 
 The home district and the means of arrival constrain the trip home. This follows the distinction between tour and trip mode in [ActivitySim](https://activitysim.github.io/activitysim/develop/dev-guide/components/trip_mode_choice.html). The following rules are game assumptions.
 
-* Private drivers take the car home. A change to the roads can affect their route. A new shuttle may attract visitors to the next match.
+* Private drivers collect the car at the arrival driveway on the same side of the street, or at the arrival junction if they used a gate. A change to the roads can affect their route. A new shuttle may attract visitors to the next match.
 * Walkers try to walk back. Transit passengers can take a different service home. A passenger who parked at a station has to return to the same lot before driving home. If the trip is infeasible when requested, a taxi can be used.
 * Taxi passengers can request another taxi or choose transit. No private car is available to them.
-* A new driveway is drawn for the trip home. If the original housing district is gone or empty, another occupied district is drawn by population and distance.
+* At the residential end a new driveway is drawn for the trip home. If the original housing district is gone or empty, another occupied district is drawn by population and distance.
+
+After a road split, the [parked position](../src/events/visits.ts) is projected onto the successor section. When the same endpoints are retained, the distance along the road is scaled in proportion to the new length. A driver can use a different gate at the residential end if the requested driveway is inaccessible. A temporary closure retains the parking address. The street must be open to the parked vehicle at departure. A bridge, ramp, expressway or roundabout cannot serve a parked car. Older saves without parked positions use the previous district entrance draw for those visitors.
+
+**Parked at venue** groups private cars by their departure direction or junction gate. Cars are removed from the table when a return trip is requested. Their drivers may still be waiting to enter traffic. Station parking is reported separately under transit. A road name opens its inspector.
 
 **Recorded visits** covers the latest match at the selected venue. **At venue** counts people who have arrived and have yet to request a trip home. **Requested return** includes travellers who are waiting, en route, home or unable to finish. A person waiting for a gap at the driveway counts as travelling. The failed count is the number of requests less completed and active journeys. Ordinary stadium trips and manual bookings are excluded.
 

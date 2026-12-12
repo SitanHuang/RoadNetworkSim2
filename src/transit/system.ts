@@ -1,3 +1,4 @@
+import { DrivewayForecast } from '../core/driveway-forecast.ts'
 import { releaseMinutes } from '../events/profile.ts'
 import { expireBoardings } from './boarding.ts'
 import { expireActivity } from './activity.ts'
@@ -87,13 +88,14 @@ export class TransitSystem {
     this.occupied[stop] = (this.occupied[stop] ?? 0) + amount
   }
 
-  assign(trips: Trip[], rng: Random) {
+  assign(trips: Trip[], rng: Random, pending?: readonly Trip[]) {
     if (!trips.length || (!this.network.patterns.size && !trips.some((t) => t.commute)))
       return trips
     const { state, network } = this
     this.cached = undefined
     const road: Trip[] = []
     const examined = new Set<number>()
+    const waits = pending?.length ? new DrivewayForecast(pending) : undefined
     for (const trip of trips) {
       if (
         (trip.vehicle && trip.vehicle !== 'car' && trip.vehicle !== 'taxi') ||
@@ -115,18 +117,26 @@ export class TransitSystem {
       }
       network.refresh(trip.start)
       examined.clear()
-      const itinerary = planJourney(network, state, this.occupied, trip, rng, examined)
-      const choice = itinerary && !commute ? modeChoice(network, trip, itinerary) : undefined
+      const itinerary = planJourney(network, state, this.occupied, trip, rng, examined, waits)
+      const choice = itinerary && !commute ? modeChoice(network, trip, itinerary, waits) : undefined
       const chosen = commute ? !!itinerary : choice !== undefined && rng.draw() < choice.probability
       const survey = (state.survey ??= beginSurvey(trip.start))
       if (!survey.requests) survey.start = trip.start
-      observeChoice(survey, examined, itinerary, choice?.driving ?? Infinity, chosen)
+      observeChoice(
+        survey,
+        examined,
+        itinerary,
+        choice?.driving ?? Infinity,
+        chosen,
+        choice?.entryDelay,
+      )
       observeChoice(
         minuteSurvey(state, trip.start),
         examined,
         itinerary,
         choice?.driving ?? Infinity,
         chosen,
+        choice?.entryDelay,
       )
       if (!itinerary || !chosen) {
         road.push(fallback)

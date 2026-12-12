@@ -1,4 +1,5 @@
 export const admissionSeconds = 2
+export const maxEntryWait = 15 * 60
 
 type Peak = { peak: number; peakTime?: number; seconds: number }
 type Change = { source: number; edge: number; delta: number }

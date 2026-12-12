@@ -1,3 +1,4 @@
+import type { DrivewayForecast } from '../core/driveway-forecast.ts'
 import { parkingSeconds } from './walking.ts'
 import { roadTime } from '../core/travel-time.ts'
 import type { Random, Trip } from '../core/demand.ts'
@@ -31,15 +32,19 @@ function improve(labels: Map<number, Label>, stop: number, label: Label) {
   if ((labels.get(stop)?.cost ?? Infinity) > label.cost) labels.set(stop, label)
 }
 
-function drivingTime(network: TransitNetwork, trip: Trip) {
+function drivingTime(network: TransitNetwork, trip: Trip, waits?: DrivewayForecast) {
+  function option(seconds: number, curb = false) {
+    const entryDelay = curb && trip.entry && waits ? waits.estimate(trip.entry, trip.start) : 0
+    return { seconds: seconds + entryDelay, entryDelay }
+  }
   const { origin, target, entry, exit, vehicle = 'car' } = trip,
     { graph } = network
   const a = entry && graph.edges.get(entry.edge),
     b = exit && graph.edges.get(exit.edge)
-  if ((!a && !graph.nodes.has(origin)) || (!b && !graph.nodes.has(target))) return Infinity
+  if ((!a && !graph.nodes.has(origin)) || (!b && !graph.nodes.has(target))) return option(Infinity)
   if ((a || b) && !(((a?.forbidden ?? 0) | (b?.forbidden ?? 0)) & bits[vehicle])) {
     if (a === b && a && entry && exit && entry.x + 6 < exit.x)
-      return (roadTime(graph, [a.id]) * (exit.x - entry.x)) / a.length
+      return option((roadTime(graph, [a.id]) * (exit.x - entry.x)) / a.length, true)
     const path = graph.route(
       a?.to.id ?? origin,
       b?.to.id ?? target,
@@ -50,12 +55,15 @@ function drivingTime(network: TransitNetwork, trip: Trip) {
     )
     if (path) {
       const skipped = a && entry ? (roadTime(graph, [a.id]) * entry.x) / a.length : 0
-      return roadTime(graph, a ? [a.id, ...path] : path, { exit: b ? exit : undefined }) - skipped
+      return option(
+        roadTime(graph, a ? [a.id, ...path] : path, { exit: b ? exit : undefined }) - skipped,
+        !!a,
+      )
     }
   }
-  if (!graph.nodes.has(origin) || !graph.nodes.has(target)) return Infinity
+  if (!graph.nodes.has(origin) || !graph.nodes.has(target)) return option(Infinity)
   const path = graph.route(origin, target, 0, 0, 0, vehicle)
-  return path ? roadTime(graph, path) : Infinity
+  return option(path ? roadTime(graph, path) : Infinity)
 }
 
 export function districtParking(zone: Zone) {
@@ -79,9 +87,15 @@ export function transitShare(network: TransitNetwork, trip: Trip, journey: Journ
   return modeChoice(network, trip, journey).probability
 }
 
-export function modeChoice(network: TransitNetwork, trip: Trip, journey: Journey) {
-  const driving = drivingTime(network, trip) + parkingCost(network, trip)
-  return { driving, probability: 1 / (1 + Math.exp((journey.cost - driving) / 270)) }
+export function modeChoice(
+  network: TransitNetwork,
+  trip: Trip,
+  journey: Journey,
+  waits?: DrivewayForecast,
+) {
+  const { seconds, entryDelay } = drivingTime(network, trip, waits)
+  const driving = seconds + parkingCost(network, trip)
+  return { driving, entryDelay, probability: 1 / (1 + Math.exp((journey.cost - driving) / 270)) }
 }
 
 function access(
@@ -89,6 +103,7 @@ function access(
   trip: Trip,
   occupied: Record<number, number>,
   pref: Preferences,
+  waits?: DrivewayForecast,
 ) {
   const first = new Map<number, Label>()
   for (const [id, link] of network.walkRoutes(trip.source, trip.entry)) {
@@ -112,7 +127,7 @@ function access(
     if ((occupied[lot.id] ?? 0) >= lot.parking || node === trip.origin || first.has(lot.id))
       continue
     if (distance(start, lot) > 7500) continue
-    const drive = drivingTime(network, { ...trip, target: node, exit: undefined })
+    const drive = drivingTime(network, { ...trip, target: node, exit: undefined }, waits).seconds
     const walk =
       parkingSeconds +
       network.parkingAccess.get(lot.id)!.seconds +
@@ -169,7 +184,7 @@ function retrieve(network: TransitNetwork, state: TransitState, trip: Trip) {
   const link = network.parkingAccess.get(stop)
   if (node === undefined || !link) return
   const platform = network.stops.get(stop)!
-  const drive = drivingTime(network, { ...trip, origin: node, entry: undefined })
+  const drive = drivingTime(network, { ...trip, origin: node, entry: undefined }).seconds
   if (!Number.isFinite(drive) || drive <= 0) return
   const walk =
     parkingSeconds + link.seconds + walking(distance(platform.entrance ?? platform, platform))
@@ -185,6 +200,7 @@ export function planJourney(
   trip: Trip,
   rng?: Random,
   examined?: Set<number>,
+  waits?: DrivewayForecast,
 ): Journey | undefined {
   const returnCar = retrieve(network, state, trip)
   if (trip.commute?.mode === 'park' && !returnCar) return
@@ -192,7 +208,7 @@ export function planJourney(
   if (exits && !exits.size) return
   const approaches = network.walkRoutes(trip.source, trip.entry)
   const pref = preferences(rng)
-  let marked = access(network, trip, occupied, pref)
+  let marked = access(network, trip, occupied, pref, waits)
   let best: Journey | undefined
   for (let round = 0; round < 3 && marked.size; round++) {
     const patterns = new Set<Pattern>()

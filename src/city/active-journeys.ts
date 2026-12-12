@@ -52,7 +52,7 @@ export function activeJourneys(sim: Simulation, id: number) {
 }
 
 export function matchActivity(sim: Simulation) {
-  const rows = sim.matches.frame().map((counts) => ({ ...counts, active: 0 }))
+  const rows = sim.matches.frame(sim.graph).map((counts) => ({ ...counts, active: 0 }))
   if (!rows.some((row) => row.requested > row.returned)) return rows
   const venues = new Map(rows.map((row) => [row.venue, row]))
   function visit({ source, fixture }: Endpoints) {

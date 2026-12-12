@@ -3,7 +3,7 @@ import { dryConnection } from '../terrain/model.ts'
 import { EventCalendar } from '../events/calendar.ts'
 import { External } from './external.ts'
 import type { Driveway } from './frontage.ts'
-import { streetLots } from './frontage.ts'
+import { streetLots, usableDriveway } from './frontage.ts'
 import { center, distance, inside, project } from './geometry.ts'
 import { SpatialIndex, bounds } from './space.ts'
 import type { City, Junction, Use, Zone, VehicleKind } from './model.ts'
@@ -25,6 +25,7 @@ export class Random {
 
 export interface Trip {
   fixture?: Fixture
+  inactiveEntry?: Driveway
   entryWait?: import('./driveway-gaps.ts').EntryWait
   commute?: import('./commutes.ts').CommuteMatch
   driver?: { profile: number; style: number; perception: number }
@@ -282,9 +283,15 @@ export class Demand {
       dt,
       scale,
       rng,
-      (home, site, outbound, purpose, fixture, plan) => {
+      (home, site, outbound, purpose, fixture, visitor) => {
         const trip = this.trip({ home, site, weight: 1 }, outbound, purpose, time, rng)
         if (fixture) trip.fixture = fixture
+        const plan = visitor?.plan
+        if (visitor?.parked) {
+          const { entry, origin } = visitor.parked
+          trip.entry = entry && usableDriveway(this.graph, entry) ? entry : undefined
+          trip.origin = origin
+        }
         if (plan?.mode === 'taxi') trip.vehicle = 'taxi'
         else if (plan) trip.commute = plan
         trips.push(trip)

@@ -1,5 +1,7 @@
+import type { Graph } from '../core/routes.ts'
+import { junction } from '../ui/roads/direction.ts'
 import type { MatchCounts } from './visits.ts'
-import { clock, num, row, select } from '../ui/html.ts'
+import { btn, esc, clock, num, row, select } from '../ui/html.ts'
 import { day, weekday, type Wave } from './calendar.ts'
 import { fraction, peakRate, releaseMinutes, type ReleaseGroups } from './profile.ts'
 
@@ -80,7 +82,34 @@ const travel = {
   park: 'Park & ride',
 } as const
 
-export function matchReport(counts: MatchCounts) {
+function parkingTable(counts: MatchCounts, graph: Graph) {
+  if (!counts.parking?.length) return ''
+  const rows = counts.parking.map(({ edge, gate, unavailable, count }) => {
+    const link = edge && graph.edges.get(edge)
+    let name = 'Unknown entrance'
+    let direction = '—'
+    if (unavailable) name = 'No road access'
+    else if (link) {
+      const road = link.road
+      name = btn(
+        'focus/' + road.id,
+        esc(road.name || 'Road ' + road.id),
+        'ref',
+        'Inspect the road used to leave the stadium',
+      )
+      direction = junction(link)
+    } else if (gate) {
+      name = 'Junction gate'
+      direction = btn('node-id/' + gate, String(gate), 'ref', 'Inspect the gate')
+    }
+    return `<tr><td>${name}</td><td>${direction}</td><td>${num(count)}</td></tr>`
+  })
+  return `<details class="match-parking"><summary>Parked at venue · ${num(counts.byMode.car - counts.leaving.car)}</summary>
+   <table><thead><tr><th>Exit</th><th>Towards</th><th>Cars</th></tr></thead><tbody>${rows.join('')}</tbody></table>
+   <p>Cars awaiting a trip request. Select a street to inspect its queues.</p></details>`
+}
+
+export function matchReport(counts: MatchCounts, graph: Graph) {
   const { whistle, byMode, leaving, arrived, requested, returned, estimated, missing, active } =
     counts
   const date = weekday(whistle) + ' · D' + (1 + Math.floor(whistle / day))
@@ -97,6 +126,7 @@ export function matchReport(counts: MatchCounts) {
     <tbody>${rows}</tbody><tfoot><tr><td>All modes</td><td>${num(arrived)}</td><td>${num(arrived - requested)}</td><td>${num(requested)}</td></tr></tfoot></table>
     ${row('Reached home', num(returned) + ' / ' + num(requested))}
     ${active !== undefined && requested ? row('Other returns', num(active) + ' travelling · ' + num(requested - returned - active) + ' failed') : ''}
+    ${parkingTable(counts, graph)}
     ${missing ? `<p>Recording began after ${Math.round(missing * 100)}% of scheduled arrivals. Estimated departures (${num(estimated)}) are excluded from the table.</p>` : ''}
   </div>`
 }

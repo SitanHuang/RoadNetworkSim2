@@ -5,6 +5,8 @@ export interface LineSample {
   best: number
   chosen: number
   paired: number
+  entryDelayed?: number
+  entrySeconds?: number
   driving: number
   transit: number
   walking: number
@@ -93,6 +95,7 @@ export function observeChoice(
   journey: Journey | undefined,
   driving: number,
   chosen: boolean,
+  entryDelay = 0,
 ) {
   survey.requests++
   for (const id of examined) {
@@ -109,6 +112,10 @@ export function observeChoice(
     if (journey.legs.length > 1) line.changes++
     if (!Number.isFinite(driving)) continue
     line.paired++
+    if (entryDelay) {
+      line.entryDelayed = (line.entryDelayed ?? 0) + 1
+      line.entrySeconds = (line.entrySeconds ?? 0) + entryDelay
+    }
     line.driving += driving
     line.transit += journey.cost
     line.walking += journey.egress + journey.legs.reduce((sum, leg) => sum + leg.walk, 0)
@@ -167,6 +174,10 @@ export function periodSurvey(state: TransitState, id: number, time: number, minu
       'walking',
     ] as const)
       line[field] += row[field]
+    if (row.entryDelayed) {
+      line.entryDelayed = (line.entryDelayed ?? 0) + row.entryDelayed
+      line.entrySeconds = (line.entrySeconds ?? 0) + row.entrySeconds!
+    }
     for (const [other, n] of Object.entries(row.other))
       line.other[+other] = (line.other[+other] ?? 0) + n
     for (const [key, reading] of Object.entries(row.sections)) {

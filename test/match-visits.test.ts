@@ -1,3 +1,4 @@
+import { addRoad } from '../src/core/network.ts'
 import { calendarPanel } from '../src/events/ui.ts'
 import { expectedStarts } from '../src/events/profile.ts'
 import test from 'node:test'
@@ -239,4 +240,176 @@ test('the match report distinguishes active and lost returns after programme can
   assert.match(panel, /1 travelling/)
   assert.match(panel, /1 failed/)
   assert.doesNotMatch(panel, /cal\/groups/)
+})
+
+test('a parked spectator leaves from the same side after a save and road split', () => {
+  const city = stadium()
+  const game = new Game(city)
+  const { sim } = game
+  const [, wave] = sim.demand.forecast(0).timeline(0, 86400)
+  sim.matches.open(wave.fixture!, 0)
+  const exit = { edge: -7, x: 40 }
+  sim.matches.arrive({ ...arrival, fixture: wave.fixture, exit, target: 3 }, 'car')
+  const before = game.save()
+  game.edit((c) =>
+    addRoad(
+      c,
+      [
+        { x: 1000, y: 0 },
+        { x: 1000, y: -200 },
+      ],
+      'street',
+    ),
+  )
+  const loaded = Game.load(JSON.parse(JSON.stringify(game.save())))
+  for (const run of [loaded, Game.load(JSON.parse(JSON.stringify(before)))]) {
+    const { sim } = run
+    const trips = sim.demand.generate(
+      wave.start,
+      wave.duration,
+      1,
+      new Random(91),
+      undefined,
+      sim.matches,
+    )
+    const ride = trips.find((trip) => trip.fixture)!
+    assert.ok(ride.entry)
+    assert.ok(ride.entry.edge < 0)
+    assert.equal(ride.origin, -1)
+    assert.equal(ride.entry.x, 40)
+    assert.equal(sim.graph.edges.get(ride.entry.edge)?.from.id, 4)
+    if (run === loaded) assert.notEqual(ride.entry.edge, -7)
+    else assert.equal(ride.entry.edge, -7)
+  }
+})
+
+test('a removed parking entrance is counted as missing access instead of a new starting point', () => {
+  const game = new Game(stadium())
+  const { sim } = game
+  const [, wave] = sim.demand.forecast(0).timeline(0, 86400)
+  sim.matches.open(wave.fixture!, 0)
+  sim.matches.arrive(
+    { ...arrival, fixture: wave.fixture, exit: { edge: -7, x: 60 }, target: 3 },
+    'car',
+  )
+  game.edit((c) => {
+    c.roads.pop()
+  })
+  const [ride] = sim.demand.generate(
+    wave.start,
+    wave.duration,
+    1,
+    new Random(91),
+    undefined,
+    sim.matches,
+  )
+  assert.equal(ride.entry, undefined)
+  assert.equal(ride.origin, -1)
+  sim.pending.push(ride)
+  sim.step(0)
+  assert.equal(sim.cars.size, 0)
+  assert.equal(sim.failed, 1)
+})
+
+test('a return from a gate retains the arrival node, while a taxi has no parked vehicle', () => {
+  const visits = new MatchVisits()
+  visits.open(fixture, 0)
+  visits.arrive({ ...arrival, target: 4 }, 'car')
+  visits.arrive({ ...arrival, target: 4, exit: { edge: 7, x: 40 } }, 'taxi')
+  const out = visits.release(fixture, 1, new Random(1))
+  assert.deepEqual(out.find((t) => t.plan.mode === 'car')?.parked, { origin: 4 })
+  assert.equal(out.find((t) => t.plan.mode === 'taxi')?.parked, undefined)
+})
+
+test('a car at a known driveway may use another home entrance but cannot change its starting point', () => {
+  const { sim } = new Game(stadium(), 0)
+  const entry = { edge: -7, x: 140 }
+  sim.request({
+    origin: -1,
+    target: 1,
+    entry,
+    exit: { edge: 5, x: 10 },
+    source: 9,
+    destination: 8,
+    fixture,
+    purpose: 'Event',
+    start: 0,
+    vehicle: 'car',
+    commute: { mode: 'car' },
+  })
+  sim.step(0)
+  const [car] = sim.cars.values()
+  assert.deepEqual(car.entry, entry)
+  assert.equal(car.exit, undefined)
+  assert.deepEqual(car.path, [-7, -6, -5])
+})
+
+function parkedAtDriveway() {
+  const city = stadium()
+  city.zones[1].polygon = city.zones[1].polygon.map((p) => ({ x: p.x - 100, y: -p.y }))
+  const game = new Game(city)
+  const { sim } = game
+  const [, wave] = sim.demand.forecast(0).timeline(0, 86400)
+  const exit = sim.demand.driveways.get(9)![0]
+  sim.matches.open(wave.fixture!, 0)
+  sim.matches.arrive({ ...arrival, fixture: wave.fixture, exit, target: 3 }, 'car')
+  const release = () =>
+    sim.demand
+      .generate(wave.start, wave.duration, 1, new Random(71), undefined, sim.matches)
+      .find((t) => t.fixture)!
+  return { game, exit, release }
+}
+
+test('temporary closure and undo preserve the parked address, even while waiting for a gap', () => {
+  for (const pending of [true, false]) {
+    const { game, exit, release } = parkedAtDriveway()
+    const { sim } = game
+    if (pending) sim.request(release())
+    game.edit((city) => (city.roads[2].closed = true))
+    game.undo()
+    const trip = pending ? sim.pending[0] : release()
+    assert.deepEqual(trip.entry, exit)
+  }
+})
+
+test('a former driveway cannot admit a parked car onto a highway or bridge', () => {
+  for (const pending of [true, false]) {
+    for (const change of [
+      { kind: 'highway' },
+      { bridge: true },
+      { oneWay: true },
+      { closed: true },
+    ]) {
+      const { game, release } = parkedAtDriveway()
+      const { sim } = game
+      if (pending) sim.request(release())
+      game.edit((city) => Object.assign(city.roads[2], change))
+      if (!pending) sim.request(release())
+      sim.step(0)
+      assert.equal(sim.cars.size, 0)
+      assert.equal(sim.failed, 1)
+    }
+  }
+})
+
+test('the display groups parked cars by exit direction and gate, separately from station parking', () => {
+  const { game, exit } = parkedAtDriveway()
+  const { sim } = game
+  const current = sim.matches.summary(9)!
+  const incoming = { ...arrival, fixture: { venue: 9, whistle: current.whistle } }
+  sim.matches.arrive({ ...incoming, exit }, 'car')
+  sim.matches.arrive({ ...incoming, exit: { edge: 7, x: 100 } }, 'car')
+  sim.matches.arrive({ ...incoming, target: 4 }, 'car')
+  sim.matches.arrive(incoming, 'mixed', parking)
+  const display = new Game(game.city)
+  const writer = new FrameWriter()
+  applyFrame(display, structuredClone(writer.write(game)))
+  const html = calendarPanel(display, 9)
+  assert.match(html, /Parked at venue · 4/)
+  assert.match(html, /focus\/7/)
+  assert.match(html, /W → 3/)
+  assert.match(html, /E → 4/)
+  assert.match(html, /node-id\/4/)
+  sim.matches.release(incoming.fixture, 1, new Random(5))
+  assert.doesNotMatch(calendarPanel(game, 9), /Parked at venue/)
 })

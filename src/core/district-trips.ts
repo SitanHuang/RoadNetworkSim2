@@ -1,3 +1,4 @@
+import type { Driveway } from './frontage.ts'
 import type { Fixture } from '../events/visits.ts'
 
 // The order is part of the save format. Bus is a road trip such as a school
@@ -17,7 +18,14 @@ export const districtModes = [
 export type DistrictMode = (typeof districtModes)[number]
 export type JourneyScope = 'all' | 'internal' | 'inbound' | 'outbound' | 'through'
 type Counts = Record<DistrictMode, number>
-export type Endpoints = { source: number; destination: number; purpose?: string; fixture?: Fixture }
+export type Endpoints = {
+  exit?: Driveway
+  target?: number
+  source: number
+  destination: number
+  purpose?: string
+  fixture?: Fixture
+}
 export interface JourneyLog {
   record(
     trip: Endpoints,

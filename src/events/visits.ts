@@ -1,3 +1,5 @@
+import type { Graph } from '../core/routes.ts'
+import { drivewayId, usableDriveway, type Driveway } from '../core/frontage.ts'
 import type { Random } from '../core/demand.ts'
 import type { CommuteMatch } from '../core/commutes.ts'
 import type { DistrictMode, Endpoints } from '../core/district-trips.ts'
@@ -5,14 +7,21 @@ import type { City } from '../core/model.ts'
 
 export type Fixture = { venue: number; whistle: number }
 type Parking = { stop: number; until: number }
-type Visitor = { home: number; plan: CommuteMatch }
+export type Visitor = {
+  home: number
+  plan: CommuteMatch
+  parked?: { origin: number; entry?: Driveway }
+}
 type Modes = Record<CommuteMatch['mode'], number>
 
 function modes(): Modes {
   return { car: 0, taxi: 0, walk: 0, transit: 0, park: 0 }
 }
 
+type ParkingRow = { edge?: number; gate?: number; unavailable?: boolean; count: number }
+
 export interface MatchCounts extends Fixture {
+  parking?: ParkingRow[]
   active?: number
   missing: number
   arrived: number
@@ -78,7 +87,13 @@ export class MatchVisits {
     }
     if (destination !== fixture.venue) return
     const plan = planFor(mode, parking)
-    state.visitors.push({ home: source, plan })
+    const visitor: Visitor = { home: source, plan }
+    if (mode === 'car') {
+      // A car at a known driveway cannot use another district gate.
+      if (trip.exit) visitor.parked = { origin: -1, entry: trip.exit }
+      else if (trip.target !== undefined) visitor.parked = { origin: trip.target }
+    }
+    state.visitors.push(visitor)
     state.counts.arrived++
     state.counts.byMode[plan.mode]++
   }
@@ -101,10 +116,25 @@ export class MatchVisits {
     return out
   }
 
-  replace(city: City) {
+  replace(city: City, relocate: (point: Driveway) => Driveway | undefined) {
     if (!this.venues.size) return
     const active = new Set(city.zones.filter((z) => z.use === 'stadium').map((z) => z.id))
-    for (const id of this.venues.keys()) if (!active.has(id)) this.venues.delete(id)
+    const projected = new Map<string, Driveway | undefined>()
+    for (const [id, state] of this.venues) {
+      if (!active.has(id)) {
+        this.venues.delete(id)
+        continue
+      }
+      state.visitors = state.visitors.map((v) => {
+        if (!v.parked?.entry) return v
+        const old = v.parked.entry
+        const key = drivewayId(old.edge, old.x)
+        if (!projected.has(key)) projected.set(key, relocate(old))
+        const entry = projected.get(key)
+        if (!entry) return v
+        return { ...v, parked: { origin: -1, entry } }
+      })
+    }
   }
 
   *pending(time: number) {
@@ -116,8 +146,24 @@ export class MatchVisits {
     return this.venues.get(venue)?.counts
   }
 
-  frame() {
-    return Array.from(this.venues.values(), (state) => state.counts)
+  frame(graph: Graph) {
+    return Array.from(this.venues.values(), ({ counts, visitors }) => {
+      if (counts.byMode.car === counts.leaving.car) return counts
+      const groups = new Map<string, ParkingRow>()
+      for (const { plan, parked } of visitors) {
+        if (plan.mode !== 'car') continue
+        const entry = parked?.entry
+        const gate = parked && !entry ? parked.origin : undefined
+        const unavailable = entry
+          ? !usableDriveway(graph, entry)
+          : gate !== undefined && !graph.nodes.has(gate)
+        const key = unavailable ? 'closed' : entry ? 'edge/' + entry.edge : 'gate/' + gate
+        const row = groups.get(key)
+        if (row) row.count++
+        else groups.set(key, { edge: entry?.edge, gate, unavailable, count: 1 })
+      }
+      return { ...counts, parking: [...groups.values()].sort((a, b) => b.count - a.count) }
+    })
   }
 
   display(rows: MatchCounts[]) {

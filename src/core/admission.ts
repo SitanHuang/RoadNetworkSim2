@@ -1,3 +1,4 @@
+import { maxEntryWait } from './entry-queues.ts'
 import { DrivewayGaps } from './driveway-gaps.ts'
 import type { TrafficState } from '../junctions/priority.ts'
 import type { Random, Trip } from './demand.ts'
@@ -10,9 +11,7 @@ interface AdmissionState extends TrafficState {
   readonly next: number
 }
 
-type EntryPlan = { path: number[]; curb: boolean; reconsider: number }
-
-const maxEntryWait = 15 * 60
+type EntryPlan = { path: number[]; curb: boolean; dropExit?: boolean; reconsider: number }
 
 function assignDriver(trip: Trip, rng: Random) {
   const draw = rng.draw()
@@ -91,6 +90,27 @@ export class Admission {
         if (rest) path = [first.id, ...rest]
       }
     }
+    // A parked car can approach another entrance at its destination,
+    // but must leave from its current side of the street.
+    if (
+      !path &&
+      first &&
+      last &&
+      origin < 0 &&
+      trip.fixture &&
+      trip.commute?.mode === 'car' &&
+      !(first.forbidden & bits[vehicle]) &&
+      graph.nodes.has(target)
+    ) {
+      const tail = graph.route(first.to.id, target, profile, first.id, 0, vehicle, perception)
+      if (tail)
+        return {
+          path: [first.id, ...tail],
+          curb: true,
+          dropExit: true,
+          reconsider: time + 30 + 60 * style,
+        }
+    }
     // A cul-de-sac or a turn ban can make a particular driveway inaccessible.
     // Allow a walk to another entrance before counting an unserved trip.
     if (!path) {
@@ -116,7 +136,7 @@ export class Admission {
     }
     const { path, curb } = plan
     const entry = curb ? trip.entry : undefined,
-      exit = curb ? trip.exit : undefined
+      exit = curb && !plan.dropExit ? trip.exit : undefined
     const link = traffic.get(path[0])!
     const lane = chooseLane(link, graph.edges.get(path[1]))
     const x = entry?.x ?? 0,

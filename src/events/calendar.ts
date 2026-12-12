@@ -1,5 +1,4 @@
-import type { Fixture, MatchVisits } from './visits.ts'
-import type { CommuteMatch } from '../core/commutes.ts'
+import type { Fixture, MatchVisits, Visitor } from './visits.ts'
 import { fraction, remainingShare, releaseMinutes, type ReleaseGroups } from './profile.ts'
 import { center, distance } from '../core/geometry.ts'
 import { VenueAccess } from './access.ts'
@@ -35,7 +34,7 @@ export type Emit = (
   outbound: boolean,
   purpose: string,
   fixture?: Fixture,
-  plan?: CommuteMatch,
+  visitor?: Visitor,
 ) => void
 
 export function defaults(): CalendarPlan {
@@ -394,11 +393,12 @@ export class EventCalendar {
     rng: Random,
     emit: Emit,
   ) {
-    for (const { home, plan } of matches.release(fixture, chance, rng)) {
+    for (const visitor of matches.release(fixture, chance, rng)) {
+      const { home } = visitor
       const original = this.zones.get(home)
       const destination =
         original?.use === 'housing' && original.occupied ? original : this.home(site, rng)
-      emit(destination, site, true, 'Event', fixture, plan)
+      emit(destination, site, true, 'Event', fixture, visitor)
     }
   }
 
@@ -412,6 +412,12 @@ export class EventCalendar {
   ) {
     if (matches) matches.since ??= time
     if (!this.population) return
+    const bucket = Math.floor(time / 60)
+    if (this.bucket !== bucket || dt > 60) {
+      this.commitMatches(time)
+      this.active = this.timeline(time, Math.max(120, dt))
+      this.bucket = bucket
+    }
     // A journey can end after the final pass or while the programme
     // is disabled. Keep a way home for people already at the stadium.
     if (scale && matches)
@@ -420,8 +426,15 @@ export class EventCalendar {
         if (!site) continue
         const groups = this.attendance.released?.[venue] ?? this.plan.releaseGroups?.[venue] ?? 1
         const duration = releaseMinutes(groups) * 60
-        const disabled = !this.plan.intensity || this.plan.disabled.includes(venue)
-        if (time >= whistle + duration || disabled) {
+        if (
+          !this.active.some(
+            (wave) =>
+              wave.outbound &&
+              wave.fixture?.venue === venue &&
+              wave.fixture.whistle === whistle &&
+              time < wave.start + wave.duration,
+          )
+        ) {
           const chance = remainingShare(
             { start: whistle, duration, groups, outbound: true },
             time,
@@ -430,12 +443,6 @@ export class EventCalendar {
           this.sendHome(matches, { venue, whistle }, site, chance, rng, emit)
         }
       }
-    const bucket = Math.floor(time / 60)
-    if (this.bucket !== bucket || dt > 60) {
-      this.commitMatches(time)
-      this.active = this.timeline(time, Math.max(120, dt))
-      this.bucket = bucket
-    }
     for (const wave of this.active) {
       if (time + dt <= wave.start || time >= wave.start + wave.duration) continue
       let expected = wave.volume * scale * fraction(wave, time, dt)

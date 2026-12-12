@@ -60,7 +60,7 @@ function forecastFor(game: Game, venue: number) {
     (enabled
       ? forecast
       : '<p>The programme is off. Spectators already on their way or at the venue can still return home.</p>') +
-    (record ? matchReport(record) : '')
+    (record ? matchReport(record, game.sim.graph) : '')
   const { totals, since, until } = game.sim.entryHistory.report(180, { origin: venue })
   if (
     until === since ||
@@ -284,7 +284,9 @@ export function updateCalendar(game: Game) {
   const departures = document.getElementById('cal-departures')
   const minute = String(Math.floor(game.sim.time / 60))
   if (departures && departures.dataset.minute !== minute && !departures.matches(':hover')) {
+    const open = departures.querySelector('.match-parking[open]')
     departures.innerHTML = forecastFor(game, Number(departures.dataset.venue))
+    if (open) departures.querySelector('.match-parking')?.setAttribute('open', '')
     departures.dataset.minute = minute
   }
   const area = document.getElementById('cal-preview')
