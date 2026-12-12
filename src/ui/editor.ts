@@ -1,4 +1,5 @@
 import { controls, Flick, wheelFactor } from './navigation.ts'
+import { roadHint } from './map/network.ts'
 import { walkerHit } from '../walk/inspect.ts'
 import { transitWalkerHit, inspectPassenger, transitInspect } from '../transit/inspect.ts'
 import { transitClick } from '../transit/ui.ts'
@@ -462,7 +463,7 @@ export class Editor {
       } else if (v.tool === 'road') tip.textContent = v.snapName
       else if (v.hover?.type === 'road') {
         const road = this.game.city.roads.find((r) => r.id === v.hover!.id)!
-        tip.textContent = (road.name || classes[road.kind].title) + ' · ' + road.speed + ' km/h'
+        tip.textContent = roadHint(this.game, road, v)
       } else if (v.hover?.type === 'car') tip.textContent = 'Vehicle ' + v.hover.id
       if (v.tool === 'inspect' && v.zoom >= 0.2 && v.vehicles) {
         const walker = walkerHit(this.game, v, p)

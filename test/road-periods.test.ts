@@ -10,7 +10,8 @@ import {
   recordRoadStats,
 } from '../src/ui/roads/history.ts'
 import { View } from '../src/ui/view.ts'
-import { drawRoads } from '../src/ui/map/network.ts'
+import { drawRoads, roadHint } from '../src/ui/map/network.ts'
+import { mapWindowButtons } from '../src/ui/map/guides.ts'
 import { flows, overlays, speeds } from '../src/ui/map/drawing.ts'
 import { historyCharts } from '../src/ui/roads/charts.ts'
 import { roadDetail, setRoadStats } from '../src/ui/roads/inspection.ts'
@@ -68,6 +69,63 @@ test('daily history expires on quarter-hour boundaries without aliasing an earli
   sample(2881, 4)
   assert.deepEqual(historicalTotals(game, 6, 1440), { exits: 4, samples: 1 })
   assert.equal(series(game, 6, 1440).filter(Boolean).length, 1)
+})
+
+test('long map periods retain posted limits, skipped samples and distinct observation weights', () => {
+  const { game, sample } = scene(9)
+  Object.assign(game.sim.traffic.get(-6)!, { flow: 3, count: 2, speed: 10 })
+  sample(10, 6, 2, 0)
+  game.edit((city) => {
+    city.roads[1].speed = 80
+  })
+  Object.assign(game.sim.traffic.get(-6)!, { flow: 0, count: 0 })
+  sample(12, 3, 2, 10)
+  sample(15, 0, 0)
+  sample(305, 4, 3, 20)
+  const road = game.city.roads[1]
+  for (const period of [360, 720, 1440]) {
+    const result = historicalRoad(game, road, period)!
+    assert.equal(result.count, 9)
+    assert.equal(result.flow, 4)
+    assert.ok(Math.abs(result.ratio - 0.6) < 1e-10)
+    assert.equal(historicalRoad(game, road, period), result)
+  }
+  sample(306, 4, 0)
+  assert.equal(historicalRoad(game, road, 1440)?.flow, 4)
+  sample(366, 4, 0)
+  assert.equal(historicalRoad(game, road, 360)?.count, 3)
+  assert.equal(historicalRoad(game, road, 720)?.count, 9)
+})
+
+test('the daily map expires whole quarters across midnight and survives gaps longer than a day', () => {
+  const { game, sample } = scene()
+  const road = game.city.roads[1]
+  for (const minute of [1, 15, 16, 821, 1440]) sample(minute, 10, 2, 0)
+  assert.equal(historicalRoad(game, road, 1440)?.count, 10)
+  sample(1441, 30, 2, 10)
+  assert.deepEqual(historicalRoad(game, road, 1440), { count: 8, flow: 15, ratio: 0.225 })
+  sample(1442, 5, 0)
+  assert.equal(historicalRoad(game, road, 1440)?.flow, 13)
+  sample(2882, 4, 1, 10)
+  assert.deepEqual(historicalRoad(game, road, 1440), { count: 1, flow: 4, ratio: 0.9 })
+})
+
+test('a new direction in mid-quarter averages only minutes when it existed', () => {
+  const { game, sample } = scene()
+  sample(1)
+  game.edit((city) => {
+    city.roads[1].oneWay = true
+  })
+  sample(2, 8, 1, 0)
+  game.edit((city) => {
+    city.roads[1].oneWay = false
+  })
+  Object.assign(game.sim.traffic.get(-6)!, { flow: 9, count: 2, speed: 10 })
+  sample(3, 3, 0)
+  const result = historicalRoad(game, game.city.roads[1], 1440)!
+  assert.equal(result.flow, 13)
+  assert.equal(result.count, 4)
+  assert.equal(result.ratio, 0.675)
 })
 
 test('historical maps weight speed by vehicles and average both directions of flow over recorded minutes', () => {
@@ -143,6 +201,29 @@ test('the Traffic and Volume maps use the same window when switching layers', ()
   assert.equal(colour('flow'), flows[2][0])
 })
 
+test('map controls and road hints distinguish history, live and missing observations', () => {
+  const { game, sample } = scene()
+  const road = game.city.roads[1]
+  const v = new View()
+  assert.equal(roadHint(game, road, v), 'Main · 40 km/h')
+  v.layer = 'speed'
+  v.mapMinutes = 1440
+  const html = mapWindowButtons(v)
+  for (const n of [0, 15, 30, 60, 180, 360, 720, 1440])
+    assert.ok(html.includes('data-action="map-window/' + n + '"'))
+  assert.match(html, /map-window\/1440" class="on"/)
+  assert.match(html, /quarter hour/)
+  assert.match(roadHint(game, road, v), /24h · No readings/)
+  sample(1, 5, 0)
+  assert.match(roadHint(game, road, v), /No vehicles/)
+  sample(203, 8, 1, 10)
+  assert.match(roadHint(game, road, v), /24h · 90% of limit/)
+  v.layer = 'flow'
+  assert.match(roadHint(game, road, v), /24h · 6.5 veh\/min/)
+  v.mapMinutes = 0
+  assert.match(roadHint(game, road, v), /Live · 8 veh\/min/)
+})
+
 test('the road inspector shares the selected period between History and Modes', () => {
   const { game, sample } = scene()
   sample(1, 12)
@@ -175,5 +256,27 @@ test('rolling map values survive ring wrap, skipped samples and period changes',
     assert.equal(actual.count, count)
     assert.equal(actual.flow, count / subset.length)
     assert.ok(Math.abs(actual.ratio - expected) < 1e-9)
+  }
+})
+
+test('rolling quarter maps agree with minute observations after days of skipped readings and speed changes', () => {
+  const { game, sample } = scene(488)
+  const road = game.city.roads[1]
+  const values: { minute: number; n: number; relative: number }[] = []
+  for (let minute = 489; minute < 3600; minute++) {
+    if (minute % 53 < 19) continue
+    const n = minute % 8
+    road.speed = minute % 47 < 27 ? 30 : 60
+    values.push({ minute, n, relative: (n * n * 3.6) / road.speed })
+    sample(minute, n, n, n)
+    const duration = minute < 1200 ? 360 : minute < 1800 ? 720 : 1440
+    const cutoff = Math.ceil((minute - duration) / 15) * 15
+    const subset = values.filter((row) => row.minute > cutoff)
+    const count = subset.reduce((sum, row) => sum + row.n, 0)
+    const ratio = count ? subset.reduce((sum, row) => sum + row.relative, 0) / count : 0
+    const actual = historicalRoad(game, road, duration)!
+    assert.equal(actual.count, count)
+    assert.equal(actual.flow, count / subset.length)
+    assert.ok(Math.abs(actual.ratio - ratio) < 1e-9)
   }
 })

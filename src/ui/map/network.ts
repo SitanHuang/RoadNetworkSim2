@@ -1,6 +1,8 @@
 import type { Game } from '../../city/game.ts'
 import type { City, Road, Point, Zone } from '../../core/model.ts'
+import { classes } from '../../core/model.ts'
 import type { View } from '../view.ts'
+import { mapPeriod } from './guides.ts'
 import { historicalRoad } from '../roads/history.ts'
 import { drawLandmark, drawLot } from '../landmarks.ts'
 import { visibleZone } from './zones.ts'
@@ -20,6 +22,24 @@ export function roadMetrics(game: Game, road: Road) {
     ? (((a ? a.speed * a.count : 0) + (b ? b.speed * b.count : 0)) * 3.6) / count / road.speed
     : 1
   return { count, queue, flow, ratio, speed: ratio * road.speed }
+}
+
+function mapMetrics(game: Game, road: Road, v: View) {
+  return v.mapMinutes ? historicalRoad(game, road, v.mapMinutes) : roadMetrics(game, road)
+}
+
+export function roadHint(game: Game, road: Road, v: View) {
+  const name = road.name || classes[road.kind].title
+  if (road.closed) return name + ' · Closed'
+  if (v.layer !== 'speed' && v.layer !== 'flow') return name + ' · ' + road.speed + ' km/h'
+  const prefix = name + ' · ' + mapPeriod(v.mapMinutes) + ' · '
+  const metrics = mapMetrics(game, road, v)
+  if (!metrics) return prefix + 'No readings'
+  if (v.layer === 'flow') return prefix + metrics.flow.toFixed(v.mapMinutes ? 1 : 0) + ' veh/min'
+  return (
+    prefix +
+    (metrics.count ? Math.round(metrics.ratio * 100) + '% of limit' : 'No vehicles observed')
+  )
 }
 
 export function drawZones(
@@ -93,7 +113,7 @@ export function visibleRoads(city: City, v: View) {
 function roadColor(game: Game, r: Road, v: View) {
   if (r.closed) return '#b94a33'
   if (v.layer === 'speed' || v.layer === 'flow') {
-    const metrics = v.mapMinutes ? historicalRoad(game, r, v.mapMinutes) : roadMetrics(game, r)
+    const metrics = mapMetrics(game, r, v)
     if (!metrics) return '#c5cbcd'
     const { count, ratio, flow } = metrics
     if (v.layer === 'speed')

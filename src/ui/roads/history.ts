@@ -12,14 +12,16 @@ const ring = detailed + 1
 
 // The minute ring contains exits, queue, vehicles, speed in tenths of
 // km/h and the posted limit. The day ring holds quarter-hour sums of
-// the first three and vehicle-weighted speed. Allocate on first traffic.
+// the first three and vehicle-weighted speed. Speed relative to the posted
+// limit has its own sum since limits can change within a quarter hour.
 const minuteStride = 5
 const bucketStride = 4
+const buckets = day / quarter
 type Direction = {
   from: number
   to: number
   first: number
-  data?: { minutes: Uint16Array; quarters: Uint32Array }
+  data?: { minutes: Uint16Array; quarters: Uint32Array; relative: Float64Array }
   window?: WindowTotals
 }
 
@@ -39,6 +41,7 @@ type Log = {
   graph: Graph
   directions: Map<number, Direction>
   recorded: Float64Array
+  periods: { start: number; end: number; samples: number; index: number }[]
   mix: Int32Array[]
   mixBytes: number
   mixStart: number
@@ -67,6 +70,7 @@ function history(game: Game) {
       mixBytes: 0,
       mixStart: minute + 1,
       recorded: new Float64Array(day).fill(-1),
+      periods: [],
       map: new Map(),
       mapMinutes: 0,
     }
@@ -94,7 +98,6 @@ export function recordRoadStats(game: Game) {
   const minute = Math.floor(game.sim.time / 60)
   const log = history(game)
   if (minute <= log.minute) return
-  const newQuarter = bucket(minute) !== bucket(log.minute)
   log.minute = minute
   // Keep the most recent complete breakdowns on large networks. A missing
   // breakdown must never be interpreted as an all-car minute.
@@ -112,24 +115,42 @@ export function recordRoadStats(game: Game) {
   log.recorded[minute % day] = minute
   log.map.clear()
   const k = (minute % ring) * minuteStride
-  const q = (bucket(minute) % (day / quarter)) * bucketStride
+  // Share the sample counts across all directions. A gap in the display
+  // frames can leave a quarter partially sampled or skip it altogether.
+  const index = bucket(minute) % buckets
+  const last = log.periods.at(-1)
+  const newQuarter = !last || bucket(last.end) !== bucket(minute)
+  if (newQuarter) {
+    const cutoff = (bucket(minute) + 1) * quarter - day
+    while (log.periods.length && log.periods[0].end <= cutoff) log.periods.shift()
+    log.periods.push({ start: minute, end: minute, samples: 1, index })
+  } else {
+    last.end = minute
+    last.samples++
+  }
+  const q = index * bucketStride
   for (const link of game.sim.traffic.values()) {
     const slot = log.directions.get(link.edge.id)!
     if (!slot.data && !link.flow && !link.count && !link.queue) continue
-    const { minutes, quarters } = (slot.data ??= {
+    const { minutes, quarters, relative } = (slot.data ??= {
       minutes: new Uint16Array(ring * minuteStride),
-      quarters: new Uint32Array((day / quarter) * bucketStride),
+      quarters: new Uint32Array(buckets * bucketStride),
+      relative: new Float64Array(buckets),
     })
     minutes[k] = link.flow
     minutes[k + 1] = link.queue
     minutes[k + 2] = link.count
     minutes[k + 3] = Math.round(link.speed * 36)
     minutes[k + 4] = link.edge.road.speed
-    if (newQuarter) quarters.fill(0, q, q + bucketStride)
+    if (newQuarter) {
+      quarters.fill(0, q, q + bucketStride)
+      relative[index] = 0
+    }
     quarters[q] += link.flow
     quarters[q + 1] += link.queue
     quarters[q + 2] += link.count
     quarters[q + 3] += link.count * minutes[k + 3]
+    relative[index] += (link.count * minutes[k + 3]) / minutes[k + 4]
   }
 }
 
@@ -180,15 +201,27 @@ function visit(
     }
     return
   }
-  for (let m = first; m <= log.minute;) {
-    const end = Math.min(log.minute, (bucket(m) + 1) * quarter)
-    let samples = 0
-    for (; m <= end; m++) if (log.recorded[m % day] === m) samples++
-    if (!samples) continue
-    const q = (bucket(end) % (day / quarter)) * bucketStride
+  for (const { start, end, samples, index } of log.periods) {
+    if (end < first) continue
+    const q = index * bucketStride
     const row = data?.quarters
-    read(end, samples, row?.[q] ?? 0, row?.[q + 1] ?? 0, row?.[q + 2] ?? 0, row?.[q + 3] ?? 0)
+    const until = Math.min(log.minute, (bucket(end) + 1) * quarter)
+    read(
+      until,
+      samplesSince(log, samples, start, first),
+      row?.[q] ?? 0,
+      row?.[q + 1] ?? 0,
+      row?.[q + 2] ?? 0,
+      row?.[q + 3] ?? 0,
+    )
   }
+}
+
+// A direction added or replaced mid-quarter has fewer readings than the
+// rest of the network in its first quarter.
+function samplesSince(log: Log, samples: number, start: number, first: number) {
+  for (let m = start; m < first; m++) if (log.recorded[m % day] === m) samples--
+  return samples
 }
 
 export function historicalTotals(game: Game, edgeId: number, minutes: number) {
@@ -245,18 +278,36 @@ function include(log: Log, slot: Direction, totals: WindowTotals, minute: number
   if (n) totals.relativeSpeed += (n * row[k + 3]) / row[k + 4]
 }
 
-function mapTotals(log: Log, slot: Direction, duration: number) {
+function mapTotals(log: Log, slot: Direction, duration: number, first: number) {
   const { minute } = log
   const last = slot.window
-  if (last && last.duration === duration && last.minute === minute - 1) {
-    include(log, slot, last, minute - duration, -1)
+  const grouped = duration > detailed
+  if (
+    last &&
+    last.duration === duration &&
+    last.minute === minute - 1 &&
+    (!grouped || bucket(minute) === bucket(last.minute))
+  ) {
+    if (!grouped) include(log, slot, last, minute - duration, -1)
     include(log, slot, last, minute, 1)
     last.minute = minute
     return last
   }
   const totals = { minute, duration, samples: 0, exits: 0, count: 0, relativeSpeed: 0 }
-  for (let m = Math.max(slot.first, minute - duration + 1); m <= minute; m++)
-    include(log, slot, totals, m, 1)
+  first = Math.max(slot.first, first)
+  if (grouped) {
+    for (const { start, end, samples, index } of log.periods) {
+      if (end < first) continue
+      totals.samples += samplesSince(log, samples, start, first)
+      if (!slot.data) continue
+      const q = index * bucketStride
+      totals.exits += slot.data.quarters[q]
+      totals.count += slot.data.quarters[q + 2]
+      totals.relativeSpeed += slot.data.relative[index]
+    }
+  } else {
+    for (let m = first; m <= minute; m++) include(log, slot, totals, m, 1)
+  }
   slot.window = totals
   return totals
 }
@@ -271,6 +322,7 @@ export function historicalRoad(game: Game, road: Road, minutes: number) {
   }
   const cached = log.map.get(road.id)
   if (cached) return cached
+  const first = firstRoadMinute(game, minutes)
   let count = 0,
     ratio = 0,
     flow = 0,
@@ -278,7 +330,7 @@ export function historicalRoad(game: Game, road: Road, minutes: number) {
   for (const id of [road.id, -road.id]) {
     const slot = log.directions.get(id)
     if (!slot) continue
-    const totals = mapTotals(log, slot, minutes)
+    const totals = mapTotals(log, slot, minutes, first)
     if (!totals.samples) continue
     observed = true
     count += totals.count

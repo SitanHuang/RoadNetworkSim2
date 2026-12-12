@@ -230,7 +230,25 @@
 }
 #legend .map-windows button {
   border-width: 0 0 0 1px;
+  padding-inline: 5px;
 }
 #legend .map-windows span {
   color: var(--label);
+  white-space: nowrap;
+}
+@media (max-width: 1100px) {
+  #legend.thematic {
+    bottom: 42px;
+    max-width: calc(100% - 52px);
+  }
+  #legend .map-windows {
+    width: 100%;
+    border-top: 1px solid var(--line);
+  }
+  #legend .map-windows button {
+    flex: 1;
+  }
+  #legend .map-windows button:first-child {
+    border-left: 0;
+  }
 }

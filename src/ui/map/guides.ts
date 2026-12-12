@@ -42,38 +42,50 @@ export function updateScale(v: View) {
     (v.width / z / 1000).toFixed(2) + ' × ' + (v.height / z / 1000).toFixed(2) + ' km'
 }
 
-const windows = new Map([
-  [0, 'Live'],
-  [15, '15m'],
-  [60, '1h'],
-  [180, '3h'],
-])
+export function mapPeriod(minutes: number) {
+  return !minutes ? 'Live' : minutes < 60 ? minutes + 'm' : minutes / 60 + 'h'
+}
+
+const grouped =
+  'Readings are grouped by quarter hour. The first quarter is omitted if it starts before the selected period.'
+
+export function mapWindowButtons(v: View) {
+  const live =
+    v.layer === 'flow'
+      ? 'Vehicle exits in the last complete minute, both directions'
+      : 'Mean speed at the latest 10-second sample, relative to the speed limit'
+  const metric =
+    v.layer === 'flow'
+      ? 'Mean exits per minute in both directions'
+      : 'Mean speed relative to the limit at each sample, weighted by vehicle count'
+  return [0, 15, 30, 60, 180, 360, 720, 1440]
+    .map((duration) =>
+      btn(
+        'map-window/' + duration,
+        mapPeriod(duration),
+        v.mapMinutes === duration ? 'on' : '',
+        duration
+          ? mapPeriod(duration) + ' · ' + metric + (duration > 180 ? '. ' + grouped : '')
+          : live,
+      ),
+    )
+    .join('')
+}
 
 function mapControls(v: View, samples: number) {
   const controls = document.createElement('div')
   controls.className = 'map-windows'
   controls.setAttribute('role', 'group')
   controls.setAttribute('aria-label', 'Map averaging period')
-  controls.innerHTML = Array.from(windows, ([duration, label]) =>
-    btn(
-      'map-window/' + duration,
-      label,
-      v.mapMinutes === duration ? 'on' : '',
-      duration
-        ? 'Average available road samples from the last ' + duration + ' minutes'
-        : v.layer === 'flow'
-          ? 'Vehicle exits in the last complete minute, both directions'
-          : 'Mean speed at the latest 10-second sample, relative to the speed limit',
-    ),
-  ).join('')
+  controls.innerHTML = mapWindowButtons(v)
   if (v.mapMinutes) {
     const info = document.createElement('span')
     info.textContent = samples ? samples + '/' + v.mapMinutes + ' min' : 'Waiting for first minute'
     if (v.vehicles && individual(v.zoom, v.detail)) info.textContent += ' · Live vehicles'
     info.title =
-      v.layer === 'speed'
-        ? 'Speed relative to the posted limit, weighted by vehicles observed each minute. Grey indicates no observed vehicles.'
-        : 'Mean combined exits per recorded minute across both directions.'
+      'Minutes recorded since opening the city within this period. New roads may have fewer readings.' +
+      (v.mapMinutes > 180 ? ' ' + grouped : '') +
+      (v.layer === 'speed' ? ' Grey roads had no observed vehicles.' : '')
     controls.append(info)
   }
   return controls
