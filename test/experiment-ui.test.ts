@@ -1,0 +1,94 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { Game } from '../src/city/game.ts'
+import { emptyCity } from '../src/core/model.ts'
+import { addRoad } from '../src/core/network.ts'
+import { compare } from '../src/experiment/compare.ts'
+import type { TrialSpec } from '../src/experiment/compare.ts'
+import { disposeExperiment, experimentPanel, experimentAction } from '../src/experiment/ui.ts'
+
+function fixture() {
+  const city = emptyCity('<Morrow>')
+  const [road] = addRoad(city,[{x:0,y:0},{x:220,y:0}],'street')
+  city.regional = {pairs:[road.a,road.b],hourly:300}
+  const game = new Game(city)
+  const panel = ()=>experimentPanel(game)
+  let draws = 0
+  const action = (key:string)=>experimentAction('trial/'+key,game,()=>{draws++})
+  return {game,panel,action,draws:()=>draws}
+}
+
+test('the reference belongs to a city and is retained across edits until explicitly discarded',()=>{
+  const {game,panel,action} = fixture()
+  assert.match(panel(),/trial\/pin/)
+  assert.doesNotMatch(panel(),/trial\/run/)
+  action('pin')
+  game.edit(c=>{c.roads[0].closed=true})
+  assert.match(panel(),/trial\/run/)
+  assert.doesNotMatch(panel(),/<Morrow>/)
+  assert.match(panel(),/&lt;Morrow&gt;/)
+  assert.doesNotMatch(fixture().panel(),/trial\/run/)
+  disposeExperiment(game)
+  assert.doesNotMatch(panel(),/trial\/run/)
+  assert.match(panel(),/trial\/previous/)
+  action('previous')
+  assert.match(panel(),/trial\/run/)
+  action('clear')
+  assert.doesNotMatch(panel(),/trial\/run/)
+})
+
+class TrialWorker {
+  static current:TrialWorker
+  spec!:TrialSpec
+  stopped=false
+  onmessage!:(event:{data:unknown})=>void
+  onerror!:(event:{message:string})=>void
+  constructor() {TrialWorker.current=this}
+  postMessage(message:{type:string,spec:TrialSpec}) {
+    assert.equal(message.type,'compare')
+    this.spec=structuredClone(message.spec)
+  }
+  terminate() {this.stopped=true}
+  send(data:unknown) {this.onmessage({data})}
+}
+
+test('the worker receives a frozen reference, survives dialog closure and ignores late events after cancel',()=>{
+  const inputs = {day:1,start:8*3600000,minutes:5,warmup:1,limit:5,seed:33}
+  const document = {getElementById:()=>({ querySelectorAll:()=>Object.entries(inputs)
+    .map(([name,valueAsNumber])=>({name,valueAsNumber,reportValidity:()=>true})) })}
+  Object.assign(globalThis,{Worker:TrialWorker,workerSource:'',document})
+  const {game,panel,action,draws} = fixture()
+  game.scale=1.2
+  action('pin')
+  game.scale=3
+  game.edit(c=>{c.roads[0].closed=true})
+  action('run')
+  const one=TrialWorker.current
+  assert.equal(one.spec.before.roads[0].closed,false)
+  assert.equal(one.spec.after.roads[0].closed,true)
+  assert.equal(one.spec.scale,1.2)
+  assert.equal(one.spec.start,8*3600)
+  assert.equal(one.spec.seed,33)
+  one.send({type:'trial-progress',fraction:.42})
+  assert.match(panel(),/42%/)
+  assert.doesNotMatch(panel(),/<input/)
+  action('cancel')
+  assert.ok(one.stopped)
+  assert.doesNotMatch(panel(),/trial\/cancel/)
+  action('run')
+  const two=TrialWorker.current
+  const n = draws()
+  one.send({type:'trial-progress',fraction:.88})
+  assert.equal(draws(),n)
+  two.send({type:'trial-result',result:compare(two.spec)})
+  assert.ok(two.stopped)
+  assert.match(panel(),/Unserved/)
+  assert.match(panel(),/trial\/run/)
+  action('run')
+  TrialWorker.current.onerror({message:'<failure>'})
+  assert.match(panel(),/&lt;failure&gt;/)
+  assert.ok(TrialWorker.current.stopped)
+  action('run')
+  disposeExperiment(game)
+  assert.ok(TrialWorker.current.stopped)
+})

@@ -1,0 +1,52 @@
+import type { Comparison, Origin } from './outcomes.ts'
+import type { Game } from '../city/game.ts'
+import { btn, esc, num } from '../ui/html.ts'
+
+const decimal = (n:number)=>n.toFixed(1)
+function shift(change:number,format:(n:number)=>string) {
+  const rounded = Number(change.toFixed(1))
+  return `<span class="${rounded>0?'bad':rounded<0?'good':''}">${rounded>0?'+':''}${format(rounded)}</span>`
+}
+
+function row(label:string,a:number|null,b:number|null,format:(n:number)=>string=num) {
+  const delta = a===null || b===null ? '—' : shift(b-a,format)
+  return `<tr><td>${label}</td><td>${a===null?'—':format(a)}</td><td>${b===null?'—':format(b)}</td><td>${delta}</td></tr>`
+}
+
+function zones(game:Game,origins:Origin[],improvements:boolean) {
+  const names = new Set(game.city.zones.map(z=>z.id))
+  const rows = improvements ? origins.slice(-12).reverse() : origins.slice(0,12)
+  return `<div class="row" style="margin-bottom:6px"><h3>Origin impact · total capped time</h3>
+    ${btn(improvements?'trial/worst':'trial/best',improvements?'Largest costs':'Largest savings')}</div>
+    <table><thead><tr><th>Origin</th><th>Trips</th><th title="Unserved trips, reference and candidate">Unserved A / B</th>
+    <th>Δ min</th></tr></thead><tbody>
+    ${rows.map(({id,name,trips,before:a,after:b})=>{
+      const exists = id<0 ? game.sim.graph.nodes.has(-id) : names.has(id)
+      const label = `<span class="ell" title="${esc(name)}">${esc(name)}</span>`
+      const action = id<0 ? 'node-id/'+(-id) : 'zone-id/'+id
+      return `<tr><td style="max-width:155px;overflow:hidden;text-overflow:ellipsis">${exists?btn(action,label,'flat'):esc(name)}</td>
+        <td>${num(trips)}</td><td>${num(trips-a.completed)} / ${num(trips-b.completed)}</td>
+        <td>${shift((b.capped!-a.capped!)*trips/60,decimal)}</td></tr>`
+    }).join('')}</tbody></table>`
+}
+
+export function results(game:Game,result:Comparison,improvements:boolean) {
+  const {before:a,after:b,matched,pairedDelta:delta,trips,gained,lost,limit} = result
+  if (!trips) return '<section>No trips were requested in this window. Check the reference demand or select a different start time.</section>'
+  return `<section class="grid">
+    <div>
+      <h3>${num(trips)} departures · ${limit} min per trip</h3>
+      <table><thead><tr><th>Outcome</th><th>Reference A</th><th>Plan B</th><th>B − A</th></tr></thead>
+        <tbody>${row('Capped mean (s)',a.capped,b.capped,decimal)}
+          ${row('Unserved',trips-a.completed,trips-b.completed)}
+          ${row('Failed',a.failed,b.failed)}
+          ${row('Still travelling or waiting',a.unfinished,b.unfinished)}
+          ${row('Arrival mean (s)',a.mean,b.mean,decimal)}
+          ${row('Arrival P90 (s)',a.p90,b.p90,decimal)}
+        </tbody>
+      </table>
+      <p>The capped mean includes every request. Failed and unfinished trips count as ${limit} min each. Arrival times include the wait to enter the network.</p>
+      <p>${num(matched)} arrived in both plans${delta===null?'':', with a mean change of '+shift(delta,decimal)+' s'}. ${num(gained)} arrived only in B and ${num(lost)} only in A.</p>
+    </div><div>${zones(game,result.origins,improvements)}</div>
+  </section>`
+}

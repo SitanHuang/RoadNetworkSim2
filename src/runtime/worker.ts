@@ -2,10 +2,13 @@ import { Game } from '../city/game.ts'
 import type { City } from '../core/model.ts'
 import type { Policy } from '../city/growth.ts'
 import type { Surge } from '../core/demand.ts'
+import { compare } from '../experiment/compare.ts'
+import type { TrialSpec } from '../experiment/compare.ts'
 import { FrameWriter } from './frames.ts'
 
 type Settings={name:string,scale:number,policy:Policy,events:Surge[]}
 export type Request=
+  | {type:'compare',spec:TrialSpec}
   | {type:'init',state:ReturnType<Game['save']>}
   | {type:'edit',city:City,revision:number}
   | {type:'settings',settings:Settings}
@@ -18,6 +21,11 @@ const scope=self as unknown as {postMessage:(value:unknown,transfer?:ArrayBuffer
 
 self.onmessage=({data}:MessageEvent<Request>)=>{
   switch(data.type) {
+    case 'compare': {
+      const result=compare(data.spec,fraction=>scope.postMessage({type:'trial-progress',fraction}))
+      scope.postMessage({type:'trial-result',result})
+      break
+    }
     case 'init':
       game=Game.load(data.state)
       break
