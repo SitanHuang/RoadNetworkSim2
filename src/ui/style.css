@@ -13,6 +13,13 @@
   --faint: #e2e5e7;
   --accent: #125d88;
   --alert: #b04424;
+  --selected: #333e46;
+  --selected-hover: #455866;
+  --selected-border: #333e46;
+  --selected-text: #fff;
+  --tool-selection: #c9dceb;
+  --tool-text: #103f60;
+  --tool-border: #799bb1;
   --mono: 'SFMono-Regular', Consolas, 'Liberation Mono', monospace;
   color: var(--ink);
   font:
@@ -37,6 +44,12 @@
   --faint: #30393e;
   --accent: #89c7e5;
   --alert: #ff956f;
+  --selected: #385669;
+  --selected-hover: #44708a;
+  --selected-border: #7591a2;
+  --tool-selection: #304c5f;
+  --tool-text: #cbe9ff;
+  --tool-border: #628096;
 }
 * {
   box-sizing: border-box;
@@ -128,16 +141,6 @@ select:focus-visible {
   outline: 2px solid #477979;
   outline-offset: 1px;
 }
-button.on,
-button.solid {
-  background: var(--ink);
-  color: white;
-  border-color: var(--ink);
-}
-button.solid:hover,
-button.on:hover {
-  background: #373c40;
-}
 button.clear,
 header button,
 .box button,
@@ -152,12 +155,6 @@ header button:hover,
 button.flat:hover,
 .tabs button:hover {
   background: var(--hover);
-}
-.box button.on,
-header button.on,
-.tabs button.on {
-  background: var(--ink);
-  color: white;
 }
 button.danger,
 .bad {
@@ -647,15 +644,10 @@ header button:hover,
   background: var(--hover);
   border-color: #9aaebd;
 }
-#ribbon button.on {
-  color: #103f60;
-  background: #c9dceb;
-  border-color: #799bb1;
-}
-#layers button.on,
-header button.on {
-  color: white;
-  background: #333e46;
+#tools button.on {
+  color: var(--tool-text);
+  background: var(--tool-selection);
+  border-color: var(--tool-border);
 }
 #tools .divider {
   border: 0;
@@ -690,8 +682,23 @@ button {
   background: var(--surface);
   border-color: var(--line);
 }
-button.solid {
-  background: #2a3f4d;
+button.on,
+button.solid,
+.tabs button.on,
+.box button.on,
+#layers button.on,
+header button.on {
+  background: var(--selected);
+  color: var(--selected-text);
+  border-color: var(--selected-border);
+}
+button.solid:hover,
+button.on:hover,
+.tabs button.on:hover,
+.box button.on:hover,
+#layers button.on:hover,
+header button.on:hover {
+  background: var(--selected-hover);
 }
 
 .box {
@@ -848,9 +855,6 @@ dialog section {
 }
 .tabs button:first-child {
   border-left: 0;
-}
-.tabs button.on {
-  background: #424e56;
 }
 .buttons {
   gap: 5px;
@@ -1057,21 +1061,6 @@ details[open] > summary {
 }
 [data-theme='dark'] .plots .row {
   color: #263139;
-}
-[data-theme='dark'] .tabs button.on,
-[data-theme='dark'] #layers button.on,
-[data-theme='dark'] header button.on,
-[data-theme='dark'] button.solid {
-  background: #385669;
-  border-color: #7591a2;
-}
-[data-theme='dark'] button.solid:hover {
-  background: #44708a;
-}
-[data-theme='dark'] #ribbon button.on {
-  background: #304c5f;
-  color: #cbe9ff;
-  border-color: #628096;
 }
 [data-theme='dark'] dialog::backdrop {
   background: #0005;
