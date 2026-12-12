@@ -32,7 +32,7 @@ export type Request =
       kind: 'Crash' | 'Works'
     }
   | { type: 'clear'; id: number }
-  | { type: 'edit'; city: City; revision: number }
+  | { type: 'edit'; city: City; revision: number; lastTick?: number }
   | { type: 'settings'; settings: Settings }
   | { type: 'advance'; district?: number; steps: number; buffer?: ArrayBuffer }
   | { type: 'snapshot'; id: number }
@@ -77,7 +77,7 @@ self.onmessage = ({ data }: MessageEvent<Request>) => {
       game.sim.replace(game.city)
       game.access = accessibility(game.city, game.sim)
       revision = data.revision
-      writer = new FrameWriter()
+      writer = FrameWriter.afterEdit(data.lastTick)
       break
     case 'settings': {
       const { policy, events, name, scale } = data.settings

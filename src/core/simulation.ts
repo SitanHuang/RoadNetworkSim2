@@ -38,7 +38,7 @@ export class Simulation {
   cars = new Map<number, Car>()
   pending: Trip[] = []
   private admission = new Admission()
-  history = new History()
+  history: History
   roadMix = new RoadMix()
   districtTrips: DistrictTrips
   tick: number
@@ -57,6 +57,7 @@ export class Simulation {
     this.hazards = new Random(seed ^ 0x1a5d328)
     this.incidents.exposure = -Math.log(1 - this.hazards.draw())
     this.tick = Math.round(start / dt)
+    this.history = new History(this.time)
     this.districtTrips = new DistrictTrips(this.time)
     this.graph.setHour(Math.floor(this.time / 3600) % 24)
     this.init()
@@ -476,7 +477,7 @@ export class Simulation {
       plans: this.admission.snapshot(this.pending),
       events: this.demand.events,
       attendance: this.demand.calendar.attendance,
-      history: this.history,
+      history: this.history.save(),
       districtTrips: this.districtTrips.save(),
       roadMix: this.roadMix.save(),
       walk: this.walk.state,
@@ -503,7 +504,7 @@ export class Simulation {
     this.failed = state.failed
     this.losses = state.losses ?? lossLog()
     this.losses.entryByOrigin ??= {}
-    this.history = Object.assign(new History(), state.history)
+    this.history = History.restore(this.time, state.history)
     this.districtTrips = DistrictTrips.restore(this.time, state.districtTrips)
     this.transit.restore(state.transit)
     this.walk.restore(state.walk)

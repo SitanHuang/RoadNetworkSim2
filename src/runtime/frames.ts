@@ -4,7 +4,6 @@ import { activeJourneys } from '../city/active-journeys.ts'
 import { updateExternalDemand } from '../city/boundary.ts'
 import type { Game } from '../city/game.ts'
 import type { Car } from '../core/driving.ts'
-import { History } from '../core/history.ts'
 import { dt } from '../core/simulation.ts'
 
 import { stride, writeVehicle, updateVehicles } from './vehicle-frame.ts'
@@ -14,18 +13,25 @@ import { stride, writeVehicle, updateVehicles } from './vehicle-frame.ts'
 export class FrameWriter {
   private previous = new Map<number, number>()
   private lastTick = -1
+  private lastHistoryTick = -1
   private next = 0
   private nextWalker = 0
   private sentBoardings = -1
 
-  // Only initialization starts from the same save on both sides. After a
-  // street edit, the display may have missed a tick and needs a full frame.
+  // After a street edit the display may have discarded an in-flight frame.
+  // Vehicle routes must be replaced, but closed minutes are still valid.
+  static afterEdit(lastTick = -1) {
+    const writer = new FrameWriter()
+    writer.lastHistoryTick = lastTick
+    return writer
+  }
+
   constructor(shared?: Game) {
     if (!shared) return
     const { sim } = shared
     for (const car of sim.cars.values()) this.previous.set(car.id, car.changed)
     this.next = sim.next
-    this.lastTick = sim.tick
+    this.lastHistoryTick = this.lastTick = sim.tick
     this.sentBoardings = sim.transit.state.boardings?.total ?? -1
   }
 
@@ -84,11 +90,13 @@ export class FrameWriter {
           events: sim.demand.events,
         }
       : undefined
-    const history = due(150) ? sim.history : undefined
-    const districtTrips = history ? sim.districtTrips.frame(this.lastTick * dt) : undefined
+    const resetHistory = this.lastHistoryTick < 0
+    const after = this.lastHistoryTick * dt
+    const history = due(150) ? sim.history.frame(after) : undefined
+    const districtTrips = history ? sim.districtTrips.frame(after) : undefined
     const observations = surveyDelta(sim.transit.state, (this.lastTick - 1) * dt)
     const reset = this.lastTick < 0
-    this.lastTick = sim.tick
+    this.lastHistoryTick = this.lastTick = sim.tick
     this.next = sim.next
     const walk = sim.walk.frame(this.nextWalker)
     this.nextWalker = sim.walk.state.next
@@ -111,6 +119,7 @@ export class FrameWriter {
       activeJourneys: district === undefined ? undefined : activeJourneys(sim, district),
       roadMix: history ? sim.roadMix.last : undefined,
       reset,
+      resetHistory,
       tick: sim.tick,
       failed: sim.failed,
       losses: sim.losses,
@@ -160,9 +169,9 @@ export function applyFrame(game: Game, frame: Frame) {
     }
     sim.graph.refresh()
   }
-  if (history) sim.history = Object.assign(new History(), history)
+  if (history) sim.history.display(history)
   if (frame.roadMix) sim.roadMix.last = frame.roadMix
-  if (frame.districtTrips) sim.districtTrips.display(frame.districtTrips, frame.reset)
+  if (frame.districtTrips) sim.districtTrips.display(frame.districtTrips, frame.resetHistory)
   if (growth) {
     game.development = growth.development
     game.policy.balance = growth.balance
