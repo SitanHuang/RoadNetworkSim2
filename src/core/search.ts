@@ -148,7 +148,7 @@ export class Search {
         const next=exits[j], k=next.index
         if(next.forbidden&mask)continue
         const time=next.seconds*(profile===1&&next.road.kind==='street'?1.35:1)
-        const cost=base+(edge?edge.penalty[j]:0)+time+next.delay*delayWeight
+        const cost=base+(edge?edge.penalty[j]:0)+time+next.delay*delayWeight+next.disruption
         if(cost<q.cost[k]) q.offer(k,cost,this.bound(k),parent)
       }
       if(!q.size) return

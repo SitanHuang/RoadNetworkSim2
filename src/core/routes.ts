@@ -9,6 +9,7 @@ import { length } from './geometry.ts'
 import type { City, Junction, Road } from './model.ts'
 
 export interface Edge {
+  disruption:number
   forbidden:number
   index: number
   id: number
@@ -88,7 +89,7 @@ export class Graph {
         const from = this.nodes.get(reverse ? road.b : road.a)!
         const to = this.nodes.get(reverse ? road.a : road.b)!
         const edge: Edge = {
-          index: this.edges.size,forbidden:0,
+          index: this.edges.size,forbidden:0,disruption:0,
           id: reverse ? -road.id : road.id, road, from, to, length:total,
           profile:grade,...alignment(road,total,reverse,grade),
           limit:road.speed/3.6, start: angle(road,reverse), end: angle(road,!reverse)+Math.PI,
