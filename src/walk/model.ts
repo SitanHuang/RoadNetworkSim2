@@ -20,6 +20,7 @@ export interface WalkRoute {
 }
 
 export interface Walker extends WalkRoute {
+  id:number
   source:number
   destination:number
   start:number
@@ -34,12 +35,16 @@ export interface WalkTotals {
 }
 
 export interface WalkState {
+  next:number
   time:number
   walkers:Walker[]
   totals:WalkTotals
 }
 
 export interface WalkFrame {
+  time:number
+  ids:Uint32Array
+  added:Walker[]
   positions:Float32Array
   totals:WalkTotals
 }

@@ -1,7 +1,7 @@
 import type { Random, Trip } from '../core/demand.ts'
 import { at, center, distance } from '../core/geometry.ts'
 import type { City, Point } from '../core/model.ts'
-import type { WalkFrame, WalkRoute, WalkState } from './model.ts'
+import type { Walker, WalkFrame, WalkRoute, WalkState } from './model.ts'
 import { speed } from './network.ts'
 import type { WalkNetwork } from './network.ts'
 
@@ -12,7 +12,7 @@ export function share(metres:number) {
 }
 
 function initial():WalkState {
-  return {time:0,walkers:[],totals:{chosen:0,completed:0,elapsed:0,distance:0}}
+  return {next:1,time:0,walkers:[],totals:{chosen:0,completed:0,elapsed:0,distance:0}}
 }
 
 const limit=4000
@@ -20,6 +20,7 @@ const limit=4000
 export class Walking {
   state=initial()
   private frameView?:WalkFrame
+  private visible:Walker[]=[]
   private city:City
   private network:WalkNetwork
   private centres=new Map<number,Point>()
@@ -46,11 +47,14 @@ export class Walking {
 
   restore(state?:WalkState) {
     this.state=state??initial()
+    this.state.next??=1
+    for(const walker of this.state.walkers) walker.id??=this.state.next++
     this.frameView=undefined
   }
 
   get totals() {return this.frameView?.totals??this.state.totals}
-  get active() {return this.frameView?this.frameView.positions.length/2:this.state.walkers.length}
+  get walkers() {return this.frameView?this.visible:this.state.walkers}
+  get active() {return this.walkers.length}
 
   assign(trips:Trip[],rng:Random) {
     const plan=this.city.walk
@@ -79,7 +83,7 @@ export class Walking {
       const route=this.routes.get(key)
       if(!route||draw>=share(route.metres)*multiplier){remaining.push(trip);continue}
       this.state.totals.chosen++
-      this.state.walkers.push({...route,source,destination,start,purpose})
+      this.state.walkers.push({id:this.state.next++,...route,source,destination,start,purpose})
     }
     return remaining
   }
@@ -101,10 +105,10 @@ export class Walking {
   }
 
   positions(time:number) {
-    if(this.frameView)return this.frameView.positions
+    if(time===this.frameView?.time)return this.frameView.positions
     const positions=new Float32Array(2*this.active)
     let i=0
-    for(const w of this.state.walkers) {
+    for(const w of this.walkers) {
       const p=at(w.points,(time-w.start)*speed)
       positions[i++]=p.x
       positions[i++]=p.y
@@ -112,11 +116,16 @@ export class Walking {
     return positions
   }
 
-  frame():WalkFrame {
-    return {totals:{...this.totals},positions:this.positions(this.state.time)}
+  frame(since=0):WalkFrame {
+    const ids=Uint32Array.from(this.walkers,w=>w.id)
+    const added=this.walkers.filter(w=>w.id>=since)
+    return {ids,added,time:this.state.time,totals:{...this.totals},positions:this.positions(this.state.time)}
   }
 
   display(frame:WalkFrame) {
+    const routes=new Map(this.visible.map(w=>[w.id,w]))
+    for(const w of frame.added)routes.set(w.id,w)
+    this.visible=Array.from(frame.ids,id=>routes.get(id)!)
     this.frameView=frame
   }
 }

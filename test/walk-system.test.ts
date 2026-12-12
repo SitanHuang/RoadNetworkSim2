@@ -71,3 +71,30 @@ test('door-to-door trips follow the selected driveway pair instead of district c
   assert.ok(first.metres>second.metres+120)
   assert.ok(first.points.some(q=>Math.abs(q.y)>2))
 })
+
+test('a selected walker retains the same route as other walkers finish and frames advance',()=>{
+  const c=corridor()
+  c.walk={enabled:true,share:2,paths:[]}
+  const worker=new Walking(c,new WalkNetwork(c))
+  const display=new Walking(c,new WalkNetwork(c))
+  worker.assign([trip,{...trip,start:300}],new Random(9))
+  worker.step(500)
+  const frame=worker.frame()
+  display.display(structuredClone(frame))
+  const id=display.walkers[1].id
+  assert.notEqual(id,display.walkers[0].id)
+  const at500=display.positions(500)[2]
+  const at501=display.positions(500.2)[2]
+  assert.ok(at501>at500&&at501-at500<.28)
+  worker.step(1050)
+  const next=worker.frame(worker.state.next)
+  assert.deepEqual(next.added,[])
+  display.display(structuredClone(next))
+  assert.equal(display.walkers.length,1)
+  assert.equal(display.walkers[0].id,id)
+  const restored=new Walking(c,new WalkNetwork(c))
+  restored.restore(JSON.parse(JSON.stringify(worker.state)))
+  assert.equal(restored.walkers[0].id,id)
+  restored.assign([{...trip,start:1050}],new Random(10))
+  assert.ok(restored.walkers[1].id>id)
+})

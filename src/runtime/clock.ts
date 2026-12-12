@@ -11,6 +11,7 @@ export class Clock {
   private worker:Worker
   private game:Game
   private sentRevision=0
+  private watching?:number
   private settings=''
   private pending=new Map<number,Pending>()
   private serial=0
@@ -60,7 +61,12 @@ export class Clock {
       this.edited=true
       this.send({type:'edit',city:g.city,revision:g.revision})
     }
-    const settings={conditions:g.sim.conditions,name:g.city.name,policy:g.policy,scale:g.scale,events:g.sim.demand.events}
+    const transitWatch=g.sim.transit.watching
+    if(this.watching!==transitWatch){
+      this.edited=true
+      this.watching=transitWatch
+    }
+    const settings={transitWatch,conditions:g.sim.conditions,name:g.city.name,policy:g.policy,scale:g.scale,events:g.sim.demand.events}
     const signature=JSON.stringify(settings)
     if(this.settings!==signature) {
       this.settings=signature

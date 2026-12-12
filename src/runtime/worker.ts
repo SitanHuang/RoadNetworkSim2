@@ -7,7 +7,7 @@ import { compare } from '../experiment/compare.ts'
 import type { TrialSpec } from '../experiment/compare.ts'
 import { FrameWriter } from './frames.ts'
 
-type Settings={conditions:{rain:number,frequency:number},name:string,scale:number,policy:Policy,events:Surge[]}
+type Settings={transitWatch?:number,conditions:{rain:number,frequency:number},name:string,scale:number,policy:Policy,events:Surge[]}
 export type Request=
   | {type:'compare',spec:TrialSpec}
   | {type:'init',state:ReturnType<Game['save']>}
@@ -45,6 +45,7 @@ self.onmessage=({data}:MessageEvent<Request>)=>{
       break
     case 'settings': {
       const {policy,events,name,scale}=data.settings
+      game.sim.transit.watch(data.settings.transitWatch)
       game.sim.conditions=data.settings.conditions
       game.policy=policy
       game.scale=scale
@@ -59,7 +60,7 @@ self.onmessage=({data}:MessageEvent<Request>)=>{
         if(performance.now()-start>25)break
       }
       const frame=writer.write(game,data.buffer)
-      const buffers=[frame.positions.buffer as ArrayBuffer,frame.walk.positions.buffer as ArrayBuffer]
+      const buffers=[frame.positions.buffer as ArrayBuffer,frame.walk.positions.buffer as ArrayBuffer,frame.walk.ids.buffer as ArrayBuffer]
       if(frame.links)buffers.push(frame.links.buffer as ArrayBuffer)
       scope.postMessage({type:'frame',revision,frame},buffers)
       break

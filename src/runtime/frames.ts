@@ -11,6 +11,7 @@ export class FrameWriter {
   private previous=new Map<number,number>()
   private lastTick=-1
   private next=0
+  private nextWalker=0
 
   write(game:Game,buffer?:ArrayBuffer) {
     const {sim}=game
@@ -61,7 +62,9 @@ export class FrameWriter {
     const reset=this.lastTick<0
     this.lastTick=sim.tick
     this.next=sim.next
-    return {walk:sim.walk.frame(),incidents:sim.incidents,transit:sim.transit.frame(),positions,changed,removed,links,growth,history,reset,
+    const walk=sim.walk.frame(this.nextWalker)
+    this.nextWalker=sim.walk.state.next
+    return {walk,incidents:sim.incidents,transit:sim.transit.frame(),positions,changed,removed,links,growth,history,reset,
       tick:sim.tick,failed:sim.failed,completed:sim.completed,pending:sim.pending}
   }
 }
