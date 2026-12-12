@@ -29,3 +29,21 @@ Data provided by Chicago Transit Authority. Station positions are based on the [
 The two directions at each station are represented by a single platform. The Clark/Lake subway platform is offset about 80 m west of the elevated stop to allow room for the curve. At Jackson, Roosevelt, State/Lake and Clark/Lake the platforms are joined by a common entrance. Other entrances are placed near the simplified street network. Track geometry, walking links and parking lots are estimates. On shared sections, signals are modelled separately for each line.
 
 The [Red](https://www.transitchicago.com/assets/1/6/rail-tt_red.pdf) and [Blue](https://www.transitchicago.com/assets/1/6/rail-tt_blue.pdf) timetables provide examples of 24-hour service and daytime frequency. For this scenario, fixed headways and train capacities are used throughout the service day. Demand is generated from the simulated districts and gateways, without calibration to station counts. See [public transport](transit.md) for passenger behaviour and [rail alignment](rail.md) for running times.
+
+## Soldier Field departures
+
+In **City files → Chicago · Friday**, open **20:45 · Match end**. Use **Find** to locate Soldier Field. The automatic departure wave starts at 21:05. In the district inspector, choose a row under **Requested exit** to see the queues on Museum Campus Drive. Compare the [vehicles waiting to enter](road-statistics.md#vehicles-waiting-to-enter) with the cars already on the road.
+
+The [stadium experiment](../scripts/chicago-match.mjs) reopens the 20:45 checkpoint for each of three trials and runs until 22:30. One trial adds a second lane in each direction on all three sections of Museum Campus Drive. Another adds a bus every four minutes from Roosevelt/State to the two street junctions beside Soldier Field. Bus capacity is 70 and the vehicles share the roads with other traffic.
+
+| Trial | Peak awaiting entry | Arrived | Failed | Still driving | Shuttle boardings |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Original | 543 | 972 | 725 | 10 | — |
+| Two lanes per direction | 351 | 1,241 | 457 | 17 | — |
+| Shuttle | 446 | 917 | 629 | 6 | 82 |
+
+Road counts cover trips requested from Soldier Field during the trial. The peak queue was sampled every two seconds. Bus boardings cover both directions and all stops on the shuttle. Walking, transit and drives to stations are excluded from the road counts. The three trials ended with no one left in the entry queue.
+
+The expected automatic departure volume was 1,502 in each trial, in addition to ordinary district activity. Attendance had been set when arrivals began. Actual request counts and mode choices vary as the simulation consumes random draws. A lower count of road arrivals with the shuttle therefore needs to be read alongside the change in modes. One replay per layout cannot establish which change will work best on other days.
+
+Run `node --experimental-strip-types scripts/chicago-match.mjs` for the counts above. The [full-day report](chicago-day.md) covers all venues and vehicles.

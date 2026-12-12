@@ -31,6 +31,11 @@ export function files(game: Game, saves: Entry[]) {
       )
       .join('')}
     <p>The starter roads are schematic. The elevation and water layers are stored locally.</p>
+  </section><section><h3>Chicago · Friday</h3>
+    <div class="buttons">${btn('new/chicago-noon', '12:00 · Lunch', '', 'Explore the network between the two commute peaks')}
+    ${btn('new/chicago-rush', '18:30 · Rush hour', '', 'Inspect the evening commute and spectators arriving at stadiums')}
+    ${btn('new/chicago-match', '20:45 · Match end', '', 'Prepare for stadium departures near Museum Campus')}</div>
+    <p>Resume the same day at three different times. Trips and statistics begin at 07:15. The starter network above generates a fresh morning.</p>
   </section><section><h3>Local saves</h3>
     ${saves.map((s) => `<div class="row">${btn('load/' + s.id, `<span class="ell">${s.temporary ? 'Tab only · ' : ''}${s.id === 'auto' ? 'Auto · ' : ''}${esc(s.name)} · ${clock(s.time)}<br><small>${new Date(s.when).toLocaleString()}</small></span>`, 'flat')}${s.id !== 'auto' ? btn('delete/' + s.id, icon('close'), 'clear', 'Delete snapshot') : ''}</div>`).join('') || '<p>No saved cities yet.</p>'}
   </section>`

@@ -84,6 +84,50 @@ try {
   await lines.first().click()
   await click('tx/section/edit')
   assert.equal(await field('tx/color').inputValue(), '#115599')
+  await click('pause')
+  for (const [id, expected] of [
+    ['noon', '12:00'],
+    ['rush', '18:30'],
+    ['match', '20:45'],
+  ]) {
+    await click('files')
+    await page.locator('dialog[open] [data-action="new/chicago-noon"]').waitFor()
+    if (id === 'noon') await shot('files')
+    await click('new/chicago-' + id)
+    await page.waitForFunction((t) => document.getElementById('clock').textContent === t, expected)
+    await page.waitForSelector('dialog', { state: 'hidden' })
+    assert.equal(await page.locator('#name').textContent(), 'Chicago')
+    await page.waitForTimeout(400)
+    await shot(id)
+    await click('tool/transit')
+    assert.equal(await lines.count(), 7)
+  }
+  await click('rate/60')
+  await page.waitForFunction(() => document.querySelector('#clock').textContent >= '20:46')
+  if (process.env.STADIUM) {
+    await click('tool/search')
+    await page.locator('#query').fill('Soldier Field')
+    await page.locator('#results button').first().click()
+    await page.mouse.move(540, 400)
+    await click('rate/300')
+    await page.waitForFunction(
+      () => document.getElementById('clock').textContent >= '21:30',
+      undefined,
+      { timeout: 180000 },
+    )
+    await click('pause')
+    const entries = page.locator('#detail table')
+    await entries.waitFor()
+    console.log('Stadium queues', await entries.innerText())
+    assert.ok((await entries.locator('tbody tr').count()) >= 2)
+    assert.ok(
+      await page.locator('#panel').evaluate((panel) => panel.scrollWidth <= panel.clientWidth),
+    )
+    await shot('stadium')
+    await entries.locator('[data-action^="focus/"]').first().click()
+    assert.ok((await page.locator('#panel').innerText()).includes('Museum Campus Drive'))
+    await shot('approach')
+  }
   assert.deepEqual(errors, [])
   console.log('Chicago transit, service colour and offline reload passed')
 } finally {

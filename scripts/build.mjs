@@ -19,6 +19,12 @@ const bundle = await build({
   charset: 'utf8',
 })
 const html = await readFile('src/index.html', 'utf8')
+const checkpoints = await Promise.all(
+  ['noon', 'rush', 'match'].map(async (id) => {
+    const data = await readFile('src/presets/chicago-' + id + '.json.gz', 'base64')
+    return `<script id="chicago-${id}" type="application/octet-stream">${data}</script>`
+  }),
+)
 const styles = [
   'src/ui/style.css',
   'src/ui/roads/style.css',
@@ -29,6 +35,7 @@ const css = (await Promise.all(styles.map((path) => readFile(path, 'utf8')))).jo
 await writeFile(
   process.argv[2] ?? 'index.html',
   html
+    .replace('<!-- checkpoints -->', () => checkpoints.join('\n'))
     .replace('/* styles */', () => css)
     .replace('/* app */', () => bundle.outputFiles[0].text.replaceAll(/<\/script/gi, '<\\/script')),
 )

@@ -1,4 +1,5 @@
 import { example, scenario } from './city/examples.ts'
+import { checkpoint } from './city/checkpoint.ts'
 import { populate } from './runtime/launch.ts'
 import { Playback } from './ui/playback.ts'
 import { hints, initBar, bindShortcuts } from './ui/toolbar.ts'
@@ -162,6 +163,8 @@ function layer(key: typeof v.layer) {
 }
 
 async function startExample(key: string) {
+  if (key.startsWith('chicago-') && key !== 'chicago-terrain')
+    return checkpoint(el(key).textContent!)
   if (key !== 'chicago') return example(key)
   const setup = scenario(key)
   show(
