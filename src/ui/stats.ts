@@ -48,6 +48,12 @@ function nice(n: number) {
   return [1, 2, 2.5, 5, 10].find((k) => k * power >= n)! * power
 }
 
+function reading(s: Summary, key: Series) {
+  if ((key === 'delay' || key === 'p90') && !s.arrivals) return undefined
+  if (key === 'speed' && !s.active) return undefined
+  return s[key]
+}
+
 export function chart(
   samples: Summary[],
   key: Series,
@@ -58,10 +64,11 @@ export function chart(
   windowSize = samples.length,
 ) {
   if (!samples.length) return '<p>History begins at the next full minute.</p>'
-  const data = samples.map((s) => s[key]),
-    before = baseline?.slice(-data.length).map((s) => s[key]) ?? []
-  const high = Math.max(...data, ...before, 1)
-  const low = Math.min(...data, ...before)
+  const data = samples.map((s) => reading(s, key)),
+    before = baseline?.slice(-data.length).map((s) => reading(s, key)) ?? []
+  const observed = [...data, ...before].filter((n) => n !== undefined)
+  const high = Math.max(...observed, 1)
+  const low = observed.length ? Math.min(...observed) : 0
   const step = nice(Math.max(high * 0.35, high - low, 1) / (height > 150 ? 6 : 3))
   const min = Math.max(0, Math.floor((low - 0.02 * high) / step) * step)
   const max = Math.ceil((high + 0.015 * high) / step) * step
@@ -74,13 +81,16 @@ export function chart(
   const end = samples.at(-1)!.time
   const x = (i: number) => l + ((r - l) * (missing + i)) / size
   const y = (v: number) => b - ((b - t) * (v - min)) / (max - min)
-  const line = (d: number[]) =>
-    d
-      .map(
-        (v, i) =>
-          (i ? 'L' : 'M') + x(i + data.length - d.length).toFixed(1) + ' ' + y(v).toFixed(1),
-      )
+  function line(d: typeof data) {
+    return d
+      .map((v, i) => {
+        if (v === undefined) return ''
+        const pen = d[i - 1] === undefined ? 'M' : 'L'
+        const point = x(i + data.length - d.length).toFixed(1) + ' ' + y(v).toFixed(1)
+        return pen + point + (pen === 'M' && d[i + 1] === undefined ? 'h0.1' : '')
+      })
       .join('')
+  }
   let marks = ''
   for (let n = min; n <= max + step / 10; n += step) {
     const label = n >= 10000 ? +(n / 1000).toFixed(1) + 'k' : +n.toFixed(2)
@@ -102,9 +112,9 @@ export function chart(
   return `<svg class="plot" data-key="${key}" data-size="${samples.length}" data-window="${windowSize}" data-end="${end}" viewBox="0 0 ${width} ${height}">
     <g shape-rendering="crispEdges" stroke-width=".75">${marks}
     <rect x="${l}" y="${t}" width="${r - l}" height="${b - t}" fill="none" stroke="#747e86"/></g>
-    <path d="${line(before)}" fill="none" stroke="#626c74" stroke-width="1.25" stroke-dasharray="4 3"/>
-    <path d="${line(data)}" fill="none" stroke="${inks[key]}" stroke-width="1.4" stroke-linejoin="round"/>
-    ${data.length <= 60 ? data.map((v, j) => `<rect x="${x(j) - 1.3}" y="${y(v) - 1.3}" width="2.6" height="2.6" fill="${inks[key]}"/>`).join('') : ''}
+    <path stroke-linecap="round" d="${line(before)}" fill="none" stroke="#626c74" stroke-width="1.25" stroke-dasharray="4 3"/>
+    <path stroke-linecap="round" d="${line(data)}" fill="none" stroke="${inks[key]}" stroke-width="1.4" stroke-linejoin="round"/>
+    ${data.length <= 60 ? data.map((v, j) => (v === undefined ? '' : `<rect x="${x(j) - 1.3}" y="${y(v) - 1.3}" width="2.6" height="2.6" fill="${inks[key]}"/>`)).join('') : ''}
     <path class="cross" d="M0 ${t}V${b}"/></svg>`
 }
 
@@ -132,9 +142,12 @@ export function track(plot: SVGSVGElement, clientX: number, game: Game) {
     )
     const k = svg.dataset.key as Series
     const field = root.querySelector<HTMLElement>('[data-readout="' + k + '"]')
+    const value = sample && reading(sample, k)
     if (field)
       field.textContent = sample
-        ? clock(sample.time) + '   ' + +sample[k].toFixed(1) + ' ' + units[k]
+        ? clock(sample.time) +
+          '   ' +
+          (value === undefined ? '—' : +value.toFixed(1) + ' ' + units[k])
         : 'No sample'
   }
 }
@@ -213,18 +226,31 @@ export function activeEvents(game: Game) {
   return manual.length + scheduled.filter((w) => w.start <= time).length
 }
 
+function coverage({ since, until }: { since: number; until: number }) {
+  const duration = Math.floor(until - since)
+  if (!duration) return 'Awaiting first sample'
+  if (duration < 60) return duration + ' s recorded'
+  const minutes = Math.floor(duration / 60)
+  return (
+    (minutes >= 60 ? Math.floor(minutes / 60) + 'h ' : '') +
+    (minutes % 60 ? (minutes % 60) + 'm ' : '') +
+    'recorded'
+  )
+}
+
 function overview(game: Game, minutes: number, includeHistory = true) {
   const { speed, count, queue, population } = snapshot(game)
   const sim = game.sim,
     h = sim.history.samples.slice(-minutes),
+    trips = sim.history.period(minutes),
     last = h.at(-1)
   const group = (title: string, extra = '') => `<div class="head"><h1>${title}</h1>${extra}</div>`
   const plot = (
     k: Series,
     labels = false,
   ) => `<div class="row"><span style="color:${inks[k]}">${series[k]}${units[k] ? ' (' + units[k] + ')' : ' (veh)'}</span>
-    <b class="readout" data-readout="${k}">${last ? +last[k].toFixed(1) : '—'}</b></div>
-    ${chart(h, k, 318, labels ? 91 : 80, game.baseline, labels, minutes)}`
+    <b class="readout" data-readout="${k}">${last && reading(last, k) !== undefined ? +last[k].toFixed(1) : '—'}</b></div>
+    ${chart(h, k, 318, labels ? 91 : 80, game.baseline, labels)}`
   return `<div class="dock" data-live="network">${group('Network now', `<span class="mono">${game.city.roads.length} links</span>`)}
     <div class="values">
       ${row('On road', num(count))}${row('Queued', num(queue))}
@@ -237,9 +263,9 @@ function overview(game: Game, minutes: number, includeHistory = true) {
       ${includeHistory ? `<div class="plots" data-live="history">${h.length ? plot('active') + plot('speed') + plot('stopped', true) : '<p>Sampling every minute</p>'}</div>` : ''}
     </div>
     <div class="dock" data-live="queues">${group('Queues by approach', '<span class="mono">every 10 s</span>')}${bottlenecks(game)}</div>
-    <div class="dock" data-live="trips">${group('Road trips', '<span class="mono">last full minute</span>')}
-    <div class="values">${row('Arrivals', last?.arrivals ?? 0)}${row('Mean delay', last?.arrivals ? num(last.delay) + ' s' : '—')}
-      ${row('Mean trip', last?.arrivals ? (last.mean / 60).toFixed(1) + ' min' : '—')}${row('90th pct.', last?.arrivals ? (last.p90 / 60).toFixed(1) + ' min' : '—')}
+    <div class="dock" data-live="trips">${group('Road trips', '<span class="mono">' + coverage(trips) + '</span>')}
+    <div class="values">${row('Arrivals', num(trips.arrivals))}${row('Mean delay', trips.delay !== undefined ? num(trips.delay) + ' s' : '—')}
+      ${row('Mean trip', trips.mean !== undefined ? (trips.mean / 60).toFixed(1) + ' min' : '—')}${row('90th pct.', trips.p90 !== undefined ? (trips.p90 / 60).toFixed(1) + ' min' : '—')}
       ${row('Completed · all time', num(sim.completed))}${row('Failed · all time', num(sim.failed))}
     </div></div>`
 }
@@ -274,7 +300,7 @@ function unresolved(game: Game) {
         )
         .join('') || '<p>No pending road entries.</p>'
     }</div>
-    <div><h3>Failed road trips · recorded causes</h3>${totals || '<p>No recorded failures.</p>'}</div></div>
+    <div><h3>Failed road trips · all time</h3>${totals || '<p>No recorded failures.</p>'}</div></div>
     ${
       totals
         ? `<h3 class="journey">Recent failures</h3><table><thead><tr><th>Time</th><th>From</th><th>To</th><th>Vehicle</th><th>Last road</th><th>Cause</th></tr></thead>
@@ -301,48 +327,54 @@ export function analytics(
     samples = h.samples.slice(-windowSize),
     base = game.baseline?.slice(-windowSize)
   const zone = (id: string) => place(game, Number(id))
-  function average(s: Summary[], k: Series) {
-    return s.reduce((sum, v) => sum + v[k], 0) / (s.length || 1)
+  const trips = h.period(windowSize)
+  function average(s: Summary[], k: Series, report?: Pick<typeof trips, 'delay' | 'p90'>) {
+    if (k === 'delay' || k === 'p90') return report?.[k]
+    if (!s.length) return undefined
+    if (k !== 'speed') return s.reduce((sum, v) => sum + v[k], 0) / s.length
+    const vehicles = s.reduce((sum, v) => sum + v.active, 0)
+    return vehicles ? s.reduce((sum, v) => sum + v.speed * v.active, 0) / vehicles : undefined
   }
   function comparison(k: Series) {
-    const avg = average(samples, k)
-    const delta = base ? avg - average(base, k) : 0
-    const gain = ['speed', 'arrivals'].includes(k) ? delta > 0 : delta < 0
+    const avg = average(samples, k, trips)
+    const reference = base && average(base, k, game.baselineTrips?.[windowSize])
+    if (avg === undefined) return metric(series[k], '—', units[k])
+    const delta = reference === undefined ? undefined : avg - reference
+    const gain = k === 'speed' || k === 'arrivals' ? (delta ?? 0) > 0 : (delta ?? 0) < 0
+    const status = !delta || k === 'active' ? '' : gain ? 'good' : 'bad'
     return metric(
       series[k],
       +avg.toFixed(1),
       units[k],
-      base
-        ? `<em class="${gain ? 'good' : 'bad'}">${delta >= 0 ? '+' : ''}${delta.toFixed(1)}</em>`
-        : '',
+      delta === undefined
+        ? ''
+        : `<em class="${status}">${delta > 0 ? '+' : ''}${delta.toFixed(1)}</em>`,
     )
   }
-  const top = (pairs: Record<string, number>) =>
-    Object.entries(pairs)
-      .sort((a, b) => b[1] - a[1])
-      .slice(0, 8)
   return `${head('Traffic statistics', 'close')}
   <section>
     <div class="row">${tabs('window', { 15: '15m', 30: '30m', 60: '1h', 180: '3h', 360: '6h', 720: '12h', 1440: '24h' }, String(windowSize))}
     <div class="line">${btn('trial/open', 'Compare plans')}${btn('baseline', base ? 'Replace baseline' : 'Pin baseline')}${base ? btn('unpin', 'Clear') : ''}${btn('csv', 'Export CSV')}</div></div>
-    <p>Averages over ${samples.length} one-minute samples. ${base?.length ? `Changes use the ${base.length} samples ending at ${clock(base.at(-1)!.time)}. The dashed line is the baseline.` : 'Pin the current period to compare it with a later one.'}</p>
+    <p>${samples.length} one-minute samples · ${num(trips.arrivals)} road arrivals · ${coverage(trips)}. ${base?.length ? `Changes use the ${base.length} samples ending at ${clock(base.at(-1)!.time)}. The dashed line is the baseline.` : 'Pin the current period to compare it with a later one.'}</p>
     <div class="stats">${(Object.keys(series) as Series[]).map(comparison).join('')}</div>
   </section>
-  <section>${tabs('series', series, key)}<div class="plots"><div class="row"><span>${series[key]} (${units[key] || 'veh'})</span><b class="readout" data-readout="${key}"></b></div>${chart(samples, key, 910, 180, base, true, windowSize)}</div></section>
+  <section>${tabs('series', series, key)}<div class="plots"><div class="row"><span>${series[key]} (${units[key] || 'veh'})</span><b class="readout" data-readout="${key}"></b></div>${chart(samples, key, 910, 180, base)}</div></section>
   ${journeyPlot(game.sim.districtTrips, windowSize, mode, scope)}
   <section><div class="grid">
-    <div><h3>Completed trips by purpose · all time</h3>${top(h.purposes)
-      .map(([p, n]) => row(esc(p), num(n)))
-      .join('')}</div>
-    <div><h3>Busiest district pairs · all time</h3>${top(h.pairs)
-      .map(([pair, n]) => {
-        const [a, b] = pair.split('/')
-        return row(zone(a) + ' → ' + zone(b), num(n))
-      })
-      .join('')}</div>
+    <div><h3>Road arrivals by purpose · ${coverage(trips)}</h3>${
+      trips.purposes.map(([p, n]) => row(esc(p), num(n))).join('') || '<p>No recorded arrivals.</p>'
+    }</div>
+    <div><h3>Busiest road trip pairs · ${coverage(trips)}</h3>${
+      trips.pairs
+        .map(([pair, n]) => {
+          const [a, b] = pair.split('/')
+          return row(zone(a) + ' → ' + zone(b), num(n))
+        })
+        .join('') || '<p>No recorded arrivals.</p>'
+    }</div>
     <div><h3>Current queues</h3>${bottlenecks(game, 6)}</div>
     <div><h3>Trip accounting</h3>${row('Arrived · all time', num(game.sim.completed))}${row('Failed · all time', num(game.sim.failed))}
     ${row('Waiting for space now', num(game.sim.pending.length))}${row('Route changes in period', num(samples.reduce((a, b) => a + b.rerouted, 0)))}
-    <p>Queued vehicles travel below 5 km/h. Delay includes time waiting to enter and time lost below the speed limit. P90 is the 90th percentile of completed trip times per minute.</p></div>
-  </div></section>${unresolved(game)}${transitStats(game)}`
+    <p>Queued vehicles travel below 5 km/h. Delay includes time waiting to enter and time lost below the speed limit. Delay and P90 trip time above are based on all recorded road arrivals in the period. Each point on the graph covers one minute. Speed is weighted by vehicle count.</p></div>
+  </div></section>${unresolved(game)}${transitStats(game, windowSize)}`
 }

@@ -7,6 +7,7 @@ import { accessibility } from './access.ts'
 import { defaults, grow, value } from './growth.ts'
 import { Simulation, dt } from '../core/simulation.ts'
 import type { City, Road, Point } from '../core/model.ts'
+import type { TripPeriod } from '../core/trip-report.ts'
 import type { Summary } from '../core/history.ts'
 
 export type Underlay = Point & { src: string; width: number; opacity: number }
@@ -59,6 +60,18 @@ export class Game {
   scale = 1
   access: Map<number, number>
   baseline?: Summary[]
+  baselineTrips?: Record<number, Pick<TripPeriod, 'delay' | 'p90'>>
+
+  pinBaseline(minutes: number) {
+    const history = this.sim.history
+    this.baseline = history.samples.slice(-minutes)
+    this.baselineTrips = {}
+    for (const duration of [15, 30, 60, 180, 360, 720, 1440]) {
+      const { delay, p90 } = history.period(Math.min(duration, minutes))
+      this.baselineTrips[duration] = { delay, p90 }
+    }
+  }
+
   underlay?: Underlay
   past: Edit[] = []
   future: Edit[] = []
@@ -181,6 +194,7 @@ export class Game {
       policy: this.policy,
       scale: this.scale,
       baseline: this.baseline,
+      baselineTrips: this.baselineTrips,
       underlay: this.underlay,
       simulation: this.sim.save(),
     }
@@ -192,6 +206,7 @@ export class Game {
     game.policy = data.policy
     game.scale = data.scale
     game.baseline = data.baseline
+    game.baselineTrips = data.baselineTrips
     game.underlay = data.underlay
     game.sim.restore(data.simulation)
     game.development = data.development ?? [observation(game.city, game.sim.time)]

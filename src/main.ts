@@ -456,11 +456,12 @@ async function action(command: string) {
       break
     }
     case 'baseline':
-      game.baseline = game.sim.history.samples.slice(-windowSize)
+      game.pinBaseline(windowSize)
       update()
       break
     case 'unpin':
       game.baseline = undefined
+      game.baselineTrips = undefined
       update()
       break
     case 'help':
