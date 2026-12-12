@@ -7,66 +7,90 @@ import { compare } from '../experiment/compare.ts'
 import type { TrialSpec } from '../experiment/compare.ts'
 import { FrameWriter } from './frames.ts'
 
-type Settings={transitWatch?:number,conditions:{rain:number,frequency:number},name:string,scale:number,policy:Policy,events:Surge[]}
-export type Request=
-  | {type:'compare',spec:TrialSpec}
-  | {type:'init',state:ReturnType<Game['save']>}
-  | {type:'block',edge:number,lane:number,x:number,seconds:number,kind:'Crash'|'Works'}
-  | {type:'clear',id:number}
-  | {type:'edit',city:City,revision:number}
-  | {type:'settings',settings:Settings}
-  | {type:'advance',steps:number,buffer?:ArrayBuffer}
-  | {type:'snapshot',id:number}
+type Settings = {
+  transitWatch?: number
+  conditions: { rain: number; frequency: number }
+  name: string
+  scale: number
+  policy: Policy
+  events: Surge[]
+}
+export type Request =
+  | { type: 'compare'; spec: TrialSpec }
+  | { type: 'init'; state: ReturnType<Game['save']> }
+  | {
+      type: 'block'
+      edge: number
+      lane: number
+      x: number
+      seconds: number
+      kind: 'Crash' | 'Works'
+    }
+  | { type: 'clear'; id: number }
+  | { type: 'edit'; city: City; revision: number }
+  | { type: 'settings'; settings: Settings }
+  | { type: 'advance'; steps: number; buffer?: ArrayBuffer }
+  | { type: 'snapshot'; id: number }
 
-let game:Game,revision=0
-let writer=new FrameWriter()
-const scope=self as unknown as {postMessage:(value:unknown,transfer?:ArrayBuffer[])=>void}
+let game: Game,
+  revision = 0
+let writer = new FrameWriter()
+const scope = self as unknown as { postMessage: (value: unknown, transfer?: ArrayBuffer[]) => void }
 
-self.onmessage=({data}:MessageEvent<Request>)=>{
-  switch(data.type) {
+self.onmessage = ({ data }: MessageEvent<Request>) => {
+  switch (data.type) {
     case 'compare': {
-      const result=compare(data.spec,fraction=>scope.postMessage({type:'trial-progress',fraction}))
-      scope.postMessage({type:'trial-result',result})
+      const result = compare(data.spec, (fraction) =>
+        scope.postMessage({ type: 'trial-progress', fraction }),
+      )
+      scope.postMessage({ type: 'trial-result', result })
       break
     }
     case 'init':
-      game=Game.load(data.state)
+      game = Game.load(data.state)
       break
     case 'block':
-      if(!game.sim.traffic.get(data.edge)?.block)game.sim.block(data.edge,data.lane,data.x,data.seconds,data.kind)
+      if (!game.sim.traffic.get(data.edge)?.block)
+        game.sim.block(data.edge, data.lane, data.x, data.seconds, data.kind)
       break
-    case 'clear':game.sim.clearIncident(data.id);break
+    case 'clear':
+      game.sim.clearIncident(data.id)
+      break
     case 'edit':
-      game.city=data.city
+      game.city = data.city
       game.sim.replace(game.city)
-      game.access=accessibility(game.city,game.sim)
-      revision=data.revision
-      writer=new FrameWriter()
+      game.access = accessibility(game.city, game.sim)
+      revision = data.revision
+      writer = new FrameWriter()
       break
     case 'settings': {
-      const {policy,events,name,scale}=data.settings
+      const { policy, events, name, scale } = data.settings
       game.sim.transit.watch(data.settings.transitWatch)
-      game.sim.conditions=data.settings.conditions
-      game.policy=policy
-      game.scale=scale
-      game.city.name=name
-      game.sim.demand.events=events
+      game.sim.conditions = data.settings.conditions
+      game.policy = policy
+      game.scale = scale
+      game.city.name = name
+      game.sim.demand.events = events
       break
     }
     case 'advance': {
-      const start=performance.now()
-      for(let i=0;i<data.steps;i++) {
+      const start = performance.now()
+      for (let i = 0; i < data.steps; i++) {
         game.step()
-        if(performance.now()-start>25)break
+        if (performance.now() - start > 25) break
       }
-      const frame=writer.write(game,data.buffer)
-      const buffers=[frame.positions.buffer as ArrayBuffer,frame.walk.positions.buffer as ArrayBuffer,frame.walk.ids.buffer as ArrayBuffer]
-      if(frame.links)buffers.push(frame.links.buffer as ArrayBuffer)
-      scope.postMessage({type:'frame',revision,frame},buffers)
+      const frame = writer.write(game, data.buffer)
+      const buffers = [
+        frame.positions.buffer as ArrayBuffer,
+        frame.walk.positions.buffer as ArrayBuffer,
+        frame.walk.ids.buffer as ArrayBuffer,
+      ]
+      if (frame.links) buffers.push(frame.links.buffer as ArrayBuffer)
+      scope.postMessage({ type: 'frame', revision, frame }, buffers)
       break
     }
     case 'snapshot':
-      scope.postMessage({type:'snapshot',id:data.id,state:game.save()})
+      scope.postMessage({ type: 'snapshot', id: data.id, state: game.save() })
       break
   }
 }

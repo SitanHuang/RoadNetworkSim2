@@ -3,62 +3,156 @@ import { tools, layers } from './view.ts'
 import type { Tool } from './view.ts'
 import type { Editor } from './editor.ts'
 
-export const hints:Record<Tool,string>={
-  inspect:'Click to inspect   ·   Drag to pan or move a junction   ·   Wheel to zoom',
-  road:'Click to build   ·   Shift locks angle   ·   Alt releases snap   ·   Right-click ends a road',
-  zone:'Click to assign land use   ·   Enter finishes a district',
-  route:'Select two junctions to compare distance and delay',
-  walk:'Click a path or trace a walk   ·   Enter applies   ·   Right-click clears',
-  transit:'Add stops or select a line   ·   Enter saves   ·   Backspace removes the last stop',
-  terrain:'Download a region or draw a polygon   ·   Enter applies   ·   Right-click clears',
-  measure:'Click points to measure   ·   Right-click to clear',
-  trace:'Drag to position the image   ·   Middle-drag to pan',
-  erase:'Click a road or district to remove it   ·   Ctrl + Z to undo',
-  search:'Find a road or district by name'
+export const hints: Record<Tool, string> = {
+  inspect: 'Click to inspect   ·   Drag to pan or move a junction   ·   Wheel to zoom',
+  road: 'Click to build   ·   Shift locks angle   ·   Alt releases snap   ·   Right-click ends a road',
+  zone: 'Click to assign land use   ·   Enter finishes a district',
+  route: 'Select two junctions to compare distance and delay',
+  walk: 'Click a path or trace a walk   ·   Enter applies   ·   Right-click clears',
+  transit: 'Add stops or select a line   ·   Enter saves   ·   Backspace removes the last stop',
+  terrain: 'Download a region or draw a polygon   ·   Enter applies   ·   Right-click clears',
+  measure: 'Click points to measure   ·   Right-click to clear',
+  trace: 'Drag to position the image   ·   Middle-drag to pan',
+  erase: 'Click a road or district to remove it   ·   Ctrl + Z to undo',
+  search: 'Find a road or district by name',
 }
-const hotkeys:Record<string,Tool>={v:'inspect',r:'road',z:'zone',d:'erase',p:'route',m:'measure',i:'trace',w:'walk',u:'transit',g:'terrain'}
+const hotkeys: Record<string, Tool> = {
+  v: 'inspect',
+  r: 'road',
+  z: 'zone',
+  d: 'erase',
+  p: 'route',
+  m: 'measure',
+  i: 'trace',
+  w: 'walk',
+  u: 'transit',
+  g: 'terrain',
+}
 
 export function initBar() {
-  for(const i of document.querySelectorAll<HTMLElement>('[data-icon]')) i.innerHTML=icon(i.dataset.icon!)
-  el('nav').innerHTML=Object.entries({city:'City',events:'Events',stats:'Statistics',help:'Help'})
-    .map(([key,title])=>btn(key,`<i>${icon(key)}</i>${title}`,'',title)).join('')
-  el('edit').innerHTML=btn('undo',icon('undo',16),'','Undo (Ctrl+Z)')+btn('redo',icon('redo',16),'','Redo (Ctrl+Y)')
-  el('tools').innerHTML=Object.entries(tools).map(([key,title],i)=>{
-    const hot=Object.keys(hotkeys).find(k=>hotkeys[k]===key)?.toUpperCase()??'Ctrl+F'
-    const short:Record<string,string>={inspect:'Select',road:'Road',zone:'Zone',erase:'Erase',route:'Route',measure:'Measure',terrain:'Terrain',walk:'Walk',transit:'Transit',trace:'Trace',search:'Find'}
-    return (i===4?'<div class="divider"></div>':'')+btn('tool/'+key,icon(key,17)+'<span>'+short[key]+'</span>','',title+' ('+hot+')')
-  }).join('')
-  el('layers').innerHTML=Object.entries(layers).map(([k,l])=>btn('layer/'+k,l)).join('')
-  el('zoom').innerHTML=btn('fit',icon('fit'),'','Fit map (F)')+btn('out',icon('minus'),'','Zoom out')+btn('in',icon('plus'),'','Zoom in')
+  for (const i of document.querySelectorAll<HTMLElement>('[data-icon]'))
+    i.innerHTML = icon(i.dataset.icon!)
+  el('nav').innerHTML = Object.entries({
+    city: 'City',
+    events: 'Events',
+    stats: 'Statistics',
+    help: 'Help',
+  })
+    .map(([key, title]) => btn(key, `<i>${icon(key)}</i>${title}`, '', title))
+    .join('')
+  el('edit').innerHTML =
+    btn('undo', icon('undo', 16), '', 'Undo (Ctrl+Z)') +
+    btn('redo', icon('redo', 16), '', 'Redo (Ctrl+Y)')
+  el('tools').innerHTML = Object.entries(tools)
+    .map(([key, title], i) => {
+      const hot =
+        Object.keys(hotkeys)
+          .find((k) => hotkeys[k] === key)
+          ?.toUpperCase() ?? 'Ctrl+F'
+      const short: Record<string, string> = {
+        inspect: 'Select',
+        road: 'Road',
+        zone: 'Zone',
+        erase: 'Erase',
+        route: 'Route',
+        measure: 'Measure',
+        terrain: 'Terrain',
+        walk: 'Walk',
+        transit: 'Transit',
+        trace: 'Trace',
+        search: 'Find',
+      }
+      return (
+        (i === 4 ? '<div class="divider"></div>' : '') +
+        btn(
+          'tool/' + key,
+          icon(key, 17) + '<span>' + short[key] + '</span>',
+          '',
+          title + ' (' + hot + ')',
+        )
+      )
+    })
+    .join('')
+  el('layers').innerHTML = Object.entries(layers)
+    .map(([k, l]) => btn('layer/' + k, l))
+    .join('')
+  el('zoom').innerHTML =
+    btn('fit', icon('fit'), '', 'Fit map (F)') +
+    btn('out', icon('minus'), '', 'Zoom out') +
+    btn('in', icon('plus'), '', 'Zoom in')
 }
 
-
-export function bindShortcuts(editor:Editor,dialog:HTMLDialogElement,execute:(command:string)=>void,render:()=>void){
-  const v=editor.v
-  window.addEventListener('keydown',e=>{
-    const key=e.key.toLowerCase()
-    if(e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) {
-      if(key==='enter'||key==='escape') e.target.blur()
+export function bindShortcuts(
+  editor: Editor,
+  dialog: HTMLDialogElement,
+  execute: (command: string) => void,
+  render: () => void,
+) {
+  const v = editor.v
+  window.addEventListener('keydown', (e) => {
+    const key = e.key.toLowerCase()
+    if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) {
+      if (key === 'enter' || key === 'escape') e.target.blur()
       return
     }
-    if(dialog.open) return
-    if(e.ctrlKey||e.metaKey) {
-      const cmd:Record<string,string>={s:'save',z:e.shiftKey?'redo':'undo',y:'redo',f:'tool/search',o:'open'}
-      if(cmd[key]) {e.preventDefault();execute(cmd[key])}
+    if (dialog.open) return
+    if (e.ctrlKey || e.metaKey) {
+      const cmd: Record<string, string> = {
+        s: 'save',
+        z: e.shiftKey ? 'redo' : 'undo',
+        y: 'redo',
+        f: 'tool/search',
+        o: 'open',
+      }
+      if (cmd[key]) {
+        e.preventDefault()
+        execute(cmd[key])
+      }
       return
     }
-    if(key===' ') {e.preventDefault();if(!e.repeat)execute('pause');return}
-    if(v.tool==='transit' && (key==='backspace'||key==='enter')) {e.preventDefault();execute(key==='enter'?'tx/save':'tx/back');return}
-    if(key==='escape') {editor.tool(v.points.length?v.tool:'inspect');return}
-    if(key==='enter'&&v.points.length) {e.preventDefault();execute(v.tool==='terrain'||v.tool==='walk'?v.tool+'/apply':'finish');return}
-    if(key==='backspace'&&v.points.length) {e.preventDefault();v.points.pop();render();return}
-    if(key==='backspace'&&v.tool==='inspect'&&v.selection&&editor.trail.length){e.preventDefault();editor.back();return}
-    if(key==='delete') execute('remove')
-    if(key==='f') execute('fit')
-    if(key==='t') execute(v.layer==='speed'?'layer/network':'layer/speed')
-    if(key==='['||key===']') execute(key===']'?'shift/1':'shift/-1')
-    if(key==='b'&&v.tool==='road'){v.bridge=!v.bridge;render()}
-    if(key==='c'&&v.tool==='road') execute('shape/'+({line:'curve',curve:'arc',arc:'line'} as Record<string,string>)[v.shape])
-    if(hotkeys[key]) editor.tool(hotkeys[key])
+    if (key === ' ') {
+      e.preventDefault()
+      if (!e.repeat) execute('pause')
+      return
+    }
+    if (v.tool === 'transit' && (key === 'backspace' || key === 'enter')) {
+      e.preventDefault()
+      execute(key === 'enter' ? 'tx/save' : 'tx/back')
+      return
+    }
+    if (key === 'escape') {
+      editor.tool(v.points.length ? v.tool : 'inspect')
+      return
+    }
+    if (key === 'enter' && v.points.length) {
+      e.preventDefault()
+      execute(v.tool === 'terrain' || v.tool === 'walk' ? v.tool + '/apply' : 'finish')
+      return
+    }
+    if (key === 'backspace' && v.points.length) {
+      e.preventDefault()
+      v.points.pop()
+      render()
+      return
+    }
+    if (key === 'backspace' && v.tool === 'inspect' && v.selection && editor.trail.length) {
+      e.preventDefault()
+      editor.back()
+      return
+    }
+    if (key === 'delete') execute('remove')
+    if (key === 'f') execute('fit')
+    if (key === 't') execute(v.layer === 'speed' ? 'layer/network' : 'layer/speed')
+    if (key === '[' || key === ']') execute(key === ']' ? 'shift/1' : 'shift/-1')
+    if (key === 'b' && v.tool === 'road') {
+      v.bridge = !v.bridge
+      render()
+    }
+    if (key === 'c' && v.tool === 'road')
+      execute(
+        'shape/' +
+          ({ line: 'curve', curve: 'arc', arc: 'line' } as Record<string, string>)[v.shape],
+      )
+    if (hotkeys[key]) editor.tool(hotkeys[key])
   })
 }

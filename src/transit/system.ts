@@ -10,186 +10,221 @@ import { transitFrame } from './frame.ts'
 import { planJourney, transitShare } from './planner.ts'
 import { passenger } from './walking.ts'
 
-const stayHours:Record<string,number>={Work:9, Shift:8, School:7, Match:3, Event:3, Flight:12}
+const stayHours: Record<string, number> = {
+  Work: 9,
+  Shift: 8,
+  School: 7,
+  Match: 3,
+  Event: 3,
+  Flight: 12,
+}
 
 export class TransitSystem {
   state = initialState()
   network: TransitNetwork
-  private occupied:Record<number,number>={}
+  private occupied: Record<number, number> = {}
   private preview?: TransitFrame
   private cached?: TransitFrame
   private city: City
   private hour = -1
-  private operations!:ServiceOperations
+  private operations!: ServiceOperations
 
-  constructor(city:City, graph:Graph) {
-    this.city=city
-    this.network=new TransitNetwork(city,graph)
+  constructor(city: City, graph: Graph) {
+    this.city = city
+    this.network = new TransitNetwork(city, graph)
     this.restore()
   }
 
-  restore(state?:TransitState) {
-    this.state=state??initialState()
-    this.operations=new ServiceOperations(this.state,this.network)
-    this.preview=this.cached=undefined
-    this.occupied={}
-    for(const [stop,times] of Object.entries(this.state.parked)) this.occupied[+stop]=times.length
-    for(const rider of Object.values(this.state.driving)) this.reserve(rider,1)
-    for(const line of this.network.lines.values()) this.state.counts[line.id]??=counts()
+  restore(state?: TransitState) {
+    this.state = state ?? initialState()
+    this.operations = new ServiceOperations(this.state, this.network)
+    this.preview = this.cached = undefined
+    this.occupied = {}
+    for (const [stop, times] of Object.entries(this.state.parked))
+      this.occupied[+stop] = times.length
+    for (const rider of Object.values(this.state.driving)) this.reserve(rider, 1)
+    for (const line of this.network.lines.values()) this.state.counts[line.id] ??= counts()
   }
 
-  replace(city:City, graph:Graph) {
-    const previous=this.network, next=new TransitNetwork(city,graph,city===this.city?previous.foot:undefined)
-    this.city=city
-    this.network=next
-    reconcile(this.state,previous,next)
+  replace(city: City, graph: Graph) {
+    const previous = this.network,
+      next = new TransitNetwork(city, graph, city === this.city ? previous.foot : undefined)
+    this.city = city
+    this.network = next
+    reconcile(this.state, previous, next)
     this.restore(this.state)
   }
 
-  private reserve(rider:Rider, amount:number) {
-    const stop=rider.legs[0].from
-    this.occupied[stop]=(this.occupied[stop]??0)+amount
+  private reserve(rider: Rider, amount: number) {
+    const stop = rider.legs[0].from
+    this.occupied[stop] = (this.occupied[stop] ?? 0) + amount
   }
 
-  assign(trips:Trip[], rng:Random) {
-    if(!trips.length || !this.network.patterns.size) return trips
-    const {state,network}=this
-    this.cached=undefined
-    const road:Trip[]=[]
-    for(const trip of trips) {
-      if(trip.vehicle && trip.vehicle!=='car' && trip.vehicle!=='taxi' || trip.busRun || trip.parkRide) {
+  assign(trips: Trip[], rng: Random) {
+    if (!trips.length || !this.network.patterns.size) return trips
+    const { state, network } = this
+    this.cached = undefined
+    const road: Trip[] = []
+    for (const trip of trips) {
+      if (
+        (trip.vehicle && trip.vehicle !== 'car' && trip.vehicle !== 'taxi') ||
+        trip.busRun ||
+        trip.parkRide
+      ) {
         road.push(trip)
         continue
       }
       network.refresh(trip.start)
-      const itinerary=planJourney(network,state,this.occupied,trip,rng)
-      if(!itinerary || rng.draw()>=transitShare(network,trip,itinerary)) {
+      const itinerary = planJourney(network, state, this.occupied, trip, rng)
+      if (!itinerary || rng.draw() >= transitShare(network, trip, itinerary)) {
         road.push(trip)
         continue
       }
-      const {source,destination,purpose,start}=trip
-      const r:Rider={...itinerary,id:state.next++,leg:0,source,destination,purpose,start,ready:start,wait:0,drive:0}
-      if(trip.entry) r.entry=trip.entry
-      if(trip.exit) r.exit=trip.exit
+      const { source, destination, purpose, start } = trip
+      const r: Rider = {
+        ...itinerary,
+        id: state.next++,
+        leg: 0,
+        source,
+        destination,
+        purpose,
+        start,
+        ready: start,
+        wait: 0,
+        drive: 0,
+      }
+      if (trip.entry) r.entry = trip.entry
+      if (trip.exit) r.exit = trip.exit
       state.totals.chosen++
-      if(r.parkingNode) {
+      if (r.parkingNode) {
         state.totals.drive++
-        state.driving[r.id]=r
-        this.reserve(r,1)
-        road.push({...trip,vehicle:'car',parkRide:r.id,target:r.parkingNode,exit:undefined})
-      } else this.operations.approach(r,start)
+        state.driving[r.id] = r
+        this.reserve(r, 1)
+        road.push({
+          ...trip,
+          vehicle: 'car',
+          parkRide: r.id,
+          target: r.parkingNode,
+          exit: undefined,
+        })
+      } else this.operations.approach(r, start)
     }
     return road
   }
 
   // A bus can enter its next stop only after the corresponding road agent arrives.
-  finish(trip:Trip, time:number, success:boolean) {
-    if(!trip.busRun && !trip.parkRide) {
-      if(trip.trial || trip.vehicle!=='car' && trip.vehicle!=='taxi') return
-      if(success) {
+  finish(trip: Trip, time: number, success: boolean) {
+    if (!trip.busRun && !trip.parkRide) {
+      if (trip.trial || (trip.vehicle !== 'car' && trip.vehicle !== 'taxi')) return
+      if (success) {
         this.state.totals.roadCompleted++
-        this.state.totals.roadElapsed+=time-trip.start
+        this.state.totals.roadElapsed += time - trip.start
       } else this.state.totals.roadLost++
       return
     }
-    this.cached=undefined
-    const {state}=this
-    if(trip.parkRide) {
-      const rider=state.driving[trip.parkRide]
-      if(!rider) return
+    this.cached = undefined
+    const { state } = this
+    if (trip.parkRide) {
+      const rider = state.driving[trip.parkRide]
+      if (!rider) return
       delete state.driving[trip.parkRide]
-      if(success) {
-        rider.drive=time-rider.start
-        const parking=state.parked[rider.legs[0].from]??=[]
-        parking.push(time+3600*(stayHours[rider.purpose]??2))
-        this.operations.approach(rider,time)
+      if (success) {
+        rider.drive = time - rider.start
+        const parking = (state.parked[rider.legs[0].from] ??= [])
+        parking.push(time + 3600 * (stayHours[rider.purpose] ?? 2))
+        this.operations.approach(rider, time)
       } else {
-        this.reserve(rider,-1)
+        this.reserve(rider, -1)
         state.totals.lost++
       }
     } else {
-      const index=state.runs.findIndex(run=>run.id===trip.busRun)
-      if(index===-1) return
-      const run=state.runs[index]
-      if(!success) state.totals.lost+=run.riders.length
-      if(!success || !this.operations.arrive(run,time)) state.runs.splice(index,1)
+      const index = state.runs.findIndex((run) => run.id === trip.busRun)
+      if (index === -1) return
+      const run = state.runs[index]
+      if (!success) state.totals.lost += run.riders.length
+      if (!success || !this.operations.arrive(run, time)) state.runs.splice(index, 1)
     }
   }
 
-  private cleanup(time:number) {
-    const {queues,parked,totals}=this.state
-    for(const [stop,queue] of Object.entries(queues)) {
-      queues[+stop]=queue.filter(r=>{
-        const line=this.network.lines.get(r.legs[r.leg].line)!
-        if(time-r.ready<=Math.max(1800,3*line.headway)) return true
+  private cleanup(time: number) {
+    const { queues, parked, totals } = this.state
+    for (const [stop, queue] of Object.entries(queues)) {
+      queues[+stop] = queue.filter((r) => {
+        const line = this.network.lines.get(r.legs[r.leg].line)!
+        if (time - r.ready <= Math.max(1800, 3 * line.headway)) return true
         totals.lost++
         return false
       })
     }
-    for(const [stop,times] of Object.entries(parked)) {
-      const active=times.filter(end=>end>time)
-      this.occupied[+stop]-=times.length-active.length
-      parked[+stop]=active
+    for (const [stop, times] of Object.entries(parked)) {
+      const active = times.filter((end) => end > time)
+      this.occupied[+stop] -= times.length - active.length
+      parked[+stop] = active
     }
   }
 
-  step(time:number,pending:Trip[]) {
-    if(!this.network.lines.size && !this.state.walking.length && !this.network.lots.length) return
-    const {state}=this
-    const hour=Math.floor(time/3600)
-    if(this.hour!==hour) {
-      if(this.city.transit?.lines.some(l=>l.mode==='bus'))
-        this.replace(this.city,this.network.graph)
-      this.hour=hour
+  step(time: number, pending: Trip[]) {
+    if (!this.network.lines.size && !this.state.walking.length && !this.network.lots.length) return
+    const { state } = this
+    const hour = Math.floor(time / 3600)
+    if (this.hour !== hour) {
+      if (this.city.transit?.lines.some((l) => l.mode === 'bus'))
+        this.replace(this.city, this.network.graph)
+      this.hour = hour
     }
-    if(Math.floor(state.now)!==Math.floor(time)) this.cached=undefined
-    if(Math.floor(state.now/60)!==Math.floor(time/60)) this.cleanup(time)
-    state.now=time
-    const start=Math.floor(time/300)*300
-    if(state.history.at(-1)?.time!==start) {
-      let waiting=0
-      for(const queue of Object.values(state.queues)) for(const rider of queue) {
-        if(rider.ready>time) break
-        waiting++
-      }
-      state.history.push({time:start,boarded:0,waiting,denied:0})
-      if(state.history.length>36) state.history.shift()
-      this.cached=undefined
+    if (Math.floor(state.now) !== Math.floor(time)) this.cached = undefined
+    if (Math.floor(state.now / 60) !== Math.floor(time / 60)) this.cleanup(time)
+    state.now = time
+    const start = Math.floor(time / 300) * 300
+    if (state.history.at(-1)?.time !== start) {
+      let waiting = 0
+      for (const queue of Object.values(state.queues))
+        for (const rider of queue) {
+          if (rider.ready > time) break
+          waiting++
+        }
+      state.history.push({ time: start, boarded: 0, waiting, denied: 0 })
+      if (state.history.length > 36) state.history.shift()
+      this.cached = undefined
     }
-    if(this.operations.step(time,pending)) this.cached=undefined
-    for(let i=state.walking.length-1;i>=0;i--) {
-      const rider=state.walking[i]
-      if(rider.ready>time) continue
-      state.walking.splice(i,1)
+    if (this.operations.step(time, pending)) this.cached = undefined
+    for (let i = state.walking.length - 1; i >= 0; i--) {
+      const rider = state.walking[i]
+      if (rider.ready > time) continue
+      state.walking.splice(i, 1)
       state.totals.completed++
-      state.totals.elapsed+=rider.ready-rider.start
-      state.totals.platformTime+=rider.wait
-      state.totals.drivingTime+=rider.drive
-      state.totals.walkingTime+=rider.egress+rider.legs.reduce((sum,l)=>sum+l.walk,0)
+      state.totals.elapsed += rider.ready - rider.start
+      state.totals.platformTime += rider.wait
+      state.totals.drivingTime += rider.drive
+      state.totals.walkingTime += rider.egress + rider.legs.reduce((sum, l) => sum + l.walk, 0)
       state.recent.unshift(rider)
-      if(state.recent.length>5) state.recent.pop()
-      this.cached=undefined
+      if (state.recent.length > 5) state.recent.pop()
+      this.cached = undefined
     }
   }
 
-  display(frame:TransitFrame) { this.preview=frame }
+  display(frame: TransitFrame) {
+    this.preview = frame
+  }
 
   watching?: number
   private lastPassenger?: Rider
 
-  watch(id?:number) {
-    if(id===this.watching) return
-    this.watching=id
-    this.lastPassenger=undefined
-    this.cached=undefined
+  watch(id?: number) {
+    if (id === this.watching) return
+    this.watching = id
+    this.lastPassenger = undefined
+    this.cached = undefined
   }
 
-  frame():TransitFrame {
-    if(this.preview) return this.preview
-    if(this.cached) return this.cached
-    const watched=this.watching?passenger(this.state,this.watching,this.lastPassenger):undefined
-    this.lastPassenger=watched?.rider
-    this.cached=transitFrame(this.network,this.state,this.occupied,watched)
+  frame(): TransitFrame {
+    if (this.preview) return this.preview
+    if (this.cached) return this.cached
+    const watched = this.watching
+      ? passenger(this.state, this.watching, this.lastPassenger)
+      : undefined
+    this.lastPassenger = watched?.rider
+    this.cached = transitFrame(this.network, this.state, this.occupied, watched)
     return this.cached
   }
 }

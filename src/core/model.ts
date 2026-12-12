@@ -4,31 +4,41 @@ import type { WalkPlan } from '../walk/model.ts'
 import type { TransitPlan } from '../transit/model.ts'
 import type { TerrainData } from '../terrain/model.ts'
 export type VehicleKind = 'car' | 'truck' | 'bus' | 'service' | 'taxi'
-export interface PolicyRule { exclude:VehicleKind[], from:number, to:number }
-export type Point = { x: number, y: number }
+export interface PolicyRule {
+  exclude: VehicleKind[]
+  from: number
+  to: number
+}
+export type Point = { x: number; y: number }
 export type Control = 'auto' | 'priority' | 'stop' | 'signal' | 'free'
 export interface Junction extends Point {
   id: number
   name?: string
-  rules?: Record<number,'stop'|'yield'|'priority'>
+  rules?: Record<number, 'stop' | 'yield' | 'priority'>
   control: Control
   cycle: number
   split: number
   offset: number
   priority?: number
-  localOnly?:boolean
-  gateway?: { automatic?:boolean, name:string, inbound:number, outbound:number, through:number }
+  localOnly?: boolean
+  gateway?: {
+    automatic?: boolean
+    name: string
+    inbound: number
+    outbound: number
+    through: number
+  }
   banned: [number, number][]
 }
 export const classes = {
   street: { title: 'Street', speed: 40, lanes: 1, oneWay: false },
   avenue: { title: 'Avenue', speed: 60, lanes: 2, oneWay: false },
   highway: { title: 'Expressway', speed: 100, lanes: 3, oneWay: false },
-  ramp: { title: 'Ramp', speed: 50, lanes: 1, oneWay: true }
+  ramp: { title: 'Ramp', speed: 50, lanes: 1, oneWay: true },
 }
 export type Kind = keyof typeof classes
 export interface Road {
-  generated?:Generated
+  generated?: Generated
   policy?: PolicyRule
   id: number
   name: string
@@ -44,12 +54,19 @@ export interface Road {
   roundabout?: number
 }
 export const uses = {
-  housing: 'Residential', office: 'Office', retail: 'Commercial', industry: 'Industrial',
-  school: 'School', stadium: 'Stadium', airport: 'Airport', leisure: 'Attraction', hospital: 'Hospital'
+  housing: 'Residential',
+  office: 'Office',
+  retail: 'Commercial',
+  industry: 'Industrial',
+  school: 'School',
+  stadium: 'Stadium',
+  airport: 'Airport',
+  leisure: 'Attraction',
+  hospital: 'Hospital',
 }
 export type Use = keyof typeof uses
 export interface Zone {
-  generated?:Generated
+  generated?: Generated
   policy?: PolicyRule
   id: number
   name: string
@@ -66,13 +83,13 @@ export interface City {
   nodes: Junction[]
   roads: Road[]
   zones: Zone[]
-  naming?:Naming
-  boundary?:number
-  calendar?:CalendarPlan
+  naming?: Naming
+  boundary?: number
+  calendar?: CalendarPlan
   walk?: WalkPlan
   transit?: TransitPlan
   terrain?: TerrainData
-  regional?: { pairs:number[], hourly:number }
+  regional?: { pairs: number[]; hourly: number }
 }
 export function emptyCity(name = 'New town'): City {
   return { name, next: 1, nodes: [], roads: [], zones: [] }

@@ -23,136 +23,187 @@ export { colors } from './map/drawing.ts'
 export { roadMetrics } from './map/network.ts'
 
 export class MapRenderer {
-  canvas=el('map') as HTMLCanvasElement
-  traffic=el('traffic') as HTMLCanvasElement
-  gpu?:Vehicles
-  private highlighted?:string
-  private cached?:{x:number,y:number,zoom:number}
-  private moving=0
-  private lastX=0
-  private lastY=0
-  private lastZoom=0
-  ctx=this.canvas.getContext('2d')!
-  background=document.createElement('canvas')
-  base=this.background.getContext('2d')!
-  image=new Image()
-  source=''
-  ratio=1
-  period=-1
-  view:View
-  constructor(view:View) {
-    this.view=view
-    const gl=this.traffic.getContext('webgl2',{antialias:false,depth:false})
-    if(gl) this.gpu=new Vehicles(gl)
-    this.traffic.addEventListener('webglcontextlost',e=>{e.preventDefault(); this.gpu=undefined})
-    this.traffic.addEventListener('webglcontextrestored',()=>{this.gpu=new Vehicles(gl!)})
-    this.image.onload=()=>view.dirty=true
-    this.image.onerror=()=>{throw new Error('The reference image could not be decoded.')}
+  canvas = el('map') as HTMLCanvasElement
+  traffic = el('traffic') as HTMLCanvasElement
+  gpu?: Vehicles
+  private highlighted?: string
+  private cached?: { x: number; y: number; zoom: number }
+  private moving = 0
+  private lastX = 0
+  private lastY = 0
+  private lastZoom = 0
+  ctx = this.canvas.getContext('2d')!
+  background = document.createElement('canvas')
+  base = this.background.getContext('2d')!
+  image = new Image()
+  source = ''
+  ratio = 1
+  period = -1
+  view: View
+  constructor(view: View) {
+    this.view = view
+    const gl = this.traffic.getContext('webgl2', { antialias: false, depth: false })
+    if (gl) this.gpu = new Vehicles(gl)
+    this.traffic.addEventListener('webglcontextlost', (e) => {
+      e.preventDefault()
+      this.gpu = undefined
+    })
+    this.traffic.addEventListener('webglcontextrestored', () => {
+      this.gpu = new Vehicles(gl!)
+    })
+    this.image.onload = () => (view.dirty = true)
+    this.image.onerror = () => {
+      throw new Error('The reference image could not be decoded.')
+    }
     this.resize()
   }
 
   resize() {
-    const v=this.view
-    this.ratio=devicePixelRatio
-    const rect=this.canvas.getBoundingClientRect()
-    v.width=rect.width
-    v.height=rect.height
-    this.traffic.width=this.canvas.width=v.width*this.ratio
-    this.traffic.height=this.canvas.height=v.height*this.ratio
-    this.background.width=this.canvas.width*1.4
-    this.background.height=this.canvas.height*1.4
-    this.cached=undefined
-    v.dirty=true
+    const v = this.view
+    this.ratio = devicePixelRatio
+    const rect = this.canvas.getBoundingClientRect()
+    v.width = rect.width
+    v.height = rect.height
+    this.traffic.width = this.canvas.width = v.width * this.ratio
+    this.traffic.height = this.canvas.height = v.height * this.ratio
+    this.background.width = this.canvas.width * 1.4
+    this.background.height = this.canvas.height * 1.4
+    this.cached = undefined
+    v.dirty = true
   }
 
-  private transform(ctx:Context) {
-    const {width,height,x,y,zoom}=this.view
-    const r=this.ratio
-    ctx.setTransform(r*zoom,0,0,r*zoom,(width/2-x*zoom)*r,(height/2-y*zoom)*r)
-    ctx.lineCap=ctx.lineJoin='round'
+  private transform(ctx: Context) {
+    const { width, height, x, y, zoom } = this.view
+    const r = this.ratio
+    ctx.setTransform(
+      r * zoom,
+      0,
+      0,
+      r * zoom,
+      (width / 2 - x * zoom) * r,
+      (height / 2 - y * zoom) * r,
+    )
+    ctx.lineCap = ctx.lineJoin = 'round'
   }
 
-  private renderBase(game:Game) {
-    const ctx=this.base,v=this.view,z=v.zoom,city=game.city
+  private renderBase(game: Game) {
+    const ctx = this.base,
+      v = this.view,
+      z = v.zoom,
+      city = game.city
     ctx.resetTransform()
-    ctx.clearRect(0,0,this.background.width,this.background.height)
+    ctx.clearRect(0, 0, this.background.width, this.background.height)
     this.transform(ctx)
-    ctx.translate(v.width*.2/z,v.height*.2/z)
-    if(city.terrain)drawTerrain(ctx,city.terrain)
-    this.cached={x:v.x,y:v.y,zoom:z}
-    const bg=game.underlay
-    if(bg) {
-      if(bg.src!==this.source) {this.source=bg.src;this.image.src=bg.src}
-      if(this.image.naturalWidth) {
-        ctx.globalAlpha=bg.opacity
-        ctx.drawImage(this.image,bg.x,bg.y,bg.width,bg.width*this.image.naturalHeight/this.image.naturalWidth)
-        ctx.globalAlpha=1
+    ctx.translate((v.width * 0.2) / z, (v.height * 0.2) / z)
+    if (city.terrain) drawTerrain(ctx, city.terrain)
+    this.cached = { x: v.x, y: v.y, zoom: z }
+    const bg = game.underlay
+    if (bg) {
+      if (bg.src !== this.source) {
+        this.source = bg.src
+        this.image.src = bg.src
+      }
+      if (this.image.naturalWidth) {
+        ctx.globalAlpha = bg.opacity
+        ctx.drawImage(
+          this.image,
+          bg.x,
+          bg.y,
+          bg.width,
+          (bg.width * this.image.naturalHeight) / this.image.naturalWidth,
+        )
+        ctx.globalAlpha = 1
       }
     }
-    const layers=overlays(v)
-    const roads=visibleRoads(city,v)
-    drawZones(ctx,game,v,layers)
-    drawRoads(ctx,game,v,roads,layers)
-    if(v.tool==='walk'&&z>1)drawCrossings(ctx,game.sim.transit.network.foot.crossings,z)
-    drawPaths(ctx,city,z)
-    if(layers.aggregate) drawQueues(ctx,game,v)
-    drawLabels(ctx,game,v,roads,layers)
-    updateGuides(v,layers)
-    v.dirty=false
+    const layers = overlays(v)
+    const roads = visibleRoads(city, v)
+    drawZones(ctx, game, v, layers)
+    drawRoads(ctx, game, v, roads, layers)
+    if (v.tool === 'walk' && z > 1) drawCrossings(ctx, game.sim.transit.network.foot.crossings, z)
+    drawPaths(ctx, city, z)
+    if (layers.aggregate) drawQueues(ctx, game, v)
+    drawLabels(ctx, game, v, roads, layers)
+    updateGuides(v, layers)
+    v.dirty = false
   }
 
   // Reuse the larger background during a pan or short zoom. Refresh when
   // the visible extent or traffic detail no longer fits the cached drawing.
-  private drawBackground(game:Game,dots:boolean) {
-    const ctx=this.ctx,v=this.view,z=v.zoom,sim=game.sim
-    const period=Math.floor(sim.time/10)
-    const now=performance.now()
-    if(this.lastX!==v.x || this.lastY!==v.y || this.lastZoom!==z) this.moving=now
-    this.lastX=v.x
-    this.lastY=v.y
-    this.lastZoom=z
-    const base=this.cached
-    const moving=now-this.moving<90 && base && individual(base.zoom,v.detail)===individual(z,v.detail) && z/base.zoom<1.65 && z/base.zoom>.76 &&
-      Math.abs(base.x-v.x)*z<v.width*.15 && Math.abs(base.y-v.y)*z<v.height*.15
-    if(!base || v.dirty&&!moving || period!==this.period && (!dots||v.layer!=='network'||period%30===0)) this.renderBase(game)
-    this.period=period
+  private drawBackground(game: Game, dots: boolean) {
+    const ctx = this.ctx,
+      v = this.view,
+      z = v.zoom,
+      sim = game.sim
+    const period = Math.floor(sim.time / 10)
+    const now = performance.now()
+    if (this.lastX !== v.x || this.lastY !== v.y || this.lastZoom !== z) this.moving = now
+    this.lastX = v.x
+    this.lastY = v.y
+    this.lastZoom = z
+    const base = this.cached
+    const moving =
+      now - this.moving < 90 &&
+      base &&
+      individual(base.zoom, v.detail) === individual(z, v.detail) &&
+      z / base.zoom < 1.65 &&
+      z / base.zoom > 0.76 &&
+      Math.abs(base.x - v.x) * z < v.width * 0.15 &&
+      Math.abs(base.y - v.y) * z < v.height * 0.15
+    if (
+      !base ||
+      (v.dirty && !moving) ||
+      (period !== this.period && (!dots || v.layer !== 'network' || period % 30 === 0))
+    )
+      this.renderBase(game)
+    this.period = period
     ctx.resetTransform()
-    ctx.clearRect(0,0,this.canvas.width,this.canvas.height)
-    const saved=this.cached!, scale=z/saved.zoom
-    ctx.drawImage(this.background,Math.round(this.canvas.width*(.5-.7*scale)+(saved.x-v.x)*z*this.ratio),
-      Math.round(this.canvas.height*(.5-.7*scale)+(saved.y-v.y)*z*this.ratio),
-      this.background.width*scale,this.background.height*scale)
-    drawRulers(ctx,v,this.ratio)
+    ctx.clearRect(0, 0, this.canvas.width, this.canvas.height)
+    const saved = this.cached!,
+      scale = z / saved.zoom
+    ctx.drawImage(
+      this.background,
+      Math.round(this.canvas.width * (0.5 - 0.7 * scale) + (saved.x - v.x) * z * this.ratio),
+      Math.round(this.canvas.height * (0.5 - 0.7 * scale) + (saved.y - v.y) * z * this.ratio),
+      this.background.width * scale,
+      this.background.height * scale,
+    )
+    drawRulers(ctx, v, this.ratio)
     this.transform(ctx)
   }
 
-  draw(game:Game,fraction:number) {
-    const ctx=this.ctx,v=this.view,z=v.zoom,sim=game.sim
-    v.fraction=fraction
-    const selected=v.selection
-    const walker=selected?.type==='walker'?sim.walk.walkers.find(w=>w.id===selected.id):undefined
-    if(v.follow&&walker)v.center(pedestrianPoint(walker,sim.time+fraction))
-    const target=selected?.type==='car'?sim.cars.get(selected.id):undefined
-    const highlighted=target?target.id+'/'+target.changed+'/'+target.path.length:undefined
-    if(this.highlighted!==highlighted){
-      this.highlighted=highlighted
-      v.dirty=true
+  draw(game: Game, fraction: number) {
+    const ctx = this.ctx,
+      v = this.view,
+      z = v.zoom,
+      sim = game.sim
+    v.fraction = fraction
+    const selected = v.selection
+    const walker =
+      selected?.type === 'walker' ? sim.walk.walkers.find((w) => w.id === selected.id) : undefined
+    if (v.follow && walker) v.center(pedestrianPoint(walker, sim.time + fraction))
+    const target = selected?.type === 'car' ? sim.cars.get(selected.id) : undefined
+    const highlighted = target
+      ? target.id + '/' + target.changed + '/' + target.path.length
+      : undefined
+    if (this.highlighted !== highlighted) {
+      this.highlighted = highlighted
+      v.dirty = true
     }
-    if(v.follow&&target)v.center(v.locate(game,target,fraction))
-    const dots=v.vehicles&&individual(z,v.detail)
-    this.drawBackground(game,dots)
-    const gpu=dots&&z<1.25?this.gpu:undefined
-    this.traffic.hidden=!gpu
-    gpu?.draw(sim,v,fraction,this.ratio)
-    drawTraffic(ctx,game,v,gpu?'gpu':dots?'canvas':'none')
-    drawSelection(ctx,game,v)
-    if(v.vehicles)drawWalkers(ctx,sim.walk,sim.time+fraction,z)
-    drawTransit(ctx,game,v,fraction)
-    drawIntent(ctx,game,v)
-    if(walker)traceWalk(ctx,walker,sim.time+fraction,z)
-    if(target)transitHighlight(ctx,game,v,target)
-    drawIncidents(ctx,game,z)
-    drawJunction(ctx,game,v)
-    drawPreview(ctx,game,v)
+    if (v.follow && target) v.center(v.locate(game, target, fraction))
+    const dots = v.vehicles && individual(z, v.detail)
+    this.drawBackground(game, dots)
+    const gpu = dots && z < 1.25 ? this.gpu : undefined
+    this.traffic.hidden = !gpu
+    gpu?.draw(sim, v, fraction, this.ratio)
+    drawTraffic(ctx, game, v, gpu ? 'gpu' : dots ? 'canvas' : 'none')
+    drawSelection(ctx, game, v)
+    if (v.vehicles) drawWalkers(ctx, sim.walk, sim.time + fraction, z)
+    drawTransit(ctx, game, v, fraction)
+    drawIntent(ctx, game, v)
+    if (walker) traceWalk(ctx, walker, sim.time + fraction, z)
+    if (target) transitHighlight(ctx, game, v, target)
+    drawIncidents(ctx, game, z)
+    drawJunction(ctx, game, v)
+    drawPreview(ctx, game, v)
   }
 }

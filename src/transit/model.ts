@@ -1,7 +1,7 @@
 import type { Point } from '../core/model.ts'
 import type { Driveway } from '../core/frontage.ts'
 
-export const modes = { bus:'Bus', metro:'Metro', rail:'Regional rail' }
+export const modes = { bus: 'Bus', metro: 'Metro', rail: 'Regional rail' }
 export type Mode = keyof typeof modes
 export interface Stop extends Point {
   id: number
@@ -39,9 +39,18 @@ export function service(id: number, name: string, mode: Mode, stops: number[]): 
   const presets = {
     bus: { headway: 480, dwell: 15, capacity: 70 },
     metro: { headway: 240, dwell: 30, capacity: 720 },
-    rail: { headway: 720, dwell: 45, capacity: 440 }
+    rail: { headway: 720, dwell: 45, capacity: 440 },
   }
-  return { id, name, mode, stops, enabled: true, first: 5*3600, last: 24*3600, ...presets[mode] }
+  return {
+    id,
+    name,
+    mode,
+    stops,
+    enabled: true,
+    first: 5 * 3600,
+    last: 24 * 3600,
+    ...presets[mode],
+  }
 }
 
 export type Direction = 1 | -1
@@ -83,7 +92,7 @@ export interface ServiceRun {
   direction: Direction
   index: number
   status: 'boarding' | 'moving'
-  signal?:'approach'|'release'
+  signal?: 'approach' | 'release'
   since: number
   until: number
   /** Scheduled departure from the first station of this circuit. */
@@ -108,8 +117,18 @@ export interface Counts {
 }
 
 export function counts(): Counts {
-  return { boarded:0, denied:0, wait:0, departures:0, peak:0,
-    gaps:0, short:0, held:0, gapSum:0, gapSquares:0 }
+  return {
+    boarded: 0,
+    denied: 0,
+    wait: 0,
+    departures: 0,
+    peak: 0,
+    gaps: 0,
+    short: 0,
+    held: 0,
+    gapSum: 0,
+    gapSquares: 0,
+  }
 }
 
 export interface TransitTotals {
@@ -126,7 +145,7 @@ export interface TransitTotals {
   roadLost: number
   roadElapsed: number
 }
-export type Sample = { time:number, boarded:number, waiting:number, denied:number }
+export type Sample = { time: number; boarded: number; waiting: number; denied: number }
 
 export interface TransitState {
   now: number
@@ -145,20 +164,53 @@ export interface TransitState {
 }
 
 export function initialState(): TransitState {
-  return { now:0, next:1, runs:[], departures:{}, lastCall:{}, queues:{}, driving:{}, parked:{}, walking:[],
-    counts:{}, totals:{ chosen:0, transfers:0, drive:0, completed:0, lost:0, elapsed:0,
-      walkingTime:0,platformTime:0,drivingTime:0,roadCompleted:0,roadLost:0,roadElapsed:0 },
-    recent:[], history:[] }
+  return {
+    now: 0,
+    next: 1,
+    runs: [],
+    departures: {},
+    lastCall: {},
+    queues: {},
+    driving: {},
+    parked: {},
+    walking: [],
+    counts: {},
+    totals: {
+      chosen: 0,
+      transfers: 0,
+      drive: 0,
+      completed: 0,
+      lost: 0,
+      elapsed: 0,
+      walkingTime: 0,
+      platformTime: 0,
+      drivingTime: 0,
+      roadCompleted: 0,
+      roadLost: 0,
+      roadElapsed: 0,
+    },
+    recent: [],
+    history: [],
+  }
 }
 
 export type Intent = {
-  destinations: Record<number,number>
-  alight: Record<number,number>
+  destinations: Record<number, number>
+  alight: Record<number, number>
   transfer: number
-  examples: Record<number,Rider>
+  examples: Record<number, Rider>
 }
-export type RunFrame = Omit<ServiceRun, 'riders'> & { load:number, intent:Intent }
-export type PassengerPhase = 'driving'|'parking'|'access'|'transfer'|'waiting'|'onboard'|'egress'|'arrived'|'lost'
+export type RunFrame = Omit<ServiceRun, 'riders'> & { load: number; intent: Intent }
+export type PassengerPhase =
+  | 'driving'
+  | 'parking'
+  | 'access'
+  | 'transfer'
+  | 'waiting'
+  | 'onboard'
+  | 'egress'
+  | 'arrived'
+  | 'lost'
 export interface PassengerView {
   id: number
   phase: PassengerPhase
@@ -177,11 +229,10 @@ export interface TransitFrame {
   queues: Record<number, number>
   parking: Record<number, number>
   waiting: Record<number, number>
-  platforms: Record<number,Intent>
-  access: Record<number,Rider>
+  platforms: Record<number, Intent>
+  access: Record<number, Rider>
   samples: Rider[]
   history: Sample[]
   walking: number
   driving: number
 }
-

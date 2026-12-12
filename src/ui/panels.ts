@@ -16,156 +16,235 @@ import { transitPanel } from '../transit/ui.ts'
 import { terrainPanel, profileChart } from '../terrain/ui.ts'
 import { corridorIds } from '../city/game.ts'
 import { roadMetrics } from './map.ts'
-import { head, btn, select, row, input, metric, esc, num, metres, tabs, icon, clock } from './html.ts'
+import {
+  head,
+  btn,
+  select,
+  row,
+  input,
+  metric,
+  esc,
+  num,
+  metres,
+  tabs,
+  icon,
+  clock,
+} from './html.ts'
 import type { View, Selection } from './view.ts'
 
-const kinds=Object.fromEntries(Object.entries(classes).map(([k,v])=>[k,v.title]))
-const name=(r:Road)=>r.name||classes[r.kind].title+' '+r.id
-const numeric=(key:string,label:string,n:number,min:number,max:number)=>input(key,label,n,`min="${min}" max="${max}" step="1"`)
-const nodeLink=(id:number)=>btn('node-id/'+id,'Junction '+id,'ref')
-const remove=btn('remove','Remove','danger')
-function roadFields(r:Pick<Road,'kind'|'speed'|'lanes'|'oneWay'|'bridge'>) {
-  return `${select('kind','Road class',r.kind,kinds)}
-    ${numeric('lanes','Lanes per way',r.lanes,1,6)}
-    ${numeric('speed','Limit (km/h)',r.speed,10,160)}
-    ${input('oneWay','One-way',r.oneWay)}
-    ${input('bridge','Overpass',r.bridge)}`
+const kinds = Object.fromEntries(Object.entries(classes).map(([k, v]) => [k, v.title]))
+const name = (r: Road) => r.name || classes[r.kind].title + ' ' + r.id
+const numeric = (key: string, label: string, n: number, min: number, max: number) =>
+  input(key, label, n, `min="${min}" max="${max}" step="1"`)
+const nodeLink = (id: number) => btn('node-id/' + id, 'Junction ' + id, 'ref')
+const remove = btn('remove', 'Remove', 'danger')
+function roadFields(r: Pick<Road, 'kind' | 'speed' | 'lanes' | 'oneWay' | 'bridge'>) {
+  return `${select('kind', 'Road class', r.kind, kinds)}
+    ${numeric('lanes', 'Lanes per way', r.lanes, 1, 6)}
+    ${numeric('speed', 'Limit (km/h)', r.speed, 10, 160)}
+    ${input('oneWay', 'One-way', r.oneWay)}
+    ${input('bridge', 'Overpass', r.bridge)}`
 }
 
-export function search(city:City,q:string) {
-  const match=(s:string)=>s.toLowerCase().includes(q.trim().toLowerCase())
-  const zones=city.zones.filter(z=>match(z.name)).map(z=>btn('zone-id/'+z.id,icon('zone')+esc(z.name),'flat'))
-  const roads=new Map<string,Road>()
-  for(const r of city.roads) if(match(name(r))) roads.set(name(r),r)
-  return [...zones,...[...roads.values()].map(r=>btn('focus/'+r.id,icon('road')+esc(name(r)),'flat'))].join('')||'<p>No matches</p>'
+export function search(city: City, q: string) {
+  const match = (s: string) => s.toLowerCase().includes(q.trim().toLowerCase())
+  const zones = city.zones
+    .filter((z) => match(z.name))
+    .map((z) => btn('zone-id/' + z.id, icon('zone') + esc(z.name), 'flat'))
+  const roads = new Map<string, Road>()
+  for (const r of city.roads) if (match(name(r))) roads.set(name(r), r)
+  return (
+    [
+      ...zones,
+      ...[...roads.values()].map((r) => btn('focus/' + r.id, icon('road') + esc(name(r)), 'flat')),
+    ].join('') || '<p>No matches</p>'
+  )
 }
 
-export function panel(game:Game,v:View) {
-  const {city,sim}=game
-  if(v.tool==='walk')return walkPanel(game,v)
-  if(v.tool==='terrain')return terrainPanel(game,v)
-  if(v.tool==='transit')return transitPanel(game,v)
-  if(v.tool==='road') return `${head('Build roads')}
-    <section>${tabs('shape',{line:'Straight',curve:'Bézier',arc:'Tangent arc'},v.shape)}
-    <p>${v.shape==='line'?'Click successive endpoints.':v.shape==='curve'?'Click the start, a control point and the endpoint.':'Draw a first segment or start on an existing road. Each arc continues the previous heading.'} Right-click ends the chain.</p>
-    ${select('angle','Shift angle',v.angle,{5:'5°',15:'15°',30:'30°',45:'45°',90:'90°'})}
-    ${numeric('length','Length (m)',0,0,50000)}
-    ${numeric('bearing','Angle (°)',0,-360,360)}
-    <div class="buttons">${btn('extend','Add by length and angle')}</div>
+export function panel(game: Game, v: View) {
+  const { city, sim } = game
+  if (v.tool === 'walk') return walkPanel(game, v)
+  if (v.tool === 'terrain') return terrainPanel(game, v)
+  if (v.tool === 'transit') return transitPanel(game, v)
+  if (v.tool === 'road')
+    return `${head('Build roads')}
+    <section>${tabs('shape', { line: 'Straight', curve: 'Bézier', arc: 'Tangent arc' }, v.shape)}
+    <p>${v.shape === 'line' ? 'Click successive endpoints.' : v.shape === 'curve' ? 'Click the start, a control point and the endpoint.' : 'Draw a first segment or start on an existing road. Each arc continues the previous heading.'} Right-click ends the chain.</p>
+    ${select('angle', 'Shift angle', v.angle, { 5: '5°', 15: '15°', 30: '30°', 45: '45°', 90: '90°' })}
+    ${numeric('length', 'Length (m)', 0, 0, 50000)}
+    ${numeric('bearing', 'Angle (°)', 0, -360, 360)}
+    <div class="buttons">${btn('extend', 'Add by length and angle')}</div>
     </section>
-    <section>${input('roadName','Name',v.roadName,'placeholder="Optional" maxlength="80"')}
+    <section>${input('roadName', 'Name', v.roadName, 'placeholder="Optional" maxlength="80"')}
     ${roadFields(v)}<p>Overpasses connect at their ends. The other crossings stay separate.</p>
-    ${input('auto','Automatic frontage',game.policy.auto)}</section>
+    ${input('auto', 'Automatic frontage', game.policy.auto)}</section>
     <section><p><kbd>Shift</kbd> Lock angle &nbsp; <kbd>Alt</kbd> Freehand<br><kbd>C</kbd> Change curve &nbsp; <kbd>B</kbd> Overpass</p></section>`
-  if(v.tool==='zone') return `${head('Land use')}<section>
-    ${tabs('zoneStyle',{district:'District',frontage:'Street side'},v.zoneStyle)}
-    ${select('use','Use',v.use,uses)}
-    ${select('density','Density',v.density,{1:'Low',2:'Medium',3:'High'})}
-    <p>${v.zoneStyle==='district'?'Click the corners of a district. Click the first corner or press Enter to finish.':'Click beside a road to assign that side. A new use replaces the existing frontage.'}</p>
-    ${v.zoneStyle==='district'?`<div class="buttons">${btn('finish','Finish district','solid')}${btn('back','Back')}</div>`:''}
-    </section><section>${input('auto','Automatic frontage',game.policy.auto)}
+  if (v.tool === 'zone')
+    return `${head('Land use')}<section>
+    ${tabs('zoneStyle', { district: 'District', frontage: 'Street side' }, v.zoneStyle)}
+    ${select('use', 'Use', v.use, uses)}
+    ${select('density', 'Density', v.density, { 1: 'Low', 2: 'Medium', 3: 'High' })}
+    <p>${v.zoneStyle === 'district' ? 'Click the corners of a district. Click the first corner or press Enter to finish.' : 'Click beside a road to assign that side. A new use replaces the existing frontage.'}</p>
+    ${v.zoneStyle === 'district' ? `<div class="buttons">${btn('finish', 'Finish district', 'solid')}${btn('back', 'Back')}</div>` : ''}
+    </section><section>${input('auto', 'Automatic frontage', game.policy.auto)}
     <p>New streets and avenues can attract housing, shops and offices. Districts use nearby street and avenue junctions within 320 m.</p></section>`
-  if(v.tool==='erase')return head('Demolish')+'<section>Click a road or district to remove it. Undo restores the layout. Trips left without a route are counted as failed.</section>'
-  if(v.tool==='measure')return `${head('Measure')}<section><p>Click successive points to measure a route. Right-click to start again.</p>${row('Length',metres(length(v.points)))}${row('Enclosed area',(area(v.points)/10000).toFixed(2)+' ha')}</section>`
-  if(v.tool==='trace') {
-    const bg=game.underlay
+  if (v.tool === 'erase')
+    return (
+      head('Demolish') +
+      '<section>Click a road or district to remove it. Undo restores the layout. Trips left without a route are counted as failed.</section>'
+    )
+  if (v.tool === 'measure')
+    return `${head('Measure')}<section><p>Click successive points to measure a route. Right-click to start again.</p>${row('Length', metres(length(v.points)))}${row('Enclosed area', (area(v.points) / 10000).toFixed(2) + ' ha')}</section>`
+  if (v.tool === 'trace') {
+    const bg = game.underlay
     return `${head('Reference image')}<section>
-      ${btn('image',bg?'Replace image':'Open local image','wide solid')}
-      <p>PNG, JPEG or WebP. The image is included in city saves.</p></section>${bg?`<section>
-      ${numeric('opacity','Opacity (%)',Math.round(bg.opacity*100),0,100)}
-      ${numeric('bgwidth','Width (m)',Math.round(bg.width),1,1000000)}
-      ${numeric('bgx','Left (m)',Math.round(bg.x),-1000000,1000000)}
-      ${numeric('bgy','Top (m)',Math.round(bg.y),-1000000,1000000)}
+      ${btn('image', bg ? 'Replace image' : 'Open local image', 'wide solid')}
+      <p>PNG, JPEG or WebP. The image is included in city saves.</p></section>${
+        bg
+          ? `<section>
+      ${numeric('opacity', 'Opacity (%)', Math.round(bg.opacity * 100), 0, 100)}
+      ${numeric('bgwidth', 'Width (m)', Math.round(bg.width), 1, 1000000)}
+      ${numeric('bgx', 'Left (m)', Math.round(bg.x), -1000000, 1000000)}
+      ${numeric('bgy', 'Top (m)', Math.round(bg.y), -1000000, 1000000)}
       <p>Drag with the left button to move the image. Use the middle button to pan.</p>
-      <div class="buttons">${btn('calibrate',v.calibrate?'Cancel':'Calibrate scale')}${btn('removeImage','Remove','danger')}</div>
-      ${v.calibrate?`<p>Mark two points on the image and enter their distance.</p>${numeric('real','Distance (m)',1000,1,1000000)}<div class="buttons">${btn('applyScale','Apply scale','solid')}</div>`:''}</section>`:''}`
+      <div class="buttons">${btn('calibrate', v.calibrate ? 'Cancel' : 'Calibrate scale')}${btn('removeImage', 'Remove', 'danger')}</div>
+      ${v.calibrate ? `<p>Mark two points on the image and enter their distance.</p>${numeric('real', 'Distance (m)', 1000, 1, 1000000)}<div class="buttons">${btn('applyScale', 'Apply scale', 'solid')}</div>` : ''}</section>`
+          : ''
+      }`
   }
-  if(v.tool==='search') return `${head('Find')}<section><input id="query" class="wide" placeholder="Road or district" aria-label="Find a road or district"><div id="results">${search(city,'')}</div></section>`
-  if(v.tool==='route') {
-    const edges=v.path.map(id=>sim.graph.edges.get(id)!)
-    const total=edges.reduce((s,e)=>s+e.length,0)
-    const free=edges.reduce((s,e)=>s+e.seconds,0)
-    const delay=edges.reduce((s,e)=>s+e.delay,0)
+  if (v.tool === 'search')
+    return `${head('Find')}<section><input id="query" class="wide" placeholder="Road or district" aria-label="Find a road or district"><div id="results">${search(city, '')}</div></section>`
+  if (v.tool === 'route') {
+    const edges = v.path.map((id) => sim.graph.edges.get(id)!)
+    const total = edges.reduce((s, e) => s + e.length, 0)
+    const free = edges.reduce((s, e) => s + e.seconds, 0)
+    const delay = edges.reduce((s, e) => s + e.delay, 0)
     return `${head('Route planner')}<section><p>Choose the start and end junctions. The route accounts for turn rules and current delays.</p>
-      ${row('From',v.routeStart?nodeLink(v.routeStart):'—')}${row('To',v.routeEnd?nodeLink(v.routeEnd):'—')}
-      <div class="buttons">${btn('swap','Reverse')}${btn('replan','Recalculate')}</div>
-      </section>${v.routeEnd?edges.length?`<section>${row('Length',metres(total))}${row('Free flow',num(free)+' s')}${row('Current delay',num(delay)+' s')}</section>
-      <section>${edges.map(e=>btn('focus/'+e.road.id,esc(name(e.road))+' · '+metres(e.length),'flat')).join('')}</section>`:'<section>No drivable route.</section>':''}`
+      ${row('From', v.routeStart ? nodeLink(v.routeStart) : '—')}${row('To', v.routeEnd ? nodeLink(v.routeEnd) : '—')}
+      <div class="buttons">${btn('swap', 'Reverse')}${btn('replan', 'Recalculate')}</div>
+      </section>${
+        v.routeEnd
+          ? edges.length
+            ? `<section>${row('Length', metres(total))}${row('Free flow', num(free) + ' s')}${row('Current delay', num(delay) + ' s')}</section>
+      <section>${edges.map((e) => btn('focus/' + e.road.id, esc(name(e.road)) + ' · ' + metres(e.length), 'flat')).join('')}</section>`
+            : '<section>No drivable route.</section>'
+          : ''
+      }`
   }
-  const hit=v.selection
+  const hit = v.selection
   if (!hit) return ''
-  if (hit.type==='road') {
-    const r=city.roads.find(r=>r.id===hit.id)!
-    const n=corridorIds(city,r.id).size
-    return `${head(name(r))}<section>${input('name','Name',r.name,'maxlength="80"')}
-      <div class="buttons">${btn('corridor','Use name on '+n+' sections')}</div></section>
-      <section id="detail">${detail(game,hit,v)}</section>
-      ${intentPanel(game,v)}
-      <section>${roadFields(r)}${input('closed','Close to traffic',r.closed)}
-      <div class="buttons">${btn('reverse','Reverse direction')}${remove}</div></section>
-      ${incidentTools(game,r)}
+  if (hit.type === 'road') {
+    const r = city.roads.find((r) => r.id === hit.id)!
+    const n = corridorIds(city, r.id).size
+    return `${head(name(r))}<section>${input('name', 'Name', r.name, 'maxlength="80"')}
+      <div class="buttons">${btn('corridor', 'Use name on ' + n + ' sections')}</div></section>
+      <section id="detail">${detail(game, hit, v)}</section>
+      ${intentPanel(game, v)}
+      <section>${roadFields(r)}${input('closed', 'Close to traffic', r.closed)}
+      <div class="buttons">${btn('reverse', 'Reverse direction')}${remove}</div></section>
+      ${incidentTools(game, r)}
       ${profileChart(sim.graph.edges.get(r.id)?.profile)}
       ${policyPanel(r)}
-      <section><h3>Junctions</h3><div class="buttons">${btn('node-id/'+r.a,'Start · '+r.a)}${btn('node-id/'+r.b,'End · '+r.b)}</div></section>`
+      <section><h3>Junctions</h3><div class="buttons">${btn('node-id/' + r.a, 'Start · ' + r.a)}${btn('node-id/' + r.b, 'End · ' + r.b)}</div></section>`
   }
-  if(hit.type==='zone') {
-    const z=city.zones.find(z=>z.id===hit.id)!
-    return `${head(z.name)}<section>${input('name','Name',z.name,'maxlength="80"')}
-      ${select('use','Use',z.use,uses)}${numeric('capacity','Capacity',z.capacity,1,1000000)}
-      ${numeric('occupied','In use',Math.round(z.occupied),0,z.capacity)}</section>
-      <section id="detail">${detail(game,hit,v)}</section>
-      ${intentPanel(game,v)}
+  if (hit.type === 'zone') {
+    const z = city.zones.find((z) => z.id === hit.id)!
+    return `${head(z.name)}<section>${input('name', 'Name', z.name, 'maxlength="80"')}
+      ${select('use', 'Use', z.use, uses)}${numeric('capacity', 'Capacity', z.capacity, 1, 1000000)}
+      ${numeric('occupied', 'In use', Math.round(z.occupied), 0, z.capacity)}</section>
+      <section id="detail">${detail(game, hit, v)}</section>
+      ${intentPanel(game, v)}
       ${policyPanel(z)}
-      <section><div class="buttons">${z.use!=='housing'?btn('events/'+z.id,'Create event'):''}${remove}</div></section>`
+      <section><div class="buttons">${z.use !== 'housing' ? btn('events/' + z.id, 'Create event') : ''}${remove}</div></section>`
   }
-  if(hit.type==='walker')return head('Pedestrian '+hit.id)+
-    `<section id="detail">${walkerDetail(game,hit.id)}</section><section>${btn('follow',v.follow?'Stop following':'Follow pedestrian','wide','Keep this pedestrian centred on the map')}</section>`
-  if(hit.type==='car') return head('Vehicle '+hit.id)+
-    `<section id="detail">${detail(game,hit,v)}</section><section>${btn('follow',v.follow?'Stop following':'Follow vehicle','wide')}</section>`
-  return junctionPanel(game,v)
+  if (hit.type === 'walker')
+    return (
+      head('Pedestrian ' + hit.id) +
+      `<section id="detail">${walkerDetail(game, hit.id)}</section><section>${btn('follow', v.follow ? 'Stop following' : 'Follow pedestrian', 'wide', 'Keep this pedestrian centred on the map')}</section>`
+    )
+  if (hit.type === 'car')
+    return (
+      head('Vehicle ' + hit.id) +
+      `<section id="detail">${detail(game, hit, v)}</section><section>${btn('follow', v.follow ? 'Stop following' : 'Follow vehicle', 'wide')}</section>`
+    )
+  return junctionPanel(game, v)
 }
 
-export function detail(game:Game,hit:Selection,v:View) {
-  const {sim,city}=game
-  if(hit.type==='walker')return walkerDetail(game,hit.id)
-  if(hit.type==='zone') {
-    const z=city.zones.find(z=>z.id===hit.id)!
-    const gates=sim.demand.gates.get(z.id)!
-    let arrivals=0,departures=0
-    for(const c of sim.cars.values()){if(c.source===z.id)departures++;if(c.destination===z.id)arrivals++}
-    return row('Area',(area(z.polygon)/10000).toFixed(2)+' ha')+row('Nearby junctions',gates.length?gates.map(id=>btn('node-id/'+id,String(id),'ref','Inspect junction '+id)).join(' '):'Disconnected')+row('Street entrances',sim.demand.driveways.get(z.id)!.length)+
-      row('Access score',num((game.access.get(z.id)??0)*100)+'%')+row('Inbound now',arrivals)+row('Outbound now',departures)
-  }
-  if(hit.type==='car') {
-    const c=sim.cars.get(hit.id)
-    if(!c) return '<p>This vehicle has left the road network.</p>'
-    const zone=(id:number)=>{
-      if(id<0&&sim.graph.nodes.has(-id))return btn('node-id/'+(-id),esc(endpoint(city,id)??'Junction '+(-id)),'ref')
-      const label=endpoint(city,id)
-      return label===undefined?'Former district':btn('zone-id/'+id,esc(label),'ref')
+export function detail(game: Game, hit: Selection, v: View) {
+  const { sim, city } = game
+  if (hit.type === 'walker') return walkerDetail(game, hit.id)
+  if (hit.type === 'zone') {
+    const z = city.zones.find((z) => z.id === hit.id)!
+    const gates = sim.demand.gates.get(z.id)!
+    let arrivals = 0,
+      departures = 0
+    for (const c of sim.cars.values()) {
+      if (c.source === z.id) departures++
+      if (c.destination === z.id) arrivals++
     }
-    const legs=c.path.map(id=>sim.graph.edges.get(id)!)
-    const route=legs.map((edge,i)=>{
-      const road=btn('focus/'+edge.road.id,esc(name(edge.road)),'ref')
-      return i===legs.length-1&&c.exit?road:road+' → '+nodeLink(edge.to.id)
-    }).join('<br>')
-    return `<h3>${esc(c.purpose)}</h3>${row('A · From',zone(c.source))}${row('B · To',zone(c.destination))}
-      ${row('Vehicle',names[c.vehicle??'car'])}${row('Departed',clock(c.start))}${row('Elapsed',num(sim.time-c.start)+' s')}
-      ${row('Distance',metres(c.distance))}${row('Speed',num(c.speed*3.6)+' km/h')}
-      ${waitReason(c)?row('Waiting',waitReason(c)):''}
-      ${row('Delay',num(c.delay)+' s')}${row('Route changes',c.changed)}
-      ${row('Preference',['Travel time','Main roads','Familiar route'][c.profile])}
-      ${transitItinerary(game,c)}
+    return (
+      row('Area', (area(z.polygon) / 10000).toFixed(2) + ' ha') +
+      row(
+        'Nearby junctions',
+        gates.length
+          ? gates
+              .map((id) => btn('node-id/' + id, String(id), 'ref', 'Inspect junction ' + id))
+              .join(' ')
+          : 'Disconnected',
+      ) +
+      row('Street entrances', sim.demand.driveways.get(z.id)!.length) +
+      row('Access score', num((game.access.get(z.id) ?? 0) * 100) + '%') +
+      row('Inbound now', arrivals) +
+      row('Outbound now', departures)
+    )
+  }
+  if (hit.type === 'car') {
+    const c = sim.cars.get(hit.id)
+    if (!c) return '<p>This vehicle has left the road network.</p>'
+    const zone = (id: number) => {
+      if (id < 0 && sim.graph.nodes.has(-id))
+        return btn('node-id/' + -id, esc(endpoint(city, id) ?? 'Junction ' + -id), 'ref')
+      const label = endpoint(city, id)
+      return label === undefined ? 'Former district' : btn('zone-id/' + id, esc(label), 'ref')
+    }
+    const legs = c.path.map((id) => sim.graph.edges.get(id)!)
+    const route = legs
+      .map((edge, i) => {
+        const road = btn('focus/' + edge.road.id, esc(name(edge.road)), 'ref')
+        return i === legs.length - 1 && c.exit ? road : road + ' → ' + nodeLink(edge.to.id)
+      })
+      .join('<br>')
+    return `<h3>${esc(c.purpose)}</h3>${row('A · From', zone(c.source))}${row('B · To', zone(c.destination))}
+      ${row('Vehicle', names[c.vehicle ?? 'car'])}${row('Departed', clock(c.start))}${row('Elapsed', num(sim.time - c.start) + ' s')}
+      ${row('Distance', metres(c.distance))}${row('Speed', num(c.speed * 3.6) + ' km/h')}
+      ${waitReason(c) ? row('Waiting', waitReason(c)) : ''}
+      ${row('Delay', num(c.delay) + ' s')}${row('Route changes', c.changed)}
+      ${row('Preference', ['Travel time', 'Main roads', 'Familiar route'][c.profile])}
+      ${transitItinerary(game, c)}
       <h3 class="journey">Remaining route</h3>${route}`
   }
-  if(hit.type==='road') {
-    const r=city.roads.find(r=>r.id===hit.id)!
-    const m=roadMetrics(game,r)
-    return row('Length',metres(length(r.points)))+row('On road',m.count)+row('Queued',m.queue)+row('Mean speed',m.count?num(m.speed)+' km/h':'—')+
-      row('Last minute',m.flow+' exits')+[r.id,-r.id].map(id=>{
-        const t=sim.traffic.get(id)
-        return t?btn('node-id/'+t.edge.to.id,`To ${t.edge.to.id} · ${t.queue} queued · +${num(t.edge.delay)} s ${icon('next',13)}`,'flat'):''
-      }).join('')
+  if (hit.type === 'road') {
+    const r = city.roads.find((r) => r.id === hit.id)!
+    const m = roadMetrics(game, r)
+    return (
+      row('Length', metres(length(r.points))) +
+      row('On road', m.count) +
+      row('Queued', m.queue) +
+      row('Mean speed', m.count ? num(m.speed) + ' km/h' : '—') +
+      row('Last minute', m.flow + ' exits') +
+      [r.id, -r.id]
+        .map((id) => {
+          const t = sim.traffic.get(id)
+          return t
+            ? btn(
+                'node-id/' + t.edge.to.id,
+                `To ${t.edge.to.id} · ${t.queue} queued · +${num(t.edge.delay)} s ${icon('next', 13)}`,
+                'flat',
+              )
+            : ''
+        })
+        .join('')
+    )
   }
-  return junctionDetail(game,v)
+  return junctionDetail(game, v)
 }

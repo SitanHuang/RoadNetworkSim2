@@ -16,82 +16,109 @@ import type { Game } from '../city/game.ts'
 import type { Tool, Selection, View } from './view.ts'
 import { el, metres, notify, report } from './html.ts'
 
-export const field=(key:string)=>document.querySelector<HTMLInputElement>(`[data-field="${key}"]`)!
-function side(road:Road,p:Point) {
-  const snap=project(road.points,p)
-  const a=at(road.points,snap.along-1), b=at(road.points,snap.along+1)
-  return (p.y-a.y)*(b.x-a.x)>(p.x-a.x)*(b.y-a.y)?1:-1
+export const field = (key: string) =>
+  document.querySelector<HTMLInputElement>(`[data-field="${key}"]`)!
+function side(road: Road, p: Point) {
+  const snap = project(road.points, p)
+  const a = at(road.points, snap.along - 1),
+    b = at(road.points, snap.along + 1)
+  return (p.y - a.y) * (b.x - a.x) > (p.x - a.x) * (b.y - a.y) ? 1 : -1
 }
 
 export class Editor {
-  trail:{selection:Selection,x:number,y:number,zoom:number,revision:number,scroll:number,approach?:number,intent:View['intent']}[]=[]
-  chainName=''
-  game:Game
-  v:View
-  render:()=>void
+  trail: {
+    selection: Selection
+    x: number
+    y: number
+    zoom: number
+    revision: number
+    scroll: number
+    approach?: number
+    intent: View['intent']
+  }[] = []
+  chainName = ''
+  game: Game
+  v: View
+  render: () => void
 
-  constructor(game:Game,v:View,render:()=>void) {
-    this.game=game
-    this.v=v
-    this.render=render
+  constructor(game: Game, v: View, render: () => void) {
+    this.game = game
+    this.v = v
+    this.render = render
     this.bind()
   }
 
-  tool(key:Tool) {
-    if(key!=='transit')this.game.sim.transit.watch()
-    this.trail=[]
-    const v=this.v
+  tool(key: Tool) {
+    if (key !== 'transit') this.game.sim.transit.watch()
+    this.trail = []
+    const v = this.v
     v.reset()
-    v.tool=key
-    el('tip').textContent=''
-    el('map').style.cursor=key==='inspect'?'default':'crosshair'
+    v.tool = key
+    el('tip').textContent = ''
+    el('map').style.cursor = key === 'inspect' ? 'default' : 'crosshair'
     this.render()
-    if(key==='search') el('query').focus()
+    if (key === 'search') el('query').focus()
   }
 
   back() {
-    const prev=this.trail.pop()
-    if(!prev)return
-    const {revision,scroll,...view}=prev
-    if(revision!==this.game.revision){this.tool('inspect');return}
+    const prev = this.trail.pop()
+    if (!prev) return
+    const { revision, scroll, ...view } = prev
+    if (revision !== this.game.revision) {
+      this.tool('inspect')
+      return
+    }
     this.v.reset()
-    Object.assign(this.v,view)
+    Object.assign(this.v, view)
     this.render()
-    el('panel').scrollTop=scroll
+    el('panel').scrollTop = scroll
   }
 
-  inspect(hit?:Selection,focus=false) {
-    const v=this.v,c=this.game.city
-    if(focus&&v.selection) {
-      const {selection,x,y,zoom,approach,intent}=v
-      this.trail.push({selection,x,y,zoom,approach,intent,revision:this.game.revision,scroll:el('panel').scrollTop})
-      if(this.trail.length>32)this.trail.shift()
-    } else this.trail=[]
+  inspect(hit?: Selection, focus = false) {
+    const v = this.v,
+      c = this.game.city
+    if (focus && v.selection) {
+      const { selection, x, y, zoom, approach, intent } = v
+      this.trail.push({
+        selection,
+        x,
+        y,
+        zoom,
+        approach,
+        intent,
+        revision: this.game.revision,
+        scroll: el('panel').scrollTop,
+      })
+      if (this.trail.length > 32) this.trail.shift()
+    } else this.trail = []
     v.reset()
-    v.tool='inspect'
-    v.selection=hit
-    el('panel').scrollTop=0
-    el('map').style.cursor='default'
-    if(hit&&focus){
+    v.tool = 'inspect'
+    v.selection = hit
+    el('panel').scrollTop = 0
+    el('map').style.cursor = 'default'
+    if (hit && focus) {
       let p
-      if(hit.type==='car')p=v.locate(this.game,this.game.sim.cars.get(hit.id)!)
-      else if(hit.type==='road') {
-        const r=c.roads.find(r=>r.id===hit.id)!
-        p=at(r.points,length(r.points)/2)
-      } else if(hit.type==='zone') p=center(c.zones.find(z=>z.id===hit.id)!.polygon)
-      else if(hit.type==='node') p=this.game.sim.graph.nodes.get(hit.id)
-      if(p) {v.center(p);v.zoom=Math.max(.8,v.zoom)}
+      if (hit.type === 'car') p = v.locate(this.game, this.game.sim.cars.get(hit.id)!)
+      else if (hit.type === 'road') {
+        const r = c.roads.find((r) => r.id === hit.id)!
+        p = at(r.points, length(r.points) / 2)
+      } else if (hit.type === 'zone') p = center(c.zones.find((z) => z.id === hit.id)!.polygon)
+      else if (hit.type === 'node') p = this.game.sim.graph.nodes.get(hit.id)
+      if (p) {
+        v.center(p)
+        v.zoom = Math.max(0.8, v.zoom)
+      }
     }
     this.render()
   }
 
-  remove(hit?:Selection) {
-    if(!hit || hit.type==='car'||hit.type==='walker'||hit.type==='node') return
-    this.game.edit(c=>{
-      if(hit.type==='zone') c.zones=c.zones.filter(z=>z.id!==hit.id)
+  remove(hit?: Selection) {
+    if (!hit || hit.type === 'car' || hit.type === 'walker' || hit.type === 'node') return
+    this.game.edit((c) => {
+      if (hit.type === 'zone') c.zones = c.zones.filter((z) => z.id !== hit.id)
       else {
-        c.zones=c.zones.filter(z=>!z.automatic||z.frontage!==hit.id)
-        removeRoad(c,hit.id)
+        c.zones = c.zones.filter((z) => !z.automatic || z.frontage !== hit.id)
+        removeRoad(c, hit.id)
       }
     })
     this.v.reset()
@@ -99,109 +126,140 @@ export class Editor {
   }
 
   finish() {
-    const v=this.v
-    if(v.tool==='zone'&&v.zoneStyle==='district') {
-      if(v.points.length<3 || area(v.points)<25) throw new Error('Choose at least three corners around an area of 25 m² or more.')
-      let id=0
-      this.game.edit(c=>{
-        c.zones=c.zones.filter(z=>!z.automatic||!inside(v.points,center(z.polygon)))
-        id=district(c,v.points,v.use,v.density).id
+    const v = this.v
+    if (v.tool === 'zone' && v.zoneStyle === 'district') {
+      if (v.points.length < 3 || area(v.points) < 25)
+        throw new Error('Choose at least three corners around an area of 25 m² or more.')
+      let id = 0
+      this.game.edit((c) => {
+        c.zones = c.zones.filter((z) => !z.automatic || !inside(v.points, center(z.polygon)))
+        id = district(c, v.points, v.use, v.density).id
       })
-      this.inspect({type:'zone',id})
+      this.inspect({ type: 'zone', id })
     } else this.tool(v.tool)
   }
 
-  private road(p:Point) {
-    const {v,game}=this
-    if(!v.points.length) {
-      this.chainName=''
-      v.points=[p]
-      if(v.shape==='arc') {
-        const n=v.hover
-        const edge=n?.type==='node'?game.sim.graph.incoming.get(n.id)?.[0]:undefined
-        v.tangent=edge?.end
+  private road(p: Point) {
+    const { v, game } = this
+    if (!v.points.length) {
+      this.chainName = ''
+      v.points = [p]
+      if (v.shape === 'arc') {
+        const n = v.hover
+        const edge = n?.type === 'node' ? game.sim.graph.incoming.get(n.id)?.[0] : undefined
+        v.tangent = edge?.end
       }
       return
     }
-    if(v.shape==='curve' && v.points.length===1) {v.points.push(p);return}
-    v.snap=p
-    const line=v.preview()
-    let bridge=v.bridge
-    let end=p
-    game.edit(c=>{
-      const segments=buildRoad(c,line,v.kind,{name:v.roadName,speed:v.speed,lanes:v.lanes,
-        oneWay:v.oneWay,bridge})
-      bridge=segments.some(r=>r.bridge)
-      this.chainName=nameNew(c,segments,this.chainName)
-      if(game.policy.auto) develop(c,segments)
-      end=segments.at(-1)!.points.at(-1)!
+    if (v.shape === 'curve' && v.points.length === 1) {
+      v.points.push(p)
+      return
+    }
+    v.snap = p
+    const line = v.preview()
+    let bridge = v.bridge
+    let end = p
+    game.edit((c) => {
+      const segments = buildRoad(c, line, v.kind, {
+        name: v.roadName,
+        speed: v.speed,
+        lanes: v.lanes,
+        oneWay: v.oneWay,
+        bridge,
+      })
+      bridge = segments.some((r) => r.bridge)
+      this.chainName = nameNew(c, segments, this.chainName)
+      if (game.policy.auto) develop(c, segments)
+      end = segments.at(-1)!.points.at(-1)!
     })
-    if(bridge&&!v.bridge)notify('Overpass added across water.')
-    const prev=line.at(-2)!
-    v.tangent=Math.atan2(end.y-prev.y,end.x-prev.x)
-    v.points=[end]
-    v.dirty=true
+    if (bridge && !v.bridge) notify('Overpass added across water.')
+    const prev = line.at(-2)!
+    v.tangent = Math.atan2(end.y - prev.y, end.x - prev.x)
+    v.points = [end]
+    v.dirty = true
   }
 
   extend() {
-    const p=this.v.points[0]
-    if(!p) throw new Error('Choose a start point on the map.')
-    const d=Number(field('length').value), a=Number(field('bearing').value)*Math.PI/180
-    if(d<6) throw new Error('Enter a length of at least 6 m.')
-    this.v.points=[p]
-    this.v.shape='line'
-    this.road({x:p.x+Math.cos(a)*d,y:p.y+Math.sin(a)*d})
+    const p = this.v.points[0]
+    if (!p) throw new Error('Choose a start point on the map.')
+    const d = Number(field('length').value),
+      a = (Number(field('bearing').value) * Math.PI) / 180
+    if (d < 6) throw new Error('Enter a length of at least 6 m.')
+    this.v.points = [p]
+    this.v.shape = 'line'
+    this.road({ x: p.x + Math.cos(a) * d, y: p.y + Math.sin(a) * d })
     this.render()
   }
 
   plan() {
-    const v=this.v
-    if(v.routeStart&&v.routeEnd) {
-      v.path=this.game.sim.graph.route(v.routeStart,v.routeEnd)??[]
-      v.dirty=true
+    const v = this.v
+    if (v.routeStart && v.routeEnd) {
+      v.path = this.game.sim.graph.route(v.routeStart, v.routeEnd) ?? []
+      v.dirty = true
       this.render()
     }
   }
 
-  private click(p:Point) {
-    const {game,v}=this
-    const hit=v.hover
-    switch(v.tool) {
-      case 'road':this.road(p);break
+  private click(p: Point) {
+    const { game, v } = this
+    const hit = v.hover
+    switch (v.tool) {
+      case 'road':
+        this.road(p)
+        break
       case 'zone':
-        if(v.zoneStyle==='district') {
-          if(v.points.length>=3 && v.snapName==='Close') this.finish()
+        if (v.zoneStyle === 'district') {
+          if (v.points.length >= 3 && v.snapName === 'Close') this.finish()
           else v.points.push(p)
-        } else if(hit?.type==='road') {
-          game.edit(c=>{
-            const r=c.roads.find(r=>r.id===hit.id)!
-            const which=side(r,p)
-            c.zones=c.zones.filter(z=>z.frontage!==r.id||side(r,center(z.polygon))!==which)
-            frontage(c,r,v.use,v.density,which)
+        } else if (hit?.type === 'road') {
+          game.edit((c) => {
+            const r = c.roads.find((r) => r.id === hit.id)!
+            const which = side(r, p)
+            c.zones = c.zones.filter(
+              (z) => z.frontage !== r.id || side(r, center(z.polygon)) !== which,
+            )
+            frontage(c, r, v.use, v.density, which)
           })
-          v.dirty=true
+          v.dirty = true
         } else notify('Choose a side of a road.')
         break
       case 'trace':
-        if(v.calibrate) {
-          if(v.points.length===2) v.points=[]
+        if (v.calibrate) {
+          if (v.points.length === 2) v.points = []
           v.points.push(p)
         }
         return
-      case 'transit':transitClick(game,v,p);break
-      case 'walk':case 'terrain':case 'measure':v.points.push(p);break
-      case 'route':
-        if(hit?.type!=='node') {notify('Choose a junction.');return}
-        if(v.routeEnd||!v.routeStart) {v.reset();v.routeStart=hit.id}
-        else {v.routeEnd=hit.id;this.plan()}
+      case 'transit':
+        transitClick(game, v, p)
         break
-      case 'erase':this.remove(hit);return
-      default:{
-        const walker=walkerHit(game,v,p)
-        const rider=transitWalkerHit(game,v,p)
-        if(rider&&(!walker||rider.distance<=walker.distance))inspectPassenger(game,v,rider.id)
-        else if(walker)return this.inspect({type:'walker',id:walker.id})
-        else if(!transitInspect(game,v,p))return this.inspect(hit)
+      case 'walk':
+      case 'terrain':
+      case 'measure':
+        v.points.push(p)
+        break
+      case 'route':
+        if (hit?.type !== 'node') {
+          notify('Choose a junction.')
+          return
+        }
+        if (v.routeEnd || !v.routeStart) {
+          v.reset()
+          v.routeStart = hit.id
+        } else {
+          v.routeEnd = hit.id
+          this.plan()
+        }
+        break
+      case 'erase':
+        this.remove(hit)
+        return
+      default: {
+        const walker = walkerHit(game, v, p)
+        const rider = transitWalkerHit(game, v, p)
+        if (rider && (!walker || rider.distance <= walker.distance))
+          inspectPassenger(game, v, rider.id)
+        else if (walker) return this.inspect({ type: 'walker', id: walker.id })
+        else if (!transitInspect(game, v, p)) return this.inspect(hit)
         this.render()
         return
       }
@@ -210,204 +268,242 @@ export class Editor {
   }
 
   applyScale() {
-    const v=this.v,bg=this.game.underlay!, [a,b]=v.points
-    if(!a||!b||distance(a,b)<1) throw new Error('Mark two points on the reference image.')
-    const ratio=Number(field('real').value)/distance(a,b)
-    if(!(ratio>0)) throw new Error('Enter the measured distance.')
-    bg.width*=ratio
-    bg.x=a.x+(bg.x-a.x)*ratio
-    bg.y=a.y+(bg.y-a.y)*ratio
+    const v = this.v,
+      bg = this.game.underlay!,
+      [a, b] = v.points
+    if (!a || !b || distance(a, b) < 1) throw new Error('Mark two points on the reference image.')
+    const ratio = Number(field('real').value) / distance(a, b)
+    if (!(ratio > 0)) throw new Error('Enter the measured distance.')
+    bg.width *= ratio
+    bg.x = a.x + (bg.x - a.x) * ratio
+    bg.y = a.y + (bg.y - a.y) * ratio
     this.tool('trace')
     notify('Scale calibrated. The first point stayed fixed.')
   }
 
-  roadAction(action:string) {
-    const hit=this.v.selection!
-    this.game.edit(c=>{
-      const r=c.roads.find(r=>r.id===hit.id)!
-      if(action==='reverse') reverseRoad(r)
+  roadAction(action: string) {
+    const hit = this.v.selection!
+    this.game.edit((c) => {
+      const r = c.roads.find((r) => r.id === hit.id)!
+      if (action === 'reverse') reverseRoad(r)
       else {
-        const group=corridorIds(c,r.id)
-        for(const section of c.roads) if(group.has(section.id)) {section.name=r.name;section.generated=r.generated}
+        const group = corridorIds(c, r.id)
+        for (const section of c.roads)
+          if (group.has(section.id)) {
+            section.name = r.name
+            section.generated = r.generated
+          }
       }
     })
-    this.v.dirty=true
+    this.v.dirty = true
     this.render()
   }
 
-  change(key:string,value:string|number|boolean) {
-    const {game,v}=this
-    const hit=v.selection
-    if(['edge','lane','clearance','percent'].includes(key))return
-    if(key==='auto') game.policy.auto=Boolean(value)
-    else if(key==='approach') v.approach=Number(value)
-    else if(v.tool==='road') {
-      if(key==='kind') {
-        const kind=value as Kind
-        const {speed,lanes,oneWay}=classes[kind]
-        Object.assign(v,{kind,speed,lanes,oneWay})
-      } else if(key==='angle') v.angle=Number(value)
-      else if(['roadName','speed','lanes','oneWay','bridge'].includes(key)) Object.assign(v,{[key]:value})
+  change(key: string, value: string | number | boolean) {
+    const { game, v } = this
+    const hit = v.selection
+    if (['edge', 'lane', 'clearance', 'percent'].includes(key)) return
+    if (key === 'auto') game.policy.auto = Boolean(value)
+    else if (key === 'approach') v.approach = Number(value)
+    else if (v.tool === 'road') {
+      if (key === 'kind') {
+        const kind = value as Kind
+        const { speed, lanes, oneWay } = classes[kind]
+        Object.assign(v, { kind, speed, lanes, oneWay })
+      } else if (key === 'angle') v.angle = Number(value)
+      else if (['roadName', 'speed', 'lanes', 'oneWay', 'bridge'].includes(key))
+        Object.assign(v, { [key]: value })
       else return
-    } else if(v.tool==='zone') {
-      if(key==='use') v.use=value as Use
-      else v.density=Number(value)
-    } else if(v.tool==='trace') {
-      const bg=game.underlay!
-      if(key==='opacity') bg.opacity=Number(value)/100
-      else if(key==='bgwidth') bg.width=Number(value)
-      else if(key==='bgx') bg.x=Number(value)
-      else if(key==='bgy') bg.y=Number(value)
+    } else if (v.tool === 'zone') {
+      if (key === 'use') v.use = value as Use
+      else v.density = Number(value)
+    } else if (v.tool === 'trace') {
+      const bg = game.underlay!
+      if (key === 'opacity') bg.opacity = Number(value) / 100
+      else if (key === 'bgwidth') bg.width = Number(value)
+      else if (key === 'bgx') bg.x = Number(value)
+      else if (key === 'bgy') bg.y = Number(value)
       else return
-    } else if(hit) {
-      game.edit(c=>{
-        if(hit.type==='node') {
-          const node=c.nodes.find(n=>n.id===hit.id)!
-          if(key==='external') {
-            node.localOnly=!value
-            node.gateway=value?{name:'Gateway '+node.id,inbound:250,outbound:120,through:80}:undefined
-          }
-          else if(key.startsWith('gateway/')) Object.assign(node.gateway!,{automatic:false,[key.split('/')[1]]:value})
-          else if(key.startsWith('turn/')) {
-            const [,a,b]=key.split('/').map(Number)
-            if(value) node.banned=node.banned.filter(([x,y])=>x!==a||y!==b)
-            else node.banned.push([a,b])
-          } else if(key==='priority') node.priority=Number(value)||undefined
-          else if(key==='split') node.split=Number(value)/100
-          else Object.assign(node,{[key]:value})
+    } else if (hit) {
+      game.edit((c) => {
+        if (hit.type === 'node') {
+          const node = c.nodes.find((n) => n.id === hit.id)!
+          if (key === 'external') {
+            node.localOnly = !value
+            node.gateway = value
+              ? { name: 'Gateway ' + node.id, inbound: 250, outbound: 120, through: 80 }
+              : undefined
+          } else if (key.startsWith('gateway/'))
+            Object.assign(node.gateway!, { automatic: false, [key.split('/')[1]]: value })
+          else if (key.startsWith('turn/')) {
+            const [, a, b] = key.split('/').map(Number)
+            if (value) node.banned = node.banned.filter(([x, y]) => x !== a || y !== b)
+            else node.banned.push([a, b])
+          } else if (key === 'priority') node.priority = Number(value) || undefined
+          else if (key === 'split') node.split = Number(value) / 100
+          else Object.assign(node, { [key]: value })
         }
-        if(hit.type==='zone') {
-          const zone=c.zones.find(z=>z.id===hit.id)!
-          if(key.startsWith('allow/'))return editPolicy(zone,key.slice(6),value)
-          if(key==='capacity') zone.occupied=Number(value)*zone.occupied/zone.capacity
-          Object.assign(zone,{[key]:value,automatic:false})
+        if (hit.type === 'zone') {
+          const zone = c.zones.find((z) => z.id === hit.id)!
+          if (key.startsWith('allow/')) return editPolicy(zone, key.slice(6), value)
+          if (key === 'capacity') zone.occupied = (Number(value) * zone.occupied) / zone.capacity
+          Object.assign(zone, { [key]: value, automatic: false })
         }
-        if(hit.type==='road') {
-          const r=c.roads.find(r=>r.id===hit.id)!
-          if(key.startsWith('allow/'))return editPolicy(r,key.slice(6),value)
-          if(key==='kind') {
-            const {speed,oneWay,lanes}=classes[value as Kind]
-            Object.assign(r,{speed,oneWay,lanes})
+        if (hit.type === 'road') {
+          const r = c.roads.find((r) => r.id === hit.id)!
+          if (key.startsWith('allow/')) return editPolicy(r, key.slice(6), value)
+          if (key === 'kind') {
+            const { speed, oneWay, lanes } = classes[value as Kind]
+            Object.assign(r, { speed, oneWay, lanes })
           }
-          Object.assign(r,{[key]:value})
+          Object.assign(r, { [key]: value })
         }
       })
     }
-    v.dirty=true
+    v.dirty = true
     this.render()
   }
 
-  refreshPointer?:()=>void
+  refreshPointer?: () => void
 
-  animate(delta:number) {
-    if(this.v.animate(delta))this.refreshPointer?.()
+  animate(delta: number) {
+    if (this.v.animate(delta)) this.refreshPointer?.()
   }
 
   private bind() {
-    const v=this.v,map=el('map')
-    let down:Point|undefined, start:Point|undefined, button=0, dragging=false
-    const flick=new Flick()
-    let cursor:PointerEvent|WheelEvent|undefined
-    const point=(e:MouseEvent)=>{
-      const rect=map.getBoundingClientRect()
-      return {x:(e.clientX-rect.left)*v.width/rect.width,y:(e.clientY-rect.top)*v.height/rect.height}
+    const v = this.v,
+      map = el('map')
+    let down: Point | undefined,
+      start: Point | undefined,
+      button = 0,
+      dragging = false
+    const flick = new Flick()
+    let cursor: PointerEvent | WheelEvent | undefined
+    const point = (e: MouseEvent) => {
+      const rect = map.getBoundingClientRect()
+      return {
+        x: ((e.clientX - rect.left) * v.width) / rect.width,
+        y: ((e.clientY - rect.top) * v.height) / rect.height,
+      }
     }
-    this.refreshPointer=()=>{
-      if(cursor&&!down)aim(cursor)
+    this.refreshPointer = () => {
+      if (cursor && !down) aim(cursor)
     }
-    map.addEventListener('contextmenu',e=>e.preventDefault())
-    map.addEventListener('wheel',e=>{
-      e.preventDefault()
-      v.follow=false
-      const delta=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?v.height:1)
-      cursor=e
-      v.zoomBy(wheelFactor(delta,e.ctrlKey,controls.sensitivity),point(e))
-    },{passive:false})
-    map.addEventListener('pointerleave',()=>{
-      cursor=undefined
-      v.hover=v.snap=undefined
-      el('tip').textContent=''
+    map.addEventListener('contextmenu', (e) => e.preventDefault())
+    map.addEventListener(
+      'wheel',
+      (e) => {
+        e.preventDefault()
+        v.follow = false
+        const delta = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? v.height : 1)
+        cursor = e
+        v.zoomBy(wheelFactor(delta, e.ctrlKey, controls.sensitivity), point(e))
+      },
+      { passive: false },
+    )
+    map.addEventListener('pointerleave', () => {
+      cursor = undefined
+      v.hover = v.snap = undefined
+      el('tip').textContent = ''
     })
-    map.addEventListener('pointerdown',e=>{
-      if(document.activeElement instanceof HTMLElement) document.activeElement.blur()
+    map.addEventListener('pointerdown', (e) => {
+      if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
       map.setPointerCapture(e.pointerId)
       v.stopMotion()
-      down=point(e)
-      flick.start(down,e.timeStamp)
-      start=v.world(down)
-      v.aim(this.game,start,e.altKey,e.shiftKey)
-      button=e.button
-      dragging=false
+      down = point(e)
+      flick.start(down, e.timeStamp)
+      start = v.world(down)
+      v.aim(this.game, start, e.altKey, e.shiftKey)
+      button = e.button
+      dragging = false
     })
-    const aim=(e:PointerEvent|WheelEvent)=>{
-      const q=point(e),p=v.world(q)
-      el('position').textContent='X '+p.x.toFixed(1)+'   Y '+p.y.toFixed(1)+' m'
-      const tip=el('tip')
-      tip.textContent=''
-      if(down&&start&&(dragging||distance(q,down)>4)) {
-        if(!dragging && !button && v.tool==='inspect' && v.hover?.type==='node') v.dragging=v.hover.id
-        dragging=true
-        if(v.dragging) v.pointer=p
-        else if(v.tool==='trace'&&!button&&!v.calibrate&&this.game.underlay) {
-          this.game.underlay.x+=p.x-start.x
-          this.game.underlay.y+=p.y-start.y
-          start=p
-          v.dirty=true
+    const aim = (e: PointerEvent | WheelEvent) => {
+      const q = point(e),
+        p = v.world(q)
+      el('position').textContent = 'X ' + p.x.toFixed(1) + '   Y ' + p.y.toFixed(1) + ' m'
+      const tip = el('tip')
+      tip.textContent = ''
+      if (down && start && (dragging || distance(q, down) > 4)) {
+        if (!dragging && !button && v.tool === 'inspect' && v.hover?.type === 'node')
+          v.dragging = v.hover.id
+        dragging = true
+        if (v.dragging) v.pointer = p
+        else if (v.tool === 'trace' && !button && !v.calibrate && this.game.underlay) {
+          this.game.underlay.x += p.x - start.x
+          this.game.underlay.y += p.y - start.y
+          start = p
+          v.dirty = true
         } else {
-          v.follow=false
-          v.hover=v.snap=undefined
-          flick.move(q,e.timeStamp)
-          v.panTo({x:v.x+start.x-p.x,y:v.y+start.y-p.y})
+          v.follow = false
+          v.hover = v.snap = undefined
+          flick.move(q, e.timeStamp)
+          v.panTo({ x: v.x + start.x - p.x, y: v.y + start.y - p.y })
         }
         return
       }
-      v.aim(this.game,p,e.altKey,e.shiftKey)
-      const a=v.points.at(-1)
-      if(a&&v.snap) {
-        const angle=Math.atan2(v.snap.y-a.y,v.snap.x-a.x)*180/Math.PI
-        tip.textContent=metres(length(v.preview()))+'  '+angle.toFixed(1)+'°  '+v.snapName
-      } else if(v.tool==='road') tip.textContent=v.snapName
-      else if(v.hover?.type==='road') {
-        const road=this.game.city.roads.find(r=>r.id===v.hover!.id)!
-        tip.textContent=(road.name||classes[road.kind].title)+' · '+road.speed+' km/h'
-      } else if(v.hover?.type==='car') tip.textContent='Vehicle '+v.hover.id
-      if(v.tool==='inspect'&&v.zoom>=.2&&v.vehicles) {
-        const walker=walkerHit(this.game,v,p)
-        const rider=transitWalkerHit(this.game,v,p)
-        if(rider&&(!walker||rider.distance<=walker.distance))tip.textContent='Passenger '+rider.id
-        else if(walker) tip.textContent='Pedestrian '+walker.id
+      v.aim(this.game, p, e.altKey, e.shiftKey)
+      const a = v.points.at(-1)
+      if (a && v.snap) {
+        const angle = (Math.atan2(v.snap.y - a.y, v.snap.x - a.x) * 180) / Math.PI
+        tip.textContent = metres(length(v.preview())) + '  ' + angle.toFixed(1) + '°  ' + v.snapName
+      } else if (v.tool === 'road') tip.textContent = v.snapName
+      else if (v.hover?.type === 'road') {
+        const road = this.game.city.roads.find((r) => r.id === v.hover!.id)!
+        tip.textContent = (road.name || classes[road.kind].title) + ' · ' + road.speed + ' km/h'
+      } else if (v.hover?.type === 'car') tip.textContent = 'Vehicle ' + v.hover.id
+      if (v.tool === 'inspect' && v.zoom >= 0.2 && v.vehicles) {
+        const walker = walkerHit(this.game, v, p)
+        const rider = transitWalkerHit(this.game, v, p)
+        if (rider && (!walker || rider.distance <= walker.distance))
+          tip.textContent = 'Passenger ' + rider.id
+        else if (walker) tip.textContent = 'Pedestrian ' + walker.id
       }
-      if(this.game.city.terrain) {
-        const info=v.tool==='road'&&v.points.length?roadReadout(this.game.city.terrain,v.preview(),v.bridge):
-          v.tool==='terrain'||v.tool==='measure'||v.tool==='trace'||v.tool==='road'?terrainReadout(this.game.city.terrain,v.snap??p):''
-        if(info)tip.textContent=[tip.textContent,info].filter(Boolean).join(' · ')
+      if (this.game.city.terrain) {
+        const info =
+          v.tool === 'road' && v.points.length
+            ? roadReadout(this.game.city.terrain, v.preview(), v.bridge)
+            : v.tool === 'terrain' ||
+                v.tool === 'measure' ||
+                v.tool === 'trace' ||
+                v.tool === 'road'
+              ? terrainReadout(this.game.city.terrain, v.snap ?? p)
+              : ''
+        if (info) tip.textContent = [tip.textContent, info].filter(Boolean).join(' · ')
       }
-      tip.style.left=Math.min(q.x+16,v.width-tip.offsetWidth-8)+'px'
-      tip.style.top=Math.max(5,q.y-35)+'px'
+      tip.style.left = Math.min(q.x + 16, v.width - tip.offsetWidth - 8) + 'px'
+      tip.style.top = Math.max(5, q.y - 35) + 'px'
     }
-    map.addEventListener('pointermove',e=>{cursor=e;aim(e)})
-    map.addEventListener('pointercancel',()=>{down=start=v.dragging=undefined;dragging=false})
-    map.addEventListener('pointerup',e=>{
-      if(!down) return
-      cursor=e
-      if(dragging||distance(point(e),down)>4)aim(e)
-      down=undefined
+    map.addEventListener('pointermove', (e) => {
+      cursor = e
+      aim(e)
+    })
+    map.addEventListener('pointercancel', () => {
+      down = start = v.dragging = undefined
+      dragging = false
+    })
+    map.addEventListener('pointerup', (e) => {
+      if (!down) return
+      cursor = e
+      if (dragging || distance(point(e), down) > 4) aim(e)
+      down = undefined
       try {
-        const p=v.world(point(e))
-        if(v.dragging) {
-          const id=v.dragging
-          v.dragging=undefined
-          this.game.edit(c=>moveNode(c,id,p))
-          this.inspect({type:'node',id})
-        } else if(dragging) {
-          if(v.tool==='trace') this.render()
-          else v.releasePan(flick.shift(e.timeStamp,controls.momentum))
-        } else if(button===2) this.tool(v.points.length?v.tool:'inspect')
-        else if(button===0) {
-          v.aim(this.game,p,e.altKey,e.shiftKey)
+        const p = v.world(point(e))
+        if (v.dragging) {
+          const id = v.dragging
+          v.dragging = undefined
+          this.game.edit((c) => moveNode(c, id, p))
+          this.inspect({ type: 'node', id })
+        } else if (dragging) {
+          if (v.tool === 'trace') this.render()
+          else v.releasePan(flick.shift(e.timeStamp, controls.momentum))
+        } else if (button === 2) this.tool(v.points.length ? v.tool : 'inspect')
+        else if (button === 0) {
+          v.aim(this.game, p, e.altKey, e.shiftKey)
           this.click(v.snap!)
         }
-      } catch(error) {report(error)}
+      } catch (error) {
+        report(error)
+      }
     })
   }
 }

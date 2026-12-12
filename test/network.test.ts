@@ -5,17 +5,26 @@ import { emptyCity } from '../src/core/model.ts'
 import { addRoad, moveNode, removeRoad, reverseRoad } from '../src/core/network.ts'
 
 const p = (x: number, y: number): Point => ({ x, y })
-const len = (pts: Point[]) => pts.slice(1).reduce((s, q, i) => s + Math.hypot(q.x - pts[i].x, q.y - pts[i].y), 0)
-const node = (city: City, id: number) => city.nodes.find(n => n.id === id)!
-const degree = (city: City, id: number) => city.roads.filter(r => r.a === id || r.b === id).length
-const zone = (id: number, polygon: Point[], frontage: number): Zone =>
-  ({ id, name: '', use: 'housing', polygon, capacity: 10, occupied: 0, frontage })
+const len = (pts: Point[]) =>
+  pts.slice(1).reduce((s, q, i) => s + Math.hypot(q.x - pts[i].x, q.y - pts[i].y), 0)
+const node = (city: City, id: number) => city.nodes.find((n) => n.id === id)!
+const degree = (city: City, id: number) => city.roads.filter((r) => r.a === id || r.b === id).length
+const zone = (id: number, polygon: Point[], frontage: number): Zone => ({
+  id,
+  name: '',
+  use: 'housing',
+  polygon,
+  capacity: 10,
+  occupied: 0,
+  frontage,
+})
 
 function check(city: City) {
-  const ids = [...city.nodes, ...city.roads, ...city.zones].map(x => x.id)
+  const ids = [...city.nodes, ...city.roads, ...city.zones].map((x) => x.id)
   assert.equal(new Set(ids).size, ids.length, 'ids are unique')
   for (const r of city.roads) {
-    const a = node(city, r.a), b = node(city, r.b)
+    const a = node(city, r.a),
+      b = node(city, r.b)
     assert.ok(a && b, `road ${r.id} has both nodes`)
     assert.notEqual(r.a, r.b)
     assert.deepEqual(r.points[0], { x: a.x, y: a.y })
@@ -51,7 +60,13 @@ test('adds a single road with class defaults', () => {
 
 test('applies options', () => {
   const city = emptyCity()
-  const [r] = addRoad(city, [p(0, 0), p(80, 0)], 'ramp', { name: 'Exit 4', lanes: 2, speed: 70, oneWay: false, bridge: true })
+  const [r] = addRoad(city, [p(0, 0), p(80, 0)], 'ramp', {
+    name: 'Exit 4',
+    lanes: 2,
+    speed: 70,
+    oneWay: false,
+    bridge: true,
+  })
   assert.deepEqual([r.name, r.lanes, r.speed, r.oneWay, r.bridge], ['Exit 4', 2, 70, false, true])
 })
 
@@ -60,7 +75,10 @@ test('rejects invalid drawings', () => {
   assert.throws(() => addRoad(city, [p(0, 0)], 'street'), /two/)
   assert.throws(() => addRoad(city, [p(0, 0), p(0, 0)], 'street'), /two/)
   assert.throws(() => addRoad(city, [p(0, 0), p(3, 0)], 'street'), /6 m/)
-  assert.throws(() => addRoad(city, [p(0, 0), p(50, 0), p(50, 50), p(25, -25)], 'street'), /cross itself/)
+  assert.throws(
+    () => addRoad(city, [p(0, 0), p(50, 0), p(50, 50), p(25, -25)], 'street'),
+    /cross itself/,
+  )
 })
 
 test('snaps an endpoint to a node within 1 m', () => {
@@ -78,7 +96,7 @@ test('splits a road for a T connection and keeps its geometry', () => {
   assert.equal(made.length, 1)
   assert.equal(city.roads.length, 3)
   assert.deepEqual(a.points, [p(0, 0), p(40, 0)])
-  const rest = city.roads.find(r => r !== a && r !== made[0])!
+  const rest = city.roads.find((r) => r !== a && r !== made[0])!
   assert.deepEqual(rest.points, [p(40, 0), p(100, 0)])
   assert.equal(made[0].a, a.b)
   assert.equal(degree(city, a.b), 3)
@@ -102,7 +120,10 @@ test('handles multiple crossings', () => {
   addRoad(city, [p(0, 0), p(100, 0)], 'street')
   addRoad(city, [p(0, 30), p(100, 30)], 'street')
   const made = addRoad(city, [p(50, -20), p(50, 50)], 'avenue')
-  assert.deepEqual(made.map(r => len(r.points)), [20, 30, 20])
+  assert.deepEqual(
+    made.map((r) => len(r.points)),
+    [20, 30, 20],
+  )
   assert.equal(city.roads.length, 7)
   check(city)
 })
@@ -182,12 +203,13 @@ test('builds a grid with shared junctions', () => {
 test('updates turn bans and priority on split roads', () => {
   const { city, a } = base()
   const c = addRoad(city, [p(100, 0), p(100, 100)], 'street')[0]
-  const start = node(city, a.a), end = node(city, a.b)
+  const start = node(city, a.a),
+    end = node(city, a.b)
   end.banned = [[a.id, c.id]]
   end.priority = a.id
   start.priority = a.id
   addRoad(city, [p(50, -50), p(50, 50)], 'street')
-  const far = city.roads.find(r => r.b === end.id && r.id !== a.id)!
+  const far = city.roads.find((r) => r.b === end.id && r.id !== a.id)!
   assert.notEqual(far.id, a.id)
   assert.deepEqual(end.banned, [[far.id, c.id]])
   assert.equal(end.priority, far.id)
@@ -200,7 +222,9 @@ test('reassigns frontage to the nearest piece', () => {
   city.zones.push(zone(city.next++, [p(80, 5), p(90, 5), p(90, 15), p(80, 15)], a.id))
   city.zones.push(zone(city.next++, [p(10, 5), p(20, 5), p(20, 15), p(10, 15)], a.id))
   addRoad(city, [p(50, -50), p(50, 50)], 'street')
-  const far = city.roads.find(r => r.points[0].x === 50 && r.points[0].y === 0 && r.points[1].x === 100)!
+  const far = city.roads.find(
+    (r) => r.points[0].x === 50 && r.points[0].y === 0 && r.points[1].x === 100,
+  )!
   assert.equal(city.zones[0].frontage, far.id)
   assert.equal(city.zones[1].frontage, a.id)
 })
@@ -209,7 +233,10 @@ test('removeRoad cleans nodes, bans, priority and frontage', () => {
   const { city, a } = base()
   const c = addRoad(city, [p(100, 0), p(100, 100)], 'street')[0]
   const end = node(city, a.b)
-  end.banned = [[a.id, c.id], [c.id, c.id]]
+  end.banned = [
+    [a.id, c.id],
+    [c.id, c.id],
+  ]
   end.priority = a.id
   city.zones.push(zone(city.next++, [p(10, 5), p(20, 5), p(20, 15)], a.id))
   removeRoad(city, a.id)

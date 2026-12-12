@@ -1,47 +1,63 @@
 <!doctype html>
 <html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; connect-src https://s3.amazonaws.com/elevation-tiles-prod/terrarium/ https://storage.googleapis.com/water-world/tiles2024/occurrence/; worker-src blob:">
-<title>Road Network Sim</title>
-<style>/* styles */</style>
-</head>
-<body>
-<header>
-  <button id="menu" data-action="files" title="City files and snapshots (Ctrl+S to save)"><i data-icon="files"></i><strong id="name"></strong><i data-icon="down"></i></button>
-  <button id="saved" data-action="save" title="Save a snapshot (Ctrl+S)"><i data-icon="save"></i></button>
-  <button hidden data-action="files" id="storage" class="bad"></button>
-  <div id="edit"></div>
-  <nav id="nav"></nav>
-  <div class="space"></div>
-  <div id="time"><span id="day"></span><b id="clock"></b></div>
-  <div id="transport"></div>
-</header>
-<div id="ribbon">
-  <div id="tools"></div>
-  <div class="space"></div>
-  <div id="layers"></div>
-</div>
-<main>
-  <canvas id="map" aria-label="Editable road network"></canvas>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; connect-src https://s3.amazonaws.com/elevation-tiles-prod/terrarium/ https://storage.googleapis.com/water-world/tiles2024/occurrence/; worker-src blob:"
+    />
+    <title>Road Network Sim</title>
+    <style>
+      /* styles */
+    </style>
+  </head>
+  <body>
+    <header>
+      <button id="menu" data-action="files" title="City files and snapshots (Ctrl+S to save)">
+        <i data-icon="files"></i><strong id="name"></strong><i data-icon="down"></i>
+      </button>
+      <button id="saved" data-action="save" title="Save a snapshot (Ctrl+S)">
+        <i data-icon="save"></i>
+      </button>
+      <button hidden data-action="files" id="storage" class="bad"></button>
+      <div id="edit"></div>
+      <nav id="nav"></nav>
+      <div class="space"></div>
+      <div id="time"><span id="day"></span><b id="clock"></b></div>
+      <div id="transport"></div>
+    </header>
+    <div id="ribbon">
+      <div id="tools"></div>
+      <div class="space"></div>
+      <div id="layers"></div>
+    </div>
+    <main>
+      <canvas id="map" aria-label="Editable road network"></canvas>
 
-  <canvas id="traffic"></canvas>
-  <div id="tip"></div>
-  <div id="notice" role="status"></div>
+      <canvas id="traffic"></canvas>
+      <div id="tip"></div>
+      <div id="notice" role="status"></div>
 
-  <div id="zoom" class="box"></div>
-  <div id="scale"></div>
-  <div id="legend"></div>
-</main>
-<aside>
-  <div id="panel"></div>
-  <div id="summary"></div>
-</aside>
-<footer><b id="mode"></b><span id="hint"></span><span class="space"></span><span id="position"></span><span id="extent"></span><span id="pace" title="Measured simulation speed over the last four seconds"></span><span id="fps"></span></footer>
-<dialog><div id="modal"></div></dialog>
-<input hidden id="open" type="file" accept=".json">
-<input hidden id="image" type="file" accept="image/png,image/jpeg,image/webp">
-<script>/* app */</script>
-</body>
+      <div id="zoom" class="box"></div>
+      <div id="scale"></div>
+      <div id="legend"></div>
+    </main>
+    <aside>
+      <div id="panel"></div>
+      <div id="summary"></div>
+    </aside>
+    <footer>
+      <b id="mode"></b><span id="hint"></span><span class="space"></span><span id="position"></span
+      ><span id="extent"></span
+      ><span id="pace" title="Measured simulation speed over the last four seconds"></span
+      ><span id="fps"></span>
+    </footer>
+    <dialog><div id="modal"></div></dialog>
+    <input hidden id="open" type="file" accept=".json" />
+    <input hidden id="image" type="file" accept="image/png,image/jpeg,image/webp" />
+    <script>
+      /* app */
+    </script>
+  </body>
 </html>

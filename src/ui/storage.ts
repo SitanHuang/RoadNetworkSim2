@@ -1,167 +1,178 @@
 import { Game } from '../city/game.ts'
 
-export type Save = {state:ReturnType<Game['save']>, camera:{x:number,y:number,zoom:number}}
-export type Entry = {id:string,name:string,when:number,time:number,temporary?:boolean}
+export type Save = {
+  state: ReturnType<Game['save']>
+  camera: { x: number; y: number; zoom: number }
+}
+export type Entry = { id: string; name: string; when: number; time: number; temporary?: boolean }
 
 function database() {
-  return new Promise<IDBDatabase>((resolve,reject)=>{
-    const req=indexedDB.open('road-network-sim',1)
-    req.onupgradeneeded=()=>{
+  return new Promise<IDBDatabase>((resolve, reject) => {
+    const req = indexedDB.open('road-network-sim', 1)
+    req.onupgradeneeded = () => {
       req.result.createObjectStore('cities')
       req.result.createObjectStore('index')
     }
-    req.onblocked=()=>{
-      req.onsuccess=()=>req.result.close()
+    req.onblocked = () => {
+      req.onsuccess = () => req.result.close()
       reject(new Error('Another window is blocking the city database.'))
     }
-    req.onsuccess=()=>resolve(req.result)
-    req.onerror=()=>reject(req.error)
+    req.onsuccess = () => resolve(req.result)
+    req.onerror = () => reject(req.error)
   })
 }
 
-async function readDisk(id:string):Promise<Save|undefined> {
-  const db=await database()
-  const req=db.transaction('cities').objectStore('cities').get(id)
+async function readDisk(id: string): Promise<Save | undefined> {
+  const db = await database()
+  const req = db.transaction('cities').objectStore('cities').get(id)
   db.close()
-  return new Promise((resolve,reject)=>{
-    req.onsuccess=()=>resolve(req.result)
-    req.onerror=()=>reject(req.error)
+  return new Promise((resolve, reject) => {
+    req.onsuccess = () => resolve(req.result)
+    req.onerror = () => reject(req.error)
   })
 }
 
-async function entriesDisk():Promise<Entry[]> {
-  const db=await database()
-  const req=db.transaction('index').objectStore('index').getAll()
+async function entriesDisk(): Promise<Entry[]> {
+  const db = await database()
+  const req = db.transaction('index').objectStore('index').getAll()
   db.close()
-  return new Promise((resolve,reject)=>{
-    req.onsuccess=()=>resolve(req.result.sort((a,b)=>b.when-a.when))
-    req.onerror=()=>reject(req.error)
+  return new Promise((resolve, reject) => {
+    req.onsuccess = () => resolve(req.result.sort((a, b) => b.when - a.when))
+    req.onerror = () => reject(req.error)
   })
 }
 
-async function storeDisk(id:string,save?:Save) {
-  const db=await database()
-  const tr=db.transaction(['cities','index'],'readwrite')
-  if(save) {
-    const entry=metadata(id,save)
-    tr.objectStore('cities').put(save,id)
-    tr.objectStore('index').put(entry,id)
+async function storeDisk(id: string, save?: Save) {
+  const db = await database()
+  const tr = db.transaction(['cities', 'index'], 'readwrite')
+  if (save) {
+    const entry = metadata(id, save)
+    tr.objectStore('cities').put(save, id)
+    tr.objectStore('index').put(entry, id)
   } else {
     tr.objectStore('cities').delete(id)
     tr.objectStore('index').delete(id)
   }
   db.close()
-  return new Promise<void>((resolve,reject)=>{
-    tr.oncomplete=()=>resolve()
-    tr.onabort=()=>reject(tr.error)
+  return new Promise<void>((resolve, reject) => {
+    tr.oncomplete = () => resolve()
+    tr.onabort = () => reject(tr.error)
   })
 }
 
-export function download(name:string,data:string,type:string) {
-  const link=document.createElement('a')
-  link.download=name
-  link.href=URL.createObjectURL(new Blob([data],{type}))
+export function download(name: string, data: string, type: string) {
+  const link = document.createElement('a')
+  link.download = name
+  link.href = URL.createObjectURL(new Blob([data], { type }))
   link.click()
-  setTimeout(()=>URL.revokeObjectURL(link.href),5000)
+  setTimeout(() => URL.revokeObjectURL(link.href), 5000)
 }
 
-function metadata(id:string,save:Save):Entry {
-  const {city,simulation} = save.state
-  return {id,name:city.name,when:Date.now(),time:simulation.tick*.4}
+function metadata(id: string, save: Save): Entry {
+  const { city, simulation } = save.state
+  return { id, name: city.name, when: Date.now(), time: simulation.tick * 0.4 }
 }
 
-const indexed = { read:readDisk, store:storeDisk, entries:entriesDisk }
-type Warning = (message:string)=>void
+const indexed = { read: readDisk, store: storeDisk, entries: entriesDisk }
+type Warning = (message: string) => void
 
 export class CityStore {
-  private repository:typeof indexed
-  private memory = new Map<string,{save:Save,entry:Entry}>()
-  private unreadable?:Save
+  private repository: typeof indexed
+  private memory = new Map<string, { save: Save; entry: Entry }>()
+  private unreadable?: Save
   private canRead = true
-  private listener?:Warning
-  readonly status = {temporary:false,recovery:false,warning:''}
+  private listener?: Warning
+  readonly status = { temporary: false, recovery: false, warning: '' }
 
-  constructor(repository=indexed) {
+  constructor(repository = indexed) {
     this.repository = repository
   }
 
-  onWarning(fn:Warning) {
+  onWarning(fn: Warning) {
     this.listener = fn
     if (this.status.warning) fn(this.status.warning)
   }
 
-  warn(message:string,error:unknown) {
-    console.warn(message,error)
-    this.status.warning = [this.status.warning,message].filter(Boolean).join(' ')
+  warn(message: string, error: unknown) {
+    console.warn(message, error)
+    this.status.warning = [this.status.warning, message].filter(Boolean).join(' ')
     this.listener?.(this.status.warning)
   }
 
-  private temporary(error:unknown,canRead:boolean) {
+  private temporary(error: unknown, canRead: boolean) {
     this.canRead = canRead
     if (this.status.temporary) return
     this.status.temporary = true
-    const reason = error instanceof DOMException && error.name==='QuotaExceededError'
-      ? 'Browser storage is full.' : 'Browser storage is unavailable.'
-    this.warn(reason+' New saves are kept in this tab only. Export JSON before closing.',error)
+    const reason =
+      error instanceof DOMException && error.name === 'QuotaExceededError'
+        ? 'Browser storage is full.'
+        : 'Browser storage is unavailable.'
+    this.warn(reason + ' New saves are kept in this tab only. Export JSON before closing.', error)
   }
 
-  async read(id:string):Promise<Save|undefined> {
+  async read(id: string): Promise<Save | undefined> {
     const copy = this.memory.get(id)
     if (copy) return structuredClone(copy.save)
-    if (id==='auto' && this.status.recovery) return
+    if (id === 'auto' && this.status.recovery) return
     if (this.canRead) {
       let saved
-      try { saved = await this.repository.read(id) }
-      catch (error) { this.temporary(error,false) }
-      if (saved!==undefined) return saved
+      try {
+        saved = await this.repository.read(id)
+      } catch (error) {
+        this.temporary(error, false)
+      }
+      if (saved !== undefined) return saved
     }
-    if (id!=='auto') throw new Error('This snapshot is no longer available.')
+    if (id !== 'auto') throw new Error('This snapshot is no longer available.')
   }
 
   async entries() {
-    const index = new Map<string,Entry>()
+    const index = new Map<string, Entry>()
     if (this.canRead) {
       try {
         for (const entry of await this.repository.entries()) {
-          if (entry.id==='auto' && this.status.recovery) continue
-          index.set(entry.id,entry)
+          if (entry.id === 'auto' && this.status.recovery) continue
+          index.set(entry.id, entry)
         }
       } catch (error) {
-        this.temporary(error,false)
+        this.temporary(error, false)
       }
     }
-    for (const [id,item] of this.memory) index.set(id,item.entry)
-    return [...index.values()].sort((a,b)=>b.when-a.when)
+    for (const [id, item] of this.memory) index.set(id, item.entry)
+    return [...index.values()].sort((a, b) => b.when - a.when)
   }
 
-  async store(id:string,save?:Save) {
+  async store(id: string, save?: Save) {
     if (!save) {
-      if (this.memory.delete(id) || (id==='auto' && this.status.recovery)) return
+      if (this.memory.delete(id) || (id === 'auto' && this.status.recovery)) return
       await this.repository.store(id)
       return
     }
-    if (!this.status.temporary && !(id==='auto' && this.status.recovery)) {
+    if (!this.status.temporary && !(id === 'auto' && this.status.recovery)) {
       try {
-        await this.repository.store(id,save)
+        await this.repository.store(id, save)
         return
       } catch (error) {
         // A full disk can still be read, so keep existing snapshots available.
-        this.temporary(error,true)
+        this.temporary(error, true)
       }
     }
-    const entry = {...metadata(id,save),temporary:true}
-    this.memory.set(id,{save:structuredClone(save),entry})
+    const entry = { ...metadata(id, save), temporary: true }
+    this.memory.set(id, { save: structuredClone(save), entry })
   }
 
   async restoreAuto() {
     const saved = await this.read('auto')
-    if (saved===undefined) return
+    if (saved === undefined) return
     try {
-      return {game:Game.load(saved.state),camera:saved.camera}
+      return { game: Game.load(saved.state), camera: saved.camera }
     } catch (error) {
       this.status.recovery = true
       this.unreadable = saved
-      this.warn('The previous autosave could not be opened and has been preserved. Use Save snapshot or Export JSON to keep new work.',error)
+      this.warn(
+        'The previous autosave could not be opened and has been preserved. Use Save snapshot or Export JSON to keep new work.',
+        error,
+      )
     }
   }
 
@@ -172,10 +183,12 @@ export class CityStore {
 
 const files = new CityStore()
 export const storageStatus = files.status
-export const onStorageWarning = (fn:Warning)=>files.onWarning(fn)
-export const warnPreferences = (error:unknown)=>files.warn('Display preferences are only available in this tab.',error)
-export const store = (id:string,save?:Save)=>files.store(id,save)
-export const read = (id:string)=>files.read(id)
-export const entries = ()=>files.entries()
-export const restoreAuto = ()=>files.restoreAuto()
-export const downloadRecovery = ()=>download('unreadable-autosave.json',files.recoveryJSON(),'application/json')
+export const onStorageWarning = (fn: Warning) => files.onWarning(fn)
+export const warnPreferences = (error: unknown) =>
+  files.warn('Display preferences are only available in this tab.', error)
+export const store = (id: string, save?: Save) => files.store(id, save)
+export const read = (id: string) => files.read(id)
+export const entries = () => files.entries()
+export const restoreAuto = () => files.restoreAuto()
+export const downloadRecovery = () =>
+  download('unreadable-autosave.json', files.recoveryJSON(), 'application/json')

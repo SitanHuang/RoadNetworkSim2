@@ -3,7 +3,7 @@ import { Playback } from './ui/playback.ts'
 import { hints, initBar, bindShortcuts } from './ui/toolbar.ts'
 import { applySetting, restorePreferences } from './ui/settings.ts'
 import { referenceImage } from './ui/reference-image.ts'
-import { calendarAction,calendarChange,updateCalendar } from './events/ui.ts'
+import { calendarAction, calendarChange, updateCalendar } from './events/ui.ts'
 import { installTips } from './ui/tips.ts'
 import { walkAction, updateWalk } from './walk/ui.ts'
 import { disposeExperiment, experimentPanel, experimentAction } from './experiment/ui.ts'
@@ -26,313 +26,554 @@ import type { Series } from './ui/stats.ts'
 import { manual } from './ui/manual.ts'
 import { citySettings, files, events } from './ui/dialogs.ts'
 import { btn, clock, el, notify, report } from './ui/html.ts'
-import { restoreAuto,onStorageWarning,storageStatus,downloadRecovery,download, entries, read, store } from './ui/storage.ts'
+import {
+  restoreAuto,
+  onStorageWarning,
+  storageStatus,
+  downloadRecovery,
+  download,
+  entries,
+  read,
+  store,
+} from './ui/storage.ts'
 import type { Save } from './ui/storage.ts'
 
-const v=new View(), map=new MapRenderer(v)
-const dialog=document.querySelector('dialog')!
-let game:Game, editor:Editor, runtime:Clock
-const playback=new Playback()
-let trend=30, series:Series='speed', windowSize=60
-let modal='', lastSave=0, frames=0, accumulator=0, previous=0, lastUI=0, lastCount=0
+const v = new View(),
+  map = new MapRenderer(v)
+const dialog = document.querySelector('dialog')!
+let game: Game, editor: Editor, runtime: Clock
+const playback = new Playback()
+let trend = 30,
+  series: Series = 'speed',
+  windowSize = 60
+let modal = '',
+  lastSave = 0,
+  frames = 0,
+  accumulator = 0,
+  previous = 0,
+  lastUI = 0,
+  lastCount = 0
 function render() {
-  document.title=game.city.name+' · Road Network Sim'
-  el('name').textContent=game.city.name
-  el('mode').textContent=tools[v.tool]
-  el('hint').textContent=hints[v.tool]
-  document.querySelectorAll<HTMLButtonElement>('#tools button,#layers button,#edit button').forEach(b=>{
-    const action=b.dataset.action
-    b.classList.toggle('on',action==='tool/'+v.tool||action==='layer/'+v.layer)
-    if(action==='undo') b.disabled=!game.past.length
-    if(action==='redo') b.disabled=!game.future.length
-  })
-  el('panel').innerHTML=panel(game,v)
-  if(v.selection && editor.trail.length)el('panel').querySelector('.head')?.insertAdjacentHTML('afterbegin',
-    btn('previous','←','clear','Back to previous selection (Backspace)'))
+  document.title = game.city.name + ' · Road Network Sim'
+  el('name').textContent = game.city.name
+  el('mode').textContent = tools[v.tool]
+  el('hint').textContent = hints[v.tool]
+  document
+    .querySelectorAll<HTMLButtonElement>('#tools button,#layers button,#edit button')
+    .forEach((b) => {
+      const action = b.dataset.action
+      b.classList.toggle('on', action === 'tool/' + v.tool || action === 'layer/' + v.layer)
+      if (action === 'undo') b.disabled = !game.past.length
+      if (action === 'redo') b.disabled = !game.future.length
+    })
+  el('panel').innerHTML = panel(game, v)
+  if (v.selection && editor.trail.length)
+    el('panel')
+      .querySelector('.head')
+      ?.insertAdjacentHTML(
+        'afterbegin',
+        btn('previous', '←', 'clear', 'Back to previous selection (Backspace)'),
+      )
   update()
 }
 
 function update() {
-  const sim=game.sim
-  el('day').textContent='Day '+(1+Math.floor(sim.time/86400))
-  el('clock').textContent=clock(sim.time)
-  el('clock').dataset.tick=String(sim.tick)
-  const home=v.tool==='inspect'&&!v.selection
-  if(home && !el('panel').querySelector('.plots:hover,tr[data-road]:hover,select:focus')) el('panel').innerHTML=overview(game,trend)
-  el('summary').innerHTML=home?'':strip(game)
-  if(v.selection&&el('detail')&&!el('detail').querySelector('button:hover')) el('detail').innerHTML=detail(game,v.selection,v)
-  if(el('closures')&&!el('closures').matches(':hover'))el('closures').innerHTML=incidentList(game,v.selection?.id)
-  if(el('intent')&&!el('intent').matches(':hover'))el('intent').innerHTML=intentDetail(game,v)
-  if(v.tool==='walk')updateWalk(game)
-  if(v.tool==='transit')updateTransit(game,v)
-  if(modal==='events'&&dialog.open)updateCalendar(game)
-  if(modal==='stats'&&dialog.open&&!dialog.querySelector('.plots:hover,tr[data-road]:hover')) el('modal').innerHTML=analytics(game,windowSize,series)
+  const sim = game.sim
+  el('day').textContent = 'Day ' + (1 + Math.floor(sim.time / 86400))
+  el('clock').textContent = clock(sim.time)
+  el('clock').dataset.tick = String(sim.tick)
+  const home = v.tool === 'inspect' && !v.selection
+  if (home && !el('panel').querySelector('.plots:hover,tr[data-road]:hover,select:focus'))
+    el('panel').innerHTML = overview(game, trend)
+  el('summary').innerHTML = home ? '' : strip(game)
+  if (v.selection && el('detail') && !el('detail').querySelector('button:hover'))
+    el('detail').innerHTML = detail(game, v.selection, v)
+  if (el('closures') && !el('closures').matches(':hover'))
+    el('closures').innerHTML = incidentList(game, v.selection?.id)
+  if (el('intent') && !el('intent').matches(':hover'))
+    el('intent').innerHTML = intentDetail(game, v)
+  if (v.tool === 'walk') updateWalk(game)
+  if (v.tool === 'transit') updateTransit(game, v)
+  if (modal === 'events' && dialog.open) updateCalendar(game)
+  if (modal === 'stats' && dialog.open && !dialog.querySelector('.plots:hover,tr[data-road]:hover'))
+    el('modal').innerHTML = analytics(game, windowSize, series)
 }
 
-function show(key:string,html:string) {
-  modal=key
-  el('modal').innerHTML=html
-  dialog.classList.toggle('large',key==='stats'||key==='trial'||key==='help')
-  if(!dialog.open) {dialog.showModal();dialog.scrollTop=0}
+function show(key: string, html: string) {
+  modal = key
+  el('modal').innerHTML = html
+  dialog.classList.toggle('large', key === 'stats' || key === 'trial' || key === 'help')
+  if (!dialog.open) {
+    dialog.showModal()
+    dialog.scrollTop = 0
+  }
 }
 
-function load(next:Game,camera?:Save['camera']) {
-  if(game)disposeExperiment(game)
+function load(next: Game, camera?: Save['camera']) {
+  if (game) disposeExperiment(game)
   runtime?.dispose()
-  game=next
-  runtime=new Clock(game,report,()=>{if(playback.paused)update()})
+  game = next
+  runtime = new Clock(game, report, () => {
+    if (playback.paused) update()
+  })
   playback.refresh(game.sim.time)
-  if(!editor) editor=new Editor(game,v,render)
-  editor.game=game
-  if(camera) Object.assign(v,camera)
+  if (!editor) editor = new Editor(game, v, render)
+  editor.game = game
+  if (camera) Object.assign(v, camera)
   else v.fit(game)
-  accumulator=0
-  v.layer='network'
+  accumulator = 0
+  v.layer = 'network'
   editor.tool('inspect')
   dialog.close()
-  lastSave=performance.now()
+  lastSave = performance.now()
 }
 
 async function snapshot() {
-  const {x,y,zoom}=v
-  return {state:await runtime.snapshot(),camera:{x,y,zoom}}
+  const { x, y, zoom } = v
+  return { state: await runtime.snapshot(), camera: { x, y, zoom } }
 }
 
-async function save(id=String(Date.now())) {
-  const save=await snapshot()
-  await store(id,save)
-  if(id!=='auto')await store('auto',save)
-  lastSave=performance.now()
-  if(id!=='auto') notify(storageStatus.temporary?'Saved in this tab only. Export JSON before closing.':'Snapshot saved in this browser.')
+async function save(id = String(Date.now())) {
+  const save = await snapshot()
+  await store(id, save)
+  if (id !== 'auto') await store('auto', save)
+  lastSave = performance.now()
+  if (id !== 'auto')
+    notify(
+      storageStatus.temporary
+        ? 'Saved in this tab only. Export JSON before closing.'
+        : 'Snapshot saved in this browser.',
+    )
 }
 
-function layer(key:typeof v.layer) {
-  v.layer=key
-  v.dirty=true
+function layer(key: typeof v.layer) {
+  v.layer = key
+  v.dirty = true
   render()
 }
 
-async function action(command:string) {
-  const [key,arg]=command.split('/')
-  const id=Number(arg)
-  switch(key) {
-    case 'walk':walkAction(arg,game,v,render);break
-    case 'terrain':await terrainAction(arg,game,v,render);break
-    case 'tx':transitAction(game,v,command);render();break
-    case 'junction':junctionAction(arg,game,v,render);break
-    case 'tool':editor.tool(arg as Tool);break
-    case 'inspect':editor.tool('inspect');break
-    case 'layer':layer(arg as typeof v.layer);break
-    case 'fit':v.follow=false;v.fit(game);break
-    case 'in':v.zoomBy(1.4);break
-    case 'out':v.zoomBy(1/1.4);break
-    case 'pause':playback.toggle(game.sim.time);break
-    case 'rate':playback.select(id,game.sim.time);break
-    case 'shift':playback.shift(id,game.sim.time);break
+async function action(command: string) {
+  const [key, arg] = command.split('/')
+  const id = Number(arg)
+  switch (key) {
+    case 'walk':
+      walkAction(arg, game, v, render)
+      break
+    case 'terrain':
+      await terrainAction(arg, game, v, render)
+      break
+    case 'tx':
+      transitAction(game, v, command)
+      render()
+      break
+    case 'junction':
+      junctionAction(arg, game, v, render)
+      break
+    case 'tool':
+      editor.tool(arg as Tool)
+      break
+    case 'inspect':
+      editor.tool('inspect')
+      break
+    case 'layer':
+      layer(arg as typeof v.layer)
+      break
+    case 'fit':
+      v.follow = false
+      v.fit(game)
+      break
+    case 'in':
+      v.zoomBy(1.4)
+      break
+    case 'out':
+      v.zoomBy(1 / 1.4)
+      break
+    case 'pause':
+      playback.toggle(game.sim.time)
+      break
+    case 'rate':
+      playback.select(id, game.sim.time)
+      break
+    case 'shift':
+      playback.shift(id, game.sim.time)
+      break
 
-    case 'series':series=arg as Series;update();break
-    case 'window':windowSize=id;update();break
-    case 'undo':case 'redo':game.undo(key==='redo');editor.tool(v.tool);break
-    case 'follow':v.follow=!v.follow;render();break
+    case 'series':
+      series = arg as Series
+      update()
+      break
+    case 'window':
+      windowSize = id
+      update()
+      break
+    case 'undo':
+    case 'redo':
+      game.undo(key === 'redo')
+      editor.tool(v.tool)
+      break
+    case 'follow':
+      v.follow = !v.follow
+      render()
+      break
     case 'vehicle':
-      if(game.sim.cars.has(id))editor.inspect({type:'car',id},true)
+      if (game.sim.cars.has(id)) editor.inspect({ type: 'car', id }, true)
       else notify('This vehicle has left the network.')
       break
-    case 'previous':editor.back();break
-    case 'focus':case 'node-id':case 'zone-id':
-      dialog.close()
-      editor.inspect({type:key==='focus'?'road':key==='zone-id'?'zone':'node',id},true)
+    case 'previous':
+      editor.back()
       break
-    case 'reverse':case 'corridor':editor.roadAction(key);break
-    case 'remove':editor.remove(v.selection);break
-    case 'swap':[v.routeStart,v.routeEnd]=[v.routeEnd,v.routeStart];editor.plan();break
-    case 'replan':editor.plan();break
-    case 'intent':v.intent=arg as typeof v.intent;render();break
-    case 'shape':v.shape=arg;v.points=v.points.slice(0,1);render();break
-    case 'zoneStyle':v.zoneStyle=arg;v.points=[];render();break
-    case 'finish':editor.finish();break
-    case 'extend':editor.extend();break
-    case 'back':v.points.pop();break
-    case 'image':el('image').click();break
-    case 'calibrate':v.points=[];v.calibrate=!v.calibrate;render();break
-    case 'applyScale':editor.applyScale();break
-    case 'removeImage':game.underlay=undefined;editor.tool('trace');break
-    case 'recovery':downloadRecovery();break
-    case 'files':show(key,files(game,await entries()));break
-    case 'save':await save();if(dialog.open) await action('files');break
-    case 'new':case 'load':{
-      const data=key==='load'?await read(arg):undefined
-      const next=data?Game.load(data.state):example(arg)
+    case 'focus':
+    case 'node-id':
+    case 'zone-id':
+      dialog.close()
+      editor.inspect(
+        { type: key === 'focus' ? 'road' : key === 'zone-id' ? 'zone' : 'node', id },
+        true,
+      )
+      break
+    case 'reverse':
+    case 'corridor':
+      editor.roadAction(key)
+      break
+    case 'remove':
+      editor.remove(v.selection)
+      break
+    case 'swap':
+      ;[v.routeStart, v.routeEnd] = [v.routeEnd, v.routeStart]
+      editor.plan()
+      break
+    case 'replan':
+      editor.plan()
+      break
+    case 'intent':
+      v.intent = arg as typeof v.intent
+      render()
+      break
+    case 'shape':
+      v.shape = arg
+      v.points = v.points.slice(0, 1)
+      render()
+      break
+    case 'zoneStyle':
+      v.zoneStyle = arg
+      v.points = []
+      render()
+      break
+    case 'finish':
+      editor.finish()
+      break
+    case 'extend':
+      editor.extend()
+      break
+    case 'back':
+      v.points.pop()
+      break
+    case 'image':
+      el('image').click()
+      break
+    case 'calibrate':
+      v.points = []
+      v.calibrate = !v.calibrate
+      render()
+      break
+    case 'applyScale':
+      editor.applyScale()
+      break
+    case 'removeImage':
+      game.underlay = undefined
+      editor.tool('trace')
+      break
+    case 'recovery':
+      downloadRecovery()
+      break
+    case 'files':
+      show(key, files(game, await entries()))
+      break
+    case 'save':
       await save()
-      load(next,data?.camera)
+      if (dialog.open) await action('files')
+      break
+    case 'new':
+    case 'load': {
+      const data = key === 'load' ? await read(arg) : undefined
+      const next = data ? Game.load(data.state) : example(arg)
+      await save()
+      load(next, data?.camera)
       await save('auto')
       break
     }
     case 'delete':
-      if(confirm('Delete this saved snapshot?')) {await store(arg);await action('files')}
+      if (confirm('Delete this saved snapshot?')) {
+        await store(arg)
+        await action('files')
+      }
       break
-    case 'open':el('open').click();break
-    case 'export':download(game.city.name+'.json',JSON.stringify(await snapshot()),'application/json');break
-    case 'csv':{
-      const samples=game.sim.history.samples
-      if(!samples.length) throw new Error('The first minute has not finished yet.')
-      const data=[Object.keys(samples[0]),...samples.map(s=>Object.values(s))].map(r=>r.join(',')).join('\n')
-      download(game.city.name+'-traffic.csv',data,'text/csv')
+    case 'open':
+      el('open').click()
+      break
+    case 'export':
+      download(game.city.name + '.json', JSON.stringify(await snapshot()), 'application/json')
+      break
+    case 'csv': {
+      const samples = game.sim.history.samples
+      if (!samples.length) throw new Error('The first minute has not finished yet.')
+      const data = [Object.keys(samples[0]), ...samples.map((s) => Object.values(s))]
+        .map((r) => r.join(','))
+        .join('\n')
+      download(game.city.name + '-traffic.csv', data, 'text/csv')
       break
     }
-    case 'baseline':game.baseline=game.sim.history.samples.slice(-windowSize);update();break
-    case 'unpin':game.baseline=undefined;update();break
-    case 'help':show(key,manual(arg));break
-    case 'city':show(key,citySettings(game,v));break
-    case 'trial':
-      if(arg==='open')show('trial',experimentPanel(game))
-      else experimentAction(command,game,()=>{
-        if(dialog.open&&modal==='trial')el('modal').innerHTML=experimentPanel(game)
-      })
+    case 'baseline':
+      game.baseline = game.sim.history.samples.slice(-windowSize)
+      update()
       break
-    case 'block':{
-      const edge=Number(field('edge').value)
-      if(!field('percent').reportValidity()||!field('clearance').reportValidity())return
-      const x=game.sim.graph.edges.get(edge)!.length*Number(field('percent').value)/100
-      runtime.block(edge,Number(field('lane').value),x,60*Number(field('clearance').value),arg as 'Crash'|'Works')
+    case 'unpin':
+      game.baseline = undefined
+      update()
+      break
+    case 'help':
+      show(key, manual(arg))
+      break
+    case 'city':
+      show(key, citySettings(game, v))
+      break
+    case 'trial':
+      if (arg === 'open') show('trial', experimentPanel(game))
+      else
+        experimentAction(command, game, () => {
+          if (dialog.open && modal === 'trial') el('modal').innerHTML = experimentPanel(game)
+        })
+      break
+    case 'block': {
+      const edge = Number(field('edge').value)
+      if (!field('percent').reportValidity() || !field('clearance').reportValidity()) return
+      const x = (game.sim.graph.edges.get(edge)!.length * Number(field('percent').value)) / 100
+      runtime.block(
+        edge,
+        Number(field('lane').value),
+        x,
+        60 * Number(field('clearance').value),
+        arg as 'Crash' | 'Works',
+      )
       render()
       break
     }
-    case 'clearIncident':runtime.clear(id);if(dialog.open)await action('events');else render();break
-    case 'stats':show(key,analytics(game,windowSize,series));break
-    case 'cal':calendarAction(game,command);await action('events');break
-    case 'events':show(key,events(game,id));break
-    case 'cancel':game.sim.demand.events.splice(id,1);await action('events');break
-    case 'schedule':{
-      for(const input of dialog.querySelectorAll<HTMLInputElement>('input[data-field=volume],input[data-field=wait],input[data-field=duration],input[data-field=stay]')) if(!input.reportValidity()) return
-      const type=field('type').value
-      const start=game.sim.time+60*Number(field('wait').value)
-      const wave={zone:Number(field('venue').value),duration:60*Number(field('duration').value),volume:Number(field('volume').value)}
-      if(type!=='out') game.sim.demand.events.push({...wave,start,outbound:false})
-      if(type!=='in') game.sim.demand.events.push({...wave,outbound:true,
-        start:type==='both'?start+wave.duration+60*Number(field('stay').value):start})
-      await action('events/'+wave.zone)
+    case 'clearIncident':
+      runtime.clear(id)
+      if (dialog.open) await action('events')
+      else render()
+      break
+    case 'stats':
+      show(key, analytics(game, windowSize, series))
+      break
+    case 'cal':
+      calendarAction(game, command)
+      await action('events')
+      break
+    case 'events':
+      show(key, events(game, id))
+      break
+    case 'cancel':
+      game.sim.demand.events.splice(id, 1)
+      await action('events')
+      break
+    case 'schedule': {
+      for (const input of dialog.querySelectorAll<HTMLInputElement>(
+        'input[data-field=volume],input[data-field=wait],input[data-field=duration],input[data-field=stay]',
+      ))
+        if (!input.reportValidity()) return
+      const type = field('type').value
+      const start = game.sim.time + 60 * Number(field('wait').value)
+      const wave = {
+        zone: Number(field('venue').value),
+        duration: 60 * Number(field('duration').value),
+        volume: Number(field('volume').value),
+      }
+      if (type !== 'out') game.sim.demand.events.push({ ...wave, start, outbound: false })
+      if (type !== 'in')
+        game.sim.demand.events.push({
+          ...wave,
+          outbound: true,
+          start: type === 'both' ? start + wave.duration + 60 * Number(field('stay').value) : start,
+        })
+      await action('events/' + wave.zone)
       break
     }
-    case 'close':dialog.close();break
+    case 'close':
+      dialog.close()
+      break
   }
 }
 
-async function change(target:HTMLInputElement) {
-  const key=target.dataset.field
-  if(target.id==='open'||target.id==='image') {
-    const file=target.files?.[0]
-    target.value=''
-    if(!file) return
-    if(target.id==='open') {
-      const data=JSON.parse(await file.text())
-      const next=data.state?Game.load(data.state):new Game(importMap(data))
+async function change(target: HTMLInputElement) {
+  const key = target.dataset.field
+  if (target.id === 'open' || target.id === 'image') {
+    const file = target.files?.[0]
+    target.value = ''
+    if (!file) return
+    if (target.id === 'open') {
+      const data = JSON.parse(await file.text())
+      const next = data.state ? Game.load(data.state) : new Game(importMap(data))
       await save()
-      load(next,data.camera)
+      load(next, data.camera)
       await save('auto')
     } else {
-      const active=game
-      const underlay=await referenceImage(file,v)
-      if(game===active){
-        game.underlay=underlay
+      const active = game
+      const underlay = await referenceImage(file, v)
+      if (game === active) {
+        game.underlay = underlay
         editor.tool('trace')
       }
     }
     return
   }
-  if(!key)return
-  if(!target.reportValidity()||target.type==='number'&&!target.value) return
-  const value=target.type==='checkbox'?target.checked:target.type==='number'?Number(target.value):target.value
-  if(key==='trend') {trend=Number(value);update();return}
-  if(key==='cityName') {game.city.name=String(value).trim()||'New town';render();return}
-  if(key==='auto') {game.policy.auto=!!value;return}
-  if(dialog.open) {
-    if(key.startsWith('cal/')) {if(calendarChange(game,key,value))await action('events');return}
-    if(modal!=='city') return
-    applySetting(game,v,key,value)
-    if(key==='mode')await action('city')
+  if (!key) return
+  if (!target.reportValidity() || (target.type === 'number' && !target.value)) return
+  const value =
+    target.type === 'checkbox'
+      ? target.checked
+      : target.type === 'number'
+        ? Number(target.value)
+        : target.value
+  if (key === 'trend') {
+    trend = Number(value)
+    update()
     return
   }
-  if(key.startsWith('junction/'))return junctionChange(key.slice(9),value,game,v,render)
-  if(key.startsWith('tx/')) {transitChange(game,v,key,value);render();return}
-  editor.change(key,value)
+  if (key === 'cityName') {
+    game.city.name = String(value).trim() || 'New town'
+    render()
+    return
+  }
+  if (key === 'auto') {
+    game.policy.auto = !!value
+    return
+  }
+  if (dialog.open) {
+    if (key.startsWith('cal/')) {
+      if (calendarChange(game, key, value)) await action('events')
+      return
+    }
+    if (modal !== 'city') return
+    applySetting(game, v, key, value)
+    if (key === 'mode') await action('city')
+    return
+  }
+  if (key.startsWith('junction/')) return junctionChange(key.slice(9), value, game, v, render)
+  if (key.startsWith('tx/')) {
+    transitChange(game, v, key, value)
+    render()
+    return
+  }
+  editor.change(key, value)
 }
 
 function bind() {
-  const execute=(s:string)=>action(s).catch(report)
-  document.addEventListener('pointermove',e=>{
-    const target=e.target as Element
-    const plot=target.closest<SVGSVGElement>('.plot')
-    if(plot) track(plot,e.clientX,game)
-    const link=target.closest<HTMLElement>('[data-action^="node-id/"],[data-action^="focus/"],[data-action^="zone-id/"]')
-    if(link) {
-      const [cmd,id]=link.dataset.action!.split('/')
-      v.hover={type:cmd==='focus'?'road':cmd==='node-id'?'node':'zone',id:Number(id)}
-    }
-    else if(target!==map.canvas) v.hover=undefined
+  const execute = (s: string) => action(s).catch(report)
+  document.addEventListener('pointermove', (e) => {
+    const target = e.target as Element
+    const plot = target.closest<SVGSVGElement>('.plot')
+    if (plot) track(plot, e.clientX, game)
+    const link = target.closest<HTMLElement>(
+      '[data-action^="node-id/"],[data-action^="focus/"],[data-action^="zone-id/"]',
+    )
+    if (link) {
+      const [cmd, id] = link.dataset.action!.split('/')
+      v.hover = {
+        type: cmd === 'focus' ? 'road' : cmd === 'node-id' ? 'node' : 'zone',
+        id: Number(id),
+      }
+    } else if (target !== map.canvas) v.hover = undefined
   })
   // A focus change can rebuild the inspector between pointerdown and click.
   // Keep the intended command if its original button was removed by blur.
-  let pressed:HTMLElement|undefined,origin={x:0,y:0}
-  document.addEventListener('pointerdown',e=>{
-    pressed=(e.target as Element).closest<HTMLElement>('[data-action]:not(:disabled)')??undefined
-    origin={x:e.clientX,y:e.clientY}
-  },true)
-  document.addEventListener('pointercancel',()=>pressed=undefined)
-  document.addEventListener('click',e=>{
-    const replaced=e.detail&&pressed&&!pressed.isConnected&&Math.hypot(e.clientX-origin.x,e.clientY-origin.y)<5
-    const b=replaced?pressed:(e.target as Element).closest<HTMLElement>('[data-action]')
-    pressed=undefined
-    if(b) execute(b.dataset.action!)
-    if(e.target===dialog)dialog.close()
+  let pressed: HTMLElement | undefined,
+    origin = { x: 0, y: 0 }
+  document.addEventListener(
+    'pointerdown',
+    (e) => {
+      pressed =
+        (e.target as Element).closest<HTMLElement>('[data-action]:not(:disabled)') ?? undefined
+      origin = { x: e.clientX, y: e.clientY }
+    },
+    true,
+  )
+  document.addEventListener('pointercancel', () => (pressed = undefined))
+  document.addEventListener('click', (e) => {
+    const replaced =
+      e.detail &&
+      pressed &&
+      !pressed.isConnected &&
+      Math.hypot(e.clientX - origin.x, e.clientY - origin.y) < 5
+    const b = replaced ? pressed : (e.target as Element).closest<HTMLElement>('[data-action]')
+    pressed = undefined
+    if (b) execute(b.dataset.action!)
+    if (e.target === dialog) dialog.close()
   })
-  document.addEventListener('change',e=>change(e.target as HTMLInputElement).catch(report))
-  document.addEventListener('input',e=>{
-    const target=e.target as HTMLInputElement
-    if(target.id==='query') el('results').innerHTML=search(game.city,target.value)
+  document.addEventListener('change', (e) => change(e.target as HTMLInputElement).catch(report))
+  document.addEventListener('input', (e) => {
+    const target = e.target as HTMLInputElement
+    if (target.id === 'query') el('results').innerHTML = search(game.city, target.value)
   })
-  dialog.addEventListener('close',()=>{modal='';render()})
-  new ResizeObserver(()=>map.resize()).observe(map.canvas)
-  window.addEventListener('resize',()=>map.resize())
-  bindShortcuts(editor,dialog,execute,render)
-  document.addEventListener('visibilitychange',()=>{
-    if(document.hidden) save('auto').catch(report)
-    previous=performance.now()
+  dialog.addEventListener('close', () => {
+    modal = ''
+    render()
+  })
+  new ResizeObserver(() => map.resize()).observe(map.canvas)
+  window.addEventListener('resize', () => map.resize())
+  bindShortcuts(editor, dialog, execute, render)
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) save('auto').catch(report)
+    previous = performance.now()
     playback.refresh(game.sim.time)
   })
 }
 
-function frame(now:number) {
-  const delta=previous?Math.max(0,(now-previous)/1000):0
-  previous=now
-  accumulator=runtime.update(playback.paused||document.hidden?0:delta,playback.speed)
+function frame(now: number) {
+  const delta = previous ? Math.max(0, (now - previous) / 1000) : 0
+  previous = now
+  accumulator = runtime.update(playback.paused || document.hidden ? 0 : delta, playback.speed)
   editor.animate(delta)
-  map.draw(game,accumulator)
-  if(!playback.paused&&now-lastUI>=650&&!document.querySelector('button:active,tr:active')) {update();lastUI=now}
-  playback.measure(now,game.sim.time)
-  frames++
-  if(now-lastCount>=1000) {
-    el('fps').textContent=Math.round(frames*1000/(now-lastCount))+' fps'
-    frames=0
-    lastCount=now
+  map.draw(game, accumulator)
+  if (
+    !playback.paused &&
+    now - lastUI >= 650 &&
+    !document.querySelector('button:active,tr:active')
+  ) {
+    update()
+    lastUI = now
   }
-  if(now-lastSave>45000){lastSave=now;save('auto').catch(report)}
+  playback.measure(now, game.sim.time)
+  frames++
+  if (now - lastCount >= 1000) {
+    el('fps').textContent = Math.round((frames * 1000) / (now - lastCount)) + ' fps'
+    frames = 0
+    lastCount = now
+  }
+  if (now - lastSave > 45000) {
+    lastSave = now
+    save('auto').catch(report)
+  }
   requestAnimationFrame(frame)
 }
 
 async function start() {
-  onStorageWarning(message=>{
-    const indicator=el('storage')
-    indicator.hidden=false
-    indicator.title=message
-    indicator.textContent=storageStatus.recovery?'Recovery':storageStatus.temporary?'Tab only':'Storage'
+  onStorageWarning((message) => {
+    const indicator = el('storage')
+    indicator.hidden = false
+    indicator.title = message
+    indicator.textContent = storageStatus.recovery
+      ? 'Recovery'
+      : storageStatus.temporary
+        ? 'Tab only'
+        : 'Storage'
     notify(message)
   })
   restorePreferences()
   initBar()
   installTips()
-  const saved=await restoreAuto()
-  if(saved)load(saved.game,saved.camera)
+  const saved = await restoreAuto()
+  if (saved) load(saved.game, saved.camera)
   else load(example('linton'))
   bind()
   requestAnimationFrame(frame)

@@ -19,8 +19,8 @@ import type { Edge } from './routes.ts'
 import { Admission } from './admission.ts'
 import { relocation } from './relocation.ts'
 
-export const dt = .4
-const perMinute = 60/dt
+export const dt = 0.4
+const perMinute = 60 / dt
 
 export class Simulation {
   graph: Graph
@@ -28,11 +28,11 @@ export class Simulation {
   transit: TransitSystem
   walk: Walking
   rng: Random
-  conditions={rain:0,frequency:1}
-  incidents:IncidentLog={next:1,active:[],past:[],exposure:0}
-  private hazards:Random
-  traffic = new Map<number,Traffic>()
-  cars = new Map<number,Car>()
+  conditions = { rain: 0, frequency: 1 }
+  incidents: IncidentLog = { next: 1, active: [], past: [], exposure: 0 }
+  private hazards: Random
+  traffic = new Map<number, Traffic>()
+  cars = new Map<number, Car>()
   pending: Trip[] = []
   private admission = new Admission()
   history = new History()
@@ -43,33 +43,60 @@ export class Simulation {
   losses = lossLog()
   private junctions = new RightOfWay()
 
-  constructor(city: City, start = 7*3600, seed = Math.random()*2**32) {
+  constructor(city: City, start = 7 * 3600, seed = Math.random() * 2 ** 32) {
     this.graph = new Graph(city)
-    this.demand = new Demand(city,this.graph)
-    this.transit=new TransitSystem(city,this.graph)
-    this.walk=new Walking(city,this.transit.network.foot)
+    this.demand = new Demand(city, this.graph)
+    this.transit = new TransitSystem(city, this.graph)
+    this.walk = new Walking(city, this.transit.network.foot)
     this.rng = new Random(seed)
-    this.hazards=new Random(seed^0x1a5d328)
-    this.incidents.exposure=-Math.log(1-this.hazards.draw())
-    this.tick = Math.round(start/dt)
-    this.graph.setHour(Math.floor(this.time/3600)%24)
+    this.hazards = new Random(seed ^ 0x1a5d328)
+    this.incidents.exposure = -Math.log(1 - this.hazards.draw())
+    this.tick = Math.round(start / dt)
+    this.graph.setHour(Math.floor(this.time / 3600) % 24)
     this.init()
   }
 
-  get time() { return this.tick*dt }
+  get time() {
+    return this.tick * dt
+  }
 
   private init() {
     this.traffic.clear()
     for (const edge of this.graph.edges.values()) {
-      this.traffic.set(edge.id,{edge,lanes:Array.from({length:edge.road.lanes},()=>[]),
-        exits:0,flow:0,speed:edge.limit,queue:0,count:0})
+      this.traffic.set(edge.id, {
+        edge,
+        lanes: Array.from({ length: edge.road.lanes }, () => []),
+        exits: 0,
+        flow: 0,
+        speed: edge.limit,
+        queue: 0,
+        count: 0,
+      })
     }
   }
 
-  block(edge:number,lane:number,x:number,seconds:number,kind:Incident['kind'],cause='Manual',vehicle?:number) {
-    const t=this.traffic.get(edge)!
-    if(t.block)throw new Error('This direction already has a blocked lane.')
-    const entry={id:this.incidents.next++,edge,lane,x,start:this.time,end:this.time+seconds,kind,cause,vehicle}
+  block(
+    edge: number,
+    lane: number,
+    x: number,
+    seconds: number,
+    kind: Incident['kind'],
+    cause = 'Manual',
+    vehicle?: number,
+  ) {
+    const t = this.traffic.get(edge)!
+    if (t.block) throw new Error('This direction already has a blocked lane.')
+    const entry = {
+      id: this.incidents.next++,
+      edge,
+      lane,
+      x,
+      start: this.time,
+      end: this.time + seconds,
+      kind,
+      cause,
+      vehicle,
+    }
     this.incidents.active.push(entry)
     this.admission.invalidate(edge)
     this.attach(entry)
@@ -77,144 +104,192 @@ export class Simulation {
     return entry
   }
 
-  private attach(entry:Incident) {
-    const t=this.traffic.get(entry.edge)!
-    t.block=entry
-    t.edge.disruption=t.lanes.length>1?35:Math.min(600,entry.end-this.time)
-    const reverse=this.traffic.get(-entry.edge)
-    if(reverse&&entry.kind==='Crash')reverse.opposite=t.edge.length-entry.x
+  private attach(entry: Incident) {
+    const t = this.traffic.get(entry.edge)!
+    t.block = entry
+    t.edge.disruption = t.lanes.length > 1 ? 35 : Math.min(600, entry.end - this.time)
+    const reverse = this.traffic.get(-entry.edge)
+    if (reverse && entry.kind === 'Crash') reverse.opposite = t.edge.length - entry.x
   }
 
-  displayIncidents(log:IncidentLog) {
-    if(!this.incidents.active.length&&!log.active.length&&this.incidents.next===log.next)return
-    for(const i of this.incidents.active) {
-      const t=this.traffic.get(i.edge)!
-      t.block=undefined
-      t.edge.disruption=0
+  displayIncidents(log: IncidentLog) {
+    if (!this.incidents.active.length && !log.active.length && this.incidents.next === log.next)
+      return
+    for (const i of this.incidents.active) {
+      const t = this.traffic.get(i.edge)!
+      t.block = undefined
+      t.edge.disruption = 0
     }
-    this.incidents=log
-    for(const i of log.active)this.attach(i)
+    this.incidents = log
+    for (const i of log.active) this.attach(i)
     this.graph.refresh()
   }
 
-  clearIncident(id:number) {
-    const list=this.incidents.active
-    const i=list.findIndex(entry=>entry.id===id)
-    if(i<0)return
-    const [entry]=list.splice(i,1),t=this.traffic.get(entry.edge)!
-    t.block=undefined
-    t.edge.disruption=0
-    for(const lane of t.lanes)for(const c of lane)c.standstill=0
-    const reverse=this.traffic.get(-entry.edge)
-    if(reverse)reverse.opposite=undefined
-    entry.end=this.time
+  clearIncident(id: number) {
+    const list = this.incidents.active
+    const i = list.findIndex((entry) => entry.id === id)
+    if (i < 0) return
+    const [entry] = list.splice(i, 1),
+      t = this.traffic.get(entry.edge)!
+    t.block = undefined
+    t.edge.disruption = 0
+    for (const lane of t.lanes) for (const c of lane) c.standstill = 0
+    const reverse = this.traffic.get(-entry.edge)
+    if (reverse) reverse.opposite = undefined
+    entry.end = this.time
     this.incidents.past.unshift(entry)
-    this.incidents.past.length=Math.min(this.incidents.past.length,30)
+    this.incidents.past.length = Math.min(this.incidents.past.length, 30)
     this.graph.refresh()
   }
 
-  request(trip: Trip) { this.pending.push({...trip}) }
-
-  observeTrip?:(trip:Trip,arrival:number|undefined)=>void
-
-  private finish(car:Car) {
-    this.observeTrip?.(car,this.time+dt)
-    this.transit.finish(car,this.time+dt,true)
-    if(car.busRun!==undefined||car.parkRide!==undefined)return
-    this.completed++
-    this.history.finish(car,this.time+dt)
+  request(trip: Trip) {
+    this.pending.push({ ...trip })
   }
 
-  private fail(trip:Trip,reason:Reason) {
-    this.observeTrip?.(trip,undefined)
-    this.transit.finish(trip,this.time,false)
-    if(trip.busRun!==undefined||trip.parkRide!==undefined)return
-    recordLoss(this.losses,trip,this.time,reason)
+  observeTrip?: (trip: Trip, arrival: number | undefined) => void
+
+  private finish(car: Car) {
+    this.observeTrip?.(car, this.time + dt)
+    this.transit.finish(car, this.time + dt, true)
+    if (car.busRun !== undefined || car.parkRide !== undefined) return
+    this.completed++
+    this.history.finish(car, this.time + dt)
+  }
+
+  private fail(trip: Trip, reason: Reason) {
+    this.observeTrip?.(trip, undefined)
+    this.transit.finish(trip, this.time, false)
+    if (trip.busRun !== undefined || trip.parkRide !== undefined) return
+    recordLoss(this.losses, trip, this.time, reason)
     this.failed++
     this.history.failed++
   }
 
   private spawn(trip: Trip) {
-    const result=this.admission.attempt(this,trip)
-    if(result==='waiting')return false
-    if(typeof result==='string')this.fail(trip,result)
+    const result = this.admission.attempt(this, trip)
+    if (result === 'waiting') return false
+    if (typeof result === 'string') this.fail(trip, result)
     else {
-      if(!trip.trial)this.next++
-      this.cars.set(result.id,result)
+      if (!trip.trial) this.next++
+      this.cars.set(result.id, result)
     }
     return true
   }
 
   private reroute(car: Car, edge: Edge) {
     car.lastCheck = this.time
-    let delay=0
-    for(let i=1;i<car.path.length;i++) {const e=this.graph.edges.get(car.path[i])!;delay+=e.delay+e.disruption}
-    if(delay<45) return
-    const route = this.graph.route(edge.to.id,car.target,car.profile,edge.id,car.exit?.edge,car.vehicle,car.driver?.perception)
+    let delay = 0
+    for (let i = 1; i < car.path.length; i++) {
+      const e = this.graph.edges.get(car.path[i])!
+      delay += e.delay + e.disruption
+    }
+    if (delay < 45) return
+    const route = this.graph.route(
+      edge.to.id,
+      car.target,
+      car.profile,
+      edge.id,
+      car.exit?.edge,
+      car.vehicle,
+      car.driver?.perception,
+    )
     if (!route?.length || route[0] === car.path[1]) return
-    const cost = (path: number[]) => path.reduce((sum,id) => {
-      const e = this.graph.edges.get(id)!
-      return sum + e.delay + e.seconds + e.disruption
-    },0)
-    if (cost(route)+15 < cost(car.path.slice(1))*.9) {
-      car.path = [edge.id,...route]
+    const cost = (path: number[]) =>
+      path.reduce((sum, id) => {
+        const e = this.graph.edges.get(id)!
+        return sum + e.delay + e.seconds + e.disruption
+      }, 0)
+    if (cost(route) + 15 < cost(car.path.slice(1)) * 0.9) {
+      car.path = [edge.id, ...route]
       car.changed++
       this.history.rerouted++
     }
   }
 
-  private advanceLane(link: Traffic, lane: Car[],controlled:boolean) {
+  private advanceLane(link: Traffic, lane: Car[], controlled: boolean) {
     const edge = link.edge
     let leader: Car | undefined
     let front = Infinity
-    for (let i=0; i<lane.length; i++) {
+    for (let i = 0; i < lane.length; i++) {
       const car = lane[i]
       if (this.moved.has(car)) break
-      const before=car.x,velocity=car.speed
-      const remaining=edge.length-before
-      const due=this.time-car.lastCheck>140+car.id%90
-      if(!leader&&car.path.length>1&&car.committed===undefined&&due&&remaining<120&&car.profile!==2)
-        this.reroute(car,edge)
-      const rain=controlled?0:this.conditions.rain
-      const {gap,speed,index,next}=moveVehicle(this,this.junctions,link,car,leader,front,dt,rain)
-      if(!controlled&&!link.block&&this.conditions.frequency&&car.x>before&&car.x<edge.length) {
-        const radius=radiusAt(edge,before),ramp=edge.road.kind==='ramp'
-        const crossing=remaining<40 && edge.control!=='free'
-        const braking=(velocity-car.speed)/dt,ttc=velocity>speed?gap/(velocity-speed):Infinity
-        const factor=risk(velocity,edge.limit,radius,ramp,crossing,braking,ttc,rain)
-        this.incidents.exposure-=(car.x-before)*baseline*factor*this.conditions.frequency
-        if(this.incidents.exposure<=0) {
-          this.incidents.exposure=-Math.log(1-this.hazards.draw())
-          this.block(edge.id,car.lane,car.x,300+1200*this.hazards.draw(),'Crash',
-            cause(velocity,edge.limit,radius,ramp,crossing,braking,ttc),car.id)
-          car.speed=0
+      const before = car.x,
+        velocity = car.speed
+      const remaining = edge.length - before
+      const due = this.time - car.lastCheck > 140 + (car.id % 90)
+      if (
+        !leader &&
+        car.path.length > 1 &&
+        car.committed === undefined &&
+        due &&
+        remaining < 120 &&
+        car.profile !== 2
+      )
+        this.reroute(car, edge)
+      const rain = controlled ? 0 : this.conditions.rain
+      const { gap, speed, index, next } = moveVehicle(
+        this,
+        this.junctions,
+        link,
+        car,
+        leader,
+        front,
+        dt,
+        rain,
+      )
+      if (
+        !controlled &&
+        !link.block &&
+        this.conditions.frequency &&
+        car.x > before &&
+        car.x < edge.length
+      ) {
+        const radius = radiusAt(edge, before),
+          ramp = edge.road.kind === 'ramp'
+        const crossing = remaining < 40 && edge.control !== 'free'
+        const braking = (velocity - car.speed) / dt,
+          ttc = velocity > speed ? gap / (velocity - speed) : Infinity
+        const factor = risk(velocity, edge.limit, radius, ramp, crossing, braking, ttc, rain)
+        this.incidents.exposure -= (car.x - before) * baseline * factor * this.conditions.frequency
+        if (this.incidents.exposure <= 0) {
+          this.incidents.exposure = -Math.log(1 - this.hazards.draw())
+          this.block(
+            edge.id,
+            car.lane,
+            car.x,
+            300 + 1200 * this.hazards.draw(),
+            'Crash',
+            cause(velocity, edge.limit, radius, ramp, crossing, braking, ttc),
+            car.id,
+          )
+          car.speed = 0
         }
       }
-      if (car.path.length===1 && car.exit && car.x>=car.exit.x) {
-        car.distance-=car.x-car.exit.x
+      if (car.path.length === 1 && car.exit && car.x >= car.exit.x) {
+        car.distance -= car.x - car.exit.x
         link.exits++
         this.finish(car)
         this.cars.delete(car.id)
-        lane.splice(i--,1)
+        lane.splice(i--, 1)
       } else if (car.standstill > 600 && !link.block) {
-        this.fail(car,'standstill')
+        this.fail(car, 'standstill')
         this.cars.delete(car.id)
-        lane.splice(i--,1)
+        lane.splice(i--, 1)
       } else if (car.x >= edge.length && !leader) {
         link.exits++
-        if(car.parkRide) {
-          const rider=this.transit.state.driving[car.parkRide]
-          if(rider)(rider.driven??=[]).push(edge.id)
+        if (car.parkRide) {
+          const rider = this.transit.state.driving[car.parkRide]
+          if (rider) (rider.driven ??= []).push(edge.id)
         }
-        lane.splice(i--,1)
+        lane.splice(i--, 1)
         if (next) {
           delete car.committed
           car.x -= edge.length
-          car.approach=edge.id
-          car.approachLane=car.lane
+          car.approach = edge.id
+          car.approachLane = car.lane
           car.path.shift()
           car.lane = index
-          if(car.lastLaneChange!==undefined) car.previousLane=index
+          if (car.lastLaneChange !== undefined) car.previousLane = index
           next.lanes[index].push(car)
           this.moved.add(car)
         } else {
@@ -233,93 +308,110 @@ export class Simulation {
 
   private measure() {
     for (const t of this.traffic.values()) {
-      let count = 0, speed = 0, queue = 0
-      for (const lane of t.lanes) for (const car of lane) {
-        count++
-        speed += car.speed
-        if (car.speed < 1.4) queue++
-      }
+      let count = 0,
+        speed = 0,
+        queue = 0
+      for (const lane of t.lanes)
+        for (const car of lane) {
+          count++
+          speed += car.speed
+          if (car.speed < 1.4) queue++
+        }
       t.queue = queue
       t.count = count
-      t.speed = count ? speed/count : t.edge.limit
-      const extra = t.edge.length/Math.max(1,t.speed)-t.edge.seconds
-      t.edge.delay = .65*t.edge.delay + .35*Math.max(0,Math.min(300,extra),queue*2/t.lanes.length)
+      t.speed = count ? speed / count : t.edge.limit
+      const extra = t.edge.length / Math.max(1, t.speed) - t.edge.seconds
+      t.edge.delay =
+        0.65 * t.edge.delay + 0.35 * Math.max(0, Math.min(300, extra), (queue * 2) / t.lanes.length)
     }
     this.graph.refresh()
   }
 
   private refreshPolicies() {
-    if(!this.graph.hasAccessRules)return
+    if (!this.graph.hasAccessRules) return
     this.admission.invalidate()
     // A save can fall on the hour, before the first step under the new rules.
     // On restore the masks are current but the vehicles still need rerouting.
-    this.graph.setHour(Math.floor(this.time/3600)%24)
-    for(const car of this.cars.values()) {
-      const mask=bits[car.vehicle??'car']
-      if(!car.path.some((id,i)=>i>0&&this.graph.edges.get(id)!.forbidden&mask))continue
-      const edge=this.graph.edges.get(car.path[0])!
-      const path=this.graph.route(edge.to.id,car.target,car.profile,edge.id,car.exit?.edge,car.vehicle,car.driver?.perception)
-      if(path) {
-        if(car.path[1]!==path[0])delete car.committed
-        car.path=[edge.id,...path]
+    this.graph.setHour(Math.floor(this.time / 3600) % 24)
+    for (const car of this.cars.values()) {
+      const mask = bits[car.vehicle ?? 'car']
+      if (!car.path.some((id, i) => i > 0 && this.graph.edges.get(id)!.forbidden & mask)) continue
+      const edge = this.graph.edges.get(car.path[0])!
+      const path = this.graph.route(
+        edge.to.id,
+        car.target,
+        car.profile,
+        edge.id,
+        car.exit?.edge,
+        car.vehicle,
+        car.driver?.perception,
+      )
+      if (path) {
+        if (car.path[1] !== path[0]) delete car.committed
+        car.path = [edge.id, ...path]
         car.changed++
         this.history.rerouted++
       } else {
-        const lane=this.traffic.get(edge.id)!.lanes[car.lane]
-        lane.splice(lane.indexOf(car),1)
+        const lane = this.traffic.get(edge.id)!.lanes[car.lane]
+        lane.splice(lane.indexOf(car), 1)
         this.cars.delete(car.id)
-        this.fail(car,'policy')
+        this.fail(car, 'policy')
       }
     }
   }
 
-  step(scale = 1, controlled=false) {
-    for(let i=this.incidents.active.length-1;i>=0;i--) {
-      const entry=this.incidents.active[i]
-      if(entry.end<=this.time)this.clearIncident(entry.id)
-      else if(this.tick%25===0)this.attach(entry)
+  step(scale = 1, controlled = false) {
+    for (let i = this.incidents.active.length - 1; i >= 0; i--) {
+      const entry = this.incidents.active[i]
+      if (entry.end <= this.time) this.clearIncident(entry.id)
+      else if (this.tick % 25 === 0) this.attach(entry)
     }
-    if(this.tick%9000===0)this.refreshPolicies()
-    if(!controlled){this.walk.step(this.time);this.transit.step(this.time,this.pending)}
-    if (this.tick%5 === 0) {
-      if(!controlled) {
-        const fresh=this.demand.generate(this.time,dt*5,scale,this.rng)
-        this.pending.push(...this.transit.assign(this.walk.assign(fresh,this.rng),this.rng))
+    if (this.tick % 9000 === 0) this.refreshPolicies()
+    if (!controlled) {
+      this.walk.step(this.time)
+      this.transit.step(this.time, this.pending)
+    }
+    if (this.tick % 5 === 0) {
+      if (!controlled) {
+        const fresh = this.demand.generate(this.time, dt * 5, scale, this.rng)
+        this.pending.push(...this.transit.assign(this.walk.assign(fresh, this.rng), this.rng))
       }
-      if (this.pending.length) this.pending = this.pending.filter(trip => !this.spawn(trip))
+      if (this.pending.length) this.pending = this.pending.filter((trip) => !this.spawn(trip))
     }
     // Stagger decisions over five ticks so a platoon does not switch at once.
-    for(const t of this.traffic.values()) {
-      if(t.lanes.length===1)continue
-      for(const lane of t.lanes) for(let i=lane.length-1;i>=0;i--) {
-        const car=lane[i]
-        if((car.id+this.tick)%5===0)
-          changeLane(t,car,i,this.time,this.graph.edges.get(car.path[1]))
-      }
+    for (const t of this.traffic.values()) {
+      if (t.lanes.length === 1) continue
+      for (const lane of t.lanes)
+        for (let i = lane.length - 1; i >= 0; i--) {
+          const car = lane[i]
+          if ((car.id + this.tick) % 5 === 0)
+            changeLane(t, car, i, this.time, this.graph.edges.get(car.path[1]))
+        }
     }
     this.moved.clear()
     for (const t of this.traffic.values()) {
-      for (const lane of t.lanes) if (lane.length) this.advanceLane(t,lane,controlled)
+      for (const lane of t.lanes) if (lane.length) this.advanceLane(t, lane, controlled)
     }
     this.tick++
-    if (this.tick%25 === 0) this.measure()
-    if (this.tick%perMinute === 0) this.history.sample(this.time,this.pending.length,this.traffic)
+    if (this.tick % 25 === 0) this.measure()
+    if (this.tick % perMinute === 0)
+      this.history.sample(this.time, this.pending.length, this.traffic)
   }
 
   replace(city: City) {
     this.admission.invalidate()
-    this.junctions=new RightOfWay()
+    this.junctions = new RightOfWay()
     const previous = this.traffic
     this.traffic = new Map()
     this.graph = new Graph(city)
-    this.graph.setHour(Math.floor(this.time/3600)%24)
-    this.transit.replace(city,this.graph)
-    this.walk.replace(city,this.transit.network.foot)
+    this.graph.setHour(Math.floor(this.time / 3600) % 24)
+    this.transit.replace(city, this.graph)
+    this.walk.replace(city, this.transit.network.foot)
     const events = this.demand.events
-    this.demand = new Demand(city,this.graph)
-    this.demand.events = events.filter(event => this.demand.gates.has(event.zone))
+    this.demand = new Demand(city, this.graph)
+    this.demand.events = events.filter((event) => this.demand.gates.has(event.zone))
     this.init()
-    for (const [id,t] of this.traffic) {
+    for (const [id, t] of this.traffic) {
       const old = previous.get(id)
       if (old) {
         t.edge.delay = old.edge.delay
@@ -327,22 +419,22 @@ export class Simulation {
         t.exits = old.exits
       }
     }
-    const {relocate,restoreCar}=relocation(previous,this.graph,this.traffic)
-    this.incidents.active=this.incidents.active.filter(entry=>{
-      const next=relocate(entry)
-      if(!next)return false
-      Object.assign(entry,next)
-      entry.lane=Math.min(entry.lane,this.traffic.get(entry.edge)!.lanes.length-1)
+    const { relocate, restoreCar } = relocation(previous, this.graph, this.traffic)
+    this.incidents.active = this.incidents.active.filter((entry) => {
+      const next = relocate(entry)
+      if (!next) return false
+      Object.assign(entry, next)
+      entry.lane = Math.min(entry.lane, this.traffic.get(entry.edge)!.lanes.length - 1)
       this.attach(entry)
       return true
     })
-    for(const trip of this.pending) {
-      if(trip.entry)trip.entry=relocate(trip.entry)
-      if(trip.exit)trip.exit=relocate(trip.exit)
+    for (const trip of this.pending) {
+      if (trip.entry) trip.entry = relocate(trip.entry)
+      if (trip.exit) trip.exit = relocate(trip.exit)
     }
     for (const car of this.cars.values()) {
-      if(!restoreCar(car)){
-        this.fail(car,'edit')
+      if (!restoreCar(car)) {
+        this.fail(car, 'edit')
         this.cars.delete(car.id)
       }
     }
@@ -351,52 +443,73 @@ export class Simulation {
   }
 
   private sortLanes() {
-    for (const t of this.traffic.values()) for (const lane of t.lanes) lane.sort((a,b) => b.x-a.x)
+    for (const t of this.traffic.values())
+      for (const lane of t.lanes) lane.sort((a, b) => b.x - a.x)
   }
 
   save() {
     return {
-      incidents:this.incidents,conditions:this.conditions,hazards:this.hazards.state,
-      tick:this.tick,next:this.next,seed:this.rng.state,completed:this.completed,failed:this.failed,losses:this.losses,
-      cars:[...this.cars.values()],pending:this.pending,plans:this.admission.snapshot(this.pending),events:this.demand.events,history:this.history,
-      walk:this.walk.state,transit:this.transit.state,
-      busy:this.junctions.snapshot(),traffic:[...this.traffic].map(([id,t]) =>
-        [id,t.edge.delay,t.flow,t.exits,t.count,t.speed,t.queue])
+      incidents: this.incidents,
+      conditions: this.conditions,
+      hazards: this.hazards.state,
+      tick: this.tick,
+      next: this.next,
+      seed: this.rng.state,
+      completed: this.completed,
+      failed: this.failed,
+      losses: this.losses,
+      cars: [...this.cars.values()],
+      pending: this.pending,
+      plans: this.admission.snapshot(this.pending),
+      events: this.demand.events,
+      history: this.history,
+      walk: this.walk.state,
+      transit: this.transit.state,
+      busy: this.junctions.snapshot(),
+      traffic: [...this.traffic].map(([id, t]) => [
+        id,
+        t.edge.delay,
+        t.flow,
+        t.exits,
+        t.count,
+        t.speed,
+        t.queue,
+      ]),
     }
   }
 
   restore(state: ReturnType<Simulation['save']>) {
     this.tick = state.tick
-    this.graph.setHour(Math.floor(this.time/3600)%24)
+    this.graph.setHour(Math.floor(this.time / 3600) % 24)
     this.next = state.next
     this.rng.state = state.seed
     this.completed = state.completed
     this.failed = state.failed
-    this.losses = state.losses??lossLog()
-    this.history = Object.assign(new History(),state.history)
+    this.losses = state.losses ?? lossLog()
+    this.history = Object.assign(new History(), state.history)
     this.transit.restore(state.transit)
     this.walk.restore(state.walk)
     this.pending = state.pending
-    this.admission.restore(this.pending,state.plans)
+    this.admission.restore(this.pending, state.plans)
     this.junctions.restore(state.busy)
     this.demand.events = state.events
     this.init()
-    if(state.incidents) {
-      this.incidents=state.incidents
-      this.conditions=state.conditions
-      this.hazards.state=state.hazards
-      for(const entry of this.incidents.active)this.attach(entry)
+    if (state.incidents) {
+      this.incidents = state.incidents
+      this.conditions = state.conditions
+      this.hazards.state = state.hazards
+      for (const entry of this.incidents.active) this.attach(entry)
     }
     this.cars.clear()
     for (const car of state.cars) {
-      this.cars.set(car.id,car)
+      this.cars.set(car.id, car)
       this.traffic.get(car.path[0])!.lanes[car.lane].push(car)
     }
     this.sortLanes()
-    for (const [id,delay,flow,exits,count,speed,queue] of state.traffic) {
+    for (const [id, delay, flow, exits, count, speed, queue] of state.traffic) {
       const t = this.traffic.get(id)!
       t.edge.delay = delay
-      Object.assign(t,{flow,exits,count,speed,queue})
+      Object.assign(t, { flow, exits, count, speed, queue })
     }
   }
 }

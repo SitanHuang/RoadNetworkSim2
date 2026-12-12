@@ -1,50 +1,85 @@
-const {chromium}=await import(process.env.PLAYWRIGHT_MODULE??'playwright')
+const { chromium } = await import(process.env.PLAYWRIGHT_MODULE ?? 'playwright')
 import assert from 'node:assert/strict'
-const browser=await chromium.launch({executablePath:process.env.CHROME,headless:true})
-const page=await browser.newPage({viewport:{width:1440,height:900},offline:true})
-const failures=[]
-page.on('pageerror',e=>{console.error(e);failures.push(e)})
-page.on('console',m=>{if(m.type()==='error'){console.error(m.text());failures.push(m.text())}})
+const browser = await chromium.launch({ executablePath: process.env.CHROME, headless: true })
+const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, offline: true })
+const failures = []
+page.on('pageerror', (e) => {
+  console.error(e)
+  failures.push(e)
+})
+page.on('console', (m) => {
+  if (m.type() === 'error') {
+    console.error(m.text())
+    failures.push(m.text())
+  }
+})
 page.setDefaultTimeout(4000)
-const click=cmd=>page.locator('[data-action="'+cmd+'"]').first().click()
-const field=key=>page.locator('[data-field="'+key+'"]')
-const key=k=>page.keyboard.press(k)
-const shot=async name=>{await page.waitForTimeout(300);await page.screenshot({path:'/tmp/'+name+'.png'})}
-const tap=(x,y)=>page.mouse.click(x,y)
-const txt=id=>page.locator('#'+id).innerText()
-try{
-page.setDefaultTimeout(35000)
-await page.goto('file://'+process.cwd()+'/index.html')
-await page.waitForSelector('#panel .values')
-await click('rate/1')
-await page.locator('#open').setInputFiles(process.argv[2])
-await page.waitForFunction(()=>document.querySelector('#name').textContent!=='Linton')
-await page.waitForTimeout(3500)
-if(process.env.INDIVIDUAL){
-  await click('city')
-  await field('detail').selectOption('individual')
-  await click('close')
+const click = (cmd) =>
+  page
+    .locator('[data-action="' + cmd + '"]')
+    .first()
+    .click()
+const field = (key) => page.locator('[data-field="' + key + '"]')
+const key = (k) => page.keyboard.press(k)
+const shot = async (name) => {
+  await page.waitForTimeout(300)
+  await page.screenshot({ path: '/tmp/' + name + '.png' })
 }
-console.log((await txt('panel')).slice(0,160),await txt('fps'))
-await shot('regional')
-for(const move of [false,true]) {
- const res=await page.evaluate(async move=>{
-   const el=document.getElementById('map')
-   const start=performance.now()
-   const stamps=[]
-   const ticks=()=>Number(document.getElementById('clock').dataset.tick)
-   const first=ticks()
-   if(move)el.dispatchEvent(new WheelEvent('wheel',{deltaY:-100,clientX:500,clientY:450}))
-   for(let i=0;performance.now()-start<8000;i++){
-     if(move && i%3===0)el.dispatchEvent(new WheelEvent('wheel',{deltaY:Math.sin(i/25)*10,clientX:500+Math.cos(i/58)*300,clientY:450}))
-     await new Promise(r=>requestAnimationFrame(r))
-     stamps.push(performance.now())
-   }
-   const dt=(performance.now()-start)/1000
-   const times=stamps.slice(1).map((x,i)=>x-stamps[i]).sort((a,b)=>a-b)
-   return {dt,elapsed:(ticks()-first)*.4,frames:stamps.length,fps:stamps.length/dt,p95:times[Math.floor(times.length*.95)],worst:times.at(-1)}
- },move)
- console.log(move?'wheel':'static',res)
+const tap = (x, y) => page.mouse.click(x, y)
+const txt = (id) => page.locator('#' + id).innerText()
+try {
+  page.setDefaultTimeout(35000)
+  await page.goto('file://' + process.cwd() + '/index.html')
+  await page.waitForSelector('#panel .values')
+  await click('rate/1')
+  await page.locator('#open').setInputFiles(process.argv[2])
+  await page.waitForFunction(() => document.querySelector('#name').textContent !== 'Linton')
+  await page.waitForTimeout(3500)
+  if (process.env.INDIVIDUAL) {
+    await click('city')
+    await field('detail').selectOption('individual')
+    await click('close')
+  }
+  console.log((await txt('panel')).slice(0, 160), await txt('fps'))
+  await shot('regional')
+  for (const move of [false, true]) {
+    const res = await page.evaluate(async (move) => {
+      const el = document.getElementById('map')
+      const start = performance.now()
+      const stamps = []
+      const ticks = () => Number(document.getElementById('clock').dataset.tick)
+      const first = ticks()
+      if (move)
+        el.dispatchEvent(new WheelEvent('wheel', { deltaY: -100, clientX: 500, clientY: 450 }))
+      for (let i = 0; performance.now() - start < 8000; i++) {
+        if (move && i % 3 === 0)
+          el.dispatchEvent(
+            new WheelEvent('wheel', {
+              deltaY: Math.sin(i / 25) * 10,
+              clientX: 500 + Math.cos(i / 58) * 300,
+              clientY: 450,
+            }),
+          )
+        await new Promise((r) => requestAnimationFrame(r))
+        stamps.push(performance.now())
+      }
+      const dt = (performance.now() - start) / 1000
+      const times = stamps
+        .slice(1)
+        .map((x, i) => x - stamps[i])
+        .sort((a, b) => a - b)
+      return {
+        dt,
+        elapsed: (ticks() - first) * 0.4,
+        frames: stamps.length,
+        fps: stamps.length / dt,
+        p95: times[Math.floor(times.length * 0.95)],
+        worst: times.at(-1),
+      }
+    }, move)
+    console.log(move ? 'wheel' : 'static', res)
+  }
+  assert.deepEqual(failures, [])
+} finally {
+  await browser.close()
 }
-assert.deepEqual(failures,[])
-}finally{await browser.close()}

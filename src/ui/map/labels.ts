@@ -8,141 +8,223 @@ import type { View } from '../view.ts'
 import { stroke, dot, ink, type Context, type Overlays } from './drawing.ts'
 import { drawZoneAccess } from './network.ts'
 
-type Reserve = (point:Point,w:number,h:number)=>boolean
-const candidates=[[0,0],[0,-.24],[0,.24],[-.24,0],[.24,0],[.22,.22],[-.22,-.22],[.22,-.22],[-.22,.22]]
+type Reserve = (point: Point, w: number, h: number) => boolean
+const candidates = [
+  [0, 0],
+  [0, -0.24],
+  [0, 0.24],
+  [-0.24, 0],
+  [0.24, 0],
+  [0.22, 0.22],
+  [-0.22, -0.22],
+  [0.22, -0.22],
+  [-0.22, 0.22],
+]
 
-function zonePosition(city:City,v:View,p:Point,xy:Point[],tw:number,th:number,reserve:Reserve) {
-  const z=v.zoom
-  const spanX=Math.max(...xy.map(q=>q.x))-Math.min(...xy.map(q=>q.x))
-  const spanY=Math.max(...xy.map(q=>q.y))-Math.min(...xy.map(q=>q.y))
-  for(const [i,j] of candidates) {
-    const q={x:p.x+spanX*i,y:p.y+spanY*j}
-    if(!inside(xy,q))continue
-    let clear=true
-    for(const road of v.nearby(city,q,Math.max(30,tw/z)).roads) {
-      const snap=project(road.points,q)
-      const w=width(road,z,v.lanesVisible)
-      if(Math.abs(snap.point.x-q.x)*z<(tw+w)/2+2 && Math.abs(snap.point.y-q.y)*z<(th+w)/2+1) {
-        clear=false
+function zonePosition(
+  city: City,
+  v: View,
+  p: Point,
+  xy: Point[],
+  tw: number,
+  th: number,
+  reserve: Reserve,
+) {
+  const z = v.zoom
+  const spanX = Math.max(...xy.map((q) => q.x)) - Math.min(...xy.map((q) => q.x))
+  const spanY = Math.max(...xy.map((q) => q.y)) - Math.min(...xy.map((q) => q.y))
+  for (const [i, j] of candidates) {
+    const q = { x: p.x + spanX * i, y: p.y + spanY * j }
+    if (!inside(xy, q)) continue
+    let clear = true
+    for (const road of v.nearby(city, q, Math.max(30, tw / z)).roads) {
+      const snap = project(road.points, q)
+      const w = width(road, z, v.lanesVisible)
+      if (
+        Math.abs(snap.point.x - q.x) * z < (tw + w) / 2 + 2 &&
+        Math.abs(snap.point.y - q.y) * z < (th + w) / 2 + 1
+      ) {
+        clear = false
         break
       }
     }
-    if(clear&&reserve(q,tw,th))return q
+    if (clear && reserve(q, tw, th)) return q
   }
 }
 
-function drawZoneLabels(ctx:Context,game:Game,v:View,{labels,zoning}:Overlays,reserve:Reserve) {
-  const city=game.city,z=v.zoom,chosen=v.selection
-  for(const zone of city.zones) {
-    const p=center(zone.polygon)
-    if(chosen?.type==='zone'&&chosen.id===zone.id)drawZoneAccess(ctx,game,zone,p,z)
-    const size=Math.sqrt(area(zone.polygon))*z
-    if(!labels||size<42 || zone.automatic && size<130) continue
-    if(zone.name.startsWith('Block ')&&!zoning) continue
-    const text=zone.name.toUpperCase()
-    const tw=text.length*(/[^\x00-\x7F]/.test(text)?11:6.65)
-    const th=zoning?26:14
-    const label=zonePosition(city,v,p,zone.polygon,tw,th,reserve)
-    if(!label) continue
-    ctx.font=`500 ${10.5/z}px Arial`
-    ctx.letterSpacing=`${.55/z}px`
-    ctx.lineWidth=2.25/z
-    ctx.strokeStyle='#fbfbfaeb'
-    ctx.strokeText(text,label.x,label.y)
-    ctx.fillStyle=landmarkInk[zone.use]??'#3c454c'
-    ctx.fillText(text,label.x,label.y)
-    ctx.letterSpacing='0px'
-    if(zoning && size>73) {
-      ctx.font=`${10/z}px Arial`
-      ctx.fillText(uses[zone.use],label.x,label.y+13/z)
+function drawZoneLabels(
+  ctx: Context,
+  game: Game,
+  v: View,
+  { labels, zoning }: Overlays,
+  reserve: Reserve,
+) {
+  const city = game.city,
+    z = v.zoom,
+    chosen = v.selection
+  for (const zone of city.zones) {
+    const p = center(zone.polygon)
+    if (chosen?.type === 'zone' && chosen.id === zone.id) drawZoneAccess(ctx, game, zone, p, z)
+    const size = Math.sqrt(area(zone.polygon)) * z
+    if (!labels || size < 42 || (zone.automatic && size < 130)) continue
+    if (zone.name.startsWith('Block ') && !zoning) continue
+    const text = zone.name.toUpperCase()
+    const tw = text.length * (/[^\x00-\x7F]/.test(text) ? 11 : 6.65)
+    const th = zoning ? 26 : 14
+    const label = zonePosition(city, v, p, zone.polygon, tw, th, reserve)
+    if (!label) continue
+    ctx.font = `500 ${10.5 / z}px Arial`
+    ctx.letterSpacing = `${0.55 / z}px`
+    ctx.lineWidth = 2.25 / z
+    ctx.strokeStyle = '#fbfbfaeb'
+    ctx.strokeText(text, label.x, label.y)
+    ctx.fillStyle = landmarkInk[zone.use] ?? '#3c454c'
+    ctx.fillText(text, label.x, label.y)
+    ctx.letterSpacing = '0px'
+    if (zoning && size > 73) {
+      ctx.font = `${10 / z}px Arial`
+      ctx.fillText(uses[zone.use], label.x, label.y + 13 / z)
     }
   }
 }
 
-function clearOfRoads(game:Game,v:View,road:Road,label:Point,half:number,a:number) {
-  const z=v.zoom
-  for(const other of v.nearby(game.city,label,half+24+8/z).roads) {
-    if(other===road)continue
-    const line=pavement(game.sim.graph,other)
-    const clearance=width(other,z,v.lanesVisible)/2+7
-    for(let d=-half;d<=half;d+=7/z) {
-      const q={x:label.x+Math.cos(a)*d,y:label.y+Math.sin(a)*d}
-      if(project(line,q).distance*z<clearance)return false
+function clearOfRoads(game: Game, v: View, road: Road, label: Point, half: number, a: number) {
+  const z = v.zoom
+  for (const other of v.nearby(game.city, label, half + 24 + 8 / z).roads) {
+    if (other === road) continue
+    const line = pavement(game.sim.graph, other)
+    const clearance = width(other, z, v.lanesVisible) / 2 + 7
+    for (let d = -half; d <= half; d += 7 / z) {
+      const q = { x: label.x + Math.cos(a) * d, y: label.y + Math.sin(a) * d }
+      if (project(line, q).distance * z < clearance) return false
     }
   }
   return true
 }
 
-function drawRoadLabels(ctx:Context,game:Game,v:View,roads:Road[],{labels,thematic}:Overlays,reserve:Reserve) {
-  const z=v.zoom
-  for(const road of roads) {
-    const line=pavement(game.sim.graph,road)
-    const len=length(line), w=width(road,z,v.lanesVisible)
-    if (len*z<25) continue
-    const p=at(line,len/2), q=at(line,len/2+1)
-    const a=Math.atan2(q.y-p.y,q.x-p.x)
+function drawRoadLabels(
+  ctx: Context,
+  game: Game,
+  v: View,
+  roads: Road[],
+  { labels, thematic }: Overlays,
+  reserve: Reserve,
+) {
+  const z = v.zoom
+  for (const road of roads) {
+    const line = pavement(game.sim.graph, road)
+    const len = length(line),
+      w = width(road, z, v.lanesVisible)
+    if (len * z < 25) continue
+    const p = at(line, len / 2),
+      q = at(line, len / 2 + 1)
+    const a = Math.atan2(q.y - p.y, q.x - p.x)
     ctx.save()
-    ctx.translate(p.x,p.y)
+    ctx.translate(p.x, p.y)
     ctx.rotate(a)
-    if(road.oneWay && !road.closed && (z>.45||v.tool==='road') && (z<=1.4||thematic) && len*z>32) {
-      stroke(ctx,[{x:-3/z,y:-2/z},{x:0,y:0},{x:-3/z,y:2/z}],1.3/z,'white')
+    if (
+      road.oneWay &&
+      !road.closed &&
+      (z > 0.45 || v.tool === 'road') &&
+      (z <= 1.4 || thematic) &&
+      len * z > 32
+    ) {
+      stroke(
+        ctx,
+        [
+          { x: -3 / z, y: -2 / z },
+          { x: 0, y: 0 },
+          { x: -3 / z, y: 2 / z },
+        ],
+        1.3 / z,
+        'white',
+      )
     }
-    const name=road.name
-    if(labels && name && len*z>name.length*6+28 && (z>.55||road.kind!=='street')) {
-      if(Math.cos(a)<0) ctx.rotate(Math.PI)
-      const y=-(w/2+9)/z
-      const sign=Math.cos(a)<0?-1:1
-      const label={x:p.x-Math.sin(a)*y*sign,y:p.y+Math.cos(a)*y*sign}
-      const half=name.length*3/z
-      if(clearOfRoads(game,v,road,label,half,a)&&reserve(label,name.length*6+24,32)) {
-        ctx.font=`${11/z}px Arial`
-        ctx.lineWidth=3/z
-        ctx.strokeStyle='#f8f9f9'
-        ctx.strokeText(name,0,y)
-        ctx.fillStyle='#596064'
-        ctx.fillText(name,0,y)
+    const name = road.name
+    if (labels && name && len * z > name.length * 6 + 28 && (z > 0.55 || road.kind !== 'street')) {
+      if (Math.cos(a) < 0) ctx.rotate(Math.PI)
+      const y = -(w / 2 + 9) / z
+      const sign = Math.cos(a) < 0 ? -1 : 1
+      const label = { x: p.x - Math.sin(a) * y * sign, y: p.y + Math.cos(a) * y * sign }
+      const half = (name.length * 3) / z
+      if (clearOfRoads(game, v, road, label, half, a) && reserve(label, name.length * 6 + 24, 32)) {
+        ctx.font = `${11 / z}px Arial`
+        ctx.lineWidth = 3 / z
+        ctx.strokeStyle = '#f8f9f9'
+        ctx.strokeText(name, 0, y)
+        ctx.fillStyle = '#596064'
+        ctx.fillText(name, 0, y)
       }
     }
     ctx.restore()
   }
 }
 
-function drawJunctionLabels(ctx:Context,game:Game,v:View,{labels}:Overlays) {
-  const city=game.city,z=v.zoom
-  for(const n of city.nodes) if(n.gateway) {
-    const e=game.sim.graph.outgoing.get(n.id)?.[0]
-    const angle=e?e.start+Math.PI:0
-    ctx.save()
-    ctx.translate(n.x,n.y)
-    ctx.rotate(angle)
-    ctx.scale(1/z,1/z)
-    stroke(ctx,[{x:0,y:0},{x:13,y:0}],1.4,ink)
-    stroke(ctx,[{x:8,y:-4},{x:13,y:0},{x:8,y:4}],1.4,ink)
-    ctx.restore()
-    if(labels) {
-      ctx.font=`${11/z}px Arial`
-      ctx.fillStyle='#31383d'
-      ctx.fillText(n.gateway.name,n.x+Math.cos(angle)*13/z,n.y+(Math.sin(angle)*13-12)/z)
+function drawJunctionLabels(ctx: Context, game: Game, v: View, { labels }: Overlays) {
+  const city = game.city,
+    z = v.zoom
+  for (const n of city.nodes)
+    if (n.gateway) {
+      const e = game.sim.graph.outgoing.get(n.id)?.[0]
+      const angle = e ? e.start + Math.PI : 0
+      ctx.save()
+      ctx.translate(n.x, n.y)
+      ctx.rotate(angle)
+      ctx.scale(1 / z, 1 / z)
+      stroke(
+        ctx,
+        [
+          { x: 0, y: 0 },
+          { x: 13, y: 0 },
+        ],
+        1.4,
+        ink,
+      )
+      stroke(
+        ctx,
+        [
+          { x: 8, y: -4 },
+          { x: 13, y: 0 },
+          { x: 8, y: 4 },
+        ],
+        1.4,
+        ink,
+      )
+      ctx.restore()
+      if (labels) {
+        ctx.font = `${11 / z}px Arial`
+        ctx.fillStyle = '#31383d'
+        ctx.fillText(
+          n.gateway.name,
+          n.x + (Math.cos(angle) * 13) / z,
+          n.y + (Math.sin(angle) * 13 - 12) / z,
+        )
+      }
     }
-  }
-  if(v.nodes||v.tool==='road'||v.tool==='route') for(const n of city.nodes) {
-    dot(ctx,n,4.2/z,ink)
-    dot(ctx,n,2.5/z,'white')
-  }
+  if (v.nodes || v.tool === 'road' || v.tool === 'route')
+    for (const n of city.nodes) {
+      dot(ctx, n, 4.2 / z, ink)
+      dot(ctx, n, 2.5 / z, 'white')
+    }
 }
 
 // District labels take precedence over road names in the same screen space.
-export function drawLabels(ctx:Context,game:Game,v:View,roads:Road[],layers:Overlays) {
-  const z=v.zoom
-  const tags:{x:number,y:number,w:number,h:number}[]=[]
-  function reserve(p:Point,w:number,h:number) {
-    if(tags.some(t=>Math.abs(t.x-p.x)*z<(t.w+w)/2 && Math.abs(t.y-p.y)*z<(t.h+h)/2)) return false
-    tags.push({...p,w,h})
+export function drawLabels(ctx: Context, game: Game, v: View, roads: Road[], layers: Overlays) {
+  const z = v.zoom
+  const tags: { x: number; y: number; w: number; h: number }[] = []
+  function reserve(p: Point, w: number, h: number) {
+    if (
+      tags.some(
+        (t) => Math.abs(t.x - p.x) * z < (t.w + w) / 2 && Math.abs(t.y - p.y) * z < (t.h + h) / 2,
+      )
+    )
+      return false
+    tags.push({ ...p, w, h })
     return true
   }
-  ctx.textAlign='center'
-  ctx.textBaseline='middle'
-  drawZoneLabels(ctx,game,v,layers,reserve)
-  drawRoadLabels(ctx,game,v,roads,layers,reserve)
-  drawJunctionLabels(ctx,game,v,layers)
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  drawZoneLabels(ctx, game, v, layers, reserve)
+  drawRoadLabels(ctx, game, v, roads, layers, reserve)
+  drawJunctionLabels(ctx, game, v, layers)
 }

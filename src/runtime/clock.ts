@@ -3,117 +3,130 @@ import { dt } from '../core/simulation.ts'
 import type { Game } from '../city/game.ts'
 import type { Request } from './worker.ts'
 
-declare const workerSource:string
-type State=ReturnType<Game['save']>
-type Pending={resolve:(state:State)=>void,reject:(reason:Error)=>void}
+declare const workerSource: string
+type State = ReturnType<Game['save']>
+type Pending = { resolve: (state: State) => void; reject: (reason: Error) => void }
 
 export class Clock {
-  private worker:Worker
-  private game:Game
-  private sentRevision=0
-  private watching?:number
-  private settings=''
-  private pending=new Map<number,Pending>()
-  private serial=0
-  private elapsed=0
-  private busy=false
-  private edited=false
-  private buffer?:ArrayBuffer
-  private failure?:Error
+  private worker: Worker
+  private game: Game
+  private sentRevision = 0
+  private watching?: number
+  private settings = ''
+  private pending = new Map<number, Pending>()
+  private serial = 0
+  private elapsed = 0
+  private busy = false
+  private edited = false
+  private buffer?: ArrayBuffer
+  private failure?: Error
 
-  constructor(game:Game,onError:(error:Error)=>void,onFrame=()=>{}) {
-    this.game=game
-    const url=URL.createObjectURL(new Blob([workerSource],{type:'text/javascript'}))
-    this.worker=new Worker(url)
+  constructor(game: Game, onError: (error: Error) => void, onFrame = () => {}) {
+    this.game = game
+    const url = URL.createObjectURL(new Blob([workerSource], { type: 'text/javascript' }))
+    this.worker = new Worker(url)
     URL.revokeObjectURL(url)
-    this.worker.onerror=event=>{
-      this.failure=new Error(event.message||'Simulation worker stopped.')
-      for(const promise of this.pending.values()) promise.reject(this.failure)
+    this.worker.onerror = (event) => {
+      this.failure = new Error(event.message || 'Simulation worker stopped.')
+      for (const promise of this.pending.values()) promise.reject(this.failure)
       this.pending.clear()
       onError(this.failure)
     }
-    this.worker.onmessage=({data})=>{
-      if(data.type==='snapshot') {
-        const {state,id}=data
+    this.worker.onmessage = ({ data }) => {
+      if (data.type === 'snapshot') {
+        const { state, id } = data
         this.pending.get(id)!.resolve(state)
         this.pending.delete(id)
         return
       }
-      const {revision,frame}=data
-      this.busy=false
-      this.buffer=frame.positions.buffer
-      if(revision!==game.revision) return
-      this.elapsed=Math.max(0,this.elapsed-(frame.tick-game.sim.tick)*dt)
-      applyFrame(game,frame)
+      const { revision, frame } = data
+      this.busy = false
+      this.buffer = frame.positions.buffer
+      if (revision !== game.revision) return
+      this.elapsed = Math.max(0, this.elapsed - (frame.tick - game.sim.tick) * dt)
+      applyFrame(game, frame)
       onFrame()
     }
-    this.send({type:'init',state:{...game.save(),underlay:undefined}})
+    this.send({ type: 'init', state: { ...game.save(), underlay: undefined } })
   }
 
-  private send(request:Request,buffers:ArrayBuffer[]=[]) {
-    this.worker.postMessage(request,buffers)
+  private send(request: Request, buffers: ArrayBuffer[] = []) {
+    this.worker.postMessage(request, buffers)
   }
 
   private sync() {
-    const g=this.game
-    if(g.revision!==this.sentRevision) {
-      this.sentRevision=g.revision
-      this.edited=true
-      this.send({type:'edit',city:g.city,revision:g.revision})
+    const g = this.game
+    if (g.revision !== this.sentRevision) {
+      this.sentRevision = g.revision
+      this.edited = true
+      this.send({ type: 'edit', city: g.city, revision: g.revision })
     }
-    const transitWatch=g.sim.transit.watching
-    if(this.watching!==transitWatch){
-      this.edited=true
-      this.watching=transitWatch
+    const transitWatch = g.sim.transit.watching
+    if (this.watching !== transitWatch) {
+      this.edited = true
+      this.watching = transitWatch
     }
-    const settings={transitWatch,conditions:g.sim.conditions,name:g.city.name,policy:g.policy,scale:g.scale,events:g.sim.demand.events}
-    const signature=JSON.stringify(settings)
-    if(this.settings!==signature) {
-      this.settings=signature
-      this.send({type:'settings',settings})
+    const settings = {
+      transitWatch,
+      conditions: g.sim.conditions,
+      name: g.city.name,
+      policy: g.policy,
+      scale: g.scale,
+      events: g.sim.demand.events,
+    }
+    const signature = JSON.stringify(settings)
+    if (this.settings !== signature) {
+      this.settings = signature
+      this.send({ type: 'settings', settings })
     }
   }
 
-  block(edge:number,lane:number,x:number,seconds:number,kind:'Crash'|'Works') {
+  block(edge: number, lane: number, x: number, seconds: number, kind: 'Crash' | 'Works') {
     this.sync()
-    this.game.sim.block(edge,lane,x,seconds,kind)
-    this.send({type:'block',edge,lane,x,seconds,kind})
+    this.game.sim.block(edge, lane, x, seconds, kind)
+    this.send({ type: 'block', edge, lane, x, seconds, kind })
   }
 
-  clear(id:number) {
+  clear(id: number) {
     this.sync()
     this.game.sim.clearIncident(id)
-    this.send({type:'clear',id})
+    this.send({ type: 'clear', id })
   }
 
-  update(delta:number,speed=1) {
-    if(this.failure) return 0
+  update(delta: number, speed = 1) {
+    if (this.failure) return 0
     this.sync()
     // Carry at most one second of real time across slow frames.
-    this.elapsed=Math.min(delta?speed:dt,this.elapsed+delta*speed)
-    if(!this.busy && (this.edited || delta>0 && this.elapsed>=dt)) {
-      this.edited=false
-      this.busy=true
-      const buffer=this.buffer
-      this.buffer=undefined
-      this.send({type:'advance',steps:delta?Math.floor(this.elapsed/dt):0,buffer},buffer?[buffer]:[])
+    this.elapsed = Math.min(delta ? speed : dt, this.elapsed + delta * speed)
+    if (!this.busy && (this.edited || (delta > 0 && this.elapsed >= dt))) {
+      this.edited = false
+      this.busy = true
+      const buffer = this.buffer
+      this.buffer = undefined
+      this.send(
+        { type: 'advance', steps: delta ? Math.floor(this.elapsed / dt) : 0, buffer },
+        buffer ? [buffer] : [],
+      )
     }
-    return Math.min(dt,this.elapsed)
+    return Math.min(dt, this.elapsed)
   }
 
   snapshot() {
-    if(this.failure) return Promise.reject<State>(this.failure)
+    if (this.failure) return Promise.reject<State>(this.failure)
     this.sync()
-    const id=++this.serial
-    const promise=new Promise<State>((resolve,reject)=>this.pending.set(id,{resolve,reject}))
-    this.send({type:'snapshot',id})
-    const {underlay,baseline}=this.game
-    return promise.then(state=>({...state,underlay,baseline}))
+    const id = ++this.serial
+    const promise = new Promise<State>((resolve, reject) =>
+      this.pending.set(id, { resolve, reject }),
+    )
+    this.send({ type: 'snapshot', id })
+    const { underlay, baseline } = this.game
+    return promise.then((state) => ({ ...state, underlay, baseline }))
   }
 
   dispose() {
     this.worker.terminate()
-    for(const promise of this.pending.values()) promise.reject(new Error('The active city changed before the save finished.'))
+    for (const promise of this.pending.values())
+      promise.reject(new Error('The active city changed before the save finished.'))
     this.pending.clear()
   }
 }

@@ -5,7 +5,7 @@ import type { Simulation } from '../core/simulation.ts'
 import { baseWidth } from './scale.ts'
 import type { View } from './view.ts'
 
-const vertex=`#version 300 es
+const vertex = `#version 300 es
 layout(location=0) in vec4 motion;
 layout(location=1) in vec4 lane;
 uniform vec2 center;
@@ -32,7 +32,7 @@ void main() {
   fill=lane.w<0.?vec4(0,.59,.75,1):lane.w<1.4?vec4(.91,.4,.13,1):
     mix(vec4(.1,.13,.15,1),vec4(1),embedded);
 }`
-const fragment=`#version 300 es
+const fragment = `#version 300 es
 precision highp float;
 in vec4 fill;
 in float radius;
@@ -47,100 +47,113 @@ void main() {
   pixel=vec4(color*alpha,alpha);
 }`
 
-function shader(gl:WebGL2RenderingContext,kind:number,source:string) {
-  const stage=gl.createShader(kind)!
-  gl.shaderSource(stage,source)
+function shader(gl: WebGL2RenderingContext, kind: number, source: string) {
+  const stage = gl.createShader(kind)!
+  gl.shaderSource(stage, source)
   gl.compileShader(stage)
-  if(!gl.getShaderParameter(stage,gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(stage)!)
+  if (!gl.getShaderParameter(stage, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(stage)!)
   return stage
 }
 
 export class Vehicles {
-  private gl:WebGL2RenderingContext
-  private program:WebGLProgram
-  private locations:Record<string,WebGLUniformLocation>={}
-  private buffer:WebGLBuffer
-  private data=new Float32Array(0)
-  private tick=-1
-  private graph?:Simulation['graph']
-  private count=0
-  private zoom=0
-  private emphasis=false
+  private gl: WebGL2RenderingContext
+  private program: WebGLProgram
+  private locations: Record<string, WebGLUniformLocation> = {}
+  private buffer: WebGLBuffer
+  private data = new Float32Array(0)
+  private tick = -1
+  private graph?: Simulation['graph']
+  private count = 0
+  private zoom = 0
+  private emphasis = false
 
-  constructor(gl:WebGL2RenderingContext) {
-    this.gl=gl
-    const program=this.program=gl.createProgram()!
-    gl.attachShader(program,shader(gl,gl.VERTEX_SHADER,vertex))
-    gl.attachShader(program,shader(gl,gl.FRAGMENT_SHADER,fragment))
+  constructor(gl: WebGL2RenderingContext) {
+    this.gl = gl
+    const program = (this.program = gl.createProgram()!)
+    gl.attachShader(program, shader(gl, gl.VERTEX_SHADER, vertex))
+    gl.attachShader(program, shader(gl, gl.FRAGMENT_SHADER, fragment))
     gl.linkProgram(program)
-    if(!gl.getProgramParameter(program,gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program)!)
+    if (!gl.getProgramParameter(program, gl.LINK_STATUS))
+      throw new Error(gl.getProgramInfoLog(program)!)
     gl.useProgram(program)
-    for(const key of ['center','scale','zoom','elapsed','ratio','emphasis']) this.locations[key]=gl.getUniformLocation(program,key)!
+    for (const key of ['center', 'scale', 'zoom', 'elapsed', 'ratio', 'emphasis'])
+      this.locations[key] = gl.getUniformLocation(program, key)!
     gl.enable(gl.BLEND)
-    gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA)
-    this.buffer=gl.createBuffer()!
-    gl.bindBuffer(gl.ARRAY_BUFFER,this.buffer)
-    for(let i=0;i<2;i++) {
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
+    this.buffer = gl.createBuffer()!
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.buffer)
+    for (let i = 0; i < 2; i++) {
       gl.enableVertexAttribArray(i)
-      gl.vertexAttribPointer(i,4,gl.FLOAT,false,32,i*16)
+      gl.vertexAttribPointer(i, 4, gl.FLOAT, false, 32, i * 16)
     }
   }
 
-  private upload(sim:Simulation,v:View) {
-    this.zoom=v.zoom
-    this.emphasis=v.lanesVisible
-    const gl=this.gl
-    const size=sim.cars.size*8
-    if(this.data.length<size) this.data=new Float32Array(Math.ceil(size*1.2))
-    const data=this.data
-    let i=0
-    for(const car of sim.cars.values()){
-      const e=sim.graph.edges.get(car.path[0])!,r=e.road
-      const travel=dt*car.speed
-      const through=r.points.length===2 && r.kind!=='ramp' &&
-        car.x>Math.max(15,sim.graph.edges.get(-e.id)?.setback??0) &&
-        car.x+travel<e.length-Math.max(e.setback,15)
-      let lateral=0
-      if(through) {
-        const dx=(e.to.x-e.from.x)/e.length,dy=(e.to.y-e.from.y)/e.length
-        data[i++]=e.from.x+dx*car.x
-        data[i++]=e.from.y+dy*car.x
-        data[i++]=dx
-        data[i++]=dy
-        lateral=lateralPosition(car,sim.time)+.5-(r.oneWay?r.lanes/2:0)
+  private upload(sim: Simulation, v: View) {
+    this.zoom = v.zoom
+    this.emphasis = v.lanesVisible
+    const gl = this.gl
+    const size = sim.cars.size * 8
+    if (this.data.length < size) this.data = new Float32Array(Math.ceil(size * 1.2))
+    const data = this.data
+    let i = 0
+    for (const car of sim.cars.values()) {
+      const e = sim.graph.edges.get(car.path[0])!,
+        r = e.road
+      const travel = dt * car.speed
+      const through =
+        r.points.length === 2 &&
+        r.kind !== 'ramp' &&
+        car.x > Math.max(15, sim.graph.edges.get(-e.id)?.setback ?? 0) &&
+        car.x + travel < e.length - Math.max(e.setback, 15)
+      let lateral = 0
+      if (through) {
+        const dx = (e.to.x - e.from.x) / e.length,
+          dy = (e.to.y - e.from.y) / e.length
+        data[i++] = e.from.x + dx * car.x
+        data[i++] = e.from.y + dy * car.x
+        data[i++] = dx
+        data[i++] = dy
+        lateral = lateralPosition(car, sim.time) + 0.5 - (r.oneWay ? r.lanes / 2 : 0)
       } else {
-        const p=vehiclePose(sim.graph,car,sim.time,0,v.zoom,v.lanesVisible)
-        const q=travel ? vehiclePose(sim.graph,car,sim.time,dt,v.zoom,v.lanesVisible) : p
-        data[i++]=p.x
-        data[i++]=p.y
-        data[i++]=(q.x-p.x)/(travel||1)
-        data[i++]=(q.y-p.y)/(travel||1)
+        const p = vehiclePose(sim.graph, car, sim.time, 0, v.zoom, v.lanesVisible)
+        const q = travel ? vehiclePose(sim.graph, car, sim.time, dt, v.zoom, v.lanesVisible) : p
+        data[i++] = p.x
+        data[i++] = p.y
+        data[i++] = (q.x - p.x) / (travel || 1)
+        data[i++] = (q.y - p.y) / (travel || 1)
       }
-      const lanes=r.lanes*(r.oneWay?1:2)
-      data[i++]=lanes
-      data[i++]=baseWidth(r.kind,lanes)
-      data[i++]=lateral
-      data[i++]=car.purpose==='Event'?-Math.max(.001,car.speed):car.speed
+      const lanes = r.lanes * (r.oneWay ? 1 : 2)
+      data[i++] = lanes
+      data[i++] = baseWidth(r.kind, lanes)
+      data[i++] = lateral
+      data[i++] = car.purpose === 'Event' ? -Math.max(0.001, car.speed) : car.speed
     }
-    if(size) gl.bufferData(gl.ARRAY_BUFFER,data.subarray(0,size),gl.DYNAMIC_DRAW)
-    this.count=i/8
-    this.tick=sim.tick
-    this.graph=sim.graph
+    if (size) gl.bufferData(gl.ARRAY_BUFFER, data.subarray(0, size), gl.DYNAMIC_DRAW)
+    this.count = i / 8
+    this.tick = sim.tick
+    this.graph = sim.graph
   }
 
-  draw(sim:Simulation,v:View,time:number,ratio:number) {
-    const gl=this.gl, u=this.locations
-    if(sim.tick!==this.tick||this.graph!==sim.graph||this.emphasis!==v.lanesVisible||
-        (v.zoom>.8)!==(this.zoom>.8)||Math.abs(this.zoom/v.zoom-1)>.09) this.upload(sim,v)
-    gl.viewport(0,0,gl.drawingBufferWidth,gl.drawingBufferHeight)
+  draw(sim: Simulation, v: View, time: number, ratio: number) {
+    const gl = this.gl,
+      u = this.locations
+    if (
+      sim.tick !== this.tick ||
+      this.graph !== sim.graph ||
+      this.emphasis !== v.lanesVisible ||
+      v.zoom > 0.8 !== this.zoom > 0.8 ||
+      Math.abs(this.zoom / v.zoom - 1) > 0.09
+    )
+      this.upload(sim, v)
+    gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight)
     gl.clear(gl.COLOR_BUFFER_BIT)
-    gl.uniform2f(u.center,v.x,v.y)
-    gl.uniform2f(u.scale,2/v.width,-2/v.height)
-    gl.uniform1f(u.elapsed,time)
-    gl.uniform1f(u.zoom,v.zoom)
-    gl.uniform1f(u.ratio,ratio)
-    gl.uniform1f(u.emphasis,v.lanesVisible?1:0)
-    gl.drawArrays(gl.POINTS,0,this.count)
+    gl.uniform2f(u.center, v.x, v.y)
+    gl.uniform2f(u.scale, 2 / v.width, -2 / v.height)
+    gl.uniform1f(u.elapsed, time)
+    gl.uniform1f(u.zoom, v.zoom)
+    gl.uniform1f(u.ratio, ratio)
+    gl.uniform1f(u.emphasis, v.lanesVisible ? 1 : 0)
+    gl.drawArrays(gl.POINTS, 0, this.count)
   }
 }
 

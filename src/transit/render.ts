@@ -15,350 +15,452 @@ import { drawIntent, drawJourney } from './overlay.ts'
 import { walkerPoint } from './walking.ts'
 import { passengerPosition } from './position.ts'
 
-const tones={
-  bus:['#9b4e20','#994331','#92561a'],
-  metro:['#116394','#1f4f84','#177390'],
-  rail:['#176558','#276246','#326652']
+const tones = {
+  bus: ['#9b4e20', '#994331', '#92561a'],
+  metro: ['#116394', '#1f4f84', '#177390'],
+  rail: ['#176558', '#276246', '#326652'],
 }
-export function colour(line:Pick<Line,'id'|'mode'>) { return tones[line.mode][line.id%3] }
+export function colour(line: Pick<Line, 'id' | 'mode'>) {
+  return tones[line.mode][line.id % 3]
+}
 
-const buses=new WeakMap<Game,Map<number,Car>>()
-export function busCars(game:Game,runs:RunFrame[]) {
-  const {cars,transit}=game.sim
-  let current=buses.get(game)
-  if(!current) buses.set(game,current=new Map())
-  for(const [id,car] of current) if(cars.get(car.id)!==car) current.delete(id)
-  if(runs.some(r=>transit.network.lines.get(r.line)?.mode==='bus' && r.status==='moving' && !current.has(r.id)))
-    for(const car of cars.values()) if(car.busRun) current.set(car.busRun,car)
+const buses = new WeakMap<Game, Map<number, Car>>()
+export function busCars(game: Game, runs: RunFrame[]) {
+  const { cars, transit } = game.sim
+  let current = buses.get(game)
+  if (!current) buses.set(game, (current = new Map()))
+  for (const [id, car] of current) if (cars.get(car.id) !== car) current.delete(id)
+  if (
+    runs.some(
+      (r) =>
+        transit.network.lines.get(r.line)?.mode === 'bus' &&
+        r.status === 'moving' &&
+        !current.has(r.id),
+    )
+  )
+    for (const car of cars.values()) if (car.busRun) current.set(car.busRun, car)
   return current
 }
 
-type Pose = { point:Point, angle:number }
-function position(game:Game,v:View,run:RunFrame,line:Line,car:Car|undefined,fraction:number):Pose {
-  const {network}=game.sim.transit
-  const stops=network.patterns.get(line.id*run.direction)!.stops
-  const a=network.stops.get(stops[run.index])!, b=network.stops.get(stops[run.index+1])!
-  const angle=Math.atan2(b.y-a.y,b.x-a.x)
-  if(run.status==='boarding') return {point:a,angle}
-  if(!car) return {point:a,angle}
-  const edge=game.sim.graph.edges.get(car.path[0])!
-  const point=v.locate(game,car,fraction)
-  const d=Math.min(edge.length,car.x+fraction*car.speed)
-  const ahead=at(edge.road.points,edge.id>0?Math.min(d+2,edge.length):Math.max(0,edge.length-d-2))
-  return {point,angle:Math.atan2(ahead.y-point.y,ahead.x-point.x)}
+type Pose = { point: Point; angle: number }
+function position(
+  game: Game,
+  v: View,
+  run: RunFrame,
+  line: Line,
+  car: Car | undefined,
+  fraction: number,
+): Pose {
+  const { network } = game.sim.transit
+  const stops = network.patterns.get(line.id * run.direction)!.stops
+  const a = network.stops.get(stops[run.index])!,
+    b = network.stops.get(stops[run.index + 1])!
+  const angle = Math.atan2(b.y - a.y, b.x - a.x)
+  if (run.status === 'boarding') return { point: a, angle }
+  if (!car) return { point: a, angle }
+  const edge = game.sim.graph.edges.get(car.path[0])!
+  const point = v.locate(game, car, fraction)
+  const d = Math.min(edge.length, car.x + fraction * car.speed)
+  const ahead = at(
+    edge.road.points,
+    edge.id > 0 ? Math.min(d + 2, edge.length) : Math.max(0, edge.length - d - 2),
+  )
+  return { point, angle: Math.atan2(ahead.y - point.y, ahead.x - point.x) }
 }
 
-function vehicle(ctx:CanvasRenderingContext2D,mode:Mode,tint:string,zoom:number,load:number,show:boolean,size:number,head:boolean) {
-  const bus=mode==='bus'
-  const length=Math.max(bus?10:2,size*zoom)
-  const height=Math.max(show?5:4,zoom*3)
-  ctx.translate(0,bus?2:Math.max(0,2-2.4*zoom))
+function vehicle(
+  ctx: CanvasRenderingContext2D,
+  mode: Mode,
+  tint: string,
+  zoom: number,
+  load: number,
+  show: boolean,
+  size: number,
+  head: boolean,
+) {
+  const bus = mode === 'bus'
+  const length = Math.max(bus ? 10 : 2, size * zoom)
+  const height = Math.max(show ? 5 : 4, zoom * 3)
+  ctx.translate(0, bus ? 2 : Math.max(0, 2 - 2.4 * zoom))
   ctx.beginPath()
-  ctx.roundRect(-length/2,-height/2,length,height,head?[.5,3,3,.5]:.5)
-  ctx.strokeStyle='#fff'
-  ctx.lineWidth=zoom>.4?1.5:.6
+  ctx.roundRect(-length / 2, -height / 2, length, height, head ? [0.5, 3, 3, 0.5] : 0.5)
+  ctx.strokeStyle = '#fff'
+  ctx.lineWidth = zoom > 0.4 ? 1.5 : 0.6
   ctx.stroke()
-  ctx.fillStyle=tint
+  ctx.fillStyle = tint
   ctx.fill()
-  ctx.fillStyle='#fff'
-  if(head&&length>=6) ctx.fillRect(length/2-3,-1.5,1,3)
-  if(length>28) {
-    for(let i=0;i<4;i++) for(const y of [-.36,.2])
-      ctx.fillRect(-length*.43+i*length*.22,y*height,length*.13,height*.16)
+  ctx.fillStyle = '#fff'
+  if (head && length >= 6) ctx.fillRect(length / 2 - 3, -1.5, 1, 3)
+  if (length > 28) {
+    for (let i = 0; i < 4; i++)
+      for (const y of [-0.36, 0.2])
+        ctx.fillRect(-length * 0.43 + i * length * 0.22, y * height, length * 0.13, height * 0.16)
   }
-  if(show&&load>0&&length>=8) {
-    ctx.fillStyle=load>=.9?'#ffbe65':'#fff'
-    ctx.fillRect(-length/2+1.5,-1,Math.max(1,(length-6)*Math.min(1,load)),2)
+  if (show && load > 0 && length >= 8) {
+    ctx.fillStyle = load >= 0.9 ? '#ffbe65' : '#fff'
+    ctx.fillRect(-length / 2 + 1.5, -1, Math.max(1, (length - 6) * Math.min(1, load)), 2)
   }
 }
 
-function building(ctx:CanvasRenderingContext2D,s:Stop,z:number,tint:string,angle=s.angle??0) {
-  const {length,width}=platform(s)
+function building(
+  ctx: CanvasRenderingContext2D,
+  s: Stop,
+  z: number,
+  tint: string,
+  angle = s.angle ?? 0,
+) {
+  const { length, width } = platform(s)
   ctx.save()
-  ctx.rotate(angle*Math.PI/180)
-  ctx.scale(z,z)
-  ctx.fillStyle='#f2f5f4'
-  ctx.strokeStyle=tint
-  ctx.lineWidth=1/z
-  ctx.fillRect(-length/2,-width/2,length,width)
-  ctx.strokeRect(-length/2,-width/2,length,width)
-  ctx.fillStyle='#bdc9cd'
-  for(const sign of [-1,1]) {
-    ctx.fillRect(4-length/2,sign*width*.34-1.6,length-8,3.2)
-    ctx.fillStyle='#778994'
-    ctx.fillRect(-length/2,sign*2.4-.85,length,1.7)
-    if(z>2) {
-      ctx.fillStyle='#e7edeb'
-      ctx.fillRect(-length/2,sign*2.4-.575,length,1.15)
+  ctx.rotate((angle * Math.PI) / 180)
+  ctx.scale(z, z)
+  ctx.fillStyle = '#f2f5f4'
+  ctx.strokeStyle = tint
+  ctx.lineWidth = 1 / z
+  ctx.fillRect(-length / 2, -width / 2, length, width)
+  ctx.strokeRect(-length / 2, -width / 2, length, width)
+  ctx.fillStyle = '#bdc9cd'
+  for (const sign of [-1, 1]) {
+    ctx.fillRect(4 - length / 2, sign * width * 0.34 - 1.6, length - 8, 3.2)
+    ctx.fillStyle = '#778994'
+    ctx.fillRect(-length / 2, sign * 2.4 - 0.85, length, 1.7)
+    if (z > 2) {
+      ctx.fillStyle = '#e7edeb'
+      ctx.fillRect(-length / 2, sign * 2.4 - 0.575, length, 1.15)
     }
-    ctx.fillStyle='#bdc9cd'
+    ctx.fillStyle = '#bdc9cd'
   }
-  if(z>.8) {
-    ctx.fillStyle=tint
-    for(const sign of [-1,1]) for(let i=-1;i<=1;i++)
-      ctx.fillRect(length*i/3-4,sign*width*.34-1.6,8,3.2)
+  if (z > 0.8) {
+    ctx.fillStyle = tint
+    for (const sign of [-1, 1])
+      for (let i = -1; i <= 1; i++)
+        ctx.fillRect((length * i) / 3 - 4, sign * width * 0.34 - 1.6, 8, 3.2)
   }
   ctx.restore()
 }
 
-function proposal(draft:Draft,snap?:ReturnType<typeof snapStop>) {
-  const stops=draft.stops.slice(), guides=draft.guides.map(g=>g.slice())
-  const edit={...draft,stops,guides}
-  if(snap) {
-    const {point,existing}=snap
-    addPoint(edit,point,existing,()=>({x:point.x,y:point.y,id:draft.next,parking:0,name:''}))
+function proposal(draft: Draft, snap?: ReturnType<typeof snapStop>) {
+  const stops = draft.stops.slice(),
+    guides = draft.guides.map((g) => g.slice())
+  const edit = { ...draft, stops, guides }
+  if (snap) {
+    const { point, existing } = snap
+    addPoint(edit, point, existing, () => ({
+      x: point.x,
+      y: point.y,
+      id: draft.next,
+      parking: 0,
+      name: '',
+    }))
   }
   return edit
 }
 
-const extents=new WeakMap<Point[],Bounds>()
-const previews=new WeakMap<Draft,{key:string,tracks:Point[][]}>()
-function preview(draft:Draft,edit:Draft) {
-  const key=edit.stops.map((s,i)=>[s.x,s.y,s.angle,
-    ...edit.guides[i].flatMap(p=>[p.x,p.y])].join(',')).join('/')+edit.loop
-  const previous=previews.get(draft)
-  if(previous?.key===key)return previous.tracks
-  const tracks=alignment(edit.stops,edit.mode,edit.guides,edit.loop)
-  previews.set(draft,{key,tracks})
+const extents = new WeakMap<Point[], Bounds>()
+const previews = new WeakMap<Draft, { key: string; tracks: Point[][] }>()
+function preview(draft: Draft, edit: Draft) {
+  const key =
+    edit.stops
+      .map((s, i) => [s.x, s.y, s.angle, ...edit.guides[i].flatMap((p) => [p.x, p.y])].join(','))
+      .join('/') + edit.loop
+  const previous = previews.get(draft)
+  if (previous?.key === key) return previous.tracks
+  const tracks = alignment(edit.stops, edit.mode, edit.guides, edit.loop)
+  previews.set(draft, { key, tracks })
   return tracks
 }
 
-export function drawTransit(ctx:CanvasRenderingContext2D,game:Game,v:View,fraction=0) {
-  const active=v.tool==='transit'
-  if(!game.city.transit&&!active) return
-  if(!active && (v.layer!=='network'||!v.vehicles)) return
-  const {network}=game.sim.transit, frame=game.sim.transit.frame()
-  const editor=editing(game), draft=active?editor.draft:undefined
-  const selectedRun=active&&editor.run?frame.runs.find(r=>r.id===editor.run):undefined
-  const passenger=active&&frame.watched?.id===game.sim.transit.watching?frame.watched?.rider:undefined
-  const intent=selectedRun?.intent??(active&&editor.stop?frame.platforms[editor.stop]:undefined)
-  const z=v.zoom
-  const x=(p:Point)=>(p.x-v.x)*z, y=(p:Point)=>(p.y-v.y)*z
-  const inside=(p:Point,margin=64)=>Math.abs(x(p))<v.width/2+margin && Math.abs(y(p))<v.height/2+margin
-  const visible=(track:Point[],margin=4)=>{
-    let box=extents.get(track)
-    if(!box) extents.set(track,box=bounds(track))
-    const dx=v.width/(2*z)+margin, dy=v.height/(2*z)+margin
-    return box.left<=v.x+dx&&box.right>=v.x-dx&&box.top<=v.y+dy&&box.bottom>=v.y-dy
+export function drawTransit(ctx: CanvasRenderingContext2D, game: Game, v: View, fraction = 0) {
+  const active = v.tool === 'transit'
+  if (!game.city.transit && !active) return
+  if (!active && (v.layer !== 'network' || !v.vehicles)) return
+  const { network } = game.sim.transit,
+    frame = game.sim.transit.frame()
+  const editor = editing(game),
+    draft = active ? editor.draft : undefined
+  const selectedRun = active && editor.run ? frame.runs.find((r) => r.id === editor.run) : undefined
+  const passenger =
+    active && frame.watched?.id === game.sim.transit.watching ? frame.watched?.rider : undefined
+  const intent =
+    selectedRun?.intent ?? (active && editor.stop ? frame.platforms[editor.stop] : undefined)
+  const z = v.zoom
+  const x = (p: Point) => (p.x - v.x) * z,
+    y = (p: Point) => (p.y - v.y) * z
+  const inside = (p: Point, margin = 64) =>
+    Math.abs(x(p)) < v.width / 2 + margin && Math.abs(y(p)) < v.height / 2 + margin
+  const visible = (track: Point[], margin = 4) => {
+    let box = extents.get(track)
+    if (!box) extents.set(track, (box = bounds(track)))
+    const dx = v.width / (2 * z) + margin,
+      dy = v.height / (2 * z) + margin
+    return (
+      box.left <= v.x + dx && box.right >= v.x - dx && box.top <= v.y + dy && box.bottom >= v.y - dy
+    )
   }
   ctx.save()
-  ctx.translate(v.x,v.y)
-  ctx.scale(1/z,1/z)
-  ctx.lineJoin=ctx.lineCap='round'
+  ctx.translate(v.x, v.y)
+  ctx.scale(1 / z, 1 / z)
+  ctx.lineJoin = ctx.lineCap = 'round'
 
-  function path(points:Point[],tint:string,width:number,dash=false) {
-    if(points.length<2) return
+  function path(points: Point[], tint: string, width: number, dash = false) {
+    if (points.length < 2) return
     ctx.beginPath()
-    ctx.moveTo(x(points[0]),y(points[0]))
-    for(let i=1;i<points.length;i++) ctx.lineTo(x(points[i]),y(points[i]))
-    if(dash) ctx.setLineDash([5,4])
-    if(active) {
-      ctx.strokeStyle='rgba(255,255,255,.9)'
-      ctx.lineWidth=width+2
+    ctx.moveTo(x(points[0]), y(points[0]))
+    for (let i = 1; i < points.length; i++) ctx.lineTo(x(points[i]), y(points[i]))
+    if (dash) ctx.setLineDash([5, 4])
+    if (active) {
+      ctx.strokeStyle = 'rgba(255,255,255,.9)'
+      ctx.lineWidth = width + 2
       ctx.stroke()
     }
-    ctx.strokeStyle=tint
-    ctx.lineWidth=width
+    ctx.strokeStyle = tint
+    ctx.lineWidth = width
     ctx.stroke()
-    if(dash) ctx.setLineDash([])
+    if (dash) ctx.setLineDash([])
   }
 
-  function circle(stop:Point,r:number,fill:string,stroke:string,width:number) {
+  function circle(stop: Point, r: number, fill: string, stroke: string, width: number) {
     ctx.beginPath()
-    ctx.arc(x(stop),y(stop),r,0,2*Math.PI)
-    ctx.fillStyle=fill
-    ctx.strokeStyle=stroke
-    ctx.lineWidth=width
+    ctx.arc(x(stop), y(stop), r, 0, 2 * Math.PI)
+    ctx.fillStyle = fill
+    ctx.strokeStyle = stroke
+    ctx.lineWidth = width
     ctx.fill()
     ctx.stroke()
   }
 
-  const chosen=active&&editor.stop?network.stops.get(editor.stop):undefined
-  if(chosen&&editor.catchment) {
-    const serves=network.serves.get(chosen.id)??[]
-    const dist=chosen.platform||serves.some(p=>p.line.mode!=='bus')?800:400
-    ctx.setLineDash([4,3])
-    circle(chosen,dist*z,'rgba(10,85,110,.06)','#46788c',1)
+  const chosen = active && editor.stop ? network.stops.get(editor.stop) : undefined
+  if (chosen && editor.catchment) {
+    const serves = network.serves.get(chosen.id) ?? []
+    const dist = chosen.platform || serves.some((p) => p.line.mode !== 'bus') ? 800 : 400
+    ctx.setLineDash([4, 3])
+    circle(chosen, dist * z, 'rgba(10,85,110,.06)', '#46788c', 1)
     ctx.setLineDash([])
-    for(const [id] of network.connections.get(chosen.id)!) {
-      if(id!==chosen.id) path(network.transfers.get(chosen.id)!.get(id)!,'#2b454b',1.4,true)
+    for (const [id] of network.connections.get(chosen.id)!) {
+      if (id !== chosen.id) path(network.transfers.get(chosen.id)!.get(id)!, '#2b454b', 1.4, true)
     }
   }
 
-  for(const line of network.lines.values()) {
-    if(!active && (line.mode==='bus'||!line.enabled)) continue
-    if(draft?.existing===line.id) continue
-    const selected=active && (editor.line===line.id || selectedRun?.line===line.id)
-    ctx.globalAlpha=active ? (draft || passenger || (editor.line||selectedRun)&&!selected ? .36 : 1) : .52
-    const tint=network.issues.has(line.id)?'#b14e26':line.enabled?colour(line):'#828b90'
-    const width=selected?4:active?2.8:1.2
-    if(line.mode==='bus'&&network.patterns.has(line.id)) {
-      const painted=new Set<number>()
-      for(const id of [line.id,-line.id]) {
-        for(const route of network.patterns.get(id)!.paths) for(const edge of route) {
-          if(painted.has(Math.abs(edge))) continue
-          painted.add(Math.abs(edge))
-          path(game.sim.graph.edges.get(edge)!.road.points,tint,width)
-        }
-      }
-    } else if(network.patterns.has(line.id)) {
-      if(z<.85) {
-        for(const track of network.patterns.get(line.id)!.tracks)
-          if(visible(track,4/z)) path(track,tint,width)
-      } else {
-        for(const id of [line.id,-line.id]) for(const track of network.patterns.get(id)!.tracks) {
-          if(!visible(track,6)) continue
-          const side=trackAxis(track).right
-          path(side,tint,Math.max(width*.5,1.7*z))
-          if(z>2) {
-            ctx.strokeStyle='#e7edeb'
-            ctx.lineWidth=1.15*z
-            ctx.stroke()
+  for (const line of network.lines.values()) {
+    if (!active && (line.mode === 'bus' || !line.enabled)) continue
+    if (draft?.existing === line.id) continue
+    const selected = active && (editor.line === line.id || selectedRun?.line === line.id)
+    ctx.globalAlpha = active
+      ? draft || passenger || ((editor.line || selectedRun) && !selected)
+        ? 0.36
+        : 1
+      : 0.52
+    const tint = network.issues.has(line.id) ? '#b14e26' : line.enabled ? colour(line) : '#828b90'
+    const width = selected ? 4 : active ? 2.8 : 1.2
+    if (line.mode === 'bus' && network.patterns.has(line.id)) {
+      const painted = new Set<number>()
+      for (const id of [line.id, -line.id]) {
+        for (const route of network.patterns.get(id)!.paths)
+          for (const edge of route) {
+            if (painted.has(Math.abs(edge))) continue
+            painted.add(Math.abs(edge))
+            path(game.sim.graph.edges.get(edge)!.road.points, tint, width)
           }
+      }
+    } else if (network.patterns.has(line.id)) {
+      if (z < 0.85) {
+        for (const track of network.patterns.get(line.id)!.tracks)
+          if (visible(track, 4 / z)) path(track, tint, width)
+      } else {
+        for (const id of [line.id, -line.id])
+          for (const track of network.patterns.get(id)!.tracks) {
+            if (!visible(track, 6)) continue
+            const side = trackAxis(track).right
+            path(side, tint, Math.max(width * 0.5, 1.7 * z))
+            if (z > 2) {
+              ctx.strokeStyle = '#e7edeb'
+              ctx.lineWidth = 1.15 * z
+              ctx.stroke()
+            }
+          }
+      }
+    } else {
+      const stops = line.stops.map((id) => network.stops.get(id)!)
+      if (line.mode === 'bus') path(line.loop ? [...stops, stops[0]] : stops, tint, width, true)
+      else
+        for (const track of alignment(stops, line.mode, line.guides, line.loop))
+          path(track, tint, width, true)
+    }
+  }
+  ctx.globalAlpha = 1
+
+  if (intent || passenger) {
+    ctx.save()
+    ctx.scale(z, z)
+    ctx.translate(-v.x, -v.y)
+    if (intent) drawIntent(ctx, game, v, intent, editor.destination)
+    if (passenger) drawJourney(ctx, game, v, passenger, true)
+    ctx.restore()
+  }
+
+  const drawing = active && (draft || editor.placing)
+  const snap = drawing && v.pointer ? snapStop(game, v, v.pointer) : undefined
+  if (snap && !snap.existing && (editor.placing === 'rail' || editor.placing === 'metro')) {
+    ctx.save()
+    ctx.translate(x(snap.point), y(snap.point))
+    building(
+      ctx,
+      { ...snap.point, platform: editor.placing, name: '', id: 0, parking: 0 },
+      z,
+      '#14577e',
+    )
+    ctx.restore()
+  }
+  const headings = new Map<Stop, number>()
+  if (draft) {
+    const tint = tones[draft.mode][0]
+    const edit = proposal(draft, snap)
+    if (draft.mode === 'bus') {
+      path(edit.loop ? [...edit.stops, edit.stops[0]] : edit.stops, tint, 2.5, true)
+    } else {
+      const tracks = preview(draft, edit)
+      for (const [i, track] of tracks.entries()) {
+        const a = track[0],
+          b = track[1],
+          c = track.at(-2)!,
+          d = track.at(-1)!
+        headings.set(edit.stops[i], (Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI)
+        headings.set(
+          edit.stops[(i + 1) % edit.stops.length],
+          (Math.atan2(d.y - c.y, d.x - c.x) * 180) / Math.PI,
+        )
+        const tight = railProblem(
+          draft.mode,
+          edit.stops[i],
+          edit.stops[(i + 1) % edit.stops.length],
+          track,
+        )
+        path(track, tight ? '#b86223' : tint, i === draft.guide ? 3.5 : 2.5, true)
+      }
+      for (const [i, points] of draft.guides.entries())
+        for (const p of points) {
+          const size = i === draft.guide ? 4 : 3
+          ctx.fillStyle = 'white'
+          ctx.strokeStyle = tint
+          ctx.lineWidth = 1.5
+          ctx.fillRect(x(p) - size, y(p) - size, 2 * size, 2 * size)
+          ctx.strokeRect(x(p) - size, y(p) - size, 2 * size, 2 * size)
         }
-      }
-    } else {
-      const stops=line.stops.map(id=>network.stops.get(id)!)
-      if(line.mode==='bus') path(line.loop?[...stops,stops[0]]:stops,tint,width,true)
-      else for(const track of alignment(stops,line.mode,line.guides,line.loop)) path(track,tint,width,true)
     }
-  }
-  ctx.globalAlpha=1
-
-  if(intent||passenger) {
-    ctx.save()
-    ctx.scale(z,z)
-    ctx.translate(-v.x,-v.y)
-    if(intent) drawIntent(ctx,game,v,intent,editor.destination)
-    if(passenger) drawJourney(ctx,game,v,passenger,true)
-    ctx.restore()
-  }
-
-  const drawing=active&&(draft||editor.placing)
-  const snap=drawing&&v.pointer?snapStop(game,v,v.pointer):undefined
-  if(snap&&!snap.existing&&(editor.placing==='rail'||editor.placing==='metro')) {
-    ctx.save()
-    ctx.translate(x(snap.point),y(snap.point))
-    building(ctx,{...snap.point,platform:editor.placing,name:'',id:0,parking:0},z,'#14577e')
-    ctx.restore()
-  }
-  const headings=new Map<Stop,number>()
-  if(draft) {
-    const tint=tones[draft.mode][0]
-    const edit=proposal(draft,snap)
-    if(draft.mode==='bus') {
-      path(edit.loop?[...edit.stops,edit.stops[0]]:edit.stops,tint,2.5,true)
-    } else {
-      const tracks=preview(draft,edit)
-      for(const [i,track] of tracks.entries()) {
-        const a=track[0], b=track[1], c=track.at(-2)!, d=track.at(-1)!
-        headings.set(edit.stops[i],Math.atan2(b.y-a.y,b.x-a.x)*180/Math.PI)
-        headings.set(edit.stops[(i+1)%edit.stops.length],Math.atan2(d.y-c.y,d.x-c.x)*180/Math.PI)
-        const tight=railProblem(draft.mode,edit.stops[i],edit.stops[(i+1)%edit.stops.length],track)
-        path(track,tight?'#b86223':tint,i===draft.guide?3.5:2.5,true)
-      }
-      for(const [i,points] of draft.guides.entries()) for(const p of points) {
-        const size=i===draft.guide?4:3
-        ctx.fillStyle='white'
-        ctx.strokeStyle=tint
-        ctx.lineWidth=1.5
-        ctx.fillRect(x(p)-size,y(p)-size,2*size,2*size)
-        ctx.strokeRect(x(p)-size,y(p)-size,2*size,2*size)
-      }
-    }
-    if(snap&&draft.guide===undefined&&editor.catchment) {
-      ctx.setLineDash([3,4])
-      circle(snap.point,z*radius(draft.mode),'rgba(55,85,114,.05)',tint,1)
+    if (snap && draft.guide === undefined && editor.catchment) {
+      ctx.setLineDash([3, 4])
+      circle(snap.point, z * radius(draft.mode), 'rgba(55,85,114,.05)', tint, 1)
       ctx.setLineDash([])
     }
   }
 
-  const labels:{x:number,y:number,right:number}[]=[]
-  ctx.font='500 11px "Segoe UI",Arial,sans-serif'
-  ctx.textBaseline='middle'
-  const station=(stop:Stop,draftIndex?:number)=>{
-    if(!inside(stop,stop.platform?64+platform(stop).length*z/2:64)) return
-    const lines=network.serves.get(stop.id)??[]
-    if(!active&&!stop.platform&&!lines.some(p=>p.line.mode!=='bus')) return
-    const hub=lines.some(p=>p.line.id!==lines[0].line.id)
-    const selected=chosen===stop||snap?.existing===stop
-    const r=active?(hub?6:4):2.1
-    const tint=lines.length?colour(lines[0].line):'#41494f'
-    if(stop.platform&&z>.24) {
+  const labels: { x: number; y: number; right: number }[] = []
+  ctx.font = '500 11px "Segoe UI",Arial,sans-serif'
+  ctx.textBaseline = 'middle'
+  const station = (stop: Stop, draftIndex?: number) => {
+    if (!inside(stop, stop.platform ? 64 + (platform(stop).length * z) / 2 : 64)) return
+    const lines = network.serves.get(stop.id) ?? []
+    if (!active && !stop.platform && !lines.some((p) => p.line.mode !== 'bus')) return
+    const hub = lines.some((p) => p.line.id !== lines[0].line.id)
+    const selected = chosen === stop || snap?.existing === stop
+    const r = active ? (hub ? 6 : 4) : 2.1
+    const tint = lines.length ? colour(lines[0].line) : '#41494f'
+    if (stop.platform && z > 0.24) {
       ctx.save()
-      ctx.translate(x(stop),y(stop))
-      building(ctx,stop,z,tint,headings.get(stop)??stopAngle(stop,lines))
+      ctx.translate(x(stop), y(stop))
+      building(ctx, stop, z, tint, headings.get(stop) ?? stopAngle(stop, lines))
       ctx.restore()
-      if(stop.entrance) {
-        path([stop,stop.entrance],tint,1.5,true)
-        circle(stop.entrance,3,tint,'#fff',1)
+      if (stop.entrance) {
+        path([stop, stop.entrance], tint, 1.5, true)
+        circle(stop.entrance, 3, tint, '#fff', 1)
       }
     }
-    if(selected) circle(stop,r+4,'#ffffffb0','#164968',1.5)
-    circle(stop,r,'white',hub?'#162832':tint,active?2:1.2)
-    if(hub) circle(stop,1.8,'#162832','#162832',.5)
-    if(!active) return
-    const queue=frame.queues[stop.id]??0
-    const prefix=draftIndex!==undefined?(draftIndex+1)+' · ':''
-    const name=stop.name.length>23?stop.name.slice(0,22)+'…':stop.name
-    const text=prefix+name+(stop.parking?'  P':'')+(queue?'  ['+queue+']':'')
-    const w=ctx.measureText(text).width, left=x(stop)+r+5, top=y(stop)-9
-    if(!selected && !draft && labels.some(l=>l.right>left&&l.x<left+w&&Math.abs(l.y-top)<13)) return
-    labels.push({x:left,right:left+w,y:top})
-    ctx.strokeStyle='#fffffff0'
-    ctx.lineWidth=3
-    ctx.strokeText(text,left,top)
-    ctx.fillStyle=queue>=100?'#a03e15':'#132833'
-    ctx.fillText(text,left,top)
+    if (selected) circle(stop, r + 4, '#ffffffb0', '#164968', 1.5)
+    circle(stop, r, 'white', hub ? '#162832' : tint, active ? 2 : 1.2)
+    if (hub) circle(stop, 1.8, '#162832', '#162832', 0.5)
+    if (!active) return
+    const queue = frame.queues[stop.id] ?? 0
+    const prefix = draftIndex !== undefined ? draftIndex + 1 + ' · ' : ''
+    const name = stop.name.length > 23 ? stop.name.slice(0, 22) + '…' : stop.name
+    const text = prefix + name + (stop.parking ? '  P' : '') + (queue ? '  [' + queue + ']' : '')
+    const w = ctx.measureText(text).width,
+      left = x(stop) + r + 5,
+      top = y(stop) - 9
+    if (
+      !selected &&
+      !draft &&
+      labels.some((l) => l.right > left && l.x < left + w && Math.abs(l.y - top) < 13)
+    )
+      return
+    labels.push({ x: left, right: left + w, y: top })
+    ctx.strokeStyle = '#fffffff0'
+    ctx.lineWidth = 3
+    ctx.strokeText(text, left, top)
+    ctx.fillStyle = queue >= 100 ? '#a03e15' : '#132833'
+    ctx.fillText(text, left, top)
   }
-  for(const stop of network.stops.values()) if(!draft?.stops.includes(stop)) station(stop)
-  if(draft) draft.stops.forEach(station)
-  if(snap&&!snap.existing) circle(snap.point,draft?.guide===undefined?5:3,'#fff','#164968',2)
-  if(v.vehicles) {
-    const cars=active?busCars(game,frame.runs):undefined
-    for(const run of frame.runs) {
-      const line=network.lines.get(run.line)
-      if(!line || draft?.existing===line.id || (!active&&line.mode==='bus')) continue
-      const pattern=network.patterns.get(line.id*run.direction)
-      if(!pattern||line.mode!=='bus'&&!visible(pattern.tracks[run.index],85+10/z)) continue
-      const train=line.mode==='bus'?[{...position(game,v,run,line,cars?.get(run.id),fraction),length:11}]:
-        trainCars(pattern,run,game.sim.time+fraction)
-      const middle=train[Math.floor(train.length/2)]
-      if(selectedRun===run) circle(middle.point,Math.max(12,z*7),'#2181b426','#14749a',1.5)
-      if(z<.085&&train.length>1) {
+  for (const stop of network.stops.values()) if (!draft?.stops.includes(stop)) station(stop)
+  if (draft) draft.stops.forEach(station)
+  if (snap && !snap.existing)
+    circle(snap.point, draft?.guide === undefined ? 5 : 3, '#fff', '#164968', 2)
+  if (v.vehicles) {
+    const cars = active ? busCars(game, frame.runs) : undefined
+    for (const run of frame.runs) {
+      const line = network.lines.get(run.line)
+      if (!line || draft?.existing === line.id || (!active && line.mode === 'bus')) continue
+      const pattern = network.patterns.get(line.id * run.direction)
+      if (!pattern || (line.mode !== 'bus' && !visible(pattern.tracks[run.index], 85 + 10 / z)))
+        continue
+      const train =
+        line.mode === 'bus'
+          ? [{ ...position(game, v, run, line, cars?.get(run.id), fraction), length: 11 }]
+          : trainCars(pattern, run, game.sim.time + fraction)
+      const middle = train[Math.floor(train.length / 2)]
+      if (selectedRun === run)
+        circle(middle.point, Math.max(12, z * 7), '#2181b426', '#14749a', 1.5)
+      if (z < 0.085 && train.length > 1) {
         ctx.save()
-        ctx.translate(x(middle.point),y(middle.point))
+        ctx.translate(x(middle.point), y(middle.point))
         ctx.rotate(middle.angle)
-        vehicle(ctx,line.mode,colour(line),z,run.load/line.capacity,active,11/z,true)
+        vehicle(ctx, line.mode, colour(line), z, run.load / line.capacity, active, 11 / z, true)
         ctx.restore()
         continue
       }
-      if(z>1&&train.length>1) {
+      if (z > 1 && train.length > 1) {
         ctx.beginPath()
-        ctx.moveTo(x(train[0].point),y(train[0].point))
-        for(let i=1;i<train.length;i++) ctx.lineTo(x(train[i].point),y(train[i].point))
-        ctx.lineWidth=z*.7
-        ctx.strokeStyle='#475258'
+        ctx.moveTo(x(train[0].point), y(train[0].point))
+        for (let i = 1; i < train.length; i++) ctx.lineTo(x(train[i].point), y(train[i].point))
+        ctx.lineWidth = z * 0.7
+        ctx.strokeStyle = '#475258'
         ctx.stroke()
       }
-      for(const car of train) {
-        if(!inside(car.point,64+car.length*z/2)) continue
+      for (const car of train) {
+        if (!inside(car.point, 64 + (car.length * z) / 2)) continue
         ctx.save()
-        ctx.translate(x(car.point),y(car.point))
+        ctx.translate(x(car.point), y(car.point))
         ctx.rotate(car.angle)
-        vehicle(ctx,line.mode,colour(line),z,run.load/line.capacity,active,car.length,car===train[0])
+        vehicle(
+          ctx,
+          line.mode,
+          colour(line),
+          z,
+          run.load / line.capacity,
+          active,
+          car.length,
+          car === train[0],
+        )
         ctx.restore()
       }
     }
-    if(z>=.2) for(let i=0;i<frame.walkerIds.length;i++) {
-      const point=walkerPoint(frame,i,game.sim.time+fraction)
-      if(inside(point)) circle(point,Math.min(2.5,1.15+z*.8),'#0e7466','#fff',.8)
-    }
-    if(passenger) {
-      const point=passengerPosition(game,v,frame)
-      if(point) {
-        circle(point,9,'#0e74661a','#006458',1.5)
-        circle(point,4.5,'#006458','white',1.5)
+    if (z >= 0.2)
+      for (let i = 0; i < frame.walkerIds.length; i++) {
+        const point = walkerPoint(frame, i, game.sim.time + fraction)
+        if (inside(point)) circle(point, Math.min(2.5, 1.15 + z * 0.8), '#0e7466', '#fff', 0.8)
+      }
+    if (passenger) {
+      const point = passengerPosition(game, v, frame)
+      if (point) {
+        circle(point, 9, '#0e74661a', '#006458', 1.5)
+        circle(point, 4.5, '#006458', 'white', 1.5)
       }
     }
   }

@@ -5,242 +5,317 @@ import type { Graph } from '../core/routes.ts'
 import type { Random } from '../core/demand.ts'
 
 export interface Booking {
-  id:number
-  name:string
-  site:number
-  home?:number
-  start:number
-  volume:number
-  duration:number
-  stay:number
-  repeat:'once'|'daily'|'weekly'
-  direction:'both'|'in'|'out'
+  id: number
+  name: string
+  site: number
+  home?: number
+  start: number
+  volume: number
+  duration: number
+  stay: number
+  repeat: 'once' | 'daily' | 'weekly'
+  direction: 'both' | 'in' | 'out'
 }
 
 export interface CalendarPlan {
-  intensity:number
-  disabled:number[]
-  bookings:Booking[]
+  intensity: number
+  disabled: number[]
+  bookings: Booking[]
 }
 
-export type Emit=(home:Zone,site:Zone,outbound:boolean,purpose:string)=>void
+export type Emit = (home: Zone, site: Zone, outbound: boolean, purpose: string) => void
 
-export function defaults():CalendarPlan {
-  return {intensity:1,disabled:[],bookings:[]}
+export function defaults(): CalendarPlan {
+  return { intensity: 1, disabled: [], bookings: [] }
 }
 
-export const day=86400
-const days=['Fri','Sat','Sun','Mon','Tue','Wed','Thu']
-export function weekday(time:number) { return days[Math.floor(time/day)%7] }
+export const day = 86400
+const days = ['Fri', 'Sat', 'Sun', 'Mon', 'Tue', 'Wed', 'Thu']
+export function weekday(time: number) {
+  return days[Math.floor(time / day) % 7]
+}
 
-export type Wave={
-  site:Zone
-  title:string
-  home?:Zone
-  booking?:number
-  start:number
-  duration:number
-  outbound:boolean
-  purpose:string
-  volume:number
-  road:number
-  transit:number
+export type Wave = {
+  site: Zone
+  title: string
+  home?: Zone
+  booking?: number
+  start: number
+  duration: number
+  outbound: boolean
+  purpose: string
+  volume: number
+  road: number
+  transit: number
 }
 
 // Integrate the full timestep. Late arrivals follow a beta(3,2) profile
 // and the faster release at the end follows beta(2,4).
-export function fraction(wave:Pick<Wave,'outbound'|'start'|'duration'>,time:number,dt:number) {
-  const cumulative=(t:number)=>{
-    const x=Math.max(0,Math.min(1,(t-wave.start)/wave.duration))
-    return wave.outbound?1-(1-x)**4*(1+4*x):x**3*(4-3*x)
+export function fraction(
+  wave: Pick<Wave, 'outbound' | 'start' | 'duration'>,
+  time: number,
+  dt: number,
+) {
+  const cumulative = (t: number) => {
+    const x = Math.max(0, Math.min(1, (t - wave.start) / wave.duration))
+    return wave.outbound ? 1 - (1 - x) ** 4 * (1 + 4 * x) : x ** 3 * (4 - 3 * x)
   }
-  return cumulative(time+dt)-cumulative(time)
+  return cumulative(time + dt) - cumulative(time)
 }
 
 // A venue has the same programme after a reload. Variation in take-up and
 // realised traffic is supplied by the demand generator's own random stream.
-function draw(site:number,date:number) {
-  let s=Math.imul(site,0x9e3779b1)^Math.imul(date+13,0x85ebca6b)
-  s=Math.imul(s^(s>>>16),0xc2b2ae35)
-  return ((s^(s>>>13))>>>0)/4294967296
+function draw(site: number, date: number) {
+  let s = Math.imul(site, 0x9e3779b1) ^ Math.imul(date + 13, 0x85ebca6b)
+  s = Math.imul(s ^ (s >>> 16), 0xc2b2ae35)
+  return ((s ^ (s >>> 13)) >>> 0) / 4294967296
 }
 
-function reserve(site:Zone,date:number,level:number) {
-  const d=date%7, weekend=d===1||d===2
-  switch(site.use) {
+function reserve(site: Zone, date: number, level: number) {
+  const d = date % 7,
+    weekend = d === 1 || d === 2
+  switch (site.use) {
     case 'stadium':
-      return d===0 || d===1&&draw(site.id,date)>.6 || d===5&&draw(site.id,date)>.5 ? Math.min(.9,.6*level) : 0
-    case 'airport': return Math.min(.9,.45*level)
-    case 'school': return weekend?0:Math.min(.8,.4*level)
-    case 'leisure': return weekend||d===0 ? Math.min(.7,.25*level) : 0
-    default: return 0
+      return d === 0 ||
+        (d === 1 && draw(site.id, date) > 0.6) ||
+        (d === 5 && draw(site.id, date) > 0.5)
+        ? Math.min(0.9, 0.6 * level)
+        : 0
+    case 'airport':
+      return Math.min(0.9, 0.45 * level)
+    case 'school':
+      return weekend ? 0 : Math.min(0.8, 0.4 * level)
+    case 'leisure':
+      return weekend || d === 0 ? Math.min(0.7, 0.25 * level) : 0
+    default:
+      return 0
   }
 }
 
-type Distribution={homes:Zone[],weights:number[],total:number}
+type Distribution = { homes: Zone[]; weights: number[]; total: number }
 
 export class EventCalendar {
-  plan:CalendarPlan
-  private homes:Zone[]
-  private zones:Map<number,Zone>
-  private managed:Zone[]
-  private baseline=new Map<number,number>()
-  private access:VenueAccess
-  private distributions=new Map<number,Distribution>()
-  private population=0
-  private date=0
-  private bucket=-1
-  private active:Wave[]=[]
-  private share=new Map<number,number>()
+  plan: CalendarPlan
+  private homes: Zone[]
+  private zones: Map<number, Zone>
+  private managed: Zone[]
+  private baseline = new Map<number, number>()
+  private access: VenueAccess
+  private distributions = new Map<number, Distribution>()
+  private population = 0
+  private date = 0
+  private bucket = -1
+  private active: Wave[] = []
+  private share = new Map<number, number>()
 
-  constructor(city:City,graph:Graph) {
-    this.plan=city.calendar??defaults()
-    this.homes=city.zones.filter(z=>z.use==='housing')
-    this.zones=new Map(city.zones.map(z=>[z.id,z]))
-    this.managed=city.zones.filter(s=>this.plan.intensity>0&&
-      ['school','stadium','airport','leisure'].includes(s.use)&&!this.plan.disabled.includes(s.id))
-    this.access=new VenueAccess(city,graph)
+  constructor(city: City, graph: Graph) {
+    this.plan = city.calendar ?? defaults()
+    this.homes = city.zones.filter((z) => z.use === 'housing')
+    this.zones = new Map(city.zones.map((z) => [z.id, z]))
+    this.managed = city.zones.filter(
+      (s) =>
+        this.plan.intensity > 0 &&
+        ['school', 'stadium', 'airport', 'leisure'].includes(s.use) &&
+        !this.plan.disabled.includes(s.id),
+    )
+    this.access = new VenueAccess(city, graph)
   }
 
-  begin(time:number) {
-    if(!this.managed.length&&!this.plan.bookings.length)return
-    this.bucket=-1
-    this.date=Math.floor(time/day)
+  begin(time: number) {
+    if (!this.managed.length && !this.plan.bookings.length) return
+    this.bucket = -1
+    this.date = Math.floor(time / day)
     this.baseline.clear()
     this.share.clear()
     this.distributions.clear()
-    this.population=this.homes.reduce((sum,h)=>sum+h.occupied,0)
-    for(const site of this.managed) {
-      const shifted=reserve(site,this.date,this.plan.intensity)
-      const weekendSchool=site.use==='school'&&[1,2].includes(this.date%7)
-      if(shifted||weekendSchool)this.share.set(site.id,weekendSchool ? .9 : shifted)
+    this.population = this.homes.reduce((sum, h) => sum + h.occupied, 0)
+    for (const site of this.managed) {
+      const shifted = reserve(site, this.date, this.plan.intensity)
+      const weekendSchool = site.use === 'school' && [1, 2].includes(this.date % 7)
+      if (shifted || weekendSchool) this.share.set(site.id, weekendSchool ? 0.9 : shifted)
     }
   }
 
   // Reallocate daily demand before the regular profile is applied. The
   // original flow per direction is retained for forecasts and later banks.
-  regular(site:Zone,flow:number) {
-    const share=this.share.get(site.id)
-    if(!this.managed.length)return flow
-    if(site.use==='school'||site.use==='stadium'||site.use==='airport'||site.use==='leisure')
-      this.baseline.set(site.id,(this.baseline.get(site.id)??0)+flow)
-    return share?flow*(1-share):flow
+  regular(site: Zone, flow: number) {
+    const share = this.share.get(site.id)
+    if (!this.managed.length) return flow
+    if (
+      site.use === 'school' ||
+      site.use === 'stadium' ||
+      site.use === 'airport' ||
+      site.use === 'leisure'
+    )
+      this.baseline.set(site.id, (this.baseline.get(site.id) ?? 0) + flow)
+    return share ? flow * (1 - share) : flow
   }
 
-  private automatic(site:Zone,date:number,add:(wave:Wave)=>void) {
-    const share=reserve(site,date,this.plan.intensity)
-    if(!share)return
-    const dayStart=date*day
-    const spread=draw(site.id,date)
-    const base=this.baseline.get(site.id)??0
-    const volume=base*share
-    const slot=(title:string,minutes:number,duration:number,outbound:boolean,trips:number,purpose:string)=>{
-      if(trips<=0)return
-      const start=dayStart+minutes*60
-      add({site,title,start,duration:duration*60,outbound,volume:trips,purpose,...this.access.supply(site,start)})
+  private automatic(site: Zone, date: number, add: (wave: Wave) => void) {
+    const share = reserve(site, date, this.plan.intensity)
+    if (!share) return
+    const dayStart = date * day
+    const spread = draw(site.id, date)
+    const base = this.baseline.get(site.id) ?? 0
+    const volume = base * share
+    const slot = (
+      title: string,
+      minutes: number,
+      duration: number,
+      outbound: boolean,
+      trips: number,
+      purpose: string,
+    ) => {
+      if (trips <= 0) return
+      const start = dayStart + minutes * 60
+      add({
+        site,
+        title,
+        start,
+        duration: duration * 60,
+        outbound,
+        volume: trips,
+        purpose,
+        ...this.access.supply(site, start),
+      })
     }
-    switch(site.use) {
+    switch (site.use) {
       case 'airport': {
-        const shift=Math.round(24*spread-12)
-        for(const [hour,part] of [[6,.3],[12,.4],[18,.3]]) {
-          slot('Departing flights',hour*60-60+shift,90,false,volume*part,'Flight')
-          slot('Landings',(hour+2)*60+shift,90,true,volume*part,'Flight')
+        const shift = Math.round(24 * spread - 12)
+        for (const [hour, part] of [
+          [6, 0.3],
+          [12, 0.4],
+          [18, 0.3],
+        ]) {
+          slot('Departing flights', hour * 60 - 60 + shift, 90, false, volume * part, 'Flight')
+          slot('Landings', (hour + 2) * 60 + shift, 90, true, volume * part, 'Flight')
         }
         break
       }
       case 'school': {
-        const shift=Math.round(20*spread-10)
-        slot('Morning bell',430+shift,55,false,volume,'School')
-        slot('Dismissal',900+shift,35,true,volume,'School')
+        const shift = Math.round(20 * spread - 10)
+        slot('Morning bell', 430 + shift, 55, false, volume, 'School')
+        slot('Dismissal', 900 + shift, 35, true, volume, 'School')
         break
       }
       case 'leisure': {
-        const start=date%7===0?16*60:10*60
-        slot('Show',start,105,false,volume,'Leisure')
-        slot('Show ends',start+225,60,true,volume,'Leisure')
+        const start = date % 7 === 0 ? 16 * 60 : 10 * 60
+        slot('Show', start, 105, false, volume, 'Leisure')
+        slot('Show ends', start + 225, 60, true, volume, 'Leisure')
         break
       }
       case 'stadium': {
-        const start=(date%7===1?14:19)*60+15*Math.floor(4*spread)
-        const {road,transit}=this.access.supply(site,dayStart+start*60)
-        const attendance=Math.min(site.capacity*(.45+.4*spread),this.population*(.055+.04*spread),(road+transit)*1.5)
-        const crowd=Math.min(site.capacity,volume+Math.max(0,attendance-base)*this.plan.intensity)
-        slot('Match',start-120,120,false,crowd,'Event')
-        slot('Final whistle',start+110,60,true,crowd,'Event')
+        const start = (date % 7 === 1 ? 14 : 19) * 60 + 15 * Math.floor(4 * spread)
+        const { road, transit } = this.access.supply(site, dayStart + start * 60)
+        const attendance = Math.min(
+          site.capacity * (0.45 + 0.4 * spread),
+          this.population * (0.055 + 0.04 * spread),
+          (road + transit) * 1.5,
+        )
+        const crowd = Math.min(
+          site.capacity,
+          volume + Math.max(0, attendance - base) * this.plan.intensity,
+        )
+        slot('Match', start - 120, 120, false, crowd, 'Event')
+        slot('Final whistle', start + 110, 60, true, crowd, 'Event')
         break
       }
     }
   }
 
-  private booked(booking:Booking,from:number,to:number,add:(wave:Wave)=>void) {
-    const site=this.zones.get(booking.site)
-    const home=booking.home?this.zones.get(booking.home):undefined
-    if(!site||site.use==='housing'||booking.home&&(!home||home.use!=='housing'||!home.occupied))return
-    const {duration,stay,direction,repeat}=booking
-    const period=repeat==='daily'?day:repeat==='weekly'?7*day:Infinity
-    let first=booking.start
-    if(isFinite(period))first+=Math.max(0,Math.floor((from-first-2*duration-stay)/period))*period
-    for(let start=first;start<to;start+=period) {
-      const slot=(at:number,outbound:boolean)=>add({site,home,booking:booking.id,title:booking.name,
-        start:at,duration,outbound,volume:booking.volume,purpose:'Event',...this.access.supply(site,at)})
-      if(direction!=='out')slot(start,false)
-      if(direction!=='in')slot(direction==='both'?start+duration+stay:start,true)
+  private booked(booking: Booking, from: number, to: number, add: (wave: Wave) => void) {
+    const site = this.zones.get(booking.site)
+    const home = booking.home ? this.zones.get(booking.home) : undefined
+    if (
+      !site ||
+      site.use === 'housing' ||
+      (booking.home && (!home || home.use !== 'housing' || !home.occupied))
+    )
+      return
+    const { duration, stay, direction, repeat } = booking
+    const period = repeat === 'daily' ? day : repeat === 'weekly' ? 7 * day : Infinity
+    let first = booking.start
+    if (isFinite(period))
+      first += Math.max(0, Math.floor((from - first - 2 * duration - stay) / period)) * period
+    for (let start = first; start < to; start += period) {
+      const slot = (at: number, outbound: boolean) =>
+        add({
+          site,
+          home,
+          booking: booking.id,
+          title: booking.name,
+          start: at,
+          duration,
+          outbound,
+          volume: booking.volume,
+          purpose: 'Event',
+          ...this.access.supply(site, at),
+        })
+      if (direction !== 'out') slot(start, false)
+      if (direction !== 'in') slot(direction === 'both' ? start + duration + stay : start, true)
     }
   }
 
-  timeline(from:number,horizon:number,scale=1) {
-    const waves:Wave[]=[]
-    if(!scale||!this.population)return waves
-    const to=from+horizon
-    const add=(wave:Wave)=>{
-      if(wave.start<to&&wave.start+wave.duration>from) waves.push({...wave,volume:wave.volume*scale})
+  timeline(from: number, horizon: number, scale = 1) {
+    const waves: Wave[] = []
+    if (!scale || !this.population) return waves
+    const to = from + horizon
+    const add = (wave: Wave) => {
+      if (wave.start < to && wave.start + wave.duration > from)
+        waves.push({ ...wave, volume: wave.volume * scale })
     }
-    for(let date=Math.floor(from/day);date*day<to;date++)
-      for(const site of this.managed)this.automatic(site,date,add)
-    for(const booking of this.plan.bookings)this.booked(booking,from,to,add)
-    return waves.sort((a,b)=>a.start-b.start||a.site.id-b.site.id)
+    for (let date = Math.floor(from / day); date * day < to; date++)
+      for (const site of this.managed) this.automatic(site, date, add)
+    for (const booking of this.plan.bookings) this.booked(booking, from, to, add)
+    return waves.sort((a, b) => a.start - b.start || a.site.id - b.site.id)
   }
 
-  private home(site:Zone,rng:Random) {
-    let distribution=this.distributions.get(site.id)
-    if(!distribution) {
-      const location=center(site.polygon)
-      const range=site.use==='school'?1800:site.use==='airport'?15000:7000
-      const weights:number[]=[], homes:Zone[]=[]
-      let total=0
-      for(const home of this.homes) {
-        if(!home.occupied)continue
-        total+=home.occupied*Math.exp(-distance(location,center(home.polygon))/range)
+  private home(site: Zone, rng: Random) {
+    let distribution = this.distributions.get(site.id)
+    if (!distribution) {
+      const location = center(site.polygon)
+      const range = site.use === 'school' ? 1800 : site.use === 'airport' ? 15000 : 7000
+      const weights: number[] = [],
+        homes: Zone[] = []
+      let total = 0
+      for (const home of this.homes) {
+        if (!home.occupied) continue
+        total += home.occupied * Math.exp(-distance(location, center(home.polygon)) / range)
         homes.push(home)
         weights.push(total)
       }
-      distribution={homes,weights,total}
-      this.distributions.set(site.id,distribution)
+      distribution = { homes, weights, total }
+      this.distributions.set(site.id, distribution)
     }
-    const {homes,weights,total}=distribution
-    const draw=rng.draw()*total
-    let lo=0,hi=weights.length-1
-    while(lo<hi) {
-      const mid=(lo+hi)>>1
-      if(draw<weights[mid])hi=mid
-      else lo=mid+1
+    const { homes, weights, total } = distribution
+    const draw = rng.draw() * total
+    let lo = 0,
+      hi = weights.length - 1
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1
+      if (draw < weights[mid]) hi = mid
+      else lo = mid + 1
     }
     return homes[lo]
   }
 
-  generate(time:number,dt:number,scale:number,rng:Random,emit:Emit) {
-    if(!scale||!this.population)return
-    const bucket=Math.floor(time/60)
-    if(this.bucket!==bucket||dt>60) {
-      this.active=this.timeline(time,Math.max(120,dt))
-      this.bucket=bucket
+  generate(time: number, dt: number, scale: number, rng: Random, emit: Emit) {
+    if (!scale || !this.population) return
+    const bucket = Math.floor(time / 60)
+    if (this.bucket !== bucket || dt > 60) {
+      this.active = this.timeline(time, Math.max(120, dt))
+      this.bucket = bucket
     }
-    for(const wave of this.active) {
-      if(time+dt<=wave.start||time>=wave.start+wave.duration)continue
-      const expected=wave.volume*scale*fraction(wave,time,dt)
-      for(let arrival=-Math.log(1-rng.draw());arrival<expected;arrival-=Math.log(1-rng.draw())) {
-        const home=wave.home??this.home(wave.site,rng)
-        emit(home,wave.site,wave.outbound,wave.purpose)
+    for (const wave of this.active) {
+      if (time + dt <= wave.start || time >= wave.start + wave.duration) continue
+      const expected = wave.volume * scale * fraction(wave, time, dt)
+      for (
+        let arrival = -Math.log(1 - rng.draw());
+        arrival < expected;
+        arrival -= Math.log(1 - rng.draw())
+      ) {
+        const home = wave.home ?? this.home(wave.site, rng)
+        emit(home, wave.site, wave.outbound, wave.purpose)
       }
     }
   }

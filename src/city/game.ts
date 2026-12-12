@@ -5,29 +5,33 @@ import { Simulation, dt } from '../core/simulation.ts'
 import type { City, Road, Point } from '../core/model.ts'
 import type { Summary } from '../core/history.ts'
 
-export type Underlay = Point & { src: string, width: number, opacity: number }
-type Edit = { city: City, charge: number }
+export type Underlay = Point & { src: string; width: number; opacity: number }
+type Edit = { city: City; charge: number }
 
 export function corridorIds(city: City, id: number) {
   const found = new Set<number>()
-  const first = city.roads.find(r=>r.id === id)!
+  const first = city.roads.find((r) => r.id === id)!
   function heading(road: Road, node: number) {
     const p = road.points
     const a = node === road.a ? p[0] : p.at(-1)!
     const b = node === road.a ? p[1] : p.at(-2)!
-    return Math.atan2(b.y-a.y,b.x-a.x)
+    return Math.atan2(b.y - a.y, b.x - a.x)
   }
   const stack = [first]
   while (stack.length) {
     const current = stack.pop()!
     if (found.has(current.id)) continue
     found.add(current.id)
-    for (const node of [current.a,current.b]) {
-      let best = -.75, next
+    for (const node of [current.a, current.b]) {
+      let best = -0.75,
+        next
       for (const road of city.roads) {
         if (road.kind !== first.kind || (road.a !== node && road.b !== node)) continue
-        const dot = Math.cos(heading(current,node)-heading(road,node))
-        if (dot < best) { best = dot; next = road }
+        const dot = Math.cos(heading(current, node) - heading(road, node))
+        if (dot < best) {
+          best = dot
+          next = road
+        }
       }
       if (next) stack.push(next)
     }
@@ -40,7 +44,7 @@ export class Game {
   sim: Simulation
   policy = defaults()
   scale = 1
-  access: Map<number,number>
+  access: Map<number, number>
   baseline?: Summary[]
   underlay?: Underlay
   past: Edit[] = []
@@ -49,32 +53,35 @@ export class Game {
 
   constructor(city: City, start?: number) {
     this.city = city
-    if(city.boundary)reconcileTerminals(city)
-    this.sim = new Simulation(city,start)
-    this.access = accessibility(city,this.sim)
+    if (city.boundary) reconcileTerminals(city)
+    this.sim = new Simulation(city, start)
+    this.access = accessibility(city, this.sim)
   }
 
   step() {
     this.sim.step(this.scale)
-    if (this.sim.tick % (300/dt) === 0) {
-      this.access = accessibility(this.city,this.sim)
-      grow(this.city,this.policy,300,this.access)
+    if (this.sim.tick % (300 / dt) === 0) {
+      this.access = accessibility(this.city, this.sim)
+      grow(this.city, this.policy, 300, this.access)
       updateExternalDemand(this.city)
-      this.sim.demand.events = this.sim.demand.events.filter(e => e.start+e.duration>this.sim.time)
+      this.sim.demand.events = this.sim.demand.events.filter(
+        (e) => e.start + e.duration > this.sim.time,
+      )
     }
   }
 
   edit(change: (city: City) => void) {
-    const {terrain,regional,...layout}=this.city
-    const city:City={...structuredClone(layout),terrain,regional}
+    const { terrain, regional, ...layout } = this.city
+    const city: City = { ...structuredClone(layout), terrain, regional }
     change(city)
-    if(this.city.boundary||city.boundary)reconcileTerminals(city)
-    const charge = this.policy.mode === 'budget' ? Math.max(0,value(city)-value(this.city)) : 0
-    if (charge > 0 && charge > this.policy.balance) throw new Error('Construction exceeds the available balance.')
-    this.past.push({city:this.city,charge})
+    if (this.city.boundary || city.boundary) reconcileTerminals(city)
+    const charge = this.policy.mode === 'budget' ? Math.max(0, value(city) - value(this.city)) : 0
+    if (charge > 0 && charge > this.policy.balance)
+      throw new Error('Construction exceeds the available balance.')
+    this.past.push({ city: this.city, charge })
     if (this.past.length > 60) this.past.shift()
     this.future = []
-    this.apply(city,charge)
+    this.apply(city, charge)
   }
 
   undo(redo = false) {
@@ -82,26 +89,33 @@ export class Game {
     const to = redo ? this.past : this.future
     const entry = from.pop()
     if (!entry) return
-    to.push({city:this.city,charge:entry.charge})
-    const current = new Map(this.city.zones.map(z=>[z.id,z]))
+    to.push({ city: this.city, charge: entry.charge })
+    const current = new Map(this.city.zones.map((z) => [z.id, z]))
     for (const z of entry.city.zones) {
       const old = current.get(z.id)
       if (old && old.capacity === z.capacity && old.use === z.use) z.occupied = old.occupied
     }
-    this.apply(entry.city,redo ? entry.charge : -entry.charge)
+    this.apply(entry.city, redo ? entry.charge : -entry.charge)
   }
 
   private apply(city: City, charge: number) {
     this.policy.balance -= charge
     this.city = city
     this.sim.replace(city)
-    this.access = accessibility(city,this.sim)
+    this.access = accessibility(city, this.sim)
     this.revision++
   }
 
   save() {
-    return {version:1,city:this.city,policy:this.policy,scale:this.scale,
-      baseline:this.baseline,underlay:this.underlay,simulation:this.sim.save()}
+    return {
+      version: 1,
+      city: this.city,
+      policy: this.policy,
+      scale: this.scale,
+      baseline: this.baseline,
+      underlay: this.underlay,
+      simulation: this.sim.save(),
+    }
   }
 
   static load(data: ReturnType<Game['save']>) {
@@ -112,7 +126,7 @@ export class Game {
     game.baseline = data.baseline
     game.underlay = data.underlay
     game.sim.restore(data.simulation)
-    game.access = accessibility(game.city,game.sim)
+    game.access = accessibility(game.city, game.sim)
     return game
   }
 }

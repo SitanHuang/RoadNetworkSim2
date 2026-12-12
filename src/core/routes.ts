@@ -10,10 +10,10 @@ import { length } from './geometry.ts'
 import type { City, Junction, Road } from './model.ts'
 
 export interface Edge {
-  arrival:number
-  departure:number
-  disruption:number
-  forbidden:number
+  arrival: number
+  departure: number
+  disruption: number
+  forbidden: number
   index: number
   id: number
   road: Road
@@ -23,7 +23,7 @@ export interface Edge {
   seconds: number
   profile?: RoadProfile
   alignment?: ReturnType<typeof alignment>['alignment']
-  setback:number
+  setback: number
   limit: number
   start: number
   end: number
@@ -36,85 +36,111 @@ export interface Edge {
 
 function angle(road: Road, reverse: boolean) {
   const p = road.points
-  const first = reverse ? p.at(-1)! : p[0], second = reverse ? p.at(-2)! : p[1]
-  return Math.atan2(second.y-first.y, second.x-first.x)
+  const first = reverse ? p.at(-1)! : p[0],
+    second = reverse ? p.at(-2)! : p[1]
+  return Math.atan2(second.y - first.y, second.x - first.x)
 }
 
 export function turn(a: Edge, b: Edge) {
-  const d = b.start-a.end
+  const d = b.start - a.end
   if (Math.cos(d) > 0.75) return 'straight'
   return Math.sin(d) > 0 ? 'right' : 'left'
 }
 
 export function green(edge: Edge, time: number) {
   if (edge.control !== 'signal') return true
-  const {cycle, split, offset} = edge.to
+  const { cycle, split, offset } = edge.to
   const phase = (time + offset) % cycle
-  return edge.primary ? phase < cycle*split - 3 : phase >= cycle*split && phase < cycle - 3
+  return edge.primary ? phase < cycle * split - 3 : phase >= cycle * split && phase < cycle - 3
 }
 
-function setback(edge:Edge,arms:Road[]) {
-  if(arms.length<3||edge.road.roundabout)return 2
-  let depth=0
-  for(const road of arms) {
-    if(road===edge.road)continue
-    const sine=Math.abs(Math.sin(angle(road,road.b===edge.to.id)-edge.end))
-    if(sine<.3)continue
-    const halfWidth=road.lanes*(road.oneWay?1.75:3.5)+.6
-    depth=Math.max(depth,halfWidth/sine)
+function setback(edge: Edge, arms: Road[]) {
+  if (arms.length < 3 || edge.road.roundabout) return 2
+  let depth = 0
+  for (const road of arms) {
+    if (road === edge.road) continue
+    const sine = Math.abs(Math.sin(angle(road, road.b === edge.to.id) - edge.end))
+    if (sine < 0.3) continue
+    const halfWidth = road.lanes * (road.oneWay ? 1.75 : 3.5) + 0.6
+    depth = Math.max(depth, halfWidth / sine)
   }
-  return depth?Math.min(depth+4,edge.length*.45):2
+  return depth ? Math.min(depth + 4, edge.length * 0.45) : 2
 }
 
 function penalty(a: Edge, b: Edge) {
-  const movement = turn(a,b)
+  const movement = turn(a, b)
   const control = a.control
   const stop = control === 'stop' ? 5 : control === 'priority' && !a.primary ? 3 : 0
-  const red = a.primary ? 1-a.to.split : a.to.split
-  return stop + (control === 'signal' ? a.to.cycle*red*red/2 : 0)
-    + (movement === 'straight' ? 0 : movement === 'left' ? 5 : 2)
+  const red = a.primary ? 1 - a.to.split : a.to.split
+  return (
+    stop +
+    (control === 'signal' ? (a.to.cycle * red * red) / 2 : 0) +
+    (movement === 'straight' ? 0 : movement === 'left' ? 5 : 2)
+  )
 }
 
 // Each arrival direction is a separate state since a turn may be prohibited
 // from one approach but allowed from another.
 export class Graph {
-  nodes = new Map<number,Junction>()
+  nodes = new Map<number, Junction>()
   edges = new Map<number, Edge>()
-  outgoing = new Map<number,Edge[]>()
-  incoming = new Map<number,Edge[]>()
+  outgoing = new Map<number, Edge[]>()
+  incoming = new Map<number, Edge[]>()
   private cache = new Map<string, number[] | undefined>()
-  private policies:Map<number,PolicyRule[]>
-  private hour=-1
-  private prepared?:Search
-  private get search(){return this.prepared??=new Search(this)}
-  get landmarkCount() { return this.search.count }
-  get hasAccessRules() { return this.policies.size>0 }
+  private policies: Map<number, PolicyRule[]>
+  private hour = -1
+  private prepared?: Search
+  private get search() {
+    return (this.prepared ??= new Search(this))
+  }
+  get landmarkCount() {
+    return this.search.count
+  }
+  get hasAccessRules() {
+    return this.policies.size > 0
+  }
 
   constructor(city: City) {
-    const arms = new Map<number,Road[]>()
+    const arms = new Map<number, Road[]>()
     for (const n of city.nodes) {
-      this.nodes.set(n.id,n)
-      this.outgoing.set(n.id,[])
-      this.incoming.set(n.id,[])
-      arms.set(n.id,[])
+      this.nodes.set(n.id, n)
+      this.outgoing.set(n.id, [])
+      this.incoming.set(n.id, [])
+      arms.set(n.id, [])
     }
     for (const road of city.roads) {
       if (road.closed) continue
       arms.get(road.a)!.push(road)
       arms.get(road.b)!.push(road)
-      const total=length(road.points)
-      const grade=profile(city.terrain,road.points,road.bridge)
-      for (const reverse of road.oneWay ? [false] : [false,true]) {
+      const total = length(road.points)
+      const grade = profile(city.terrain, road.points, road.bridge)
+      for (const reverse of road.oneWay ? [false] : [false, true]) {
         const from = this.nodes.get(reverse ? road.b : road.a)!
         const to = this.nodes.get(reverse ? road.a : road.b)!
         const edge: Edge = {
-          arrival:0,departure:0,index: this.edges.size,forbidden:0,disruption:0,
-          id: reverse ? -road.id : road.id, road, from, to, length:total,
-          profile:grade,...alignment(road,total,reverse,grade),
-          setback:2,limit:road.speed/3.6, start: angle(road,reverse), end: angle(road,!reverse)+Math.PI,
-          control:'free', primary:true, delay:0, next:[], penalty:[]
+          arrival: 0,
+          departure: 0,
+          index: this.edges.size,
+          forbidden: 0,
+          disruption: 0,
+          id: reverse ? -road.id : road.id,
+          road,
+          from,
+          to,
+          length: total,
+          profile: grade,
+          ...alignment(road, total, reverse, grade),
+          setback: 2,
+          limit: road.speed / 3.6,
+          start: angle(road, reverse),
+          end: angle(road, !reverse) + Math.PI,
+          control: 'free',
+          primary: true,
+          delay: 0,
+          next: [],
+          penalty: [],
         }
-        this.edges.set(edge.id,edge)
+        this.edges.set(edge.id, edge)
         this.outgoing.get(from.id)!.push(edge)
         this.incoming.get(to.id)!.push(edge)
       }
@@ -123,52 +149,89 @@ export class Graph {
       const node = this.nodes.get(id)!
       const roads = arms.get(id)!
       if (!roads.length) continue
-      const sorted=roads.slice().sort((a,b)=>angle(a,a.b===id)-angle(b,b.b===id))
-      for(const e of incoming)e.arrival=2*sorted.indexOf(e.road)
-      for(const e of this.outgoing.get(id)!)e.departure=2*sorted.indexOf(e.road)+1
-      const main = roads.find(r => r.id === node.priority) ??
-        roads.reduce((a,b) => a.lanes*a.speed >= b.lanes*b.speed ? a : b)
-      const axis = angle(main,main.b === id)
-      const automatic = roads.length < 3 ? 'free' :
-        main.kind === 'highway' || roads.length === 3 ? 'priority' : 'signal'
+      const sorted = roads.slice().sort((a, b) => angle(a, a.b === id) - angle(b, b.b === id))
+      for (const e of incoming) e.arrival = 2 * sorted.indexOf(e.road)
+      for (const e of this.outgoing.get(id)!) e.departure = 2 * sorted.indexOf(e.road) + 1
+      const main =
+        roads.find((r) => r.id === node.priority) ??
+        roads.reduce((a, b) => (a.lanes * a.speed >= b.lanes * b.speed ? a : b))
+      const axis = angle(main, main.b === id)
+      const automatic =
+        roads.length < 3
+          ? 'free'
+          : main.kind === 'highway' || roads.length === 3
+            ? 'priority'
+            : 'signal'
       for (const edge of incoming) {
         edge.control = node.control === 'auto' ? automatic : node.control
-        edge.primary = Math.abs(Math.cos(edge.end-axis)) > Math.SQRT1_2
-        edge.setback=setback(edge,roads)
+        edge.primary = Math.abs(Math.cos(edge.end - axis)) > Math.SQRT1_2
+        edge.setback = setback(edge, roads)
         applyRules(edge)
         for (const exit of this.outgoing.get(id)!) {
-          if (edge.road === exit.road || reverseRamp(edge,exit) || node.banned.some(([a,b]) => a === edge.road.id && b === exit.road.id)) continue
+          if (
+            edge.road === exit.road ||
+            reverseRamp(edge, exit) ||
+            node.banned.some(([a, b]) => a === edge.road.id && b === exit.road.id)
+          )
+            continue
           edge.next.push(exit)
-          edge.penalty.push(penalty(edge,exit))
+          edge.penalty.push(penalty(edge, exit))
         }
       }
     }
-    this.policies=rules(city)
+    this.policies = rules(city)
     this.setHour(0)
   }
 
-  setHour(hour:number) {
-    if(hour===this.hour||!this.policies.size)return false
-    this.hour=hour
-    for(const [id,rules] of this.policies) {
-      let mask=0
-      for(const rule of rules)if(restricted(rule,hour))for(const kind of rule.exclude)mask|=bits[kind]
-      for(const direction of [id,-id]) {
-        const edge=this.edges.get(direction)
-        if(edge)edge.forbidden=mask
+  setHour(hour: number) {
+    if (hour === this.hour || !this.policies.size) return false
+    this.hour = hour
+    for (const [id, rules] of this.policies) {
+      let mask = 0
+      for (const rule of rules)
+        if (restricted(rule, hour)) for (const kind of rule.exclude) mask |= bits[kind]
+      for (const direction of [id, -id]) {
+        const edge = this.edges.get(direction)
+        if (edge) edge.forbidden = mask
       }
     }
     this.refresh()
     return true
   }
 
-  refresh() { this.cache.clear() }
-
-  route(origin: number, target: number, profile = 0, approach = 0, last = 0, vehicle:VehicleKind='car', perception=0): number[] | undefined {
-    if (origin === target && !last) return []
-    const key = origin+'/'+target+'/'+profile+'/'+approach+'/'+last+'/'+vehicle+'/'+perception
-    if (!this.cache.has(key)) this.cache.set(key, this.search.find(origin,target,profile,approach,last,bits[vehicle],perception))
-    return this.cache.get(key)
+  refresh() {
+    this.cache.clear()
   }
 
+  route(
+    origin: number,
+    target: number,
+    profile = 0,
+    approach = 0,
+    last = 0,
+    vehicle: VehicleKind = 'car',
+    perception = 0,
+  ): number[] | undefined {
+    if (origin === target && !last) return []
+    const key =
+      origin +
+      '/' +
+      target +
+      '/' +
+      profile +
+      '/' +
+      approach +
+      '/' +
+      last +
+      '/' +
+      vehicle +
+      '/' +
+      perception
+    if (!this.cache.has(key))
+      this.cache.set(
+        key,
+        this.search.find(origin, target, profile, approach, last, bits[vehicle], perception),
+      )
+    return this.cache.get(key)
+  }
 }

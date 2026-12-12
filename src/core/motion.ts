@@ -1,80 +1,110 @@
-import type { Car,Traffic } from './driving.ts'
+import type { Car, Traffic } from './driving.ts'
 import { advance } from './driving.ts'
 import { size } from './vehicles.ts'
 import { green } from './routes.ts'
-import { speedAt,approachSpeed } from './alignment.ts'
+import { speedAt, approachSpeed } from './alignment.ts'
 import { gradeAt } from '../terrain/model.ts'
 import { exitLane } from '../junctions/priority.ts'
-import type { RightOfWay,TrafficState } from '../junctions/priority.ts'
+import type { RightOfWay, TrafficState } from '../junctions/priority.ts'
 
 // The nearest constraint can be a leader, a lane obstruction or a stop
 // line. A committed driver retains the receiving lane until the turn ends.
-function constraints(state:TrafficState,junctions:RightOfWay,link:Traffic,car:Car,
-                     leader:Car|undefined,front:number,dt:number) {
-  const edge=link.edge
-      car.hold=leader?'leader':'clear'
-      let gap = front-car.x-(leader?size(leader.vehicle):0)
-      let speed = leader?.speed ?? 0
-      const remaining = edge.length-car.x
-      const stopDistance=Math.min(edge.length*.6,edge.setback+(size(car.vehicle)-5)/2)
-      let next: Traffic | undefined
-      let admitted=false
-      let index = 0
-      if (!leader && car.path.length>1) {
-        next = state.traffic.get(car.path[1])!
-        index=exitLane(car,edge,next,state.graph)
-        const tail = next.lanes[index].at(-1)
-        const obstruction=next.block?.lane===index?next.block.x:Infinity
-        const space=Math.min(tail?tail.x-size(tail.vehicle):Infinity,obstruction)
-        const need=Math.min(next.edge.length*.7,stopDistance+size(car.vehicle)/2)
-        if(car.committed===undefined) car.hold=junctions.hold(state,car,edge,next.edge,index)
-        const clear=car.hold==='clear'
-        admitted=car.committed!==undefined || clear&&space>=need
-        // A moving tail can clear the box before this car arrives. Follow
-        // it at its measured speed but withhold entry until space is free.
-        const clearing=tail && space<obstruction && tail.speed>1 && remaining-stopDistance>car.speed*dt+1
-        if(!clear || !admitted&&!clearing) {
-          gap=Math.max(0,remaining-stopDistance+2)
-          if(clear)car.hold='storage'
-        }
-        else if(space<Infinity) {
-          gap=Math.max(0,remaining+space)
-          speed=space<obstruction?tail!.speed:0
-          if(speed<1.4)car.hold='storage'
-        }
-      } else if(leader&&car.committed===undefined&&car.path.length>1&&remaining>=stopDistance&&remaining-stopDistance+2<gap&&(!green(edge,state.time)||remaining-stopDistance<=car.speed*dt+1)) {
-        gap=remaining-stopDistance+2
-        speed=0
-      }
-      const block=link.block
-      if(block&&block.lane===car.lane&&car.x<=block.x&&block.x-car.x<gap) {
-        car.hold='closure'
-        gap=block.x-car.x
-        speed=0
-      }
+function constraints(
+  state: TrafficState,
+  junctions: RightOfWay,
+  link: Traffic,
+  car: Car,
+  leader: Car | undefined,
+  front: number,
+  dt: number,
+) {
+  const edge = link.edge
+  car.hold = leader ? 'leader' : 'clear'
+  let gap = front - car.x - (leader ? size(leader.vehicle) : 0)
+  let speed = leader?.speed ?? 0
+  const remaining = edge.length - car.x
+  const stopDistance = Math.min(edge.length * 0.6, edge.setback + (size(car.vehicle) - 5) / 2)
+  let next: Traffic | undefined
+  let admitted = false
+  let index = 0
+  if (!leader && car.path.length > 1) {
+    next = state.traffic.get(car.path[1])!
+    index = exitLane(car, edge, next, state.graph)
+    const tail = next.lanes[index].at(-1)
+    const obstruction = next.block?.lane === index ? next.block.x : Infinity
+    const space = Math.min(tail ? tail.x - size(tail.vehicle) : Infinity, obstruction)
+    const need = Math.min(next.edge.length * 0.7, stopDistance + size(car.vehicle) / 2)
+    if (car.committed === undefined) car.hold = junctions.hold(state, car, edge, next.edge, index)
+    const clear = car.hold === 'clear'
+    admitted = car.committed !== undefined || (clear && space >= need)
+    // A moving tail can clear the box before this car arrives. Follow
+    // it at its measured speed but withhold entry until space is free.
+    const clearing =
+      tail && space < obstruction && tail.speed > 1 && remaining - stopDistance > car.speed * dt + 1
+    if (!clear || (!admitted && !clearing)) {
+      gap = Math.max(0, remaining - stopDistance + 2)
+      if (clear) car.hold = 'storage'
+    } else if (space < Infinity) {
+      gap = Math.max(0, remaining + space)
+      speed = space < obstruction ? tail!.speed : 0
+      if (speed < 1.4) car.hold = 'storage'
+    }
+  } else if (
+    leader &&
+    car.committed === undefined &&
+    car.path.length > 1 &&
+    remaining >= stopDistance &&
+    remaining - stopDistance + 2 < gap &&
+    (!green(edge, state.time) || remaining - stopDistance <= car.speed * dt + 1)
+  ) {
+    gap = remaining - stopDistance + 2
+    speed = 0
+  }
+  const block = link.block
+  if (block && block.lane === car.lane && car.x <= block.x && block.x - car.x < gap) {
+    car.hold = 'closure'
+    gap = block.x - car.x
+    speed = 0
+  }
 
-  return {gap,speed,index,next,stopDistance,admitted}
+  return { gap, speed, index, next, stopDistance, admitted }
 }
 
-export function moveVehicle(state:TrafficState,junctions:RightOfWay,link:Traffic,
-                            car:Car,leader:Car|undefined,front:number,dt:number,rain:number){
-      const {edge,block}=link
-  const {gap,speed,index,next,stopDistance,admitted}=constraints(state,junctions,link,car,leader,front,dt)
-  const remaining=edge.length-car.x
-  const before=car.x
-      const heavy=car.vehicle==='truck'||car.vehicle==='bus'
-      let limit=speedAt(edge,before,heavy)
-      if(remaining<edge.limit*edge.limit/4+5&&car.path.length>1) {
-        const exit=next?.edge??state.graph.edges.get(car.path[1])!
-        limit=Math.min(limit,approachSpeed(edge,exit,remaining))
-      }
-      if(link.opposite!==undefined&&Math.abs(link.opposite-before)<70)limit*=.8
-      if(block&&Math.abs(block.x-before)<90)limit*=.7
-      advance(car,dt,limit,gap,speed,gradeAt(edge.profile,before,edge.id<0),rain)
-      if(next&&admitted&&car.committed===undefined&&edge.length-car.x<stopDistance) {
-        car.committed=index
-        junctions.reserve(state,edge,next.edge,index,car)
-      }
+export function moveVehicle(
+  state: TrafficState,
+  junctions: RightOfWay,
+  link: Traffic,
+  car: Car,
+  leader: Car | undefined,
+  front: number,
+  dt: number,
+  rain: number,
+) {
+  const { edge, block } = link
+  const { gap, speed, index, next, stopDistance, admitted } = constraints(
+    state,
+    junctions,
+    link,
+    car,
+    leader,
+    front,
+    dt,
+  )
+  const remaining = edge.length - car.x
+  const before = car.x
+  const heavy = car.vehicle === 'truck' || car.vehicle === 'bus'
+  let limit = speedAt(edge, before, heavy)
+  if (remaining < (edge.limit * edge.limit) / 4 + 5 && car.path.length > 1) {
+    const exit = next?.edge ?? state.graph.edges.get(car.path[1])!
+    limit = Math.min(limit, approachSpeed(edge, exit, remaining))
+  }
+  if (link.opposite !== undefined && Math.abs(link.opposite - before) < 70) limit *= 0.8
+  if (block && Math.abs(block.x - before) < 90) limit *= 0.7
+  advance(car, dt, limit, gap, speed, gradeAt(edge.profile, before, edge.id < 0), rain)
+  if (next && admitted && car.committed === undefined && edge.length - car.x < stopDistance) {
+    car.committed = index
+    junctions.reserve(state, edge, next.edge, index, car)
+  }
 
-  return {gap,speed,index,next}
+  return { gap, speed, index, next }
 }
