@@ -70,7 +70,7 @@ An older save may contain boarding counts without timing records. A vehicle alre
 
 ## Trip choice
 
-Each trip has an origin and a destination. A driveway is used for the pedestrian endpoint when one was sampled from street frontage. Otherwise the endpoint lies between the district centre and its boundary near the station, or at an external gateway. The same [pedestrian network](walking.md) is used for station access, interchange and egress. The station catchments are 400 m on foot for buses and 800 m for rail, based on the conventional service areas in the [Transit Capacity and Quality of Service Manual, part E](https://www.trb.org/publications/tcrp/tcrp_webdoc_6-e.pdf#page=9). The circles on the map are upper bounds. Water, expressways and detours reduce coverage.
+Each trip has an origin and a destination. A driveway is used for the pedestrian endpoint when one was sampled from street frontage. Otherwise the endpoint lies between the district centre and its boundary near the station, or at an external gateway. The same [pedestrian network](walking.md) is used for station access, interchange and egress. The 400 m bus and 800 m rail circles mark conventional service areas from the [Transit Capacity and Quality of Service Manual, part E](https://www.trb.org/publications/tcrp/tcrp_webdoc_6-e.pdf#page=9). The search continues up to 2,500 m along the walking network at each end, including the path between the entrance and platform. This computational limit bounds the number of stations considered on a large map. A direct walk of up to 4 km rules out an itinerary if it requires no more walking than the two station walks combined. This comparison applies to trips without a parking leg.
 
 The route search is organised in boarding rounds as in [Delling, Pajor and Werneck, 2012](https://www.microsoft.com/en-us/research/publication/round-based-public-transit-routing/). Up to three rides are considered. One candidate with the lowest generalised cost is retained per stop in each round, so a more expensive early arrival that could catch a better connection can be missed. For a change between stations, a route of up to 220 m is sought between the entrances. Both platform approaches and a 45 s transfer allowance are added to the walking time. These interchange rules are game assumptions.
 
@@ -90,6 +90,35 @@ For a candidate with cost T and a direct road trip with cost C, the probability 
 
 The parking cost at a district can be changed in equivalent seconds of driving. Include time spent searching and walking, plus any parking fee converted at the assumed value of time. This replaces the default allowance for private cars ending their trip there. It affects the choice of transport without adding time to the recorded trip. Taxis and the separate cost of parking at a station are unchanged.
 
+## Walking distance and mode choice
+
+For the [walk to the first stop and from the last stop](../src/transit/walk-cost.ts), let d be the distance in metres, w the traveller's walk weight and r the reference distance for the adjacent ride. Each walk costs the following number of equivalent seconds.
+
+```
+x = max(0, d / r − 1)
+cost = w × d / 1.35 + (w / 1.7) × 270 × ln(2) × x²
+```
+
+Reference distances of 500 m for bus, 875 m for metro and 1,250 m for regional rail are rounded from the 85th percentiles in [El-Geneidy et al., table 2](https://tram.mcgill.ca/Research/Publications/Transit_service_area.pdf#page=12) for Montréal. These describe the walks of observed riders. The share of people willing to make a trip cannot be inferred from those percentiles alone. In particular, the sample ends near 1,500 m.
+
+The quadratic term is a game assumption. With the comparison weight of 1.7, a walk of twice the reference distance halves the transit odds relative to the linear cost alone. Walking time itself remains d / 1.35 seconds, so this term cannot cause a missed departure. Each end is priced separately. Headways, congestion and parking costs affect the same mode choice, and the walk weight varies by trip. A long walk can still win when the alternative is expensive. There is no second random rejection by distance.
+
+**Demand → Walk to first stop** groups the best transit proposals by the first walk and the service boarded first. Each proposal is counted on one line. A drive to a station is excluded. **Rate** is the fraction chosen in a band. **Share** is that band's fraction of all chosen walks. These are decisions at the time of the request. For completed boardings use the service counts. A saved survey from an earlier version has no distance bands for its earlier choices.
+
+### Morning observations
+
+For Beijing · Inner city, run `node --experimental-strip-types scripts/access-walks.mjs beijing-inner 30 7331` and repeat with seeds 7332 and 7333. Each run starts at 07:15 with empty roads and crash generation disabled. The table pools the three runs. Distances include the upper end of each band.
+
+| First walk | Metro proposals | Chosen | Rate | Share of chosen walks |
+| --- | ---: | ---: | ---: | ---: |
+| Up to 400 m | 3,730 | 1,128 | 30.24% | 44.17% |
+| 400–800 m | 5,935 | 1,039 | 17.51% | 40.68% |
+| 800–1,200 m | 5,405 | 344 | 6.36% | 13.47% |
+| 1,200–1,600 m | 2,570 | 37 | 1.44% | 1.45% |
+| 1,600–2,500 m | 1,896 | 6 | 0.32% | 0.23% |
+
+Of 2,554 chosen walks, 387 exceeded 800 m. In a separate 15-minute run in Chicago · Urban with seed 7331, 51 of 783 exceeded 800 m. Service, destinations, alternative travel times and the distribution of homes differ between these maps. The figures serve as regression checks on the game scenarios. Calibration would require local trip and station access surveys.
+
 ## Junction route comparison
 
 The [comparison](../src/transit/alternatives.ts) starts at the current simulation time and ends at the second junction. The car route includes current road and turn delays. There is no driveway or destination parking charge since both endpoints are junctions. A walk of up to 4 km is traced on the pedestrian network.
@@ -98,7 +127,7 @@ Two separate searches are made with the [passenger planner](../src/transit/plann
 
 Elapsed time is calculated before the individual steps are rounded for display. The schedule at the boarding stop is used to estimate the wait. Each full vehicle load waiting for that direction adds a headway, provided another departure is scheduled. Only passengers ready to board when the comparison is made are counted in the display. This can overstate the wait at a later transfer if some have already boarded by the time the traveller arrives. The simulation also considers passengers on the way to the platform who are expected to arrive by departure. Neither estimate forecasts how many passengers will stay aboard from earlier stops.
 
-The comparison uses one fixed set of preferences so routes can be compared across edits. Walking, changing platforms and station parking cost 1.7 times their duration. Waiting costs 1.8 times the expected wait, which can differ from the scheduled wait for frequent services. Bus running time costs 1.15 times its duration. Train travel and intermediate dwell are counted at elapsed time. Each additional boarding adds 120 seconds of cost. A change of platforms takes 45 seconds in addition to the walk between platforms.
+The comparison uses one fixed set of preferences so routes can be compared across edits. The base weight for walking, changing platforms and station parking is 1.7. The distance adjustment above applies to station access and egress on foot. Waiting costs 1.8 times the expected wait, which can differ from the scheduled wait for frequent services. Bus running time costs 1.15 times its duration. Train travel and intermediate dwell are counted at elapsed time. Each additional boarding adds 120 seconds of cost. A change of platforms takes 45 seconds in addition to the walk between platforms.
 
 Train routes follow the track, including the closing section of a loop. Bus routes are recalculated with current road restrictions and delays. On the map a short line joins each boarding or alighting stop to its road junction. Bus running time is measured between the junctions.
 
@@ -112,7 +141,7 @@ The line is measured before each batch of choices. Only requests waiting for a g
 
 ## Passenger and vehicle movement
 
-Park-and-ride lots are considered within 7.5 km of the origin. A space is reserved when a trip is chosen. After the car arrives, allow 90 s for parking and add the walk to the platform. A failed car leg releases the space. For [local office commutes](commutes.md) the space is held until pickup or midnight. For [automatic stadium matches](calendar.md#recorded-visits), the space is held for at least 3 hours and 40 minutes after the final whistle. This allows 100 minutes for the longest departure pattern and two hours to reach the lot. Other work, shift, school, event and airport stays last 9, 8, 7, 3 and 12 hours respectively. Other stays last 2 hours. These durations are scenario assumptions.
+Park-and-ride lots are considered within 7.5 km of the origin. A walk and a drive to the same station may catch different departures, so both are evaluated at boarding. Lots are skipped when the driving route would pass the chosen destination entrance or junction before parking. A space is reserved when a trip is chosen. After the car arrives, allow 90 s for parking and add the walk to the platform. A failed car leg releases the space. For [local office commutes](commutes.md) the space is held until pickup or midnight. For [automatic stadium matches](calendar.md#recorded-visits), the space is held for at least 3 hours and 40 minutes after the final whistle. This allows 100 minutes for the longest departure pattern and two hours to reach the lot. Other work, shift, school, event and airport stays last 9, 8, 7, 3 and 12 hours respectively. Other stays last 2 hours. These durations are scenario assumptions.
 
 A matched passenger returns by transit to the same station, walks to the car and spends 90 s collecting it. The space is released when the final drive is requested. The journey counts as mixed on arrival at home. If the lot has closed or there is no feasible itinerary at departure, a taxi is requested instead. A missed pickup after departure counts as a lost journey.
 

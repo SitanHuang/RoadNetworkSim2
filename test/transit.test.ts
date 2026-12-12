@@ -111,10 +111,13 @@ test('park and ride reserves the last space and waits for the actual car', () =>
   const demand = { ...trip, destination: -5, target: 5 }
   const sim = system(city)
   const road = sim.assign([demand, demand], choose)
-  assert.equal(road.length, 2)
+  // The second passenger can walk 1.2 km to the station after the lot fills.
+  assert.equal(road.length, 1)
   assert.equal(road[0].target, 4)
   assert.ok(road[0].parkRide)
-  assert.equal(road[1], demand)
+  const walker = sim.state.queues[10][0]
+  assert.equal(walker.parkingNode, undefined)
+  assert.ok(walker.ready > 800)
   advance(sim, 0, 125)
   assert.equal(sim.state.counts[20].boarded, 0)
   sim.finish(road[0], 125, true)
@@ -123,6 +126,9 @@ test('park and ride reserves the last space and waits for the actual car', () =>
   assert.equal(sim.state.totals.drive, 1)
   assert.equal(sim.state.totals.completed, 1)
   assert.equal(sim.frame().parking[10], 1)
+  advance(sim, 501, 1500)
+  assert.equal(sim.state.totals.completed, 2)
+  assert.equal(sim.state.totals.drive, 1)
   const failed = system(city)
   const [aborted] = failed.assign([demand], choose)
   failed.finish(aborted, 10, false)

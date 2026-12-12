@@ -1,3 +1,4 @@
+import { speed } from '../walk/network.ts'
 import type { Journey, Line, ServiceRun, TransitState } from './model.ts'
 
 export interface LineSample {
@@ -10,6 +11,8 @@ export interface LineSample {
   driving: number
   transit: number
   walking: number
+  /** Pairs of proposed and chosen journeys by initial walking distance. */
+  accessWalks?: number[]
   changes: number
   other: Record<number, number>
   sections: Record<
@@ -87,6 +90,12 @@ function sample(survey: Survey, id: number) {
   })
 }
 
+export const accessBands = [400, 800, 1200, 1600, Infinity]
+
+function walks(line: LineSample) {
+  return (line.accessWalks ??= Array(2 * accessBands.length).fill(0))
+}
+
 // Count each line at most once per request, including a line reached by a
 // transfer. The winning journey can include several lines.
 export function observeChoice(
@@ -109,6 +118,13 @@ export function observeChoice(
     }
     line.best++
     if (chosen) line.chosen++
+    const first = journey.legs[0]
+    if (!journey.parkingNode && first.line === id) {
+      const counts = walks(line)
+      const band = accessBands.findIndex((limit) => first.walk * speed <= limit)
+      counts[2 * band]++
+      if (chosen) counts[2 * band + 1]++
+    }
     if (journey.legs.length > 1) line.changes++
     if (!Number.isFinite(driving)) continue
     line.paired++
@@ -174,6 +190,10 @@ export function periodSurvey(state: TransitState, id: number, time: number, minu
       'walking',
     ] as const)
       line[field] += row[field]
+    if (row.accessWalks) {
+      const counts = walks(line)
+      for (const [i, count] of row.accessWalks.entries()) counts[i] += count
+    }
     if (row.entryDelayed) {
       line.entryDelayed = (line.entryDelayed ?? 0) + row.entryDelayed
       line.entrySeconds = (line.entrySeconds ?? 0) + row.entrySeconds!

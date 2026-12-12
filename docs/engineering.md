@@ -105,6 +105,7 @@ Browser tests are optional development tools. Set `PLAYWRIGHT_MODULE` to an inst
 | `node scripts/reporting.mjs` | Chicago line totals, time periods, passenger maps, mode shares and map controls at 1366 × 768 |
 | `node scripts/wiki.mjs` | Search, article navigation, small-window layout and station construction from the offline instructions |
 | `node scripts/pointer.mjs` | Anchor and rendered pointer position after wheel zoom and dragging at three device scale factors, plus a 60-frame check for reversal after release |
+| `node --experimental-strip-types scripts/access-walks.mjs beijing-inner 30 7331` | Compare proposed and chosen station walks by distance and first mode |
 | `node scripts/station-play.mjs` | Station access, a disconnected proposal and a seven-entrance gain after a footbridge edit in Beijing |
 | `node scripts/timeline-play.mjs` | Chicago quarter-hour map, ranking, peak selection, keyboard and dark theme |
 | `node scripts/themes.mjs` | Button and input contrast in both themes, including active and hovered transit controls |

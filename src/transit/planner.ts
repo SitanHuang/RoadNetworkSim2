@@ -6,7 +6,8 @@ import type { Zone } from '../core/model.ts'
 import { bits } from '../core/vehicles.ts'
 import { center, distance } from '../core/geometry.ts'
 import type { Journey, Leg, TransitFrame, TransitState } from './model.ts'
-import { nextDeparture, radius, walking } from './network.ts'
+import { accessCost, choiceScale } from './walk-cost.ts'
+import { nextDeparture, walking } from './network.ts'
 import type { Pattern, TransitNetwork } from './network.ts'
 
 type TimedLeg = Leg & { wait?: number }
@@ -40,9 +41,9 @@ function improve(labels: Map<number, Label>, stop: number, label: Label) {
 }
 
 function drivingTime(network: TransitNetwork, trip: Trip, waits?: DrivewayForecast) {
-  function option(seconds: number, curb = false) {
+  function option(seconds: number, curb = false, path?: number[]) {
     const entryDelay = curb && trip.entry && waits ? waits.estimate(trip.entry, trip.start) : 0
-    return { seconds: seconds + entryDelay, entryDelay }
+    return { seconds: seconds + entryDelay, entryDelay, path }
   }
   const { origin, target, entry, exit, vehicle = 'car' } = trip,
     { graph } = network
@@ -62,15 +63,13 @@ function drivingTime(network: TransitNetwork, trip: Trip, waits?: DrivewayForeca
     )
     if (path) {
       const skipped = a && entry ? (roadTime(graph, [a.id]) * entry.x) / a.length : 0
-      return option(
-        roadTime(graph, a ? [a.id, ...path] : path, { exit: b ? exit : undefined }) - skipped,
-        !!a,
-      )
+      const edges = a ? [a.id, ...path] : path
+      return option(roadTime(graph, edges, { exit: b ? exit : undefined }) - skipped, !!a, edges)
     }
   }
   if (!graph.nodes.has(origin) || !graph.nodes.has(target)) return option(Infinity)
   const path = graph.route(origin, target, 0, 0, 0, vehicle)
-  return option(path ? roadTime(graph, path) : Infinity)
+  return option(path ? roadTime(graph, path) : Infinity, false, path)
 }
 
 export function districtParking(zone: Zone) {
@@ -102,10 +101,14 @@ export function modeChoice(
 ) {
   const { seconds, entryDelay } = drivingTime(network, trip, waits)
   const driving = seconds + parkingCost(network, trip)
-  return { driving, entryDelay, probability: 1 / (1 + Math.exp((journey.cost - driving) / 270)) }
+  return {
+    driving,
+    entryDelay,
+    probability: 1 / (1 + Math.exp((journey.cost - driving) / choiceScale)),
+  }
 }
 
-function access(
+function parkingOptions(
   network: TransitNetwork,
   trip: Trip,
   occupied: Record<number, number>,
@@ -114,12 +117,6 @@ function access(
   mode?: Inspection['access'],
 ) {
   const first = new Map<number, Label>()
-  if (mode !== 'park') {
-    for (const [id, link] of network.walkRoutes(trip.source, trip.entry)) {
-      const walk = link.seconds
-      improve(first, id, { cost: pref.walk * walk, arrival: trip.start + walk, walk, legs: [] })
-    }
-  }
   if (mode === 'walk' || !network.lots.length || trip.vehicle === 'taxi' || trip.commute)
     return first
   const destination = network.endpoint(trip.destination)
@@ -135,10 +132,30 @@ function access(
   const start = 'polygon' in origin ? center(origin.polygon) : origin
   for (const lot of network.lots) {
     const node = network.nodes.get(lot.id)!
-    if ((occupied[lot.id] ?? 0) >= lot.parking || node === trip.origin || first.has(lot.id))
-      continue
+    if ((occupied[lot.id] ?? 0) >= lot.parking || node === trip.origin) continue
     if (distance(start, lot) > 7500) continue
-    const drive = drivingTime(network, { ...trip, target: node, exit: undefined }, waits).seconds
+    const { seconds: drive, path } = drivingTime(
+      network,
+      { ...trip, target: node, exit: undefined },
+      waits,
+    )
+    if (!path) continue
+    // A district can have several entrances. Only the chosen curb or
+    // destination junction establishes that the car has already arrived.
+    if (trip.exit) {
+      const exit = trip.exit
+      if (
+        path.some(
+          (id, i) =>
+            id === exit.edge && (i > 0 || trip.entry?.edge !== id || trip.entry.x < exit.x),
+        )
+      )
+        continue
+    } else if (
+      trip.destination < 0 &&
+      path.some((id) => network.graph.edges.get(id)!.to.id === trip.target)
+    )
+      continue
     const walk =
       parkingSeconds +
       network.parkingAccess.get(lot.id)!.seconds +
@@ -256,10 +273,25 @@ function search(
   if (trip.commute?.mode === 'park' && !returnCar) return
   const exits = returnCar ? undefined : network.walkRoutes(trip.destination, trip.exit)
   if (exits && !exits.size) return
-  const approaches = network.walkRoutes(trip.source, trip.entry)
+  const approaches =
+    inspection?.access === 'park' ? undefined : network.walkRoutes(trip.source, trip.entry)
   const pref = preferences(rng)
   const serves = inspection?.serves ?? network.serves
-  let marked = access(network, trip, occupied, pref, waits, inspection?.access)
+  const parking = parkingOptions(network, trip, occupied, pref, waits, inspection?.access)
+  let marked = new Map(parking)
+  for (const [stop, link] of approaches ?? []) {
+    // The mode of the first ride determines the walk cost at boarding.
+    marked.set(stop, { cost: 0, arrival: trip.start + link.seconds, walk: link.seconds, legs: [] })
+  }
+  // A remote boarding followed by a walk back to a nearby destination
+  // can otherwise appear as the only transit option on a short trip.
+  function longerThanWalking(onboard: Label, stop: number) {
+    if (returnCar || onboard.parkingNode) return false
+    const a = approaches!.get(onboard.legs[0].from)!
+    const b = exits!.get(stop)!
+    return !!network.foot.route(a.points[0], b.points[0], Math.min(4000, a.metres + b.metres))
+  }
+
   let best: PlannedJourney | undefined
   for (let round = 0; round < 3 && marked.size; round++) {
     const patterns = new Set<Pattern>()
@@ -286,11 +318,15 @@ function search(
             returnCar?.pickup.stop === id &&
             onboard.arrival + returnCar.walk < returnCar.pickup.until
               ? returnCar.walk
-              : gap && gap.metres <= radius(line.mode)
+              : gap
                 ? gap.seconds
                 : Infinity
-          const cost = onboard.cost + egress * pref.walk + (returnCar?.drive ?? 0)
-          if (cost < (best?.cost ?? Infinity)) {
+          const cost =
+            onboard.cost +
+            (returnCar
+              ? egress * pref.walk + returnCar.drive
+              : accessCost(egress, line.mode, pref.walk))
+          if (cost < (best?.cost ?? Infinity) && !longerThanWalking(onboard, id)) {
             best = {
               legs: onboard.legs.map((l) => ({ ...l })),
               egress,
@@ -320,10 +356,14 @@ function search(
         }
         const label = marked.get(id)
         if (!label || label.legs.some((l) => l.line === line.id)) continue
-        if (!round && !label.parkingNode && approaches.get(id)!.metres > radius(line.mode)) continue
-        const board = boarding(p, i, label, state, pref, inspection?.frame)
-        if (board) examined?.add(line.id)
-        if (board && board.cost < (onboard?.cost ?? Infinity)) onboard = board
+        if (!round && !label.parkingNode) label.cost = accessCost(label.walk, line.mode, pref.walk)
+        const park = !round && !label.parkingNode ? parking.get(id) : undefined
+        // A walk and a drive to the same platform can catch different trains.
+        for (const option of park ? [label, park] : [label]) {
+          const board = boarding(p, i, option, state, pref, inspection?.frame)
+          if (board) examined?.add(line.id)
+          if (board && board.cost < (onboard?.cost ?? Infinity)) onboard = board
+        }
       }
     }
     marked = next

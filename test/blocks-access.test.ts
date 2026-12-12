@@ -131,9 +131,11 @@ test('a walk across a car restriction requires an enabled path across each barri
 
 function interchange() {
   const city = corridor()
-  for (const p of city.zones[1].polygon) p.x += 3800
+  // Separate stops beyond walking range so a direct walk to the
+  // second line cannot bypass the transfer under test.
+  for (const p of city.zones[1].polygon) p.x += 4800
   city.roads = []
-  const stops = [0, 2500, 5000].map((x, i) => ({
+  const stops = [0, 3000, 6000].map((x, i) => ({
     id: 20 + i,
     name: String(i),
     parking: 0,
@@ -183,7 +185,7 @@ test('a parking surcharge lowers road access without changing walk access', () =
 test('the last train still serves downstream platforms after dispatch closes', () => {
   const city = interchange()
   city.transit!.lines = [{ ...city.transit!.lines[0], stops: [20, 21, 22] }]
-  for (const p of city.zones[0].polygon) p.x += 2500
+  for (const p of city.zones[0].polygon) p.x += 3000
   assert.ok(accessibility(city, new Simulation(city, 8 * 3600)).get(8)! > 0)
   assert.equal(accessibility(city, new Simulation(city, 8 * 3600 + 300)).get(8), 0)
 })
@@ -194,7 +196,7 @@ test('a downstream platform is unavailable before its first call comes within on
   city.transit!.lines = [
     { ...city.transit!.lines[0], first: start, last: start + 3600, stops: [20, 21, 22] },
   ]
-  for (const p of city.zones[0].polygon) p.x += 2500
+  for (const p of city.zones[0].polygon) p.x += 3000
   assert.equal(accessibility(city, new Simulation(city, start - 100)).get(8), 0)
   assert.ok(accessibility(city, new Simulation(city, start + 240)).get(8)! > 0)
 })

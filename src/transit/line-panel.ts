@@ -8,7 +8,7 @@ import { editing } from './editor.ts'
 import { manifest } from './inspect.ts'
 import type { Line, TransitFrame } from './model.ts'
 import { counts, modes } from './model.ts'
-import { periodSurvey, type LineSample, type Survey } from './survey.ts'
+import { accessBands, periodSurvey, type LineSample, type Survey } from './survey.ts'
 import { duration, periodButtons } from './service-report.ts'
 
 const minutes = (seconds: number) => `${(seconds / 60).toFixed(1)} min`
@@ -144,6 +144,33 @@ export function riders(game: Game, line: Line, frame: TransitFrame) {
   return manifest(game, serviceIntent(game, frame, 'line', line.id), 'line')
 }
 
+function accessTable(counts?: number[]) {
+  if (!counts) return ''
+  const total = counts.reduce((sum, n, i) => (i % 2 ? sum + n : sum), 0)
+  const rows = accessBands.map((end, i) => {
+    const n = counts[2 * i],
+      chosen = counts[2 * i + 1]
+    const start = accessBands[i - 1]
+    const label = i === 0 ? '≤' + end : end === Infinity ? '>' + start : start + '–' + end
+    return [
+      label,
+      num(n),
+      num(chosen),
+      n ? percent(chosen / n) : '—',
+      total ? percent(chosen / total) : '—',
+    ]
+  })
+  return block(
+    'Walk to first stop',
+    section(
+      table(['Walk · m', 'Best', 'Chose', 'Rate', 'Share'], rows),
+      paragraph(
+        'Best counts trips whose best transit option starts with a walk to this line. Rate is the fraction that chose it. Share is the fraction of all chosen walks in this band. Each trip counts on its first line only.',
+      ),
+    ),
+  )
+}
+
 function evidence(game: Game, line: Line, survey: Survey | undefined) {
   if (!line.enabled && !survey?.requests)
     return section('Service is off. Open Edit to put the line in service.')
@@ -207,6 +234,7 @@ function evidence(game: Game, line: Line, survey: Survey | undefined) {
   return (
     block('Route choices · since ' + clock(survey.start), stages) +
     comparison +
+    accessTable(sample.accessWalks) +
     ranked(game, 'Other best routes · first line', sample.other)
   )
 }

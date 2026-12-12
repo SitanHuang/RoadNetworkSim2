@@ -12,6 +12,7 @@ import type { Direction, Line, Mode, Stop } from './model.ts'
 
 const day = 86400
 export const transferSeconds = 45
+export const accessSearchMetres = 2500
 export function nextDeparture(line: Line, time: number) {
   const start = Math.floor((time - line.first) / day) * day + line.first
   const end =
@@ -253,9 +254,9 @@ export class TransitNetwork {
     this.access.set(key, cached)
     const end = (door && this.foot.doorway(door)) ?? this.endpoint(id)
     if (!end) return cached
-    const area = bounds('polygon' in end ? end.polygon : [end], 830)
+    const area = bounds('polygon' in end ? end.polygon : [end], accessSearchMetres)
     for (const stop of this.stationIndex.within(area)) {
-      const route = platformWalk(this.foot, end, stop, radius('metro'))
+      const route = platformWalk(this.foot, end, stop, accessSearchMetres)
       if (route) cached.set(stop.id, route)
     }
     return cached

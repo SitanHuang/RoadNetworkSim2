@@ -120,7 +120,7 @@ function comparison(plan: RouteComparison) {
   })
   const table = `<table class="route-options"><thead><tr><th>Depart ${clock(estimates.time)}</th><th>Elapsed · min</th><th title="Generalised travel cost in equivalent minutes">Weighted · min</th></tr></thead><tbody>${rows.join('')}</tbody></table>
   <section class="route-notes"><p>Weighted time includes the extra cost of walking, waiting and changing lines. A dash means no route was found.</p>
-  <details><summary>Cost assumptions</summary><p>Car time excludes parking at the destination. Walking and station parking count 1.7×, expected waits 1.8× and bus running time 1.15×. Each transfer adds two weighted minutes. For frequent service, the expected wait can differ from the timetable. Walk-only journeys are limited to 4 km. Up to two transfers are considered.</p></details></section>`
+  <details><summary>Cost assumptions</summary><p>Car time excludes parking at the destination. Walking and station parking count 1.7×, expected waits 1.8× and bus running time 1.15×. Longer walks to the first stop and from the last stop cost extra. Each is searched up to 2.5 km. Each transfer adds two weighted minutes. For frequent service, the expected wait can differ from the timetable. Walk-only journeys are limited to 4 km. Up to two transfers are considered.</p></details></section>`
   if (!current) return table + '<section>No route was found within the search limits.</section>'
   if (mode === 'car') return table + plan.details
   const steps = current.steps
