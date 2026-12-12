@@ -3,7 +3,7 @@ import type { City, Point } from '../core/model.ts'
 import { inside } from '../core/geometry.ts'
 import type { Line, Stop } from './model.ts'
 import type { Editor } from './editor.ts'
-import { alignment, railWarnings } from './rail.ts'
+import { alignment, railIssues, unchangedSection } from './rail.ts'
 
 export function newStop(city: City, p: Point, id: number, count: number) {
   const zone = city.zones.find((z) => inside(z.polygon, p))
@@ -14,21 +14,37 @@ export function newStop(city: City, p: Point, id: number, count: number) {
   return { id, x: p.x, y: p.y, name, parking: 0 }
 }
 
-function lineWarning(game: Game, line: Line, change?: Stop) {
-  const stops = line.stops.map((id) =>
-    change?.id === id ? change : game.sim.transit.network.stops.get(id)!,
-  )
-  const tracks = alignment(stops, line.mode, line.guides, line.loop)
-  const first = railWarnings(line.mode, stops, tracks)[0]
-  return first && line.name + ' · ' + first
+export function stopWarning(game: Game, stop: Stop) {
+  const { network } = game.sim.transit
+  for (const line of network.lines.values()) {
+    if (line.mode === 'bus' || !line.stops.includes(stop.id)) continue
+    const stops = line.stops.map((id) => (id === stop.id ? stop : network.stops.get(id)!))
+    const tracks = alignment(stops, line.mode, line.guides, line.loop)
+    const prior = network.railExceptions.get(line.id)
+    for (const issue of railIssues(line.mode, stops, tracks)) {
+      const i = issue.index
+      // Allow repairs at one station while unrelated sections of an old
+      // save still need work. Every changed section must pass the limits.
+      if (
+        stops[i] !== stop &&
+        stops[(i + 1) % stops.length] !== stop &&
+        prior?.some((p) => unchangedSection(p, issue))
+      )
+        continue
+      return line.name + ' · ' + issue.message
+    }
+  }
 }
 
-export function stopWarning(game: Game, stop: Stop) {
-  for (const line of game.sim.transit.network.lines.values()) {
-    if (!line.enforce || !line.stops.includes(stop.id)) continue
-    const warning = lineWarning(game, line, stop)
-    if (warning) return warning
-  }
+export function setHeading(game: Game, editor: Editor, angle: number | undefined) {
+  const stop = game.sim.transit.network.stops.get(editor.stop!)!
+  editor.warning = stopWarning(game, { ...stop, angle })
+  if (editor.warning) return
+  game.edit((city) => {
+    const changed = city.transit!.stops.find((s) => s.id === stop.id)!
+    if (angle === undefined) delete changed.angle
+    else changed.angle = angle
+  })
 }
 
 const clamp = (n: number, min: number, max: number) => Math.max(min, Math.min(max, Math.round(n)))
@@ -42,9 +58,6 @@ function setLine(line: Line, key: string, value: number | string | boolean) {
       break
     case 'enabled':
       line.enabled = Boolean(value)
-      break
-    case 'enforce':
-      line.enforce = Boolean(value)
       break
     case 'hold':
       line.hold = Boolean(value)
@@ -76,16 +89,16 @@ export function changeProperty(
   const field = key.split('/')[1]
   editor.warning = undefined
   if (field === 'angle' && editor.stop) {
-    const stop = game.sim.transit.network.stops.get(editor.stop)!
-    editor.warning = stopWarning(game, { ...stop, angle: clamp(Number(value), -180, 180) })
-    if (editor.warning) return
+    return setHeading(game, editor, clamp(Number(value), -180, 180))
   }
-  if (field === 'enforce' && editor.line && !editor.draft && value) {
-    editor.warning = lineWarning(game, game.sim.transit.network.lines.get(editor.line)!)
-    if (editor.warning) return
+  if (field === 'enabled' && editor.line && value) {
+    const first = game.sim.transit.network.railExceptions.get(editor.line)?.[0]
+    if (first) {
+      editor.warning = 'Repair the track before restarting service. ' + first.message
+      return
+    }
   }
-  if (field === 'enforce' && editor.draft) editor.draft.enforce = Boolean(value)
-  else if (field === 'catchment') editor.catchment = Boolean(value)
+  if (field === 'catchment') editor.catchment = Boolean(value)
   else
     game.edit((city) => {
       const plan = city.transit!
@@ -99,7 +112,6 @@ export function changeProperty(
         const stop = plan.stops.find((s) => s.id === editor.stop)!
         if (field === 'name') stop.name = String(value).trim() || stop.name
         if (field === 'parking') stop.parking = clamp(Number(value), 0, 10000)
-        if (field === 'angle') stop.angle = clamp(Number(value), -180, 180)
       }
     })
 }

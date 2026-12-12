@@ -51,27 +51,42 @@ export function railProblem(mode: Mode, a: Stop, b: Stop, track: Point[]) {
   const platformSize = (s: Stop) => platform(s, mode).length
   const need = (label: string, actual: number, min: number) =>
     label + ' ' + Math.floor(actual * 10) / 10 + ' m, need ' + min + ' m'
-  const { radius, metres } = timing(mode, track)
+  const metres = distance(a, b)
   const span = (platformSize(a) + platformSize(b)) / 2
-  if (metres < span - 1e-6) return need('Platform spacing', metres, span)
+  if (metres < span - 1e-6)
+    return need('Platform spacing', metres, span) + '. Move stops farther apart.'
   for (const stop of [a, b]) {
     const size = platformSize(stop)
-    if (size < train) return need(stop.name + ' platform', size, train)
+    if (size < train)
+      return need(stop.name + ' platform', size, train) + '. Choose a regional platform.'
     const available = straight(track, stop === b)
-    if (available < size / 2 - 1e-6) return need(stop.name + ' straight', available, size / 2)
+    if (available < size / 2 - 1e-6)
+      return need(stop.name + ' straight', available, size / 2) + '. Start the bend farther away.'
   }
-  if (radius < tightRadius(mode)) return need('Curve radius', radius, tightRadius(mode))
+  const { radius } = timing(mode, track)
+  if (radius < tightRadius(mode))
+    return need('Curve radius', radius, tightRadius(mode)) + '. Spread points or turn the platform.'
 }
 
-export function railWarnings(mode: Mode, stops: Stop[], tracks: Point[][]) {
-  const messages: string[] = []
+export type RailIssue = { index: number; message: string; track: Point[] }
+
+export function unchangedSection(a: RailIssue, b: RailIssue) {
+  return (
+    a.index === b.index &&
+    a.track.length === b.track.length &&
+    a.track.every((p, i) => p.x === b.track[i].x && p.y === b.track[i].y)
+  )
+}
+
+export function railIssues(mode: Mode, stops: Stop[], tracks: Point[][]) {
+  const issues: RailIssue[] = []
   for (const [i, track] of tracks.entries()) {
     const a = stops[i],
       b = stops[(i + 1) % stops.length]
     const issue = railProblem(mode, a, b, track)
-    if (issue) messages.push(a.name + ' → ' + b.name + ' · ' + issue)
+    if (issue) issues.push({ index: i, track, message: a.name + ' → ' + b.name + ' · ' + issue })
   }
-  return messages
+  return issues
 }
 
 export function stopAngle(s: Stop, patterns: Pattern[] = []) {

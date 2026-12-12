@@ -10,9 +10,11 @@ For a faster bend, start the turn farther from the station and spread the points
 
 ## Rail limits
 
-By default, all sections with a tight curve or insufficient platform space are listed in the editor. The list gives the stop pair, the measured distance or radius and the minimum. A line can be saved with these warnings.
+All metro and regional lines must meet the minimum dimensions before the layout can be saved. A failed save leaves the draft open. The list of affected sections gives the stop pair, the measured distance or radius and the minimum. **Show section** centres the map on the section and opens its track points for editing.
 
-Select **Enforce rail limits** in the draft or on a saved line to require the minimum dimensions. A failed save leaves the draft open. At a shared station, a move or rotation is blocked if it would violate any line with enforcement enabled. Clear the checkbox on that line to return to advisory limits.
+Use **Ease curve** on a section with track points to move them towards evenly spaced positions on the straight between the two stops. The smallest of five adjustments that clears the warning without introducing a new one is applied to the draft. If none works, the points stay in place. Try **Clear points**, or select a station with a fixed heading and choose **Follow track** to let the approaches determine its angle. A move or rotation must meet the limits on every affected line at a shared stop.
+
+On older saves, existing services continue to run so passengers can finish their journeys. Affected sections are listed in the line editor. Repair all of them before saving track changes or restarting a closed line. When only guide points change, passengers stay on board and the remaining running time is adjusted. Changing the stop order or closing a loop cancels trips that still need that service.
 
 Each platform needs at least half its length on the straight on each side. The adjoining station centres must be separated by at least the sum of their half lengths. A 112 m metro platform cannot hold a 138 m regional train. Choose a regional platform for a shared stop, or give the trains separate stations with a walking transfer.
 
@@ -26,17 +28,17 @@ The tracks are drawn 2.4 m to either side of the centreline at close range. Both
 
 ## Running time
 
-| Setting | Metro | Regional |
-| --- | ---: | ---: |
-| Maximum speed | 80 km/h | 120 km/h |
-| Acceleration and service braking | 1 m/s² | 0.65 m/s² |
-| Curve warning below | 120 m | 150 m |
-| Cars per train | 5 | 6 |
-| Car centre spacing | 19 m | 23 m |
-| Bogie centre spacing | 13.5 m | 16.5 m |
-| Platform length | 112 m | 154 m |
+| Setting                          |   Metro |  Regional |
+| -------------------------------- | ------: | --------: |
+| Maximum speed                    | 80 km/h |  120 km/h |
+| Acceleration and service braking |  1 m/s² | 0.65 m/s² |
+| Minimum curve radius             |   120 m |     150 m |
+| Cars per train                   |       5 |         6 |
+| Car centre spacing               |    19 m |      23 m |
+| Bogie centre spacing             |  13.5 m |    16.5 m |
+| Platform length                  |   112 m |     154 m |
 
-The local speed limit is the lower of the maximum speed and `√(a × R)`, where `R` is the radius in metres. A combined allowance `a` of 1 m/s² is used for cant and unbalanced lateral acceleration. The relationship follows the [FRA discussion of curve speed and balance](https://railroads.dot.gov/sites/fra.dot.gov/files/2026-03/Track_Structures_CM_2026_Vol_II_Ch1_Track_Safety_Standards_Subparts_A-F.pdf#page=44). A 225 m bend gives a speed limit of 15 m/s, or 54 km/h. The speed rule applies with either limit setting.
+The local speed limit is the lower of the maximum speed and `√(a × R)`, where `R` is the radius in metres. A combined allowance `a` of 1 m/s² is used for cant and unbalanced lateral acceleration. The relationship follows the [FRA discussion of curve speed and balance](https://railroads.dot.gov/sites/fra.dot.gov/files/2026-03/Track_Structures_CM_2026_Vol_II_Ch1_Track_Safety_Standards_Subparts_A-F.pdf#page=44). A 225 m bend gives a speed limit of 15 m/s, or 54 km/h.
 
 Each restriction is extended by half a train length in each direction so the lead car reaches the bend at its limit and the rear clears it before acceleration resumes. Squared speed is propagated forward under acceleration and backward under braking. Both terminal speeds are zero for each section. Within each interval, acceleration, cruising and braking times are integrated separately. The resulting elapsed times and distances are retained for animation and timetabling. Station dwell is added separately.
 

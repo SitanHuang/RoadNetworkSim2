@@ -6,9 +6,17 @@ import type { Draft } from './draft.ts'
 import { editing } from './editor.ts'
 import { modes } from './model.ts'
 import { colour } from './colour.ts'
-import type { Line, Mode, Stop } from './model.ts'
+import type { Line, Stop } from './model.ts'
 import type { TransitNetwork } from './network.ts'
-import { alignment, platform, railWarnings, stopAngle, tightRadius, timing } from './rail.ts'
+import {
+  alignment,
+  platform,
+  railIssues,
+  stopAngle,
+  tightRadius,
+  timing,
+  type RailIssue,
+} from './rail.ts'
 
 const field = (key: string, label: string, value: number, min: number, max: number) =>
   input('tx/' + key, label, value, `min="${min}" max="${max}" step="1"`)
@@ -19,16 +27,32 @@ const time = (
 ) => `<label class="row"><span>${label}</span>
   <input data-field="tx/${key}" type="time" value="${clock(value)}" required></label>`
 
-function railControls(mode: Mode, stops: Stop[], tracks: Point[][], enforce = false) {
-  const warnings = railWarnings(mode, stops, tracks)
-  const list = warnings.map((message) => '<p class="bad">' + esc(message) + '</p>').join('')
-  return (
-    input('tx/enforce', 'Enforce rail limits', enforce) +
-    (list ? '<div style="max-height:100px;overflow:auto">' + list + '</div>' : '')
-  )
+function railControls(issues: RailIssue[], saved = false) {
+  if (!issues.length) return ''
+  const list = issues
+    .map(
+      ({ index, message }) =>
+        '<p class="bad">' +
+        esc(message) +
+        ' ' +
+        btn(
+          'tx/repair/' + index,
+          'Show section',
+          'flat',
+          'Centre this section and edit its track points',
+        ) +
+        '</p>',
+    )
+    .join('')
+  const help = saved
+    ? paragraph(
+        'Older layout. Repair these sections before saving track changes or restarting service.',
+      )
+    : ''
+  return help + '<div style="max-height:142px;overflow:auto">' + list + '</div>'
 }
 
-function shape(draft: Draft, tracks: Point[][]) {
+function shape(draft: Draft, tracks: Point[][], problems: RailIssue[]) {
   const { guide, stops, mode } = draft
   if (guide === undefined) return ''
   const track = tracks[guide]
@@ -44,6 +68,14 @@ function shape(draft: Draft, tracks: Point[][]) {
       row('Radius · minimum', warning ? '<span class="bad">' + radius + ' · tight</span>' : radius),
       row('Lowest curve limit', num(detail.restricted * 3.6) + ' km/h'),
       row('Running time', num(detail.seconds) + ' s'),
+      draft.guides[guide].length && problems.some((p) => p.index === guide)
+        ? btn(
+            'tx/relax',
+            'Ease curve',
+            'wide',
+            'Try moving these track points towards a straight line',
+          )
+        : '',
       buttons(
         btn('tx/guide/' + guide, 'Done', 'solid', 'Resume stop placement'),
         btn('tx/straight', 'Clear points', '', 'Remove all track points on this section'),
@@ -56,6 +88,7 @@ function draftControls(draft: Draft) {
   const { mode, stops, loop, guide } = draft
   const rail = mode !== 'bus'
   const tracks = rail ? alignment(stops, mode, draft.guides, loop) : []
+  const problems = railIssues(mode, stops, tracks)
   const items = stops.map((s, i) => {
     const section = loop || i < stops.length - 1
     const n = draft.guides[i].length
@@ -102,7 +135,7 @@ function draftControls(draft: Draft) {
           'Reuse a stop to make an interchange. Click stop 1 again to close a loop. ' + help,
         )
       : '',
-    rail ? railControls(mode, stops, tracks, draft.enforce) : '',
+    rail ? railControls(problems) : '',
     buttons(
       btn('tx/save', 'Save line', 'solid'),
       btn(
@@ -130,12 +163,11 @@ function draftControls(draft: Draft) {
     ),
   )
   const columns = ['#', 'Stop', 'Insert', ...(rail ? ['Track'] : []), '']
-  return toolbar + shape(draft, tracks) + (items.length ? table(columns, items) : '')
+  return toolbar + shape(draft, tracks, problems) + (items.length ? table(columns, items) : '')
 }
 
 function lineControls(network: TransitNetwork, line: Line) {
-  const { id, mode, loop, guides } = line
-  const stops = line.stops.map((id) => network.stops.get(id)!)
+  const { id, mode, loop } = line
   const scheduling = loop
     ? 'Each direction starts at stop 1. Passengers can stay aboard across it.'
     : 'Both terminals share the schedule.'
@@ -151,12 +183,7 @@ function lineControls(network: TransitNetwork, line: Line) {
     input('tx/enabled', 'In service', line.enabled),
     mode === 'bus'
       ? input('tx/hold', 'Hold bunched buses', line.hold ?? false)
-      : railControls(
-          mode,
-          stops,
-          network.patterns.get(id)?.tracks ?? alignment(stops, mode, guides, loop),
-          line.enforce,
-        ),
+      : railControls(network.railExceptions.get(id) ?? [], true),
     buttons(btn('tx/edit/' + id, 'Edit stops'), btn('tx/delete', 'Remove line', 'danger')),
     paragraph(
       scheduling +
@@ -177,6 +204,14 @@ function stopControls(network: TransitNetwork, stop: Stop, catchment: boolean) {
           -180,
           180,
         ) +
+        (stop.angle === undefined
+          ? ''
+          : btn(
+              'tx/auto-angle',
+              'Follow track',
+              'wide',
+              'Align the platform with its approaches',
+            )) +
         row('Entrance', stop.entrance ? 'Street side' : 'At platform')
       : ''
   const help = linked ? 'Remove this stop from each line before deleting it. ' : ''

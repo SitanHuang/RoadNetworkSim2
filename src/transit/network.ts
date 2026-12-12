@@ -2,7 +2,7 @@ import { distance } from '../core/geometry.ts'
 import type { Driveway } from '../core/frontage.ts'
 import type { WalkRoute } from '../walk/model.ts'
 import { WalkNetwork, speed } from '../walk/network.ts'
-import { alignment, timing } from './rail.ts'
+import { alignment, railIssues, timing, type RailIssue } from './rail.ts'
 export { motion, progress } from './rail.ts'
 import type { City, Junction, Point, Zone } from '../core/model.ts'
 import type { Graph } from '../core/routes.ts'
@@ -64,6 +64,9 @@ export class TransitNetwork {
   stops = new Map<number, Stop>()
   patterns = new Map<number, Pattern>()
   issues = new Map<number, string>()
+  // Old saves may contain trains already carrying riders through tight bends.
+  // Keep the service intact and list the sections to repair in the editor.
+  railExceptions = new Map<number, RailIssue[]>()
   nodes = new Map<number, number>()
   connections = new Map<number, Map<number, number>>()
   transfers = new Map<number, Map<number, Point[]>>()
@@ -114,6 +117,11 @@ export class TransitNetwork {
       this.lines.set(line.id, line)
       const forward = this.pattern(line, 1),
         backward = this.pattern(line, -1)
+      if (forward && line.mode !== 'bus') {
+        const stops = line.stops.map((id) => this.stops.get(id)!)
+        const exceptions = railIssues(line.mode, stops, forward.tracks)
+        if (exceptions.length) this.railExceptions.set(line.id, exceptions)
+      }
       if (!forward || !backward || !line.enabled) continue
       for (const pattern of [forward, backward]) {
         this.patterns.set(line.id * pattern.direction, pattern)

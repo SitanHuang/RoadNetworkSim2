@@ -6,7 +6,7 @@ import { preset } from '../src/presets/index.ts'
 import { installChicagoTransit } from '../src/presets/chicago-transit.ts'
 import { location, sample } from '../src/terrain/model.ts'
 import { TransitNetwork } from '../src/transit/network.ts'
-import { railWarnings } from '../src/transit/rail.ts'
+import { railIssues } from '../src/transit/rail.ts'
 import { planJourney } from '../src/transit/planner.ts'
 
 function chicago() {
@@ -31,12 +31,16 @@ test('Chicago stations stay within the map and serve all seven services', () => 
     assert.ok(network.serves.has(stop.id), stop.name)
   }
   for (const p of network.patterns.values()) {
-    const problems = railWarnings(
+    const problems = railIssues(
       p.line.mode,
       p.stops.map((id) => network.stops.get(id)!),
       p.tracks,
     )
-    assert.deepEqual(problems, [], p.line.name + ' · ' + problems.join(', '))
+    assert.deepEqual(
+      problems.map((p) => p.message),
+      [],
+      p.line.name,
+    )
   }
   const lake = stops.find((s) => s.name === 'Clark/Lake')!
   const geo = location(city.terrain, lake)!

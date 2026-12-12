@@ -1,8 +1,8 @@
 import type { City, Point } from '../core/model.ts'
-import { distance, project } from '../core/geometry.ts'
+import { distance, mix, project } from '../core/geometry.ts'
 import { service } from './model.ts'
 import type { Line, Mode, Stop } from './model.ts'
-import { alignment, railWarnings } from './rail.ts'
+import { alignment, railIssues, unchangedSection } from './rail.ts'
 
 export type Draft = {
   mode: Mode
@@ -11,7 +11,6 @@ export type Draft = {
   at: number
   next: number
   loop: boolean
-  enforce?: boolean
   guides: Point[][]
   guide?: number
 }
@@ -118,15 +117,41 @@ export function editDraft(draft: Draft, key: string, index: number) {
   return true
 }
 
-export function draftProblem(draft: Draft) {
-  const { stops, mode, guides, loop, enforce } = draft
-  if (stops.length < 2) return 'Select at least two stops.'
-  if (!enforce) return
-  if (railWarnings(mode, stops, alignment(stops, mode, guides, loop)).length)
-    return 'Cannot save until the sections below meet the rail limits.'
+function issues(draft: Draft) {
+  const { stops, mode, guides, loop } = draft
+  return railIssues(mode, stops, alignment(stops, mode, guides, loop))
 }
 
-export function commitDraft(city: City, draft: Draft) {
+// Pull the guides towards equally spaced points on the chord. Changing the
+// first or last point can also change the tangent of an adjoining section.
+export function easeCurve(draft: Draft) {
+  const { stops, guides, guide } = draft
+  if (guide === undefined) return
+  const before = issues(draft).filter((p) => p.index !== guide)
+  const a = stops[guide],
+    b = stops[(guide + 1) % stops.length]
+  const original = guides[guide]
+  const target = original.map((_, i) => mix(a, b, (i + 1) / (original.length + 1)))
+  const proposal = guides.slice()
+  for (const ratio of [0.125, 0.25, 0.5, 0.75, 1]) {
+    proposal[guide] = original.map((point, i) => mix(point, target[i], ratio))
+    const remaining = issues({ ...draft, guides: proposal })
+    if (remaining.every((p) => before.some((q) => unchangedSection(p, q)))) {
+      guides[guide] = proposal[guide]
+      return
+    }
+  }
+  return 'Points unchanged. Clear points, change the platform heading or move a stop.'
+}
+
+export function prepareLine(draft: Draft) {
+  if (draft.stops.length < 2) return 'Select at least two stops.'
+  if (draft.mode !== 'bus' && issues(draft).length)
+    return 'Cannot save until the sections below meet the rail limits.'
+  return (city: City) => commitDraft(city, draft)
+}
+
+function commitDraft(city: City, draft: Draft) {
   const { mode } = draft
   const { stops, lines } = (city.transit ??= { stops: [], lines: [] })
   const sequence = draft.stops.map((stop) => {
@@ -146,8 +171,6 @@ export function commitDraft(city: City, draft: Draft) {
     line = service(city.next++, prefix + n, mode, sequence)
     lines.push(line)
   }
-  if (draft.enforce) line.enforce = true
-  else delete line.enforce
   if (draft.loop) line.loop = true
   else delete line.loop
   const guides = draft.guides.slice(0, draft.loop ? sequence.length : sequence.length - 1)

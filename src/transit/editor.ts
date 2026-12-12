@@ -1,13 +1,14 @@
 import type { Game } from '../city/game.ts'
 import { distance } from '../core/geometry.ts'
+import { bounds } from '../core/space.ts'
 import type { Point } from '../core/model.ts'
 import type { View } from '../ui/view.ts'
 import { notify } from '../ui/html.ts'
 import type { Draft } from './draft.ts'
-import { addPoint, commitDraft, draftProblem, editDraft } from './draft.ts'
-import { changeProperty, newStop, stopWarning } from './properties.ts'
+import { addPoint, easeCurve, editDraft, prepareLine } from './draft.ts'
+import { changeProperty, newStop, stopWarning, setHeading } from './properties.ts'
 import { passengerPosition } from './position.ts'
-import { platformHit, roadside } from './rail.ts'
+import { alignment, platformHit, roadside } from './rail.ts'
 import type { Mode, Stop } from './model.ts'
 
 export interface Editor {
@@ -87,16 +88,24 @@ export function snapStop(game: Game, v: View, p: Point) {
 }
 
 function saveLine(game: Game, editor: Editor, draft: Draft) {
-  const issue = draftProblem(draft)
-  if (issue) {
-    editor.warning = issue
+  const commit = prepareLine(draft)
+  if (typeof commit === 'string') {
+    editor.warning = commit
     return
   }
   game.edit((city) => {
-    editor.line = commitDraft(city, draft)
+    editor.line = commit(city)
   })
   editor.page = 'lines'
   editor.draft = undefined
+}
+
+function showSection(v: View, draft: Draft, index: number) {
+  draft.guide = index
+  const track = alignment(draft.stops, draft.mode, draft.guides, draft.loop)[index]
+  const { left, right, top, bottom } = bounds(track, 100)
+  v.center({ x: (left + right) / 2, y: (top + bottom) / 2 })
+  if (v.width && v.height) v.zoom = Math.min(2, v.width / (right - left), v.height / (bottom - top))
 }
 
 export function transitClick(game: Game, v: View, p: Point) {
@@ -229,20 +238,31 @@ export function transitAction(game: Game, v: View, command: string) {
     case 'new':
       editor.draft = { mode: arg as Mode, stops: [], at: 0, next: -1, guides: [], loop: false }
       break
+    case 'auto-angle':
+      setHeading(game, editor, undefined)
+      break
+    case 'relax':
+      if (draft) editor.warning = easeCurve(draft)
+      break
+    case 'repair':
     case 'edit': {
-      const line = network.lines.get(id)!
+      if (key === 'repair' && draft) {
+        showSection(v, draft, id)
+        break
+      }
+      const line = network.lines.get(key === 'repair' ? editor.line! : id)!
       const stops = line.stops.map((k) => network.stops.get(k)!)
       const guides = stops.map((_, i) => line.guides?.[i]?.slice() ?? [])
       editor.draft = {
         mode: line.mode,
-        existing: id,
+        existing: line.id,
         stops,
         at: stops.length,
         next: -1,
         guides,
         loop: !!line.loop,
-        enforce: line.enforce,
       }
+      if (key === 'repair') showSection(v, editor.draft, id)
       break
     }
     case 'save':
