@@ -346,6 +346,10 @@ export class Editor {
         if (hit.type === 'zone') {
           const zone = c.zones.find((z) => z.id === hit.id)!
           if (key.startsWith('allow/')) return editPolicy(zone, key.slice(6), value)
+          if (key === 'parkingSeconds') {
+            zone.parkingSeconds = Number(value)
+            return
+          }
           if (key === 'capacity') zone.occupied = (Number(value) * zone.occupied) / zone.capacity
           Object.assign(zone, { [key]: value, automatic: false })
         }
