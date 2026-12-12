@@ -5,6 +5,7 @@ import { counts, initialState } from './model.ts'
 import type { TransitState, TransitFrame, Rider, ServiceRun, Direction, Line, Intent } from './model.ts'
 import { circuit, nextDeparture, TransitNetwork } from './network.ts'
 import type { Pattern } from './network.ts'
+import { holdApproach, holdDeparture, movementTime, platformFree } from './signals.ts'
 import { planJourney, transitShare } from './planner.ts'
 import { passenger, pedestrian } from './walking.ts'
 
@@ -79,9 +80,10 @@ export class TransitSystem {
       if(cancelled.has(run.line)) return false
       const pattern=next.patterns.get(serviceId(run))!
       if(run.status==='moving'&&pattern.line.mode!=='bus') {
-        const seconds=pattern.duration[run.index]
-        if(seconds!==previous.patterns.get(serviceId(run))!.duration[run.index]) {
-          const fraction=(this.state.now-run.since)/(run.until-run.since)
+        const before=movementTime(previous.patterns.get(serviceId(run))!,run)
+        const seconds=movementTime(pattern,run)
+        if(seconds!==before) {
+          const fraction=Math.min(1,(this.state.now-run.since)/(run.until-run.since))
           run.since=this.state.now-fraction*seconds
           run.until=run.since+seconds
         }
@@ -187,6 +189,7 @@ export class TransitSystem {
       return false
     })
     if(run.retiring && !run.riders.length) return false
+    delete run.signal
     run.status='boarding'
     run.since=time
     run.alighted=before-run.riders.length
@@ -250,6 +253,7 @@ export class TransitSystem {
     const p=this.network.patterns.get(serviceId(run))!
     if(p.line.mode!=='bus' && this.state.runs.some(other=>other!==run &&
       serviceId(other)===serviceId(run) && other.index===run.index && other.status==='moving')) return
+    if(p.line.mode!=='bus'&&holdDeparture(p,this.state.runs,run.index,time))return
     const stop=p.stops[run.index], next=p.stops[run.index+1]
     if(this.doorsOpen(run,time,p.line,stop) || this.held(run,time,p.line)) return
     const stats=this.state.counts[run.line]
@@ -301,8 +305,7 @@ export class TransitSystem {
         if(this.fleet(pattern)>=circuit(pattern).fleet) continue
       }
       // A blocked platform can hold one train. Drop further slots until it clears.
-      if(line.mode!=='bus' && state.runs.some(r=>r.line===line.id && r.direction===direction &&
-        r.index===0 && r.status==='boarding')) continue
+      if(line.mode!=='bus'&&!platformFree(this.network.patterns.get(line.id*direction)!,state.runs,time))continue
       state.runs.push({id:state.next++,line:line.id,direction,status:'boarding',index:0,
         ...(line.loop?{slot:departure}:{}),
         since:time-line.dwell,until:time,alighted:0,riders:[]})
@@ -353,9 +356,12 @@ export class TransitSystem {
     for(const line of this.network.lines.values()) if(this.network.patterns.has(line.id)) this.launch(line,time)
     for(let i=0;i<state.runs.length;i++) {
       const run=state.runs[i]
+      if(run.status==='moving') {
+        const p=this.network.patterns.get(serviceId(run))!
+        if(p.line.mode==='bus'||holdApproach(p,state.runs,run,time))continue
+      }
       if(run.until>time) continue
       if(run.status==='boarding') this.depart(run,time,pending)
-      else if(this.network.lines.get(run.line)!.mode==='bus') continue
       else if(!this.arrive(run,time)) state.runs.splice(i--,1)
       this.cached=undefined
     }

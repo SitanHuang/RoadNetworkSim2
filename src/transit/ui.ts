@@ -101,7 +101,7 @@ function lineDetail(game:Game,line:Line,frame:TransitFrame) {
     const id=network.patterns.get(r.line*r.direction)!.stops[index]
     const stop=network.stops.get(id)!
     return [btn('tx/run/'+r.id,(r.direction===1?'↓ ':'↑ ')+ell(stop.name),'flat','Inspect vehicle '+r.id),
-      r.status==='boarding'?'Dwell':line.mode==='bus'?'On road':clock(r.until),num(r.load)+' / '+num(line.capacity)]
+      r.status==='boarding'?'Dwell':line.mode==='bus'?'On road':r.signal==='approach'?'Signal':clock(r.until),num(r.load)+' / '+num(line.capacity)]
   })
   const issue=network.issues.get(line.id)
   const lap=line.loop&&pattern&&reverse?block('Circuit · both directions',`<section>

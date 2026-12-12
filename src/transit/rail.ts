@@ -3,6 +3,7 @@ import type { City, Point } from '../core/model.ts'
 import type { Mode, RunFrame, Stop } from './model.ts'
 import type { Pattern } from './network.ts'
 
+import { trainDistance } from './signals.ts'
 import { offset, platform } from './alignment.ts'
 import { acceleration, bogie, limit, stock, timing } from './running.ts'
 export { alignment, platform } from './alignment.ts'
@@ -107,7 +108,7 @@ export function roadside(city:City,p:Point,mode:Mode) {
 export function trainCars(pattern:Pattern,run:RunFrame,time:number) {
   const {tracks,line}=pattern, {mode}=line
   const current=timing(mode,tracks[run.index])
-  const centre=run.status==='boarding'?0:current.along(time-run.since)
+  const centre=trainDistance(pattern,run,time)
   const loop=pattern.stops[0]===pattern.stops.at(-1)
   const pose=(d:number)=>{
     let i=run.index, metres=current.metres

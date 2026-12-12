@@ -81,6 +81,7 @@ export interface ServiceRun {
   direction: Direction
   index: number
   status: 'boarding' | 'moving'
+  signal?:'approach'|'release'
   since: number
   until: number
   /** Scheduled departure from the first station of this circuit. */
