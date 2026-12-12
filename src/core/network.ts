@@ -78,7 +78,6 @@ export function removeRoad(city: City, id: number): void {
   const [road] = city.roads.splice(i, 1)
   for (const n of [road.a, road.b]) {
     const j = city.nodes.findIndex(x => x.id === n)
-    if (j < 0) continue
     if (!city.roads.some(r => r.a === n || r.b === n)) { city.nodes.splice(j, 1); continue }
     const node = city.nodes[j]
     node.banned = node.banned.filter(pair => !pair.includes(id))
