@@ -70,15 +70,19 @@ function setback(edge: Edge, arms: Road[]) {
   return depth ? Math.min(depth + 4, edge.length * 0.45) : 2
 }
 
+export function redDuration(edge: Edge) {
+  const { cycle, split } = edge.to
+  return cycle * (edge.primary ? 1 - split : split) + clearance
+}
+
 function controlWait(edge: Edge) {
   if (edge.control === 'stop') return 5
   if (edge.control === 'priority' && !edge.primary) return 3
   if (edge.control !== 'signal') return 0
-  const { cycle, split } = edge.to
   // With uniformly distributed arrivals, R / C of drivers see red and
   // those drivers have R / 2 seconds left to wait on average.
-  const red = cycle * (edge.primary ? 1 - split : split) + clearance
-  return (red * red) / (2 * cycle)
+  const red = redDuration(edge)
+  return (red * red) / (2 * edge.to.cycle)
 }
 
 function penalty(a: Edge, b: Edge) {

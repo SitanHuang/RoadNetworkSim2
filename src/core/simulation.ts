@@ -10,6 +10,7 @@ import { TransitSystem } from '../transit/system.ts'
 import { bits } from './vehicles.ts'
 import { Demand, Random } from './demand.ts'
 import type { Trip } from './demand.ts'
+import { observeExit, measureTraffic } from './link-delay.ts'
 import { changeLane } from './driving.ts'
 import type { Car, Traffic } from './driving.ts'
 import { lossLog, recordLoss } from './losses.ts'
@@ -271,7 +272,7 @@ export class Simulation {
       }
       if (car.path.length === 1 && car.exit && car.x >= car.exit.x) {
         car.distance -= car.x - car.exit.x
-        link.exits++
+        observeExit(link, car)
         this.roadMix.record(edge.id, car)
         this.finish(car)
         this.cars.delete(car.id)
@@ -281,7 +282,7 @@ export class Simulation {
         this.cars.delete(car.id)
         lane.splice(i--, 1)
       } else if (car.x >= edge.length && !leader) {
-        link.exits++
+        observeExit(link, car)
         this.roadMix.record(edge.id, car)
         if (car.parkRide) {
           const rider = this.transit.state.driving[car.parkRide]
@@ -312,24 +313,8 @@ export class Simulation {
 
   private moved = new Set<Car>()
 
-  private measure() {
-    for (const t of this.traffic.values()) {
-      let count = 0,
-        speed = 0,
-        queue = 0
-      for (const lane of t.lanes)
-        for (const car of lane) {
-          count++
-          speed += car.speed
-          if (car.speed < 1.4) queue++
-        }
-      t.queue = queue
-      t.count = count
-      t.speed = count ? speed / count : t.edge.limit
-      const extra = t.edge.length / Math.max(1, t.speed) - t.edge.seconds
-      t.edge.delay =
-        0.65 * t.edge.delay + 0.35 * Math.max(0, Math.min(300, extra), (queue * 2) / t.lanes.length)
-    }
+  private measure(updateDelay = true) {
+    for (const link of this.traffic.values()) measureTraffic(link, updateDelay)
     this.graph.refresh()
   }
 
@@ -430,6 +415,8 @@ export class Simulation {
         t.edge.delay = old.edge.delay
         t.flow = old.flow
         t.exits = old.exits
+        t.departures = old.departures
+        t.loss = old.loss
       }
     }
     const { relocate, restoreCar } = relocation(previous, this.graph, this.traffic)
@@ -453,7 +440,7 @@ export class Simulation {
       }
     }
     this.sortLanes()
-    this.measure()
+    this.measure(false)
   }
 
   private sortLanes() {
@@ -491,6 +478,8 @@ export class Simulation {
         t.count,
         t.speed,
         t.queue,
+        t.departures ?? 0,
+        t.loss ?? 0,
       ]),
     }
   }
@@ -527,10 +516,20 @@ export class Simulation {
       this.traffic.get(car.path[0])!.lanes[car.lane].push(car)
     }
     this.sortLanes()
-    for (const [id, delay, flow, exits, count, speed, queue] of state.traffic) {
+    for (const [
+      id,
+      delay,
+      flow,
+      exits,
+      count,
+      speed,
+      queue,
+      departures = 0,
+      loss = 0,
+    ] of state.traffic) {
       const t = this.traffic.get(id)!
       t.edge.delay = delay
-      Object.assign(t, { flow, exits, count, speed, queue })
+      Object.assign(t, { flow, exits, count, speed, queue, departures, loss })
     }
     this.roadMix.restore(state.roadMix, this.traffic)
     this.graph.refresh()

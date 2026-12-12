@@ -19,6 +19,7 @@ const field = {
   approachLane: 12,
   committed: 13,
   hold: 14,
+  sectionLoss: 15,
 } as const
 export const stride = Object.keys(field).length
 
@@ -37,6 +38,7 @@ export function writeVehicle(buffer: Float64Array, start: number, car: Car) {
   buffer[start + field.approach] = car.approach ?? 0
   buffer[start + field.approachLane] = car.approachLane ?? 0
   buffer[start + field.committed] = car.committed ?? -1
+  buffer[start + field.sectionLoss] = car.sectionLoss ?? -1
   buffer[start + field.hold] = car.hold ? holds.indexOf(car.hold) : -1
 }
 
@@ -52,6 +54,9 @@ export function updateVehicles(cars: Map<number, Car>, buffer: Float64Array) {
     car.distance = buffer[start + field.distance]
     car.standstill = buffer[start + field.standstill]
     car.lastCheck = buffer[start + field.lastCheck]
+    const loss = buffer[start + field.sectionLoss]
+    if (loss >= 0) car.sectionLoss = loss
+    else if (car.sectionLoss !== undefined) delete car.sectionLoss
     const committed = buffer[start + field.committed]
     if (committed >= 0) car.committed = committed
     else if (car.committed !== undefined) delete car.committed

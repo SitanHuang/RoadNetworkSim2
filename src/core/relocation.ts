@@ -45,6 +45,8 @@ export function relocation(
     // Keep a driver's planned route if every remaining movement is legal.
     // A local edit should only trigger searches for the affected drivers.
     let valid = car.path[0] === t.edge.id
+    const old = previous.get(car.path[0])!.edge
+    if (!valid || old.from.id !== t.edge.from.id || old.to.id !== t.edge.to.id) car.sectionLoss = 0
     let last = t.edge
     for (let i = 1; valid && i < car.path.length; i++) {
       const next = graph.edges.get(car.path[i])
