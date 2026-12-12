@@ -1,0 +1,28 @@
+# Event calendar
+
+Open **Events** for a forecast of passenger trip starts. Day 1 is Friday. Times are local simulation times. The 24-hour, three-day and week views include active waves, the next 15 minutes of expected departures and the total expected starts in each wave. **In** means travel towards the venue and **Out** means travel away from it. A click on a venue locates it on the map.
+
+**Event intensity** controls the automatic programme. At **Off**, the ordinary daily demand curves remain in effect. For a single exception, select a venue and clear **Include this venue**. An airport with this setting cleared still attracts passengers under its regular daily profile.
+
+Under **Bookings**, set the first day, start time, venue, travellers per wave, direction and recurrence. For a return wave, the stay begins after the first wave ends. The residential end can be a particular housing district or a draw from occupied homes, weighted by population and distance. Bookings add demand, even at a venue with an automatic event that day. Disable that venue's programme to replace it. The city trip multiplier scales the forecast and the bookings. The separate one-time wave controls retain their own explicit trip counts.
+
+## Demand allocation
+
+Each minute the ordinary origin and destination flows are summed by venue. The same daily volume is used for both directions. A share is deducted from the smooth traffic curve before it is distributed across waves. For example, if an airport attracts 2,000 daily trips per direction, the normal setting retains 1,100 on the smooth curve. The other 900 are divided into three banks of 270, 360 and 270. These are expectations. Individual trips are sampled from a Poisson process, so actual counts vary.
+
+| Venue | Normal allocation | Timing |
+| --- | --- | --- |
+| Airport | 45% to banks | Three groups of departures and three of arrivals each day |
+| School | 40% to bell times | Weekday morning and afternoon, with 10% of normal demand retained on weekends |
+| Attraction | 25% to a show | Friday evening or weekend daytime |
+| Stadium | 60% to a match, plus additional attendance where feasible | Friday plus selected Wednesday and Saturday fixtures |
+
+The school timing follows the morning and afternoon concentrations in [FHWA travel survey summaries](https://www.fhwa.dot.gov/policyinformation/pubs/our_nations_highways_2026/travel.cfm). The airport pattern uses the operational profiles and banks discussed in [ACRP Report 82](https://crp.trb.org/acrp0715/wp-content/themes/acrp-child/documents/057/original/ACRP_82_Preparing_Peak_Period_and_Operational_Profiles_Guidebook.pdf). The fractions, programme days and times are scenario settings. A stable draw based on venue ID and day keeps the programme consistent over saving and reloading.
+
+## Attendance and access
+
+A stadium can host an event with zero routine occupants. Expected attendance is bounded by a draw of 45–85% of seating, 5.5–9.5% of current residents and 1.5 hours of estimated venue access. Only attendance above the existing daily demand is added before applying the programme intensity. This approach follows the use of venue capacity, population by origin area and a screen line near the venue in [FHWA's planned event handbook, chapter 5](https://ops.fhwa.dot.gov/publications/fhwaop04010/chapter5_03.htm). The bounds are game assumptions. Each generated trip represents one traveller, so parties sharing cars are omitted.
+
+The arrival profile rises towards the event and the departure profile peaks early in the release. A two-hour arrival wave sends 68.75% of its trips in the last hour, within the 62–82% range of the stadium examples in FHWA table 5-15a. The curves use beta distributions with shape parameters (3, 2) and (2, 4). The integral over each simulation step determines the expected trip count.
+
+**Peak** divides the highest hourly rate of the wave by the estimated supply for that event. Road supply is based on local street and avenue links within 320 m of the venue. Each is counted once. The [FHWA reference saturation flow](https://ops.fhwa.dot.gov/publications/fhwahop08024/chapter3.htm) of 1,900 passenger cars per lane per hour is multiplied by the scheduled green fraction, or 0.65 at other junctions. A further 45% share is allowed for event traffic. For each nearby scheduled transit line, 55% of nominal one-direction capacity is added. These allowances are game assumptions. The access estimate uses straight-line stop coverage and excludes ordinary traffic, actual vehicle loads and downstream bottlenecks. Actual travellers still compete for space on roads and at stops, and a missed connection can leave a passenger in a queue.
