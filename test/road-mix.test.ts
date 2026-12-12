@@ -17,7 +17,7 @@ test('directional exit counts cross a save and a worker frame once and expire du
   const game = new Game(corridor(), 0)
   const { sim } = game
   const trip = { origin: 1, target: 4, source: 8, destination: 9, start: 0, purpose: 'Work' }
-  sim.request(trip)
+  sim.request({ ...trip, vehicle: 'car' })
   sim.request({ ...trip, vehicle: 'truck' })
   sim.request({ ...trip, origin: 4, target: 1, vehicle: 'taxi' })
   while (sim.time < 55) sim.step(0)
