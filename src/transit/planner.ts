@@ -55,19 +55,18 @@ function drivingTime(network: TransitNetwork, trip: Trip) {
   return path ? roadTime(graph, path) : Infinity
 }
 
-// Door-to-door comparison. Parking and retrieval add time even on a free-flow road.
-export function transitShare(network: TransitNetwork, trip: Trip, journey: Journey) {
-  const driving = drivingTime(network, trip)
+function parkingCost(network: TransitNetwork, trip: Trip) {
+  if (trip.vehicle === 'taxi') return 60
+  if (trip.destination < 0) return 90
   const end = network.endpoint(trip.destination)
-  const parking =
-    trip.vehicle === 'taxi'
-      ? 60
-      : end && 'use' in end && end.use === 'airport'
-        ? 420
-        : trip.destination < 0
-          ? 90
-          : 210
-  return 1 / (1 + Math.exp((journey.cost - driving - parking) / 270))
+  if (!end || !('use' in end)) return 210
+  return end.parkingSeconds ?? (end.use === 'airport' ? 420 : 210)
+}
+
+// Compare the costs of the two alternatives without delaying actual arrivals.
+export function transitShare(network: TransitNetwork, trip: Trip, journey: Journey) {
+  const driving = drivingTime(network, trip) + parkingCost(network, trip)
+  return 1 / (1 + Math.exp((journey.cost - driving) / 270))
 }
 
 function access(

@@ -74,6 +74,8 @@ export interface Zone {
   polygon: Point[]
   capacity: number
   occupied: number
+  /** Generalised cost of parking at this destination, in equivalent seconds of driving. */
+  parkingSeconds?: number
   frontage?: number
   automatic?: boolean
 }

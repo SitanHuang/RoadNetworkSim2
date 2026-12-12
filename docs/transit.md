@@ -32,17 +32,19 @@ The route search is organised in boarding rounds as in [Delling, Pajor and Werne
 
 Time is valued in equivalent seconds on a train. Separate preferences are drawn per trip from uniform ranges within [UK Department for Transport TAG M3.2, table 1](https://assets.publishing.service.gov.uk/media/666af32effd07973a043d110/tag-unit-m3.2-public-transport-assignment-modelling.pdf#page=20).
 
-| Component | Cost |
-| --- | --- |
-| Walking or changing platforms | 1.5–2 times elapsed time |
-| Waiting | 1.5–2.5 times elapsed time |
-| Bus ride | 1–1.4 times elapsed time |
-| Rail ride | Elapsed time |
-| Additional boarding | 2–5 minutes |
+| Component                     | Cost                       |
+| ----------------------------- | -------------------------- |
+| Walking or changing platforms | 1.5–2 times elapsed time   |
+| Waiting                       | 1.5–2.5 times elapsed time |
+| Bus ride                      | 1–1.4 times elapsed time   |
+| Rail ride                     | Elapsed time               |
+| Additional boarding           | 2–5 minutes                |
 
 For services less than ten minutes apart, the initial wait estimate is half the headway. An adjustment for uneven intervals is made after four intermediate departure gaps have been observed. If H is the observed gap, the estimate for random arrivals is the mean of H² divided by twice the mean of H, since twice as many passengers arrive in a gap twice as long. Gaps are normalised by scheduled headway and the estimate is bounded below by half the current headway. On less frequent services the scheduled departure is used. An extra headway is added for each full vehicle load already waiting in that direction.
 
 For a candidate with cost T and a direct road trip with cost C, the probability of transit is 1 / (1 + exp((T − C) / 270)). This is a binary logit model, a form discussed in [TAG M2.1](https://www.gov.uk/government/publications/tag-unit-m2-1-variable-demand-modelling). Road time includes congestion, incident penalties and turning delays. The 270 s dispersion and parking allowances of 210 s locally, 420 s at airports and 90 s for outbound trips are scenario assumptions. A taxi specified on the trip has a 60 s allowance. The resulting shares have not been calibrated to Beijing or another particular city.
+
+The parking cost at a district can be changed in equivalent seconds of driving. Include time spent searching and walking, plus any parking fee converted at the assumed value of time. This replaces the default allowance for private cars ending their trip there. It affects the choice of transport without adding time to the recorded trip. Taxis and the separate cost of parking at a station are unchanged.
 
 ## Passenger and vehicle movement
 

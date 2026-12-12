@@ -51,6 +51,27 @@ test('a disruption on the road makes transit more competitive for the same journ
   assert.ok(transitShare(sim.network, trip, plan) > before)
 })
 
+test('parking at the destination affects drivers but leaves taxis and transfer times unchanged', () => {
+  const city = parallel()
+  const sim = new TransitSystem(city, new Graph(city))
+  const [home, office] = city.zones
+  const commute = { ...trip, source: home.id, destination: office.id }
+  const plan = () => planJourney(sim.network, sim.state, {}, commute)!
+  const initial = plan()
+  const likelihood = (vehicle: 'car' | 'taxi') =>
+    transitShare(sim.network, { ...commute, vehicle }, initial)
+  const driver = likelihood('car')
+  const taxi = likelihood('taxi')
+  home.parkingSeconds = 1800
+  assert.equal(likelihood('car'), driver)
+  office.parkingSeconds = 0
+  assert.ok(likelihood('car') < driver)
+  office.parkingSeconds = 1800
+  assert.ok(likelihood('car') > driver)
+  assert.equal(likelihood('taxi'), taxi)
+  assert.deepEqual(plan(), initial)
+})
+
 test('the mode comparison uses partial roads at each end of an external trip', () => {
   const city = parallel()
   const sim = new TransitSystem(city, new Graph(city))
