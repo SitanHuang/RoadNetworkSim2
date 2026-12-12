@@ -39,7 +39,20 @@ export const classes = {
   ramp: { title: 'Ramp', speed: 50, lanes: 1, oneWay: true },
 }
 export type Kind = keyof typeof classes
+export interface RoadDefaults {
+  speed?: number
+  lanes?: number
+  policy?: PolicyRule | null
+}
+
+export interface RoadCorridor {
+  id: number
+  name: string
+  defaults: RoadDefaults
+}
+
 export interface Road {
+  corridor?: number
   generated?: Generated
   policy?: PolicyRule
   id: number
@@ -93,6 +106,7 @@ export interface City {
   next: number
   nodes: Junction[]
   roads: Road[]
+  corridors?: RoadCorridor[]
   zones: Zone[]
   naming?: Naming
   boundary?: number

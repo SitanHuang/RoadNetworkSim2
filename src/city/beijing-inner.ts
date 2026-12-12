@@ -1,7 +1,8 @@
 import { addInnerDistricts } from './beijing-districts.ts'
 import type { City } from '../core/model.ts'
 import { addRoad } from '../core/network.ts'
-import { populatedBeijing } from './beijing-urban.ts'
+import { applyRoadEdit } from './road-corridors.ts'
+import { groupRing, populatedBeijing } from './beijing-urban.ts'
 import { installBeijingMetro } from './beijing-metro.ts'
 import { completeRing } from './second-ring.ts'
 
@@ -94,6 +95,14 @@ export function innerBeijing() {
   }
   streets(city)
   completeRing(city)
+  groupRing(city)
+  // The axis runs from Xidan to Dongdan in this layout.
+  const avenue = city.roads.filter(
+    (r) =>
+      r.kind === 'avenue' && r.points.every((p) => p.y === 13425 && p.x >= 17550 && p.x <= 20625),
+  )
+  for (const r of avenue) r.name = r.points.every((p) => p.x <= 18825) ? '西长安街' : '东长安街'
+  applyRoadEdit(city, new Set(avenue.map((r) => r.id)), {}, { name: '长安街' })
   addInnerDistricts(city)
   installBeijingMetro(city)
   return city

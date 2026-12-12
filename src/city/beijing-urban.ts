@@ -1,3 +1,4 @@
+import { applyRoadEdit } from './road-corridors.ts'
 import { curve, mix } from '../core/geometry.ts'
 import type { City, Junction, Point, Road } from '../core/model.ts'
 import { moveNode, reverseRoad } from '../core/network.ts'
@@ -157,6 +158,14 @@ export function prioritizeRing(graph: Graph) {
   }
 }
 
+export function groupRing(city: City) {
+  const ring = city.roads.filter(
+    (r) => r.kind === 'highway' && /^[东西南北]二环(南段)?$/.test(r.name),
+  )
+  const id = ring.find((r) => r.corridor)?.corridor
+  applyRoadEdit(city, new Set(ring.map((r) => r.id)), {}, { id, name: '二环路' })
+}
+
 export function populatedBeijing() {
   const city = beijing()
   city.name = 'Beijing · Urban'
@@ -173,5 +182,6 @@ export function populatedBeijing() {
   }
   finishInterchanges(city)
   signExpressways(city)
+  groupRing(city)
   return city
 }

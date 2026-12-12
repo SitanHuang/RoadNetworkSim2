@@ -135,6 +135,8 @@ export function removeRoad(city: City, id: number): void {
   const i = city.roads.findIndex((r) => r.id === id)
   if (i < 0) throw new Error('That road no longer exists.')
   const [road] = city.roads.splice(i, 1)
+  if (road.corridor && !city.roads.some((r) => r.corridor === road.corridor))
+    city.corridors = city.corridors?.filter((group) => group.id !== road.corridor)
   for (const n of [road.a, road.b]) {
     const j = city.nodes.findIndex((x) => x.id === n)
     if (!city.roads.some((r) => r.a === n || r.b === n)) {
