@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { readFile } from 'node:fs/promises'
 import { recordedMinutes } from '../src/city/road-history.ts'
-import { queueFrequency } from '../src/ui/roads/queue-frequency.ts'
+import { queueFrequency, queueReadings } from '../src/ui/roads/queue-frequency.ts'
 import { checkpoint } from '../src/city/checkpoint.ts'
 
 test('Friday starts include earlier traffic history and resume from the same running city', async () => {
@@ -27,7 +27,10 @@ test('Friday starts include earlier traffic history and resume from the same run
         Object.values(counts).reduce((n, v) => n + v, 0),
       )
     }
+    assert.equal(queueReadings(game, 4410, 1440)?.spillSamples, 6 * (minutes - 435))
     if (id === 'rush') {
+      assert.equal(queueReadings(game, 4410, 15)?.spillback, 14)
+      assert.equal(queueReadings(game, 4410, 60)?.spillback, 20)
       const ramp = roadDemand(game, 4440, 15)
       assert.equal(ramp.total, 97)
       assert.deepEqual(ramp.pairs[0], { source: 4641, destination: 4636, count: 4 })

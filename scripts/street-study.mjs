@@ -1,6 +1,7 @@
 // node --experimental-strip-types scripts/street-study.mjs [Friday checkpoint file]
 import { readFile } from 'node:fs/promises'
 import { checkpoint } from '../src/city/checkpoint.ts'
+import { history, recordRoadStats } from '../src/city/road-history.ts'
 import { dt } from '../src/core/simulation.ts'
 import { View } from '../src/ui/view.ts'
 import { historicalRoad } from '../src/ui/roads/history.ts'
@@ -33,6 +34,7 @@ const counts = { occupied: 0, slow: 0, alone: 0, aloneWithLongDelay: 0, highStor
 const links = new Map()
 for (let sample = 0; sample < samples; sample++) {
   for (let step = 0; step < 10 / dt; step++) game.step()
+  if ((sample + 1) % 6 === 0) recordRoadStats(game)
   for (const road of roads) {
     const { count, ratio } = roadMetrics(game, road)
     if (!count) continue
@@ -54,3 +56,22 @@ for (let sample = 0; sample < samples; sample++) {
 }
 const persistent = [...links.values()].filter((r) => r.slow >= samples / 2)
 console.log({ path, samples, roads: roads.length, ...counts, persistent })
+
+const log = history(game)
+const exposures = []
+for (const link of game.sim.traffic.values()) {
+  const { id, road } = link.edge
+  const { spillSamples, spillback, blocked } = log.constraints.report(
+    id,
+    log.minute - 9,
+    log.minute,
+  )
+  if (spillSamples !== 60) throw Error('Expected sixty spillback readings')
+  if (spillback) exposures.push({ id, name: road.name, lanes: road.lanes, blocked, spillback })
+}
+exposures.sort((a, b) => b.spillback - a.spillback)
+console.log({
+  directions: exposures.length,
+  oneLane: exposures.filter((x) => x.lanes === 1).length,
+  top: exposures.slice(0, 6),
+})
