@@ -22,11 +22,14 @@ import { DistrictTrips, type JourneyLog } from './district-trips.ts'
 import type { City } from './model.ts'
 import { Graph } from './routes.ts'
 import type { Edge } from './routes.ts'
+import { admissionSeconds } from './entry-queues.ts'
+import { EntryHistory } from './entry-history.ts'
 import { Admission } from './admission.ts'
 import { relocation } from './relocation.ts'
 
 export const dt = 0.4
 const perMinute = 60 / dt
+const admissionTicks = admissionSeconds / dt
 
 export class Simulation {
   graph: Graph
@@ -45,6 +48,7 @@ export class Simulation {
   roadMix = new RoadMix()
   roadSamples = new RoadSamples()
   districtTrips: DistrictTrips
+  entryHistory: EntryHistory
   commutes: Commutes
   private heldDemand = false
   private journeys: JourneyLog = {
@@ -72,6 +76,7 @@ export class Simulation {
     this.tick = Math.round(start / dt)
     this.history = new History(this.time)
     this.districtTrips = new DistrictTrips(this.time)
+    this.entryHistory = new EntryHistory(this.time)
     this.graph.setHour(Math.floor(this.time / 3600) % 24)
     this.init()
   }
@@ -189,6 +194,7 @@ export class Simulation {
   private spawn(trip: Trip) {
     const result = this.admission.attempt(this, trip)
     if (result === 'waiting') return false
+    this.entryHistory.resolve(trip, this.time, typeof result === 'string' ? result : 'admitted')
     if (typeof result === 'string') this.fail(trip, result)
     else {
       if (!trip.trial) this.next++
@@ -384,9 +390,15 @@ export class Simulation {
       this.walk.step(this.time, this.journeys)
       this.transit.step(this.time, this.pending, this.journeys)
     }
-    if (this.tick % 5 === 0) {
+    if (this.tick % admissionTicks === 0) {
       if (!controlled) {
-        const fresh = this.demand.generate(this.time, dt * 5, scale, this.rng, demandMinute)
+        const fresh = this.demand.generate(
+          this.time,
+          admissionSeconds,
+          scale,
+          this.rng,
+          demandMinute,
+        )
         if (!this.heldDemand)
           for (const trip of fresh) {
             const match = this.commutes.take(trip, this.rng)
@@ -396,6 +408,7 @@ export class Simulation {
       }
       this.admission.beginPass()
       if (this.pending.length) this.pending = this.pending.filter((trip) => !this.spawn(trip))
+      this.entryHistory.observe(this.time, this.pending)
     }
     // Stagger decisions over five ticks so a platoon does not switch at once.
     for (const t of this.traffic.values()) {
@@ -416,6 +429,7 @@ export class Simulation {
     if (this.tick % perMinute === 0) {
       this.history.sample(this.time, this.pending.length, this.traffic)
       this.districtTrips.sample(this.time)
+      this.entryHistory.sample(this.time)
       this.roadMix.sample()
       this.roadSamples.sample()
     }
@@ -440,6 +454,7 @@ export class Simulation {
     for (const [id, old] of previous) {
       const t = this.traffic.get(id)
       if (!t || old.edge.from.id !== t.edge.from.id || old.edge.to.id !== t.edge.to.id) {
+        this.entryHistory.retire(id)
         this.roadMix.forget(id)
         this.roadSamples.forget(id)
         if (t) this.roadSamples.start(id)
@@ -501,6 +516,7 @@ export class Simulation {
       history: this.history.save(),
       commutes: this.commutes.save(),
       districtTrips: this.districtTrips.save(),
+      entryHistory: this.entryHistory.save(),
       roadMix: this.roadMix.save(),
       roadSamples: this.roadSamples.save(),
       walk: this.walk.state,
@@ -532,6 +548,7 @@ export class Simulation {
     this.history = History.restore(this.time, state.history)
     this.commutes.restore(state.commutes)
     this.districtTrips = DistrictTrips.restore(this.time, state.districtTrips)
+    this.entryHistory = EntryHistory.restore(this.time, state.entryHistory)
     this.transit.restore(state.transit)
     this.walk.restore(state.walk)
     this.pending = state.pending
