@@ -2,7 +2,7 @@ import type { Edge, Graph } from './routes.ts'
 
 // A single heap slot per directed link allows decrease-key without allocating
 // a new path prefix. Only touched entries are cleared after each query.
-class OpenSet {
+export class OpenSet {
   private heap:Int32Array
   private positions:Int32Array
   private rank:Float64Array
