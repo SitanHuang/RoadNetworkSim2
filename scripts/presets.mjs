@@ -1,16 +1,19 @@
 import { readFile, writeFile } from 'node:fs/promises'
+import { chicagoWater } from './cook-county.mjs'
 import { grid } from '../src/terrain/model.ts'
 
-// Repack three city exports. Each must contain an unscaled World import.
+// Repack city exports. Each must contain an unscaled World import.
 const files = process.argv.slice(2)
-if (files.length !== 3)
-  throw new Error('Pass the San Francisco, Las Vegas and Beijing exports in that order.')
-const side = 352
+if (files.length !== 5)
+  throw new Error(
+    'Pass the San Francisco, Las Vegas, Beijing and Chicago exports followed by the directory of extracted Cook County shapefiles.',
+  )
 
-function pack(map) {
-  const { water, heights } = grid(map)
+async function pack(map, side, cook) {
+  const { water: source, heights } = grid(map)
+  const water = cook ? await chicagoWater(cook, map, source) : source
   const scale = map.cols / side
-  const mask = new Uint8Array((side * side) / 8)
+  const mask = new Uint8Array(Math.ceil((side * side) / 8))
   const bytes = []
   let last = 0,
     same = 0
@@ -64,8 +67,8 @@ function pack(map) {
 }
 
 const data = {}
-for (const [index, key] of ['sf', 'vegas', 'capital'].entries()) {
+for (const [index, key] of ['sf', 'vegas', 'capital', 'chicago'].entries()) {
   const map = JSON.parse(await readFile(files[index], 'utf8')).state.city.terrain
-  data[key] = pack(map)
+  data[key] = key === 'chicago' ? await pack(map, map.cols, files[4]) : await pack(map, 352)
 }
 await writeFile('src/presets/maps.json', JSON.stringify(data) + '\n')

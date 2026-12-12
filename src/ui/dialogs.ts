@@ -19,7 +19,12 @@ export function files(game: Game, saves: Entry[]) {
     <div class="buttons">${btn('new/millbrook', 'Millbrook')}${btn('new/northmoor', 'Northmoor')}</div>
     <p>Your current city will be saved before switching.</p>
   </section><section><h3>Geographic maps · offline</h3>
-    ${Object.entries({ sf: 'San Francisco', vegas: 'Las Vegas', capital: 'Beijing · terrain' })
+    ${Object.entries({
+      sf: 'San Francisco',
+      vegas: 'Las Vegas',
+      capital: 'Beijing · terrain',
+      chicago: 'Chicago',
+    })
       .map(
         ([id, label]) =>
           `<div class="row"><span>${label}</span><div class="line">${btn('new/' + id, 'Starter network')}${btn('new/' + id + '-terrain', 'Terrain only')}</div></div>`,

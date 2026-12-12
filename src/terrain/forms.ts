@@ -71,6 +71,7 @@ export const presets: Record<string, [number, number]> = {
   Chongqing: [29.558, 106.557],
   'Hong Kong': [22.302, 114.171],
   'New York': [40.753, -73.983],
+  Chicago: [41.888, -87.665],
   'San Francisco': [37.774, -122.419],
   Zürich: [47.374, 8.541],
 }

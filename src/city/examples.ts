@@ -10,7 +10,8 @@ import { preset } from '../presets/index.ts'
 export function example(key: string) {
   const [region, kind] = key.split('-')
   const terrainOnly = kind === 'terrain'
-  const geographic = region === 'sf' || region === 'vegas' || region === 'capital'
+  const geographic =
+    region === 'sf' || region === 'vegas' || region === 'capital' || region === 'chicago'
   const layouts: Record<string, () => ReturnType<typeof emptyCity>> = {
     linton,
     beijing,
