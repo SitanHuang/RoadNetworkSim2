@@ -1,14 +1,15 @@
 import type { Game } from '../city/game.ts'
 import { endpoint } from '../core/external.ts'
-import { btn, clock, esc, head, icon, input, num, row, tabs } from '../ui/html.ts'
+import { btn, clock, esc, head, icon, input, metres, num, row, tabs } from '../ui/html.ts'
 import type { View } from '../ui/view.ts'
 import { editing, transitClick as place } from './editor.ts'
+import type { Draft } from './editor.ts'
 import { manifest, transitInspect, vehicleDetail } from './inspect.ts'
-import { platform } from './rail.ts'
+import { alignment, platform, stopAngle, tightRadius, timing } from './rail.ts'
 import type { Point } from '../core/model.ts'
 import { counts, modes } from './model.ts'
 import type { Line, Stop, TransitFrame } from './model.ts'
-import { nextDeparture } from './network.ts'
+import { circuit, nextDeparture } from './network.ts'
 import { colour } from './render.ts'
 
 export { drawTransit } from './render.ts'
@@ -35,7 +36,7 @@ function table(headings:string[], rows:string[][]) {
 
 function lineButton(line:Line) {
   const swatch=`<i style="display:inline-block;width:10px;height:4px;filter:var(--drawing,none);background:${colour(line)}"></i>`
-  return btn('tx/line/'+line.id,swatch+ell(line.name),'flat',modes[line.mode]+' · '+line.name)
+  return btn('tx/line/'+line.id,swatch+ell(line.name)+(line.loop?' ↻':''),'flat',modes[line.mode]+' · '+line.name)
 }
 
 function stopButton(stop:Stop) {
@@ -84,22 +85,30 @@ function lineDetail(game:Game,line:Line,frame:TransitFrame) {
   const {network}=game.sim.transit
   const stats=frame.counts[line.id]??counts()
   const pattern=network.patterns.get(line.id), time=game.sim.time
+  const reverse=network.patterns.get(-line.id)
   const stops=line.stops.map((id,i)=>{
     const stop=network.stops.get(id)!
-    const offset=pattern?.offsets[i]??0
-    const next=nextDeparture(line,time-offset)+offset
-    return [stopButton(stop),num(frame.queues[id]??0),!pattern||i===line.stops.length-1?'—':clock(next)]
+    function scheduled(offset?:number) {
+      return offset===undefined?'—':clock(nextDeparture(line,time-offset)+offset)
+    }
+    const backward=line.loop?(line.stops.length-i)%line.stops.length:line.stops.length-i-1
+    return [stopButton(stop),num(frame.queues[id]??0),
+      !line.loop&&i===line.stops.length-1?'—':scheduled(pattern?.offsets[i]),
+      !line.loop&&i===0?'—':scheduled(reverse?.offsets[backward])]
   })
   const vehicles=frame.runs.filter(r=>r.line===line.id).map(r=>{
     const index=r.index+(r.status==='moving'?1:0)
-    const id=r.direction===1?line.stops[index]:line.stops[line.stops.length-index-1]
+    const id=network.patterns.get(r.line*r.direction)!.stops[index]
     const stop=network.stops.get(id)!
     return [btn('tx/run/'+r.id,(r.direction===1?'↓ ':'↑ ')+ell(stop.name),'flat','Inspect vehicle '+r.id),
       r.status==='boarding'?'Dwell':line.mode==='bus'?'On road':clock(r.until),num(r.load)+' / '+num(line.capacity)]
   })
   const issue=network.issues.get(line.id)
+  const lap=line.loop&&pattern&&reverse?block('Circuit · both directions',`<section>
+    ${row('Loop time ↓ / ↑',minutes(circuit(pattern).period)+' / '+minutes(circuit(reverse).period))}
+    ${row('Scheduled fleet ↓ / ↑',circuit(pattern).fleet+' / '+circuit(reverse).fleet)}</section>`):''
   return (issue?`<section class="bad">${esc(issue)}. Service suspended.</section>`:'')+
-    block('Stops · scheduled departure ↓',table(['Stop','All queues','Next'],stops))+
+    lap+block('Scheduled departures',table(['Stop','Queue','Next ↓','Next ↑'],stops))+
     (vehicles.length?block('Vehicles · next stop',table(['Stop','Arrival','Load'],vehicles)):'')+
     block('Line totals',`<div class="values">
     ${row('Boarded',num(stats.boarded))}${row('Denied',num(stats.denied))}
@@ -114,14 +123,15 @@ function stopDetail(game:Game,stop:Stop,frame:TransitFrame) {
     const index=p.stops.indexOf(stop.id)
     const offset=p.offsets[index]
     const next=nextDeparture(p.line,game.sim.time-offset)+offset
-    rows.push([lineButton(p.line),stopButton(network.stops.get(p.stops.at(-1)!)!),clock(next)])
+    const via=p.line.loop?p.stops[index+1]:p.stops.at(-1)!
+    rows.push([lineButton(p.line),stopButton(network.stops.get(via)!),clock(next)])
   }
   const links=[...network.connections.get(stop.id)!].filter(([id])=>id!==stop.id)
   return block('Station',`<section>${row('Waiting',num(frame.queues[stop.id]??0))}
       ${row('Parking · incl. reservations',num(frame.parking[stop.id]??0)+' / '+num(stop.parking))}
       ${row('Street access',network.nodes.has(stop.id)?'Junction '+network.nodes.get(stop.id):'No junction')}</section>`)+
     (frame.platforms[stop.id]?manifest(game,frame.platforms[stop.id],editing(game).destination):'')+
-    (rows.length?block('Scheduled departures',table(['Line','To','Next'],rows)):'')+
+    (rows.length?block('Scheduled departures',table(['Line','To / loop via','Next'],rows)):'')+
     (links.length?block('Walking transfers',table(['Stop','Time'],links.map(([id,seconds])=>
       [stopButton(network.stops.get(id)!),minutes(seconds)]))):'')
 }
@@ -163,21 +173,51 @@ function live(game:Game) {
   return overview(game,frame)
 }
 
+function shape(draft:Draft) {
+  const {guide,stops,mode,guides,loop}=draft
+  if(guide===undefined) return ''
+  const track=alignment(stops,mode,guides,loop)[guide]
+  const detail=timing(mode,track)
+  const warning=detail.radius<tightRadius(mode)
+  const radius=Number.isFinite(detail.radius)?num(detail.radius)+' m':'Straight'
+  return block(stops[guide].name+' → '+stops[(guide+1)%stops.length].name,
+    `<section><p>Click to add track points in travel order. Backspace removes the last point.</p>
+      ${row('Track length',metres(detail.metres))}
+      ${row('Radius · minimum',warning?`<span class="bad">${radius} · tight</span>`:radius)}
+      ${row('Lowest curve limit',num(detail.restricted*3.6)+' km/h')}
+      ${row('Running time',num(detail.seconds)+' s')}
+      ${buttons(btn('tx/guide/'+guide,'Done','solid','Resume stop placement'),
+        btn('tx/straight','Clear points','','Remove all track points on this section'))}</section>`)
+}
+
+function draftControls(draft:Draft) {
+  const {mode,stops,loop,guide}=draft
+  const rail=mode!=='bus'
+  const items=stops.map((s,i)=>{
+    const section=loop||i<stops.length-1
+    const n=draft.guides[i].length
+    const shape=rail&&section?btn('tx/guide/'+i,icon('curve',14)+(n?' '+n:''),guide===i?'on':'',
+      'Shape track from '+s.name+' to '+stops[(i+1)%stops.length].name):''
+    return [String(i+1),ell(s.name),
+      btn('tx/insert/'+(i+1),'After',guide===undefined&&draft.at===i+1?'on':'','Insert after this stop'),
+      ...(rail?[shape]:[]),btn('tx/cut/'+i,icon('close',13),'clear','Remove stop from line')]
+  })
+  const close=stops.length>=3?btn('tx/loop',loop?'Open loop':'Close loop',loop?'on':'',
+    loop?'Remove the return section to stop one':'Link the last stop to the first in both directions'):''
+  return `<section><h2>${modes[mode]} · ${draft.existing?'Edit stops':'New line'}</h2>
+    ${guide===undefined?`<p>Reuse a stop to make an interchange. Click stop 1 again to close a loop.
+    ${rail?'Use the curve tool beside a stop to shape the next section.':'Choose junctions connected in both directions.'}</p>`:''}
+    ${buttons(btn('tx/save','Save line','solid'),btn('tx/back','Back','',guide===undefined?'Remove preceding stop':'Remove last track point'),btn('tx/cancel','Cancel'))}
+    ${buttons(btn('tx/insert/0','Prepend',guide===undefined&&draft.at===0?'on':'','Insert stops at the start'),
+      btn('tx/insert/'+stops.length,'Append',guide===undefined&&draft.at===stops.length?'on':'','Insert stops at the end'),close)}</section>
+    ${shape(draft)}${items.length?table(['#','Stop','Insert',...(rail?['Track']:[]),''],items):''}`
+}
+
 function controls(game:Game) {
   const {page,draft,line,stop,placing,catchment,run}=editing(game)
   const {network}=game.sim.transit
   if(run) return ''
-  if(draft) {
-    const items=draft.stops.map((s,i)=>[String(i+1),ell(s.name),
-      btn('tx/insert/'+(i+1),'After',draft.at===i+1?'on':'','Insert after this stop'),
-      btn('tx/cut/'+i,icon('close',13),'clear','Remove stop from line')])
-    return `<section><h2>${modes[draft.mode]} · ${draft.existing?'Edit stops':'New line'}</h2>
-      <p>Click in sequence to add stops. Click an existing stop to share it between lines.
-      ${draft.mode==='bus'?'Choose street junctions. Both directions must be connected.':'Trains run in both directions on separate tracks.'}</p>
-      ${buttons(btn('tx/save','Save line','solid'),btn('tx/back','Back'),btn('tx/cancel','Cancel'))}
-      ${buttons(btn('tx/insert/0','Insert at start',draft.at===0?'on':''),btn('tx/insert/'+draft.stops.length,'Append',draft.at===draft.stops.length?'on':''))}</section>
-      ${items.length?table(['#','Stop','Insert',''],items):''}`
-  }
+  if(draft) return draftControls(draft)
   if(placing) return `<section><p>Click the new stop position. A nearby street junction can be used for buses and parking.</p>
     ${btn('tx/cancel','Cancel placement','wide')}</section>`
   if(line) {
@@ -191,7 +231,8 @@ function controls(game:Game) {
       ${input('tx/enabled','In service',l.enabled)}
       ${l.mode==='bus'?input('tx/hold','Hold bunched buses',l.hold??false):''}
       ${buttons(btn('tx/edit/'+l.id,'Edit stops'),btn('tx/delete','Remove line','danger'))}
-      <p>Both terminals share the schedule. Equal times give 24-hour service. Changing the stop sequence cancels active trips on this line.</p>
+      <p>${l.loop?'Each direction starts at stop 1. Passengers can stay aboard across it.':'Both terminals share the schedule.'}
+      Equal times give 24-hour service. Changing stops or opening or closing a loop cancels active trips on the line.</p>
       </section>`
   }
   if(stop) {
@@ -199,7 +240,7 @@ function controls(game:Game) {
     const lines=[...network.lines.values()].filter(l=>l.stops.includes(stop))
     const station=s.platform&&s.platform!=='bus'?
       row(modes[s.platform],platform(s).length+' × '+platform(s).width+' m')+
-      field('angle','Heading (°)',s.angle??0,-180,180)+
+      field('angle','Heading (°)',Math.round(stopAngle(s,network.serves.get(s.id))),-180,180)+
       row('Entrance',s.entrance?'Street side':'At platform'):''
     return `<section>${input('tx/name','Stop name',s.name,'maxlength="40"')}
       ${station}

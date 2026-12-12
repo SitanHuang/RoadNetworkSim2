@@ -20,7 +20,7 @@ export function transitInspect(game:Game,v:View,p:Point) {
   let best=(active?10:6)/v.zoom
   for(const s of network.stops.values()) {
     if(!active&&!s.platform&&!network.serves.get(s.id)?.some(pattern=>pattern.line.mode!=='bus')) continue
-    const gap=v.zoom>.24&&platformHit(s,p)?0:distance(p,s)
+    const gap=v.zoom>.24&&platformHit(s,p,network.serves.get(s.id))?0:distance(p,s)
     if(gap<best) {stop=s.id; best=gap}
   }
   const buses=v.vehicles&&active?busCars(game,frame.runs):undefined
@@ -63,7 +63,9 @@ export function itinerary(game:Game,r:Rider) {
   const legs=r.legs.map((leg,i)=>{
     const path=row(i?'Transfer':first,stop(leg.from))+
       row(i?'Change time':r.parkingNode?'Park and walk':'Access walk',minutes(leg.walk))
-    return path+row(line(leg.line)+' →',stop(leg.to))
+    const pattern=network.patterns.get(leg.line*leg.direction)
+    const via=pattern?.line.loop?row('Loop via',stop(pattern.stops[pattern.stops.indexOf(leg.from)+1])):''
+    return path+via+row(line(leg.line)+' →',stop(leg.to))
   }).join('')
   return `<section><h3>${end(r.source)} → ${end(r.destination)}</h3>
     ${row(esc(r.purpose)+' · start',clock(r.start))}${legs}
@@ -102,13 +104,15 @@ export function manifest(game:Game,intent:Intent,selected?:number) {
 export function vehicleDetail(game:Game,r:RunFrame) {
   const {network}=game.sim.transit
   const line=network.lines.get(r.line)!
-  const last=r.direction===1?line.stops.at(-1)!:line.stops[0]
+  const pattern=network.patterns.get(r.line*r.direction)!
   const index=r.index+(r.status==='moving'?1:0)
-  const next=line.stops[r.direction===1?index:line.stops.length-index-1]
+  const next=pattern.stops[index]
   const name=(id:number)=>esc(network.stops.get(id)!.name)
   const kind=line.mode==='bus'?'Bus':line.mode==='metro'?'Metro':'Train'
+  const route=line.loop?row('Loop',r.direction===1?'Forward ↓':'Reverse ↑'):row('Towards',name(pattern.stops.at(-1)!))
   return `<section><h3>${kind} ${r.id} · ${esc(line.name)}</h3>
-    ${row('Towards',name(last))}${row(r.status==='boarding'?'At stop':'Next stop',name(next))}
+    ${route}${row(r.status==='boarding'?'At stop':'Next stop',name(next))}
+    ${r.retiring?'<p>Last circuit · alighting only.</p>':''}
     ${row('Passengers',num(r.load)+' / '+num(line.capacity))}
     <div class="buttons">${btn('tx/line/'+line.id,'Line service')}${btn('tx/locate/'+next,'Locate stop')}</div>
     </section>${r.load?manifest(game,r.intent,editing(game).destination):'<section>No passengers aboard.</section>'}`

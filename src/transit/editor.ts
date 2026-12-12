@@ -1,5 +1,5 @@
 import type { Game } from '../city/game.ts'
-import { distance, inside } from '../core/geometry.ts'
+import { distance, inside, project } from '../core/geometry.ts'
 import type { City, Point } from '../core/model.ts'
 import type { View } from '../ui/view.ts'
 import { notify } from '../ui/html.ts'
@@ -7,7 +7,10 @@ import { service } from './model.ts'
 import { platformHit, roadside } from './rail.ts'
 import type { Line, Mode, Stop } from './model.ts'
 
-type Draft = { mode:Mode, existing?:number, stops:Stop[], at:number, next:number }
+export type Draft = {
+  mode:Mode, existing?:number, stops:Stop[], at:number, next:number
+  loop:boolean, guides:Point[][], guide?:number
+}
 
 interface Editor {
   page:'lines'|'stops'|'journeys'
@@ -41,10 +44,16 @@ export function editing(game:Game) {
 
 export function snapStop(game:Game,v:View,p:Point) {
   const editor=editing(game)
+  const {draft}=editor
+  if(draft?.guide!==undefined) return {point:p}
   let best=Math.min(220,12/v.zoom), match:Stop|undefined
+  if(draft && draft.stops.length>=3 && draft.at===draft.stops.length && !draft.loop) {
+    const first=draft.stops[0]
+    if(distance(first,p)<best) return {existing:first,point:first}
+  }
   for(const stop of game.sim.transit.network.stops.values()) {
     if(stop.id===editor.stop&&editor.placing==='move') continue
-    const gap=v.zoom>.24&&platformHit(stop,p)?0:distance(p,stop)
+    const gap=v.zoom>.24&&platformHit(stop,p,game.sim.transit.network.serves.get(stop.id))?0:distance(p,stop)
     if(gap<best) {match=stop;best=gap}
   }
   if(match) return {existing:match,point:match}
@@ -60,6 +69,41 @@ export function snapStop(game:Game,v:View,p:Point) {
     }
   }
   return {point}
+}
+
+// A guide belongs to the section after its stop. When a new stop divides
+// that section, split its guides at the closest segment of the polyline.
+export function insertStop(draft:Draft,stop:Stop) {
+  const {at,stops,guides,loop}=draft
+  const before=at===0&&loop?stops.length-1:at-1
+  const after=at===stops.length&&loop?0:at
+  let rest:Point[]=[]
+  if(stops[before]&&stops[after]&&guides[before].length) {
+    const points=[stops[before],...guides[before],stops[after]]
+    let best=Infinity, split=0
+    for(let i=1;i<points.length;i++) {
+      const gap=project([points[i-1],points[i]],stop).distance
+      if(gap<best) {best=gap;split=i-1}
+    }
+    rest=guides[before].splice(split)
+  }
+  stops.splice(at,0,stop)
+  guides.splice(at,0,rest)
+  draft.at++
+}
+
+function cut(draft:Draft,index:number) {
+  const {stops,guides}=draft
+  if(draft.loop || index>0&&index<stops.length-1) {
+    const before=index===0?stops.length-1:index-1
+    guides[before].push(...guides[index])
+  }
+  stops.splice(index,1)
+  guides.splice(index,1)
+  if(stops.length<3) draft.loop=false
+  if(!draft.loop&&stops.length) guides[stops.length-1]=[]
+  if(draft.at>index) draft.at--
+  draft.guide=undefined
 }
 
 function newStop(city:City, p:Point, id:number, count:number) {
@@ -81,16 +125,23 @@ function saveLine(game:Game,editor:Editor,draft:Draft) {
       stops.push({...stop,id})
       return id
     })
+    let line:Line
     if(draft.existing) {
-      lines.find(l=>l.id===draft.existing)!.stops=sequence
-      editor.line=draft.existing
+      line=lines.find(l=>l.id===draft.existing)!
+      line.stops=sequence
     } else {
       const prefix={bus:'B',metro:'M',rail:'R'}[mode]
       let n=1
       while(lines.some(l=>l.name===prefix+n)) n++
-      editor.line=city.next++
-      lines.push(service(editor.line,prefix+n,mode,sequence))
+      line=service(city.next++,prefix+n,mode,sequence)
+      lines.push(line)
     }
+    editor.line=line.id
+    if(draft.loop) line.loop=true
+    else delete line.loop
+    const guides=draft.guides.slice(0,draft.loop?sequence.length:sequence.length-1)
+    if(guides.some(points=>points.length)) line.guides=guides
+    else delete line.guides
   })
   editor.page='lines'
   editor.draft=undefined
@@ -101,12 +152,26 @@ export function transitClick(game:Game,v:View,p:Point) {
   const {draft,placing}=editor
   const {point,existing}=snapStop(game,v,p)
   if(draft) {
+    if(draft.guide!==undefined) {
+      const guides=draft.guides[draft.guide]
+      const prior=guides.at(-1)??draft.stops[draft.guide]
+      const next=draft.stops[(draft.guide+1)%draft.stops.length]
+      if(distance(prior,p)<12||distance(next,p)<12) return notify('Space track points at least 12 m apart.')
+      guides.push({x:p.x,y:p.y})
+      v.dirty=true
+      return
+    }
+    if(existing===draft.stops[0]&&draft.stops.length>=3&&draft.at===draft.stops.length) {
+      draft.loop=true
+      v.dirty=true
+      return
+    }
     if(existing&&draft.stops.some(s=>s.id===existing.id)) return notify('Each stop can appear once per line.')
     if(draft.stops.some(s=>distance(s,point)<12)) return notify('Move at least 12 m from the other stops.')
     if(draft.mode==='bus'&&!existing&&point===p) return notify('Choose a street or avenue junction within 180 m.')
     const count=(game.city.transit?.stops.length??0)-draft.next
     const stop=existing??newStop(game.city,point,draft.next--,count)
-    draft.stops.splice(draft.at++,0,stop)
+    insertStop(draft,stop)
   } else if(placing) {
     if(existing) return notify('There is already a stop here.')
     game.edit(city=>{
@@ -179,25 +244,36 @@ export function transitAction(game:Game,v:View,command:string) {
       editor.placing=arg as Editor['placing']
       break
     case 'new':
-      editor.draft={mode:arg as Mode,stops:[],at:0,next:-1}
+      editor.draft={mode:arg as Mode,stops:[],at:0,next:-1,guides:[],loop:false}
       break
     case 'edit': {
       const line=network.lines.get(id)!
       const stops=line.stops.map(k=>network.stops.get(k)!)
-      editor.draft={mode:line.mode,existing:id,stops,at:stops.length,next:-1}
+      const guides=stops.map((_,i)=>line.guides?.[i]?.slice()??[])
+      editor.draft={mode:line.mode,existing:id,stops,at:stops.length,next:-1,guides,loop:!!line.loop}
       break
     }
     case 'insert':
-      if(draft) draft.at=id
+      if(draft) {draft.guide=undefined;draft.at=id}
       break
-    case 'cut':
-      if(draft) {
-        draft.stops.splice(id,1)
-        if(draft.at>id) draft.at--
+    case 'loop':
+      if(draft && draft.stops.length>=3) {
+        draft.loop=!draft.loop
+        draft.guide=undefined
       }
       break
+    case 'guide':
+      if(draft) draft.guide=draft.guide===id?undefined:id
+      break
+    case 'straight':
+      if(draft?.guide!==undefined) draft.guides[draft.guide]=[]
+      break
+    case 'cut':
+      if(draft) cut(draft,id)
+      break
     case 'back':
-      if(draft && draft.at>0) draft.stops.splice(--draft.at,1)
+      if(draft?.guide!==undefined) draft.guides[draft.guide].pop()
+      else if(draft && draft.at>0) cut(draft,draft.at-1)
       break
     case 'save':
       if(draft) saveLine(game,editor,draft)
