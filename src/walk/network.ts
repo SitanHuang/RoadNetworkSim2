@@ -300,6 +300,65 @@ export class WalkNetwork {
     return this.route(this.approachPoint(zone, stop), stop, limit)
   }
 
+  // Distances to the nearest destination are computed once for the whole
+  // catchment. Only reached vertices are retained so the heap can be reused.
+  distancesTo(destinations: Point[], limit: number) {
+    const open = (this.open ??= this.build())
+    open.reset()
+    const distances = new Map<number, number>()
+    const ends = destinations.map((p) => ({ p, anchors: this.access(p) }))
+    for (const { anchors } of ends)
+      for (const { link, gap, point } of anchors)
+        for (const v of [link.a, link.b]) {
+          const cost = gap + distance(point, v.p)
+          if (cost <= limit && cost < open.cost[v.id]) open.offer(v.id, cost, 0, -1)
+        }
+    while (open.size) {
+      const id = open.pop()
+      const cost = open.cost[id]
+      distances.set(id, cost)
+      for (const { to, metres } of this.nodes[id].links) {
+        const next = cost + metres
+        if (next <= limit && next < open.cost[to.id]) open.offer(to.id, next, 0, id)
+      }
+    }
+    const area = bounds(destinations, limit)
+    return (start: Point) => {
+      if (
+        start.x < area.left ||
+        start.x > area.right ||
+        start.y < area.top ||
+        start.y > area.bottom
+      )
+        return Infinity
+      let best = Infinity
+      const starts = this.access(start)
+      for (const { link, gap, point } of starts)
+        for (const v of [link.a, link.b]) {
+          const remaining = distances.get(v.id)
+          if (remaining !== undefined) best = Math.min(best, gap + distance(point, v.p) + remaining)
+        }
+      // As in route(), a connector or part of a shared link can be shorter
+      // than any route through a vertex.
+      for (const { p, anchors } of ends) {
+        const gap = distance(start, p)
+        if (gap > limit || gap >= best) continue
+        if (!gap) return 0
+        if (!starts.length || !anchors.length) {
+          if (this.connector(start, p, true)) best = gap
+          continue
+        }
+        if (gap <= 120 && starts[0].gap > 1 && anchors[0].gap > 1 && this.connector(start, p))
+          best = gap
+        for (const entry of starts)
+          for (const exit of anchors)
+            if (entry.link === exit.link)
+              best = Math.min(best, entry.gap + distance(entry.point, exit.point) + exit.gap)
+      }
+      return best <= limit ? best : Infinity
+    }
+  }
+
   route(a: Point, b: Point, limit: number): WalkRoute | undefined {
     const gap = distance(a, b)
     if (gap > limit) return

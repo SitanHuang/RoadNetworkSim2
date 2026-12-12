@@ -15,7 +15,7 @@ The [platform coordinates](../src/city/beijing-metro.ts) are in metres on the ga
 
 There are 37 stations and 45 platforms. Each of the eight interchanges has two platforms with a common street entrance. For example, a passenger from 北新桥 to 天安门西 can take Line 5 to **东单 · 5**, walk to **东单 · 1** and continue west on Line 1. The transfer takes about 3½ minutes before the wait for the next train. This includes the walk from one platform to the entrance and back to the other platform, plus a 45-second allowance.
 
-Street access is limited to an 800 m walk, including the distance from the entrance to the platform. A nearby district can fall outside the catchment if the shortest walk involves a detour around an expressway. None of the stations has a park-and-ride lot.
+The reference circle extends 800 m. Longer [walks to a station](transit.md#walking-distance-and-mode-choice) are considered up to 2,500 m along the pedestrian network. For example, the walk from 北京体育馆 to 天坛东门 takes between 18 and 25 minutes across the five entrances. From there, Line 5 connects to Line 2 at 崇文门 for travel to 官园 via 车公庄. None of the stations has a park-and-ride lot.
 
 ## Service
 

@@ -2,11 +2,11 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { Game } from '../src/city/game.ts'
 import { reach, type Reach } from '../src/city/reach.ts'
-import { center } from '../src/core/geometry.ts'
 import { Simulation } from '../src/core/simulation.ts'
 import { applyFrame, FrameWriter } from '../src/runtime/frames.ts'
 import { service, type Mode } from '../src/transit/model.ts'
 import { planJourney } from '../src/transit/planner.ts'
+import { accessCost } from '../src/transit/walk-cost.ts'
 import { corridor } from './fixture.ts'
 
 function route(mode: Mode) {
@@ -55,7 +55,9 @@ test('the walk and the train are reported even when driving is faster', () => {
   work.parkingSeconds = 0
   const sim = new Simulation(city)
   const { network, state } = sim.transit
-  const path = network.foot.route(center(home.polygon), center(work.polygon), 4000)!
+  const [entry] = sim.demand.driveways.get(home.id)!
+  const [exit] = sim.demand.driveways.get(work.id)!
+  const path = network.foot.route(network.foot.doorway(entry)!, network.foot.doorway(exit)!, 4000)!
   const journey = planJourney(
     network,
     state,
@@ -66,6 +68,8 @@ test('the walk and the train are reported even when driving is faster', () => {
       destination: work.id,
       origin: 1,
       target: 4,
+      entry,
+      exit,
       purpose: 'Work',
     },
   )!
@@ -94,11 +98,34 @@ test('a walking trip longer than four kilometres is unavailable', () => {
 test('a transit ride needs both an accessible entrance and a timely departure', () => {
   const city = route('metro')
   const [home, work] = city.zones
-  const cost = (time: number) => reach(city, new Simulation(city, time), work).get(home.id)?.transit
-  assert.ok(cost(8 * 3600))
-  assert.equal(cost(2 * 3600), undefined)
-  city.transit!.stops[1].entrance = { x: 1200, y: 900 }
-  assert.equal(cost(8 * 3600), undefined)
+  const trip = (time: number) => reach(city, new Simulation(city, time), work).get(home.id)!
+  assert.ok(trip(8 * 3600).transit)
+  assert.equal(trip(2 * 3600).transit, undefined)
+  assert.equal(trip(2 * 3600).transitGap, 'unavailable')
+  city.transit!.stops[1].entrance = { x: 1200, y: 2600 }
+  assert.equal(trip(8 * 3600).transit, undefined)
+})
+
+test('long walks at both ends use the mode of the ride', () => {
+  const walks = []
+  for (const mode of ['bus', 'metro', 'rail'] as const) {
+    const city = route(mode)
+    const [home, work] = city.zones
+    for (const p of work.polygon) p.x += 4000
+    city.nodes[1].x = city.transit!.stops[0].x = 1100
+    city.nodes[2].x = city.transit!.stops[1].x = 4100
+    city.nodes[3].x = 5200
+    const sim = new Simulation(city, 8 * 3600)
+    const plan = breakdown(reach(city, sim, work).get(home.id)!)
+    const { network } = sim.transit
+    const access = network.walkRoutes(home.id, sim.demand.driveways.get(home.id)![0]).get(20)!
+    const egress = network.walkRoutes(work.id, sim.demand.driveways.get(work.id)![0]).get(21)!
+    assert.ok(access.metres > 1000 && egress.metres > 1000)
+    const expected = accessCost(access.seconds, mode) + accessCost(egress.seconds, mode)
+    assert.ok(Math.abs(plan.walk - expected) < 1e-8)
+    walks.push(plan.walk)
+  }
+  assert.ok(walks[0] > walks[1] && walks[1] > walks[2])
 })
 
 test('a bus follows current delays without changing the running timetable, RNG or saved state', () => {
@@ -194,8 +221,8 @@ test('the chosen bus and train legs account for all walking, waiting, riding and
     { line: 25, from: 20, to: 22, direction: -1 },
     { line: 26, from: 23, to: 24, direction: 1 },
   ])
-  const access = network.walkRoutes(home.id).get(20)!.seconds
-  const egress = network.walkRoutes(work.id).get(24)!.seconds
+  const access = network.walkRoutes(home.id, sim.demand.driveways.get(home.id)![0]).get(20)!.seconds
+  const egress = network.walkRoutes(work.id, sim.demand.driveways.get(work.id)![0]).get(24)!.seconds
   const transfer = network.connections.get(22)!.get(23)!
   assert.ok(access > 0 && transfer > 45 && egress > 0)
   assert.ok(Math.abs(plan.walk - 1.7 * (access + transfer + egress)) < 1e-8)
@@ -224,7 +251,10 @@ test('two transfers at shared stations add two 45-second walks and two change pe
     plan.legs.map((l) => l.line),
     [30, 31, 32],
   )
-  assert.equal(plan.walk, 2 * 45 * 1.7)
+  const access = sim.transit.network
+    .walkRoutes(home.id, sim.demand.driveways.get(home.id)![0])
+    .get(20)!.seconds
+  assert.ok(Math.abs(plan.walk - (access + 2 * 45) * 1.7) < 1e-8)
   assert.equal(plan.transfers, 240)
   assert.equal(plan.wait, 3 * 0.9 * lines[0].headway)
 })

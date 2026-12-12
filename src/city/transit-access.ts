@@ -1,11 +1,17 @@
-import type { Zone } from '../core/model.ts'
+import type { Point, Zone } from '../core/model.ts'
 import type { Simulation } from '../core/simulation.ts'
 import type { Pattern } from '../transit/network.ts'
-import { radius } from '../transit/network.ts'
+import type { Mode } from '../transit/model.ts'
+import { walking } from '../transit/network.ts'
+import { accessCost } from '../transit/walk-cost.ts'
 
 export type ReachPlan = {
   legs: { line: number; from: number; to: number; direction: 1 | -1 }[]
   walk: number
+  accessMetres: number
+  egressMetres: number
+  accessPoint?: Point
+  egressPoint?: Point
   wait: number
   ride: number
   transfers: number
@@ -24,7 +30,10 @@ type StopOptions = Map<number, Option[]>
 
 function dominates(a: Option, b: Option, compareLegs: boolean) {
   if (a.cost > b.cost || a.earliest > b.earliest || a.latest < b.latest) return false
-  if (!compareLegs || !a.plan || !b.plan) return true
+  if (!a.plan || !b.plan) return true
+  // A longer final walk can rule out a ride when walking directly is shorter.
+  if (a.plan.egressMetres > b.plan.egressMetres) return false
+  if (!compareLegs) return true
   // The next feeder may need a line already used by the cheaper trip.
   // Keep alternatives with different lines or final platforms until boarding.
   const x = a.plan.legs,
@@ -132,46 +141,68 @@ function scan(
   }
 }
 
+type Platforms = Map<number, { metres: number }>
+type Destination = { id: number; penalty: number; walks: Platforms; point?: Point }
+export type TransitGap = 'from' | 'to' | 'unavailable' | 'shorter'
+
+function byMode(): Record<Mode, StopOptions> {
+  return { bus: new Map(), metro: new Map(), rail: new Map() }
+}
+
 // One round for direct rides and two more for transfers. Walk costs and
 // expected waits are generalised seconds, while windows use clock time.
-export function transitTimes(
+export function transitTo(
   sim: Simulation,
-  penalties: Map<number, number>,
-  origins: Zone[],
   patterns: Pattern[],
-  plans?: Map<number, ReachPlan>,
-  winners?: Map<number, number>,
+  destinations: Destination[],
+  detailed: boolean,
 ) {
   const network = sim.transit.network
-  const result = new Map<number, number>()
-  if (!patterns.length) return result
-  const railExits: StopOptions = new Map(),
-    busExits: StopOptions = new Map()
-  for (const [id, penalty] of penalties) {
-    for (const [stop, walk] of network.walkRoutes(id)) {
-      const seconds = 1.7 * walk.seconds
-      const exit: Option = {
-        cost: penalty + seconds,
-        earliest: sim.time,
-        latest: Infinity,
-        destination: id,
+  const exits = byMode()
+  const served = new Map<number, Set<Mode>>()
+  for (const { line, stops } of patterns)
+    for (const stop of stops) {
+      if (!served.has(stop)) served.set(stop, new Set())
+      served.get(stop)!.add(line.mode)
+    }
+  let hasExit = false
+  for (const { id, penalty, walks, point } of destinations) {
+    for (const [stop, walk] of walks) {
+      const modes = served.get(stop)
+      if (!modes) continue
+      hasExit = true
+      for (const mode of modes) {
+        const seconds = accessCost(walking(walk.metres), mode)
+        const exit: Option = {
+          cost: penalty + seconds,
+          earliest: sim.time,
+          latest: Infinity,
+          destination: id,
+        }
+        if (detailed)
+          exit.plan = {
+            legs: [],
+            walk: seconds,
+            accessMetres: 0,
+            egressMetres: walk.metres,
+            egressPoint: point,
+            wait: 0,
+            ride: 0,
+            transfers: 0,
+          }
+        atStop(exits[mode], stop, exit)
       }
-      if (plans) exit.plan = { legs: [], walk: seconds, wait: 0, ride: 0, transfers: 0 }
-      atStop(railExits, stop, exit)
-      if (walk.metres <= radius('bus')) atStop(busExits, stop, exit)
     }
   }
-  if (!railExits.size) return result
-  const rail: StopOptions = new Map(),
-    bus: StopOptions = new Map()
+
+  const boarding = byMode()
   let transfers: StopOptions = new Map()
-  for (let round = 0; round < 3; round++) {
+  for (let round = 0; hasExit && round < 3; round++) {
     const next: StopOptions = new Map()
     for (const pattern of patterns) {
-      const local = pattern.line.mode === 'bus'
-      const exits = round ? transfers : local ? busExits : railExits
-      scan(pattern, sim.time, exits, (id, ride) => {
-        atStop(local ? bus : rail, id, ride)
+      const mode = pattern.line.mode
+      scan(pattern, sim.time, round ? transfers : exits[mode], (id, ride) => {
+        atStop(boarding[mode], id, ride)
         if (round === 2) return
         for (const [stop, t] of network.connections.get(id)!) {
           if (ride.latest - t < sim.time) continue
@@ -195,25 +226,63 @@ export function transitTimes(
     if (!next.size) break
     transfers = next
   }
-  for (const origin of origins) {
-    let best = Infinity
-    let plan: ReachPlan | undefined
-    function consider(ride: Option, walk: number) {
-      const ready = sim.time + walk
-      if (ride.earliest > ready || ready > ride.latest) return
-      const access = 1.7 * walk
-      if (ride.cost + access >= best) return
-      best = ride.cost + access
-      winners?.set(origin.id, ride.destination)
-      if (ride.plan) plan = { ...ride.plan, walk: ride.plan.walk + access }
+
+  return (walks: Platforms, direct = Infinity) => {
+    let best: { cost: number; destination: number; plan?: ReachPlan } | undefined
+    let gap: TransitGap = hasExit ? 'from' : 'to'
+    for (const [stop, walk] of walks) {
+      const modes = served.get(stop)
+      if (!modes) continue
+      if (gap === 'from') gap = 'unavailable'
+      const seconds = walking(walk.metres)
+      const ready = sim.time + seconds
+      for (const mode of modes) {
+        const rides = boarding[mode].get(stop)
+        if (!rides) continue
+        const access = accessCost(seconds, mode)
+        for (const ride of rides) {
+          if (ride.earliest > ready || ready > ride.latest) continue
+          if (ride.plan && ride.plan.egressMetres + walk.metres >= direct) {
+            gap = 'shorter'
+            continue
+          }
+          const cost = ride.cost + access
+          if (best && cost >= best.cost) continue
+          best = { cost, destination: ride.destination }
+          if (ride.plan)
+            best.plan = { ...ride.plan, walk: ride.plan.walk + access, accessMetres: walk.metres }
+        }
+      }
     }
-    for (const [stop, walk] of network.walkRoutes(origin.id)) {
-      for (const ride of rail.get(stop) ?? []) consider(ride, walk.seconds)
-      if (walk.metres <= radius('bus'))
-        for (const ride of bus.get(stop) ?? []) consider(ride, walk.seconds)
-    }
-    if (plans && plan) plans.set(origin.id, plan)
-    if (Number.isFinite(best)) result.set(origin.id, best)
+    return { best, gap }
+  }
+}
+
+// Growth compares multiple destinations at once, with one representative
+// approach per district and station. Detailed reports use individual entrances.
+export function transitTimes(
+  sim: Simulation,
+  penalties: Map<number, number>,
+  origins: Zone[],
+  patterns: Pattern[],
+  plans?: Map<number, ReachPlan>,
+  winners?: Map<number, number>,
+) {
+  const network = sim.transit.network
+  const result = new Map<number, number>()
+  if (!patterns.length) return result
+  const destinations = Array.from(penalties, ([id, penalty]) => ({
+    id,
+    penalty,
+    walks: network.walkRoutes(id),
+  }))
+  const find = transitTo(sim, patterns, destinations, !!plans)
+  for (const { id } of origins) {
+    const { best } = find(network.walkRoutes(id))
+    if (!best) continue
+    winners?.set(id, best.destination)
+    if (best.plan) plans?.set(id, best.plan)
+    result.set(id, best.cost)
   }
   return result
 }

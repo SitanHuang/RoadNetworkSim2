@@ -1,3 +1,6 @@
+import type { ReachPlan } from '../../city/reach.ts'
+import type { Point } from '../../core/model.ts'
+import { accessSearchMetres, platformWalk } from '../../transit/network.ts'
 import type { Game } from '../../city/game.ts'
 import { colour } from '../../transit/colour.ts'
 import { center } from '../../core/geometry.ts'
@@ -5,6 +8,34 @@ import type { Catchment } from '../catchment.ts'
 import type { View } from '../view.ts'
 import { visibleZone } from './zones.ts'
 import { dot, path, stroke, type Context } from './drawing.ts'
+
+const traces = new WeakMap<ReachPlan, Point[][]>()
+
+// Reconstruct paths only for the selected origin. Each comparison has its
+// own plans so edits and recalculations invalidate the trace with the report.
+export function walkingLinks(game: Game, plan: ReachPlan, origin: number, target: number) {
+  const cached = traces.get(plan)
+  if (cached) return cached
+  const network = game.sim.transit.network
+  const link = (point: Point | undefined, zone: number, stop: number) =>
+    platformWalk(
+      network.foot,
+      point ?? network.endpoint(zone)!,
+      network.stops.get(stop)!,
+      accessSearchMetres,
+    )
+  const paths: Point[][] = []
+  const access = link(plan.accessPoint, origin, plan.legs[0].from)
+  if (access) paths.push(access.points)
+  for (let i = 1; i < plan.legs.length; i++) {
+    const transfer = network.transfers.get(plan.legs[i - 1].to)?.get(plan.legs[i].from)
+    if (transfer) paths.push(transfer)
+  }
+  const exit = link(plan.egressPoint, target, plan.legs.at(-1)!.to)
+  if (exit) paths.push(exit.points.reverse())
+  traces.set(plan, paths)
+  return paths
+}
 
 function services(ctx: Context, game: Game, report: Catchment, z: number) {
   const { graph, transit } = game.sim
@@ -34,6 +65,12 @@ function services(ctx: Context, game: Game, report: Catchment, z: number) {
   }
   ctx.globalAlpha = 1
   if (!plan) return
+  for (const points of walkingLinks(game, plan, report.origin!, report.target)) {
+    stroke(ctx, points, 5 / z, '#fff')
+    ctx.setLineDash([5 / z, 3 / z])
+    stroke(ctx, points, 3 / z, '#006457')
+    ctx.setLineDash([])
+  }
   for (const leg of plan.legs) {
     const pattern = report.patterns.find(
       (p) => p.line.id === leg.line && p.direction === leg.direction,
