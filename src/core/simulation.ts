@@ -15,6 +15,7 @@ import type { Driveway } from './frontage.ts'
 import { at, project } from './geometry.ts'
 
 export const dt = .4
+type Reservation={until:number, approach:number, exit:number, lane:number, through:boolean}
 const perMinute = 60/dt
 
 export class Simulation {
@@ -30,7 +31,7 @@ export class Simulation {
   next = 1
   completed = 0
   failed = 0
-  private busy = new Map<number,number>()
+  private busy = new Map<number,Reservation[]>()
 
   constructor(city: City, start = 7*3600, seed = Math.random()*2**32) {
     this.graph = new Graph(city)
@@ -131,10 +132,16 @@ export class Simulation {
     }
   }
 
-  private mayEnter(car: Car, edge: Edge, exit: Edge) {
+  private mayEnter(car: Car, edge: Edge, exit: Edge, lane:number) {
     if (edge.control === 'free') return true
     if (!green(edge,this.time)) return false
-    if ((this.busy.get(edge.to.id) ?? 0) > this.time) return false
+    const held=this.busy.get(edge.to.id)
+    if(held)for(const movement of held) {
+      if(movement.until<=this.time)continue
+      if(movement.exit===exit.id && movement.lane===lane)return false
+      if(!movement.through || turn(edge,exit)!=='straight')return false
+      if(Math.abs(Math.cos(edge.end-movement.approach))<.9)return false
+    }
     if(edge.road.roundabout && edge.road.kind==='ramp' && !edge.primary && edge.control==='priority')
       return canJoinRing(car,edge,this.graph.incoming,this.traffic)
     if(edge.control==='stop' && (edge.to.rules?.[edge.road.id]!=='stop'||car.standstill<1))return car.standstill>=1
@@ -168,7 +175,7 @@ export class Simulation {
         next = this.traffic.get(car.path[1])!
         index = chooseLane(next,this.graph.edges.get(car.path[2]))
         const tail = next.lanes[index].at(-1)
-        if ((tail && tail.x < size(tail.vehicle)+3) || !this.mayEnter(car,edge,next.edge)) gap = remaining
+        if ((tail && tail.x < size(tail.vehicle)+3) || !this.mayEnter(car,edge,next.edge,index)) gap = remaining
         else if (tail) {
           gap = remaining+tail.x-size(tail.vehicle)
           speed = tail.speed
@@ -196,7 +203,12 @@ export class Simulation {
         t.exits++
         lane.splice(i--,1)
         if (next) {
-          if (edge.control !== 'free') this.busy.set(edge.to.id,this.time+(edge.control === 'stop'?1.6:.7))
+          if (edge.control !== 'free') {
+            const held=this.busy.get(edge.to.id)?.filter(r=>r.until>this.time)??[]
+            held.push({until:this.time+(edge.control==='stop'?1.6:.7),approach:edge.end,exit:next.edge.id,
+              lane:index,through:edge.control!=='stop'&&turn(edge,next.edge)==='straight'})
+            this.busy.set(edge.to.id,held)
+          }
           car.x -= edge.length
           car.path.shift()
           car.lane = index
@@ -385,7 +397,7 @@ export class Simulation {
     this.history = Object.assign(new History(),state.history)
     this.transit.restore(state.transit)
     this.pending = state.pending
-    this.busy = new Map(state.busy)
+    this.busy = new Map(state.busy.filter(([,value])=>Array.isArray(value)))
     this.demand.events = state.events
     this.init()
     this.cars.clear()
