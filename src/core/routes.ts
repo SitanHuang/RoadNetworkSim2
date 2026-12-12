@@ -155,16 +155,25 @@ export class Graph {
       const main =
         roads.find((r) => r.id === node.priority) ??
         roads.reduce((a, b) => (a.lanes * a.speed >= b.lanes * b.speed ? a : b))
-      const axis = angle(main, main.b === id)
       const automatic =
         roads.length < 3
           ? 'free'
           : main.kind === 'highway' || roads.length === 3
             ? 'priority'
             : 'signal'
+      const control = node.control === 'auto' ? automatic : node.control
+      const axis = angle(main, main.b === id)
+      // At skew crossings a 45° threshold can give all four approaches the
+      // same green. Pair opposite arms in clockwise order, including one-ways.
+      const opposite =
+        control === 'signal' && roads.length === 4
+          ? sorted[(sorted.indexOf(main) + 2) % 4]
+          : undefined
       for (const edge of incoming) {
-        edge.control = node.control === 'auto' ? automatic : node.control
-        edge.primary = Math.abs(Math.cos(edge.end - axis)) > Math.SQRT1_2
+        edge.control = control
+        edge.primary = opposite
+          ? edge.road === main || edge.road === opposite
+          : Math.abs(Math.cos(edge.end - axis)) > Math.SQRT1_2
         edge.setback = setback(edge, roads)
         applyRules(edge)
         for (const exit of this.outgoing.get(id)!) {
