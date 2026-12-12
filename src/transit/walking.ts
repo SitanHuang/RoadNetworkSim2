@@ -1,6 +1,6 @@
 import { at, length } from '../core/geometry.ts'
 import { speed } from '../walk/network.ts'
-import type { Rider } from './model.ts'
+import type { PassengerView, Rider, TransitState } from './model.ts'
 import type { TransitNetwork } from './network.ts'
 
 export function walkingPath(network:TransitNetwork,rider:Rider,index:number) {
@@ -19,7 +19,7 @@ export function walkingPath(network:TransitNetwork,rider:Rider,index:number) {
 
 // The platform change and parking allowances precede the mapped walk.
 // Pack position and velocity together for smooth rendering between updates.
-export function pedestrian(network:TransitNetwork,rider:Rider,now:number,output:number[]) {
+export function pedestrian(network:TransitNetwork,rider:Rider,now:number,output:number[],ids:number[]) {
   const path=walkingPath(network,rider,rider.leg)
   if(!path) return
   const metres=length(path)
@@ -27,4 +27,36 @@ export function pedestrian(network:TransitNetwork,rider:Rider,now:number,output:
   if(travelled<0||travelled>=metres) return
   const p=at(path,travelled), q=at(path,travelled+speed)
   output.push(p.x,p.y,q.x-p.x,q.y-p.y)
+  ids.push(rider.id)
+}
+
+// Only the selected passenger needs a complete itinerary in the UI.
+// Retain the record after arrival even as newer arrivals leave the sample.
+export function passenger(state:TransitState,id:number,last?:Rider):PassengerView {
+  const {now}=state
+  if(state.driving[id]) return {id,rider:state.driving[id],phase:'driving'}
+  const match=(r:Rider)=>r.id===id
+  for(const run of state.runs) {
+    const rider=run.riders.find(match)
+    if(rider) return {id,rider,phase:'onboard',run:run.id}
+  }
+  for(const queue of Object.values(state.queues)) {
+    const index=queue.findIndex(match)
+    if(index<0) continue
+    const rider=queue[index], leg=rider.legs[rider.leg]
+    if(rider.ready>now) {
+      const parking=rider.parkingNode && now<rider.start+rider.drive+90
+      return {id,rider,phase:rider.leg?'transfer':parking?'parking':'access'}
+    }
+    let ahead=0
+    for(let i=0;i<index;i++) {
+      const other=queue[i].legs[queue[i].leg]
+      if(other.line===leg.line&&other.direction===leg.direction) ahead++
+    }
+    return {id,rider,phase:'waiting',ahead}
+  }
+  const walking=state.walking.find(match)
+  if(walking) return {id,rider:walking,phase:'egress'}
+  const rider=state.recent.find(match)??last
+  return {id,rider,phase:rider&&rider.leg===rider.legs.length&&rider.ready<=now?'arrived':'lost'}
 }

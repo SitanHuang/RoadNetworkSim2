@@ -155,9 +155,19 @@ export type Intent = {
   examples: Record<number,Rider>
 }
 export type RunFrame = Omit<ServiceRun, 'riders'> & { load:number, intent:Intent }
+export type PassengerPhase = 'driving'|'parking'|'access'|'transfer'|'waiting'|'onboard'|'egress'|'arrived'|'lost'
+export interface PassengerView {
+  id: number
+  phase: PassengerPhase
+  rider?: Rider
+  run?: number
+  ahead?: number
+}
 export interface TransitFrame {
   time: number
   walkers: Float32Array
+  walkerIds: Uint32Array
+  watched?: PassengerView
   runs: RunFrame[]
   totals: TransitTotals
   counts: Record<number, Counts>

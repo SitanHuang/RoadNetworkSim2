@@ -6,7 +6,7 @@ import type { TransitState, TransitFrame, Rider, ServiceRun, Direction, Line, In
 import { circuit, nextDeparture, TransitNetwork } from './network.ts'
 import type { Pattern } from './network.ts'
 import { planJourney, transitShare } from './planner.ts'
-import { pedestrian } from './walking.ts'
+import { passenger, pedestrian } from './walking.ts'
 
 const stayHours:Record<string,number>={Work:9, Shift:8, School:7, Match:3, Event:3, Flight:12}
 const serviceId=(run:ServiceRun)=>run.line*run.direction
@@ -376,6 +376,16 @@ export class TransitSystem {
 
   display(frame:TransitFrame) { this.preview=frame }
 
+  watching?: number
+  private lastPassenger?: Rider
+
+  watch(id?:number) {
+    if(id===this.watching) return
+    this.watching=id
+    this.lastPassenger=undefined
+    this.cached=undefined
+  }
+
   frame():TransitFrame {
     if(this.preview) return this.preview
     if(this.cached) return this.cached
@@ -383,15 +393,15 @@ export class TransitSystem {
     const queues:Record<number,number>={}, waiting:Record<number,number>={}
     const platforms:Record<number,Intent>={}
     let walking=this.state.walking.length
-    const positions:number[]=[]
-    for(const r of this.state.walking) pedestrian(this.network,r,now,positions)
+    const positions:number[]=[], ids:number[]=[]
+    for(const r of this.state.walking) pedestrian(this.network,r,now,positions,ids)
     for(const [stop,queue] of Object.entries(this.state.queues)) {
       queues[+stop]=0
       if(queue.length) platforms[+stop]=intents(queue,now)
       for(const rider of queue) {
         if(rider.ready>now) {
           walking++
-          pedestrian(this.network,rider,now,positions)
+          pedestrian(this.network,rider,now,positions,ids)
           continue
         }
         queues[+stop]++
@@ -399,7 +409,10 @@ export class TransitSystem {
         waiting[line]=(waiting[line]??0)+1
       }
     }
+    const watched=this.watching?passenger(this.state,this.watching,this.lastPassenger):undefined
+    this.lastPassenger=watched?.rider
     this.cached={runs:runs.map(({riders,...r})=>({...r,load:riders.length,intent:intents(riders,now)})),
+      watched,walkerIds:new Uint32Array(ids),
       totals,counts,queues,platforms,access:driving,time:now,walkers:new Float32Array(positions),
       parking:this.occupied,waiting,samples:recent,history:this.state.history,walking,driving:Object.keys(driving).length}
     return this.cached
