@@ -129,6 +129,7 @@ export class FrameWriter {
       roadSampleCount: history ? sim.roadSamples.lastSamples : undefined,
       reset,
       resetHistory,
+      phases: sim.signals.snapshot(),
       tick: sim.tick,
       failed: sim.failed,
       losses: sim.losses,
@@ -157,6 +158,7 @@ export function applyFrame(game: Game, frame: Frame) {
   )
   sim.walk.display(frame.walk)
   sim.tick = frame.tick
+  sim.signals.restore(frame.phases)
   sim.displayIncidents(frame.incidents)
   sim.graph.setHour(Math.floor(sim.time / 3600) % 24)
   sim.completed = frame.completed

@@ -1,3 +1,4 @@
+import { ActuatedSignals } from '../junctions/actuated.ts'
 import { usableDriveway } from './frontage.ts'
 import { MatchVisits } from '../events/visits.ts'
 import { congestion, roadTime } from './travel-time.ts'
@@ -35,6 +36,7 @@ const admissionTicks = admissionSeconds / dt
 
 export class Simulation {
   graph: Graph
+  signals: ActuatedSignals
   demand: Demand
   transit: TransitSystem
   walk: Walking
@@ -78,6 +80,7 @@ export class Simulation {
     this.hazards = new Random(seed ^ 0x1a5d328)
     this.incidents.exposure = -Math.log(1 - this.hazards.draw())
     this.tick = Math.round(start / dt)
+    this.signals = new ActuatedSignals(this.graph, this.time)
     this.history = new History(this.time)
     this.districtTrips = new DistrictTrips(this.time)
     this.entryHistory = new EntryHistory(this.time)
@@ -432,6 +435,7 @@ export class Simulation {
       for (const lane of t.lanes) if (lane.length) this.advanceLane(t, lane, controlled)
     }
     this.tick++
+    this.signals.update(this.time, this.traffic)
     if (this.tick % 25 === 0) this.measure()
     if (this.tick % perMinute === 0) {
       this.history.sample(this.time, this.pending.length, this.traffic)
@@ -447,7 +451,9 @@ export class Simulation {
     this.junctions = new RightOfWay()
     const previous = this.traffic
     this.traffic = new Map()
+    const previousGraph = this.graph
     this.graph = new Graph(city)
+    this.signals = new ActuatedSignals(this.graph, this.time, previousGraph)
     this.graph.setHour(Math.floor(this.time / 3600) % 24)
     this.commutes.replace(city)
     this.transit.replace(city, this.graph)
@@ -507,6 +513,7 @@ export class Simulation {
       }
     }
     this.sortLanes()
+    this.signals.update(this.time, this.traffic)
     this.measure(false)
   }
 
@@ -541,6 +548,7 @@ export class Simulation {
       roadSamples: this.roadSamples.save(),
       walk: this.walk.state,
       transit: this.transit.state,
+      phases: this.signals.snapshot(),
       busy: this.junctions.snapshot(),
       traffic: [...this.traffic].map(([id, t]) => [
         id,
@@ -575,6 +583,7 @@ export class Simulation {
     this.walk.restore(state.walk)
     this.pending = state.pending
     this.junctions.restore(state.busy)
+    this.signals.restore(state.phases)
     this.demand.events = state.events
     if (state.attendance) this.demand.calendar.restoreAttendance(this.time, state.attendance)
     else this.demand.forecast(this.time).commitMatches(this.time)

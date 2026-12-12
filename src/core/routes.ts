@@ -2,6 +2,7 @@ import { reverseRamp } from './ramps.ts'
 import { alignment } from './alignment.ts'
 import { profile } from '../terrain/model.ts'
 import type { RoadProfile } from '../terrain/model.ts'
+import { minimumGreen, type Phase } from '../junctions/actuated.ts'
 import { applyRules, clearance } from '../junctions/control.ts'
 import { bits, restricted, rules } from './vehicles.ts'
 import type { VehicleKind, PolicyRule } from './model.ts'
@@ -29,6 +30,7 @@ export interface Edge {
   start: number
   end: number
   control: Exclude<Junction['control'], 'auto'>
+  phase?: Phase
   controlWait: number
   primary: boolean
   delay: number
@@ -51,6 +53,7 @@ export function turn(a: Edge, b: Edge) {
 
 export function green(edge: Edge, time: number) {
   if (edge.control !== 'signal') return true
+  if (edge.phase) return edge.phase.clearing === undefined && edge.phase.main === edge.primary
   const { cycle, split, offset } = edge.to
   const phase = (time + offset) % cycle
   return edge.primary
@@ -72,7 +75,8 @@ function setback(edge: Edge, arms: Road[]) {
 }
 
 export function redDuration(edge: Edge) {
-  const { cycle, split } = edge.to
+  const { cycle, split, actuated } = edge.to
+  if (actuated) return (edge.primary ? actuated.cross : actuated.main) + 2 * clearance
   return cycle * (edge.primary ? 1 - split : split) + clearance
 }
 
@@ -82,6 +86,12 @@ function controlWait(edge: Edge) {
   if (edge.control !== 'signal') return 0
   // With uniformly distributed arrivals, R / C of drivers see red and
   // those drivers have R / 2 seconds left to wait on average.
+  // For detectors, start with alternating minimum greens. Measured
+  // approach delay accounts for longer holds under sustained traffic.
+  if (edge.to.actuated) {
+    const red = minimumGreen + 2 * clearance
+    return (red * red) / (4 * (minimumGreen + clearance))
+  }
   const red = redDuration(edge)
   return (red * red) / (2 * edge.to.cycle)
 }
