@@ -50,6 +50,7 @@ export function previewPlace(game: Game, v: View, command: string): Place | unde
   const id = Number(group === 'tx' ? key : item)
   const { graph, transit, cars } = game.sim
   switch (group === 'tx' ? item : group) {
+    case 'reach-origin':
     case 'zone-id':
     case 'origin':
     case 'destination':

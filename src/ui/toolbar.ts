@@ -91,6 +91,7 @@ export function initBar() {
 }
 
 function helpTopic(editor: Editor) {
+  if (editor.v.catchment) return 'access'
   const { tool, selection, layer } = editor.v
   if (tool === 'transit') {
     const tx = editing(editor.game)
@@ -170,6 +171,11 @@ export function bindShortcuts(
     if (v.tool === 'transit' && (key === 'backspace' || key === 'enter')) {
       e.preventDefault()
       execute(key === 'enter' ? 'tx/save' : 'tx/back')
+      return
+    }
+    if (v.catchment && ['escape', 'backspace', 'delete'].includes(key)) {
+      e.preventDefault()
+      if (key !== 'delete') execute('reach/close')
       return
     }
     if (key === 'escape') {

@@ -98,6 +98,17 @@ export const city: Record<string, [string, string]> = {
     <p>Under <b>Modes</b> on a road, each column points towards a junction. A bus with 20 riders counts as one vehicle. The car leg of a park and ride journey counts under Park &amp; ride. A vehicle can contribute exits on several roads during one trip.</p>
     <p>Use <b>Road travel patterns</b> to trace the remaining road routes of individual trips. Scheduled services have their own passenger views in Transit.</p>`,
   ],
+  access: [
+    'Destination access',
+    `<p>Select a district and open <b>Destination access</b>. The shaded districts are possible starting points for a journey <b>to</b> the selected district. This catchment describes access under the current travel conditions. It does not predict how many people will make the trip.</p>
+    <h3>Comparing routes</h3>
+    <p>Choose Car, Transit or Walk. <b>Any</b> uses the lowest cost available at each origin. Select a limit from 15 to 60 weighted minutes. The darker teal covers the first half of the limit and the lighter teal covers the rest. Orange indicates a longer trip. Grey means there is no route under these settings.</p>
+    <p>Hover over a district for the three costs. Select it for a side-by-side comparison and choose <b>Reverse trip</b> to recalculate in the opposite direction. One-way streets, parking and last departures can make the return trip quite different. The population and travel costs stay fixed until you reverse the trip, choose <b>Refresh</b> or reopen the map.</p>
+    <h3>Residents and travel cost</h3>
+    <p>The bars count residents of other housing districts within the limit. In Transit the lines and stops show the enabled network, including services outside their operating hours. A resident with more than one option counts once under Any and once in each qualifying mode. The map includes other origins, such as offices and airports, even though they add no residents.</p>
+    <p>Car costs include local access to the street, turns, expected signal waits, congestion and parking at the destination. Walking time counts at 1.7 times its duration. Walk alone requires walking to be enabled with a positive share and a route of at most 4 km. Transit includes station access, scheduled service and up to two transfers. Waiting is estimated at half the scheduled headway and weighted by 1.8. Each transfer adds 120 weighted seconds and a 45 s connection allowance counted as walking. A minute aboard a bus counts as 1.15 minutes and a minute aboard a train counts as one. Seat availability and park and ride are omitted.</p>
+    <p>For example, choose Transit and compare the origins just over the limit with the largest ones that have no route. After adding a stop or opening a pedestrian connection, return to this destination and compare the number of residents within the same limit. Use the line’s Demand tab to check actual choices.</p>`,
+  ],
   stats: [
     'Traffic statistics',
     `

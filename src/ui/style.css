@@ -1497,3 +1497,38 @@ input[type='color'] {
 .growth-ranking td .ell {
   min-width: 0;
 }
+
+.access .tabs {
+  margin: 6px 0;
+}
+.access .tabs button {
+  flex: 1;
+}
+.access h3 {
+  margin-top: 16px;
+}
+.access .row b,
+.access .ref {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 172px;
+}
+.access .coverage-bar {
+  width: 78px;
+  background: var(--faint);
+}
+.access .coverage-bar i {
+  display: block;
+  height: 6px;
+  background: var(--accent);
+}
+.access .access-mode td {
+  background: var(--hover);
+  font-weight: 600;
+}
+.access-leg {
+  font-size: 12px;
+  line-height: 1.5;
+  margin-bottom: 4px;
+}

@@ -14,6 +14,7 @@ import type { View } from './view.ts'
 import { el } from './html.ts'
 import { overlays, type Context } from './map/drawing.ts'
 import { drawZones, visibleRoads, drawRoads } from './map/network.ts'
+import { drawCatchment } from './map/catchment.ts'
 import { drawLabels } from './map/labels.ts'
 import { drawRulers, updateGuides, updateScale } from './map/guides.ts'
 import { drawTraffic } from './map/traffic.ts'
@@ -29,6 +30,9 @@ export function backgroundSettings(v: View, highlighted?: string) {
   return [
     v.layer,
     v.growthMetric,
+    v.catchment?.mode,
+    v.catchment?.minutes,
+    v.catchment?.origin,
     v.mapMinutes,
     v.trafficMetric,
     v.tool,
@@ -150,12 +154,13 @@ export class MapRenderer {
     }
     const layers = overlays(v, navigating)
     const roads = visibleRoads(city, v)
-    drawZones(ctx, game, v, layers)
+    if (!v.catchment) drawZones(ctx, game, v, layers)
     drawRoads(ctx, game, v, roads, layers)
     if (v.tool === 'walk' && z > 1) drawCrossings(ctx, game.sim.transit.network.foot.crossings, z)
     drawPaths(ctx, city, z)
     if (layers.aggregate) drawQueues(ctx, game, v)
-    if (!navigating) drawLabels(ctx, game, v, roads, layers)
+    if (v.catchment) drawCatchment(ctx, game, v, v.catchment)
+    else if (!navigating) drawLabels(ctx, game, v, roads, layers)
     updateGuides(game, v, layers)
     v.dirty = navigating
     return density
@@ -249,7 +254,7 @@ export class MapRenderer {
     if (!muted) drawTraffic(ctx, game, v, gpu ? 'gpu' : dots ? 'canvas' : 'none')
     drawSelection(ctx, game, v)
     if (!muted && v.vehicles) drawWalkers(ctx, sim.walk, sim.time + fraction, z)
-    drawTransit(ctx, game, v, fraction)
+    if (!v.catchment) drawTransit(ctx, game, v, fraction)
     drawIntent(ctx, game, v)
     if (walker) traceWalk(ctx, walker, sim.time + fraction, z)
     if (target) transitHighlight(ctx, game, v, target)

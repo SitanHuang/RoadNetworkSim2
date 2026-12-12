@@ -1,4 +1,5 @@
 import { developmentOverview } from './ui/development-overview.ts'
+import { accessAction } from './ui/catchment.ts'
 import { bindPreviews } from './ui/preview.ts'
 import { districtId } from './ui/district-modes.ts'
 import { displayClock, demandClock } from './ui/demand-clock.ts'
@@ -70,18 +71,23 @@ function render() {
   document.title = game.city.name + ' · Road Network Sim'
   el('name').textContent = game.city.name
   el('mode').textContent = tools[v.tool]
-  el('hint').textContent = hints[v.tool]
+  el('hint').textContent = v.catchment
+    ? 'Select an origin to compare travel costs   ·   Esc returns to the district'
+    : hints[v.tool]
   document
     .querySelectorAll<HTMLButtonElement>('#tools button,#layers button,#edit button')
     .forEach((b) => {
       const action = b.dataset.action
-      b.classList.toggle('on', action === 'tool/' + v.tool || action === 'layer/' + v.layer)
+      b.classList.toggle(
+        'on',
+        action === 'tool/' + v.tool || (!v.catchment && action === 'layer/' + v.layer),
+      )
       if (action === 'undo') b.disabled = !game.past.length
       if (action === 'redo') b.disabled = !game.future.length
     })
   runtime.watchDistrict(v.districtMinutes ? undefined : districtId(game, v.selection))
   el('panel').innerHTML = panel(game, v)
-  if (v.selection && editor.trail.length)
+  if (!v.catchment && v.selection && editor.trail.length)
     el('panel')
       .querySelector('.head')
       ?.insertAdjacentHTML(
@@ -192,6 +198,7 @@ async function save(id = String(Date.now())) {
 }
 
 function layer(key: typeof v.layer) {
+  v.catchment = undefined
   v.layer = key
   if (key === 'growth' && v.tool === 'inspect' && v.selection) return editor.tool('inspect')
   v.dirty = true
@@ -225,6 +232,14 @@ async function action(command: string) {
   const [key, arg] = command.split('/')
   const id = Number(arg)
   switch (key) {
+    case 'reach':
+    case 'reach-mode':
+    case 'reach-minutes':
+    case 'reach-origin':
+      accessAction(game, v, key, arg)
+      render()
+      if (key === 'reach') el('panel').scrollTop = 0
+      break
     case 'walk':
       walkAction(arg, game, v, render)
       break

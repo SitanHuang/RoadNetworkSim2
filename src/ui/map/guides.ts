@@ -14,9 +14,10 @@ function scaleInterval(z: number) {
 }
 
 function legend(
-  { layer, growthMetric, trafficMetric }: View,
+  { layer, growthMetric, trafficMetric, catchment }: View,
   { aggregate, zoning }: Overlays,
 ): readonly (readonly [string, string])[] {
+  if (catchment) return catchment.legend
   if (layer === 'growth') return growthColours[growthMetric]
   if (layer === 'speed')
     return trafficMetric === 'queue' ? pressureBands : [...speeds, ['#d8a496', 'Pale · 1–2 obs.']]
@@ -124,6 +125,7 @@ export function updateGuides(game: Game, v: View, layers: Overlays) {
   const version = [
     v.layer,
     v.growthMetric,
+    v.catchment?.minutes,
     v.trafficMetric,
     layers.aggregate,
     layers.zoning,

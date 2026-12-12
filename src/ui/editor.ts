@@ -205,6 +205,14 @@ export class Editor {
   private click(p: Point) {
     const { game, v } = this
     const hit = v.hover
+    if (v.catchment) {
+      if (hit?.type === 'zone' && hit.id !== v.catchment.target) {
+        v.catchment.origin = hit.id
+        v.dirty = true
+        this.render()
+      }
+      return
+    }
     switch (v.tool) {
       case 'road':
         this.road(p)
@@ -468,6 +476,9 @@ export class Editor {
       if (a && v.snap) {
         const angle = (Math.atan2(v.snap.y - a.y, v.snap.x - a.x) * 180) / Math.PI
         tip.textContent = metres(length(v.preview())) + '  ' + angle.toFixed(1) + '°  ' + v.snapName
+      } else if (v.catchment) {
+        tip.textContent = v.hover?.type === 'zone' ? v.catchment.hint(v.hover.id) : ''
+        return
       } else if (v.tool === 'road') tip.textContent = v.snapName
       else if (v.hover?.type === 'road') {
         const road = this.game.city.roads.find((r) => r.id === v.hover!.id)!

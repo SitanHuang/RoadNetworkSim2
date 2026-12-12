@@ -63,7 +63,7 @@ export const groups: Record<string, string[]> = {
   'Public transport': [...Object.keys(transit), ...Object.keys(passengers)],
   'City development': ['town', 'growth', 'gateways', 'events'],
   Maps: ['maps', 'world', 'trace'],
-  Analysis: ['stats', 'split', 'comparison', 'demand', 'vehicles', 'models'],
+  Analysis: ['stats', 'access', 'split', 'comparison', 'demand', 'vehicles', 'models'],
 }
 
 export const related: Record<string, string[]> = {
@@ -79,6 +79,7 @@ export const related: Record<string, string[]> = {
   traffic: ['junctions', 'route', 'stats'],
   route: ['traffic', 'vehicles', 'walk'],
   town: ['growth', 'demand', 'gateways', 'parking'],
+  access: ['growth', 'schedule', 'walk', 'route'],
   growth: ['town', 'stats', 'models'],
   gateways: ['town', 'events', 'interchanges'],
   events: ['gateways', 'restrictions', 'examples'],

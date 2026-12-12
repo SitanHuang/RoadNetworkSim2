@@ -1,3 +1,4 @@
+import { catchmentPanel } from './catchment.ts'
 import { growthPanel } from './growth.ts'
 import { develops } from '../city/development.ts'
 import { routePanel } from './route-panel.ts'
@@ -68,6 +69,7 @@ export function search(city: City, q: string) {
 
 export function panel(game: Game, v: View) {
   const { city, sim } = game
+  if (v.catchment) return catchmentPanel(v.catchment)
   if (v.tool === 'walk') return walkPanel(game, v)
   if (v.tool === 'terrain') return terrainPanel(game, v)
   if (v.tool === 'transit') return transitPanel(game, v)
@@ -140,7 +142,7 @@ export function panel(game: Game, v: View) {
   }
   if (hit.type === 'zone') {
     const z = city.zones.find((z) => z.id === hit.id)!
-    return `${head(z.name)}<section>${input('name', 'Name', z.name, 'maxlength="80"')}
+    return `${head(z.name)}<section>${btn('reach/open', 'Destination access…', 'wide', 'Compare travel to this district by car, transit and walking')}</section><section>${input('name', 'Name', z.name, 'maxlength="80"')}
       ${select('use', 'Use', z.use, uses)}${numeric('capacity', 'Capacity', z.capacity, 1, 1000000)}
       ${develops(z.use) ? input('capacityLocked', 'Lock capacity', !!z.capacityLocked) : ''}
       ${numeric('occupied', 'In use', Math.round(z.occupied), 0, z.capacity)}

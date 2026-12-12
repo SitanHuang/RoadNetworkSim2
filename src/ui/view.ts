@@ -42,6 +42,7 @@ export class View {
   dirty = true
   layer: keyof typeof layers = 'network'
   growthMetric: import('../city/growth-report.ts').GrowthMetric = 'forecast'
+  catchment?: import('./catchment.ts').Catchment
   districtMinutes = 0
   trafficMetric: 'speed' | 'queue' = 'speed'
   mapMinutes = 0
@@ -211,6 +212,7 @@ export class View {
 
   reset() {
     this.stopMotion()
+    this.catchment = undefined
     this.intent = 'off'
     this.points = []
     this.path = []
@@ -287,6 +289,10 @@ export class View {
 
   pick(game: Game, p: Point, cars = true): Selection | undefined {
     const { city, sim } = game
+    if (this.catchment) {
+      const zone = city.zones.findLast((z) => inside(z.polygon, p))
+      return zone ? { type: 'zone', id: zone.id } : undefined
+    }
     if (this.tool === 'inspect' && (this.layer === 'growth' || this.layer === 'zones')) {
       const district = city.zones.findLast((zone) => inside(zone.polygon, p))
       if (district) return { type: 'zone', id: district.id }
