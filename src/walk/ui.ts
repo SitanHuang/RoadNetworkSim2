@@ -1,3 +1,4 @@
+import { studyReturn } from '../transit/access-panel.ts'
 import type { Game } from '../city/game.ts'
 import { center, length } from '../core/geometry.ts'
 import type { View } from '../ui/view.ts'
@@ -34,6 +35,7 @@ export function walkPanel(game: Game, v: View) {
   const duration = length(v.points) / speed
   return (
     head('Walking') +
+    (v.stationWalk ? studyReturn(game, v.stationWalk, tool, v.points) : '') +
     `<section>
     ${tabs('walk', { path: 'Footpath', bridge: 'Footbridge', trace: 'Route test' }, tool)}
     <p>${

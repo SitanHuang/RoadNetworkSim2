@@ -1,3 +1,4 @@
+import { walkStudyAction } from './transit/access-panel.ts'
 import { updateTimelinePanel } from './ui/roads/timeline-panel.ts'
 import { setTimeline } from './ui/map/timeline.ts'
 import { demandAction, clearDemandMap } from './ui/roads/demand.ts'
@@ -80,10 +81,13 @@ let modal = '',
 function updateToolbar() {
   document.title = game.city.name + ' · Road Network Sim'
   el('name').textContent = game.city.name
-  el('mode').textContent = tools[v.tool]
-  el('hint').textContent = v.catchment
-    ? 'Select an origin to compare travel costs   ·   Esc returns to the district'
-    : hints[v.tool]
+  const studying = v.stationWalk && v.tool === 'transit'
+  el('mode').textContent = studying ? 'Walk access' : tools[v.tool]
+  el('hint').textContent = studying
+    ? 'Click an entrance to trace the walk   ·   Esc returns to the stop'
+    : v.catchment
+      ? 'Select an origin to compare travel costs   ·   Esc returns to the district'
+      : hints[v.tool]
   document
     .querySelectorAll<HTMLButtonElement>('#tools button,#layers button,#edit button')
     .forEach((b) => {
@@ -242,6 +246,7 @@ function syncRoadPeriod() {
 
 function layer(key: typeof v.layer) {
   v.catchment = undefined
+  v.stationWalk = undefined
   if (key !== 'speed' && key !== 'flow') v.timeline = undefined
   v.layer = key
   syncRoadPeriod()
@@ -290,6 +295,11 @@ async function action(command: string) {
       accessAction(game, v, key, arg)
       render()
       if (key === 'reach') el('panel').scrollTop = 0
+      break
+    case 'study':
+      walkStudyAction(game, v, editor, arg, Number(context))
+      render()
+      if (arg !== 'entrance') el('panel').scrollTop = 0
       break
     case 'walk':
       walkAction(arg, game, v, render)
@@ -371,7 +381,7 @@ async function action(command: string) {
     case 'undo':
     case 'redo':
       game.undo(key === 'redo')
-      editor.tool(v.tool)
+      editor.tool(v.tool, v.stationWalk)
       break
     case 'follow':
       v.follow = !v.follow

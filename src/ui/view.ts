@@ -45,6 +45,7 @@ export class View {
   catchment?: import('./catchment.ts').Catchment
   districtMinutes = 0
   trafficMetric: 'speed' | 'queue' | 'frequency' | 'signals' = 'speed'
+  stationWalk?: import('../transit/access-map.ts').WalkStudy
   timeline?: number
   mapMinutes = 0
   roadMinutes = 60
@@ -217,6 +218,7 @@ export class View {
 
   reset() {
     this.stopMotion()
+    this.stationWalk = undefined
     this.catchment = undefined
     this.intent = 'off'
     this.points = []
@@ -355,6 +357,14 @@ export class View {
     this.snap = p
     this.snapName = ''
     this.hover = undefined
+    if (this.tool === 'walk' && this.stationWalk && !free) {
+      const stop = game.sim.transit.network.stops.get(this.stationWalk.stop)!
+      const entrance = stop.entrance ?? stop
+      if (distance(entrance, p) < Math.min(35, 10 / this.zoom)) {
+        this.snap = entrance
+        this.snapName = stop.name + ' · Entrance'
+      }
+    }
     if (
       this.dragging ||
       this.tool === 'walk' ||

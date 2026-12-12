@@ -173,6 +173,12 @@ export function bindShortcuts(
       execute(key === 'enter' ? 'tx/save' : 'tx/back')
       return
     }
+    if (v.stationWalk && key === 'escape') {
+      e.preventDefault()
+      if (v.points.length) execute('walk/clear')
+      else execute(v.tool === 'walk' ? 'study/return' : 'study/close')
+      return
+    }
     if (v.timeline !== undefined && v.tool === 'inspect' && ['escape', 'delete'].includes(key)) {
       e.preventDefault()
       if (key === 'escape') execute('timeline/close')

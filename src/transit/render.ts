@@ -9,6 +9,7 @@ import type { Draft } from './draft.ts'
 import { addPoint } from './draft.ts'
 import { editing, snapStop } from './editor.ts'
 import type { Line, Mode, RunFrame, Stop } from './model.ts'
+import { stationRange } from './access.ts'
 import { radius } from './network.ts'
 import { alignment, platform, railProblem, stopAngle, trackAxis, trainCars } from './rail.ts'
 import { drawIntent, drawJourney } from './overlay.ts'
@@ -235,8 +236,7 @@ export function drawTransit(ctx: CanvasRenderingContext2D, game: Game, v: View, 
 
   const chosen = active && editor.stop ? network.stops.get(editor.stop) : undefined
   if (chosen && editor.catchment) {
-    const serves = network.serves.get(chosen.id) ?? []
-    const dist = chosen.platform || serves.some((p) => p.line.mode !== 'bus') ? 800 : 400
+    const dist = stationRange(network, chosen)
     ctx.setLineDash([4, 3])
     circle(chosen, dist * z, 'rgba(10,85,110,.06)', '#46788c', 1)
     ctx.setLineDash([])

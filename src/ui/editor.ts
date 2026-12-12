@@ -1,3 +1,4 @@
+import { selectEntrance, accessHint } from '../transit/access-map.ts'
 import { growthHint } from './development-overview.ts'
 import { controls, Flick, wheelFactor } from './navigation.ts'
 import { roadHint } from './map/network.ts'
@@ -50,13 +51,16 @@ export class Editor {
     this.bind()
   }
 
-  tool(key: Tool) {
+  tool(key: Tool, study?: View['stationWalk']) {
     if (key !== 'transit') this.game.sim.transit.watch()
     this.trail = []
     const v = this.v
     v.reset()
     if (key !== 'inspect' && key !== 'search') v.timeline = undefined
     v.tool = key
+    if (study && this.game.sim.transit.network.stops.has(study.stop)) {
+      v.stationWalk = { ...study, entrance: undefined }
+    }
     el('tip').textContent = ''
     el('map').style.cursor = key === 'inspect' ? 'default' : 'crosshair'
     this.render()
@@ -242,7 +246,8 @@ export class Editor {
         }
         return
       case 'transit':
-        transitClick(game, v, p)
+        if (v.stationWalk) selectEntrance(game, v, p)
+        else transitClick(game, v, p)
         break
       case 'walk':
       case 'terrain':
@@ -479,10 +484,12 @@ export class Editor {
       if (a && v.snap) {
         const angle = (Math.atan2(v.snap.y - a.y, v.snap.x - a.x) * 180) / Math.PI
         tip.textContent = metres(length(v.preview())) + '  ' + angle.toFixed(1) + '°  ' + v.snapName
-      } else if (v.catchment) {
+      } else if (v.stationWalk && v.tool === 'transit')
+        tip.textContent = accessHint(this.game, v, p)
+      else if (v.catchment) {
         tip.textContent = v.hover?.type === 'zone' ? v.catchment.hint(v.hover.id) : ''
         return
-      } else if (v.tool === 'road') tip.textContent = v.snapName
+      } else if (v.tool === 'road' || v.tool === 'walk') tip.textContent = v.snapName
       else if (v.hover?.type === 'road') {
         const road = this.game.city.roads.find((r) => r.id === v.hover!.id)!
         tip.textContent = roadHint(this.game, road, v)
@@ -536,6 +543,9 @@ export class Editor {
         } else if (dragging) {
           if (v.tool === 'trace') this.render()
           else v.releasePan(flick.shift(e.timeStamp, controls.momentum))
+        } else if (button === 2 && v.stationWalk && v.tool === 'walk') {
+          v.points = []
+          this.render()
         } else if (button === 2) this.tool(v.points.length ? v.tool : 'inspect')
         else if (button === 0) {
           v.aim(this.game, p, e.altKey, e.shiftKey)

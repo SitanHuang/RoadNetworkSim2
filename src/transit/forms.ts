@@ -221,6 +221,12 @@ function stopControls(network: TransitNetwork, stop: Stop, catchment: boolean) {
     station,
     field('parking', 'P+R spaces', stop.parking, 0, 10000),
     input('tx/catchment', 'Walk radius', catchment),
+    btn(
+      'study/open/' + stop.id,
+      'Walk access',
+      'wide',
+      'Trace walks from nearby district entrances and identify detours',
+    ),
     buttons(
       btn('tx/place/move', 'Move stop'),
       linked ? '' : btn('tx/delete', 'Remove stop', 'danger'),

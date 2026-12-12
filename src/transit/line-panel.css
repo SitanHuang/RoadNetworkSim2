@@ -183,3 +183,38 @@
   display: block;
   font: 10px var(--mono);
 }
+.access-key {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font: 11px var(--mono);
+}
+.access-key b {
+  font: bold 17px var(--mono);
+}
+.access-key b:first-child {
+  color: #007565;
+}
+.access-key b:nth-child(2) {
+  color: #b77411;
+}
+.access-key b:last-child {
+  color: #b0392c;
+}
+[data-theme='dark'] .access-key b {
+  filter: var(--drawing);
+}
+.access-list table {
+  table-layout: fixed;
+}
+.access-list th:first-child {
+  width: 49%;
+}
+.access-list td:first-child button {
+  max-width: 100%;
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding: 2px 4px;
+}

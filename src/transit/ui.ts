@@ -1,3 +1,4 @@
+import { accessPanel, refreshStudy } from './access-panel.ts'
 import { serviceIntent } from './connections.ts'
 import type { Game } from '../city/game.ts'
 import { btn, clock, esc, head, input, num, row, tabs } from '../ui/html.ts'
@@ -241,6 +242,7 @@ function live(game: Game) {
 }
 
 export function transitPanel(game: Game, v: View) {
+  if (v.stationWalk) return accessPanel(game, v.stationWalk)
   const { page, draft, warning, line, section: tab } = editing(game)
   const service = line && !draft ? game.sim.transit.network.lines.get(line) : undefined
   return (
@@ -263,7 +265,8 @@ export function transitPanel(game: Game, v: View) {
   )
 }
 
-export function updateTransit(game: Game, _v: View) {
+export function updateTransit(game: Game, v: View) {
+  if (v.stationWalk) return refreshStudy(game, v.stationWalk)
   const panel = document.getElementById('tx-live')
   if (
     !panel ||

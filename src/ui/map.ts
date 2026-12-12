@@ -1,3 +1,4 @@
+import { drawAccess } from '../transit/access-map.ts'
 import { constrainPeriod } from './roads/timeline.ts'
 import { drawDemand } from './map/demand.ts'
 import { traceWalk, pedestrianPoint } from '../walk/inspect.ts'
@@ -36,6 +37,7 @@ export function backgroundSettings(v: View, highlighted?: string) {
     v.catchment?.mode,
     v.catchment?.minutes,
     v.catchment?.origin,
+    v.stationWalk?.stop,
     v.timeline,
     v.mapMinutes,
     v.trafficMetric,
@@ -255,6 +257,13 @@ export class MapRenderer {
     const { muted, aggregate, thematic, movement } = overlays(v)
     const dots = !muted && v.vehicles && individual(z, v.detail)
     this.drawBackground(game, aggregate || thematic, highlighted)
+    if (v.stationWalk) {
+      this.traffic.hidden = true
+      drawAccess(ctx, game, v)
+      if (v.tool === 'walk') drawPreview(ctx, game, v)
+      drawPlacePreview(ctx, game, v)
+      return
+    }
     if (v.timeline !== undefined && thematic) {
       this.traffic.hidden = true
       drawSelection(ctx, game, v)

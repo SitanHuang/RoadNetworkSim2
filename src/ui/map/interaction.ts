@@ -45,7 +45,15 @@ export function drawPreview(ctx: Context, game: Game, v: View) {
           accent,
         )
   }
-  if (v.points.length && v.snap) {
+  if (v.tool === 'walk' && v.points.length) {
+    if (v.snap) {
+      ctx.setLineDash([5 / z, 4 / z])
+      stroke(ctx, [v.points.at(-1)!, v.snap], 1.5 / z, accent)
+      ctx.setLineDash([])
+    }
+    if (v.points.length > 1) stroke(ctx, v.points, 2.5 / z, accent)
+    for (const point of v.points) dot(ctx, point, 4 / z, accent)
+  } else if (v.points.length && v.snap) {
     const preview = v.preview()
     if (v.tool === 'zone') {
       path(ctx, preview)
