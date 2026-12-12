@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { corridor } from './fixture.ts'
 import { emptyCity } from '../src/core/model.ts'
 import { addRoad } from '../src/core/network.ts'
 import { Simulation } from '../src/core/simulation.ts'
 
-function crossing(lanes: number, count: number) {
+function crossing(lanes: number, count: number, skew = false) {
   const city = emptyCity()
   const [approach] = addRoad(
     city,
@@ -24,10 +25,7 @@ function crossing(lanes: number, count: number) {
   )
   addRoad(
     city,
-    [
-      { x: 0, y: -200 },
-      { x: 0, y: 200 },
-    ],
+    [skew ? { x: -200, y: -70 } : { x: 0, y: -200 }, skew ? { x: 200, y: 70 } : { x: 0, y: 200 }],
     'avenue',
     { lanes },
   )
@@ -81,4 +79,168 @@ test('a moving tail backed by a stopped queue cannot offer space in the exit', (
   sim.step(0)
   assert.equal(driver.hold, 'storage')
   assert.equal(driver.committed, undefined)
+})
+
+function convoy(skew = false) {
+  const { sim, approach, exit } = crossing(skew ? 6 : 5, 2, skew)
+  const [leader, follower] = approach.lanes[0]
+  const line = approach.edge.length - approach.edge.setback
+  Object.assign(leader, { x: line + 14, speed: 6, committed: 0 })
+  Object.assign(follower, { x: line - 0.4, speed: 5 })
+  return { sim, approach, exit, leader, follower, line }
+}
+
+test('a green permits two cars in the near half of a wide crossing', () => {
+  const { sim, leader, follower, line, approach } = convoy()
+  sim.step(0)
+  assert.ok(leader.x < approach.edge.length)
+  assert.equal(follower.committed, 0)
+  assert.ok(follower.x > line)
+  assert.ok(follower.speed > 4)
+  const state = structuredClone(sim.save())
+  sim.restore(state)
+  const edge = sim.graph.edges.get(approach.edge.id)!
+  edge.to.offset = 0
+  for (let i = 0; i < 25; i++) sim.step(0)
+  for (const car of sim.cars.values()) assert.notEqual(car.path[0], edge.id)
+})
+
+test('a second driver needs receiving space beyond the first driver and the standstill gap', () => {
+  const { sim, leader, follower, exit, line } = convoy()
+  exit.lanes[0].push({
+    ...leader,
+    id: 3,
+    speed: 0,
+    path: [exit.edge.id],
+    x: 32,
+    committed: undefined,
+  })
+  sim.step(0)
+  assert.equal(follower.committed, undefined)
+  assert.ok(follower.x <= line)
+})
+
+test('a stopped leader or an ended green holds the next car at the line', () => {
+  for (const stopped of [true, false]) {
+    const { sim, leader, approach, follower, line } = convoy()
+    if (stopped) leader.speed = 0
+    else approach.edge.to.offset = 0
+    sim.step(0)
+    assert.equal(follower.committed, undefined)
+    assert.ok(follower.x <= line)
+  }
+})
+
+test('a short receiving section cannot be promised to two vehicles even while it is empty', () => {
+  const { sim, exit, follower, line } = convoy()
+  exit.edge.length = 16
+  sim.step(0)
+  assert.equal(follower.committed, undefined)
+  assert.ok(follower.x <= line)
+})
+
+test('a truck already in the junction uses more exit space than a car', () => {
+  for (const vehicle of ['truck', 'car'] as const) {
+    const { sim, exit, leader, follower } = convoy()
+    leader.vehicle = vehicle
+    exit.lanes[0].push({
+      ...leader,
+      id: 3,
+      speed: 0,
+      vehicle: 'car',
+      path: [exit.edge.id],
+      x: 39,
+      committed: undefined,
+    })
+    sim.step(0)
+    assert.equal(follower.committed, vehicle === 'truck' ? undefined : 0)
+  }
+})
+
+test('a short bumper gap cannot hide a red light or an occupied exit from a follower', () => {
+  for (const red of [true, false]) {
+    const { sim, leader, follower, approach, exit, line } = convoy()
+    Object.assign(leader, { x: line + 6.9, speed: 10 })
+    Object.assign(follower, { x: line - 0.2, speed: 4 })
+    if (red) approach.edge.to.offset = 0
+    else
+      exit.lanes[0].push({
+        ...leader,
+        id: 3,
+        speed: 0,
+        path: [exit.edge.id],
+        x: 16,
+        committed: undefined,
+      })
+    const distance = follower.distance
+    for (let tick = 0; tick < 4; tick++) {
+      sim.step(0)
+      assert.ok(follower.x <= line)
+      assert.equal(follower.committed, undefined)
+      assert.ok(follower.distance - distance <= 0.20001)
+    }
+  }
+})
+
+test('a late crossing at a skew junction holds conflicting traffic until the last driver passes', () => {
+  const { sim, approach, follower } = convoy(true)
+  const signal = approach.edge.to
+  signal.offset = 92
+  const [incoming, opposite] = sim.graph.incoming
+    .get(signal.id)!
+    .filter((e) => e.road.kind === 'avenue')
+  const car = {
+    ...follower,
+    id: 3,
+    path: [incoming.id, -opposite.id],
+    speed: 0,
+    x: incoming.length - incoming.setback,
+  }
+  sim.cars.set(car.id, car)
+  sim.traffic.get(incoming.id)!.lanes[0].push(car)
+  sim.step(0)
+  assert.equal(follower.committed, 0)
+  while (sim.time < 100) sim.step(0)
+  sim.restore(structuredClone(sim.save()))
+  const last = sim.cars.get(follower.id)!
+  const waiting = sim.cars.get(car.id)!
+  assert.equal(last.committed, 0)
+  while (last.path[0] === approach.edge.id && sim.time < 120) {
+    sim.step(0)
+    if (last.path[0] === approach.edge.id) assert.equal(waiting.committed, undefined)
+  }
+  assert.equal(last.path.length, 1)
+  while (sim.time < 130) sim.step(0)
+  assert.equal(waiting.path[0], -opposite.id)
+})
+
+test('a driver entering a six-metre section must stop before its red light', () => {
+  for (const speed of [13, 16]) {
+    const city = corridor()
+    city.nodes[2].x = 406
+    for (const road of city.roads) Object.assign(road, { kind: 'avenue', speed: 60 })
+    Object.assign(city.nodes[2], { control: 'signal', priority: 6, offset: 50 })
+    const sim = new Simulation(city, 0, 520)
+    sim.request({
+      origin: 1,
+      target: 4,
+      source: 1,
+      destination: 2,
+      start: 0,
+      purpose: 'Work',
+      vehicle: 'car',
+    })
+    sim.step(0)
+    const [car] = sim.cars.values()
+    const next = sim.graph.edges.get(6)!
+    assert.equal(next.length, 6)
+    Object.assign(car, { x: 399.9, speed })
+    for (let tick = 0; tick < 12; tick++) {
+      sim.step(0)
+      assert.equal(car.path[0], 6)
+      assert.ok(car.x <= next.length - next.setback, 'Passed the stop line at ' + car.x)
+    }
+    while (sim.time < 44) sim.step(0)
+    assert.equal(car.path[0], 7)
+  }
 })

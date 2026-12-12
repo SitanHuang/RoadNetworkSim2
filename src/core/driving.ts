@@ -82,6 +82,7 @@ export function advance(
   leader: number,
   grade = 0,
   rain = 0,
+  travelLimit = gap,
 ) {
   // Drivers compensate for part of the grade with throttle. Trucks have less spare power.
   const power = Math.max(
@@ -94,10 +95,10 @@ export function advance(
   const desired = limit * car.factor * (1 - 0.12 * rain)
   const a = acceleration(car.speed, desired, gap, leader, car.gap * (1 + 0.25 * rain), power)
   const t = a < 0 ? Math.min(dt, -car.speed / a) : dt
-  const travel = Math.max(0, Math.min(gap, car.speed * t + (a * t * t) / 2))
+  const travel = Math.max(0, Math.min(travelLimit, car.speed * t + (a * t * t) / 2))
   car.x += travel
   car.distance += travel
-  car.speed = travel >= gap ? 0 : Math.max(0, car.speed + a * t)
+  car.speed = travel >= travelLimit ? 0 : Math.max(0, car.speed + a * t)
   car.delay += Math.max(0, dt - travel / limit)
   car.sectionLoss = (car.sectionLoss ?? 0) + Math.max(0, dt - travel / desired)
   car.standstill = car.speed < 0.4 ? car.standstill + dt : 0

@@ -29,6 +29,19 @@ function clearingExit(
   return leader.x + elapsed * leader.speed >= front
 }
 
+// A long crossing can hold more than one moving vehicle before the
+// junction centre. Count the space already claimed by this lane in
+// the same exit. Drivers on different approaches still need a reservation.
+function claimedSpace(link: Traffic, car: Car, exit: Traffic, lane: number) {
+  let claimed = 0
+  for (const ahead of link.lanes[car.lane]) {
+    if (ahead === car) break
+    if (ahead.path[1] === exit.edge.id && ahead.committed === lane)
+      claimed += size(ahead.vehicle) + 2
+  }
+  return claimed
+}
+
 // The nearest constraint can be a leader, a lane obstruction or a stop
 // line. A committed driver retains the receiving lane until the turn ends.
 function constraints(
@@ -50,15 +63,25 @@ function constraints(
   let next: Traffic | undefined
   let admitted = false
   let index = 0
-  if (!leader && car.path.length > 1) {
+  const lineGap = remaining - stopDistance + 2
+  const approachingLine =
+    car.x <= edge.length - stopDistance && remaining - stopDistance <= car.speed * dt + 1
+  const joining =
+    leader &&
+    leader.committed !== undefined &&
+    leader.speed > 1 &&
+    car.committed === undefined &&
+    approachingLine
+  if ((!leader || joining) && car.path.length > 1) {
     next = state.traffic.get(car.path[1])!
     index = exitLane(car, edge, next, state.graph)
     const lane = next.lanes[index]
     const tail = lane.at(-1)
     const obstruction = next.block?.lane === index ? next.block.x : Infinity
     const space = Math.min(tail ? tail.x - size(tail.vehicle) : Infinity, obstruction)
-    if (space < obstruction) blocker = tail
-    const need = Math.min(next.edge.length * 0.7, stopDistance + size(car.vehicle) / 2)
+    if (!leader && space < obstruction) blocker = tail
+    const claimed = leader ? claimedSpace(link, car, next, index) : 0
+    const need = claimed + Math.min(next.edge.length * 0.7, stopDistance + size(car.vehicle) / 2)
     if (car.committed === undefined) car.hold = junctions.hold(state, car, edge, next.edge, index)
     const clear = car.hold === 'clear'
     const following =
@@ -73,6 +96,7 @@ function constraints(
     admitted =
       car.committed !== undefined ||
       (clear &&
+        need <= next.edge.length &&
         (space >= need ||
           (following &&
             clearingExit(lane, tail, obstruction, remaining + stopDistance, car.speed, need))))
@@ -81,9 +105,12 @@ function constraints(
     const clearing =
       tail && space < obstruction && tail.speed > 1 && remaining - stopDistance > car.speed * dt + 1
     if (!clear || (!admitted && !clearing)) {
-      gap = Math.max(0, remaining - stopDistance + 2)
-      if (clear) car.hold = 'storage'
-      else if (
+      gap = Math.max(0, Math.min(lineGap, gap))
+      speed = 0
+      if (clear) {
+        car.hold = 'storage'
+        blocker = space < obstruction ? tail : undefined
+      } else if (
         (car.hold === 'conflict' || car.hold === 'yield') &&
         remaining - stopDistance > car.speed * dt + 1 &&
         laneDrop(edge, next.edge, index)
@@ -96,6 +123,8 @@ function constraints(
           speed = merging.speed
         }
       }
+    } else if (leader) {
+      car.hold = 'leader'
     } else if (space < Infinity) {
       // A distant stopped vehicle still affects car following, but this
       // driver has permission to proceed or is approaching a moving tail.
@@ -107,10 +136,10 @@ function constraints(
     car.committed === undefined &&
     car.path.length > 1 &&
     remaining >= stopDistance &&
-    remaining - stopDistance + 2 < gap &&
-    (!green(edge, state.time) || remaining - stopDistance <= car.speed * dt + 1)
+    lineGap < gap &&
+    (!green(edge, state.time) || approachingLine)
   ) {
-    gap = remaining - stopDistance + 2
+    gap = lineGap
     speed = 0
     blocker = undefined
     if (!green(edge, state.time)) car.hold = 'signal'
@@ -129,7 +158,24 @@ function constraints(
     speed = 0
   }
 
-  return { gap, speed, index, next, stopDistance, admitted, blocker }
+  // Following distance governs acceleration. Even if the leader pulls
+  // away within this step, a crossing still needs its own admission.
+  const line = edge.length - stopDistance
+  const holdAtLine =
+    car.path.length > 1 && car.committed === undefined && !admitted && car.x <= line
+  let travelLimit = holdAtLine ? Math.min(gap, line - car.x) : gap
+  // A short section can end within this step. Permission at its entrance
+  // does not extend to the next junction. Brake for a visible red upstream.
+  if (next && admitted && !leader && car.path.length > 2) {
+    const exit = next.edge
+    const toLine = remaining + (exit.length - stopLineDistance(exit, car))
+    travelLimit = Math.min(travelLimit, toLine)
+    if (toLine + 2 < gap && toLine < edge.limit ** 2 / 4 + 5 && !green(exit, state.time)) {
+      gap = toLine + 2
+      speed = 0
+    }
+  }
+  return { gap, speed, index, next, line, admitted, blocker, travelLimit }
 }
 
 export function moveVehicle(
@@ -143,7 +189,7 @@ export function moveVehicle(
   rain: number,
 ) {
   const { edge, block } = link
-  const { gap, speed, index, next, stopDistance, admitted, blocker } = constraints(
+  const { gap, speed, index, next, line, admitted, blocker, travelLimit } = constraints(
     state,
     junctions,
     link,
@@ -162,7 +208,7 @@ export function moveVehicle(
   }
   if (link.opposite !== undefined && Math.abs(link.opposite - before) < 70) limit *= 0.8
   if (block && Math.abs(block.x - before) < 90) limit *= 0.7
-  advance(car, dt, limit, gap, speed, gradeAt(edge.profile, before, edge.id < 0), rain)
+  advance(car, dt, limit, gap, speed, gradeAt(edge.profile, before, edge.id < 0), rain, travelLimit)
   // Keep the observed dependency for inspection. The receiving lane may
   // change by the time the next display frame is drawn.
   let blockedBy: number | undefined
@@ -172,7 +218,7 @@ export function moveVehicle(
   }
   if (blockedBy !== undefined) car.blockedBy = blockedBy
   else if (car.blockedBy !== undefined) delete car.blockedBy
-  if (next && admitted && car.committed === undefined && edge.length - car.x < stopDistance) {
+  if (next && admitted && car.committed === undefined && car.x > line) {
     car.committed = index
     junctions.reserve(state, edge, next.edge, index, car)
   }

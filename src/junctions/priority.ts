@@ -6,6 +6,7 @@ import { conflicts } from './conflicts.ts'
 import { canJoinRing } from './control.ts'
 
 type Reservation = {
+  owner?: number
   until: number
   from: number
   incoming: number
@@ -15,12 +16,26 @@ type Reservation = {
 
 export interface TrafficState {
   readonly graph: Graph
+  readonly cars: ReadonlyMap<number, Car>
   readonly traffic: Map<number, Traffic>
   readonly time: number
 }
 
+// A slow turn or a skew crossing can take longer than the initial estimate.
+// Reservations from older saves only have an expiry time.
+function active(state: TrafficState, movement: Reservation) {
+  if (movement.until > state.time) return true
+  if (movement.owner === undefined) return false
+  const driver = state.cars.get(movement.owner)
+  return (
+    driver?.committed === movement.lane &&
+    driver.path[0] === movement.from &&
+    driver.path[1] === movement.exit
+  )
+}
+
 // The approach and exit lane are reserved together so independent streams
-// can move at the same time. The reservation ends after the crossing time.
+// can move at the same time.
 export class RightOfWay {
   private busy = new Map<number, Reservation[]>()
 
@@ -37,7 +52,7 @@ export class RightOfWay {
     const held = this.busy.get(edge.to.id)
     if (held)
       for (const movement of held) {
-        if (movement.until <= time) continue
+        if (!active(state, movement)) continue
         // Successive vehicles in the same lane follow their leader through
         // the junction. Keep the reservation against all other streams.
         if (
@@ -95,12 +110,19 @@ export class RightOfWay {
       graph.incoming.get(edge.to.id)!.every((e) => e === edge || e.road === exit.road)
     )
       return
-    const held = this.busy.get(edge.to.id)?.filter((r) => r.until > time) ?? []
+    const held = this.busy.get(edge.to.id)?.filter((r) => active(state, r)) ?? []
     const duration = Math.max(
       edge.control === 'stop' ? 1.6 : 0.7,
       Math.min(4, edge.setback / Math.max(3, car.speed)),
     )
-    held.push({ until: time + duration, from: edge.id, incoming: car.lane, exit: exit.id, lane })
+    held.push({
+      owner: car.id,
+      until: time + duration,
+      from: edge.id,
+      incoming: car.lane,
+      exit: exit.id,
+      lane,
+    })
     this.busy.set(edge.to.id, held)
   }
 }
