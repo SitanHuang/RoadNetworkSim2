@@ -1,5 +1,6 @@
 import type { City } from '../core/model.ts'
 import type { Trip, Random } from '../core/demand.ts'
+import type { DistrictTrips } from '../core/district-trips.ts'
 import type { Graph } from '../core/routes.ts'
 import { counts, initialState } from './model.ts'
 import type { TransitState, TransitFrame, Rider } from './model.ts'
@@ -18,6 +19,19 @@ const stayHours: Record<string, number> = {
   Match: 3,
   Event: 3,
   Flight: 12,
+}
+
+// Keep the chosen mode through the final walk, even if an earlier service
+// has since been removed. Older saves only identify the lines.
+export function riderMode(
+  rider: Rider,
+  network: TransitNetwork,
+): NonNullable<Rider['districtMode']> {
+  if (rider.districtMode) return rider.districtMode
+  if (rider.parkingNode) return 'mixed'
+  const mode = network.lines.get(rider.legs[0].line)?.mode
+  if (!mode || rider.legs.some((leg) => network.lines.get(leg.line)?.mode !== mode)) return 'mixed'
+  return mode === 'bus' ? 'scheduledBus' : mode
 }
 
 export class TransitSystem {
@@ -107,6 +121,7 @@ export class TransitSystem {
         wait: 0,
         drive: 0,
       }
+      r.districtMode = riderMode(r, network)
       if (trip.entry) r.entry = trip.entry
       if (trip.exit) r.exit = trip.exit
       state.totals.chosen++
@@ -177,7 +192,7 @@ export class TransitSystem {
     }
   }
 
-  step(time: number, pending: Trip[]) {
+  step(time: number, pending: Trip[], trips?: DistrictTrips) {
     if (!this.network.lines.size && !this.state.walking.length && !this.network.lots.length) return
     const { state } = this
     const hour = Math.floor(time / 3600)
@@ -207,6 +222,7 @@ export class TransitSystem {
       if (rider.ready > time) continue
       state.walking.splice(i, 1)
       state.totals.completed++
+      trips?.record(rider, riderMode(rider, this.network))
       state.totals.elapsed += rider.ready - rider.start
       state.totals.platformTime += rider.wait
       state.totals.drivingTime += rider.drive

@@ -2,6 +2,7 @@ import { updateExternalDemand } from '../city/boundary.ts'
 import type { Game } from '../city/game.ts'
 import type { Car } from '../core/driving.ts'
 import { History } from '../core/history.ts'
+import { dt } from '../core/simulation.ts'
 
 import { stride, writeVehicle, updateVehicles } from './vehicle-frame.ts'
 
@@ -73,6 +74,7 @@ export class FrameWriter {
         }
       : undefined
     const history = due(150) ? sim.history : undefined
+    const districtTrips = history ? sim.districtTrips.frame(this.lastTick * dt) : undefined
     const reset = this.lastTick < 0
     this.lastTick = sim.tick
     this.next = sim.next
@@ -89,6 +91,7 @@ export class FrameWriter {
       links,
       growth,
       history,
+      districtTrips,
       reset,
       tick: sim.tick,
       failed: sim.failed,
@@ -132,6 +135,7 @@ export function applyFrame(game: Game, frame: Frame) {
     sim.graph.refresh()
   }
   if (history) sim.history = Object.assign(new History(), history)
+  if (frame.districtTrips) sim.districtTrips.display(frame.districtTrips, frame.reset)
   if (growth) {
     game.policy.balance = growth.balance
     game.access = growth.access

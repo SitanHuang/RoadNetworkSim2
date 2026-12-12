@@ -13,6 +13,7 @@ import type { Car, Traffic } from './driving.ts'
 import { lossLog, recordLoss } from './losses.ts'
 import type { Reason } from './losses.ts'
 import { History } from './history.ts'
+import { DistrictTrips } from './district-trips.ts'
 import type { City } from './model.ts'
 import { Graph } from './routes.ts'
 import type { Edge } from './routes.ts'
@@ -36,6 +37,7 @@ export class Simulation {
   pending: Trip[] = []
   private admission = new Admission()
   history = new History()
+  districtTrips: DistrictTrips
   tick: number
   next = 1
   completed = 0
@@ -52,6 +54,7 @@ export class Simulation {
     this.hazards = new Random(seed ^ 0x1a5d328)
     this.incidents.exposure = -Math.log(1 - this.hazards.draw())
     this.tick = Math.round(start / dt)
+    this.districtTrips = new DistrictTrips(this.time)
     this.graph.setHour(Math.floor(this.time / 3600) % 24)
     this.init()
   }
@@ -154,6 +157,7 @@ export class Simulation {
     if (car.busRun !== undefined || car.parkRide !== undefined) return
     this.completed++
     this.history.finish(car, this.time + dt)
+    if (!car.trial) this.districtTrips.record(car, car.vehicle ?? 'car')
   }
 
   private fail(trip: Trip, reason: Reason) {
@@ -368,8 +372,8 @@ export class Simulation {
     }
     if (this.tick % 9000 === 0) this.refreshPolicies()
     if (!controlled) {
-      this.walk.step(this.time)
-      this.transit.step(this.time, this.pending)
+      this.walk.step(this.time, this.districtTrips)
+      this.transit.step(this.time, this.pending, this.districtTrips)
     }
     if (this.tick % 5 === 0) {
       if (!controlled) {
@@ -394,8 +398,10 @@ export class Simulation {
     }
     this.tick++
     if (this.tick % 25 === 0) this.measure()
-    if (this.tick % perMinute === 0)
+    if (this.tick % perMinute === 0) {
       this.history.sample(this.time, this.pending.length, this.traffic)
+      this.districtTrips.sample(this.time)
+    }
   }
 
   replace(city: City) {
@@ -467,6 +473,7 @@ export class Simulation {
       events: this.demand.events,
       attendance: this.demand.calendar.attendance,
       history: this.history,
+      districtTrips: this.districtTrips.save(),
       walk: this.walk.state,
       transit: this.transit.state,
       busy: this.junctions.snapshot(),
@@ -492,6 +499,7 @@ export class Simulation {
     this.losses = state.losses ?? lossLog()
     this.losses.entryByOrigin ??= {}
     this.history = Object.assign(new History(), state.history)
+    this.districtTrips = DistrictTrips.restore(this.time, state.districtTrips)
     this.transit.restore(state.transit)
     this.walk.restore(state.walk)
     this.pending = state.pending

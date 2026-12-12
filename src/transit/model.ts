@@ -72,6 +72,7 @@ export interface Journey {
 }
 
 export interface Rider extends Journey {
+  districtMode?: 'scheduledBus' | 'metro' | 'rail' | 'mixed'
   entry?: Driveway
   exit?: Driveway
   driven?: number[]

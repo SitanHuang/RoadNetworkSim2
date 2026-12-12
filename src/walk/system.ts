@@ -1,4 +1,5 @@
 import type { Random, Trip } from '../core/demand.ts'
+import type { DistrictTrips } from '../core/district-trips.ts'
 import { at, center, distance } from '../core/geometry.ts'
 import type { City, Point } from '../core/model.ts'
 import type { Walker, WalkFrame, WalkRoute, WalkState } from './model.ts'
@@ -124,7 +125,7 @@ export class Walking {
     return remaining
   }
 
-  step(time: number) {
+  step(time: number, trips?: DistrictTrips) {
     this.frameView = undefined
     this.state.time = time
     const { totals, walkers } = this.state
@@ -133,6 +134,7 @@ export class Walking {
       if (w.start + w.seconds > time) walkers[n++] = w
       else {
         totals.completed++
+        trips?.record(w, 'walk')
         totals.elapsed += w.seconds
         totals.distance += w.metres
       }
