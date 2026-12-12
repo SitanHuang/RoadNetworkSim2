@@ -490,6 +490,7 @@ export class Simulation {
     this.completed = state.completed
     this.failed = state.failed
     this.losses = state.losses ?? lossLog()
+    this.losses.entryByOrigin ??= {}
     this.history = Object.assign(new History(), state.history)
     this.transit.restore(state.transit)
     this.walk.restore(state.walk)

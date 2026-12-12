@@ -27,7 +27,7 @@ export function lossLog() {
     policy: 0,
     edit: 0,
   }
-  return { counts, recent: [] as Loss[] }
+  return { counts, recent: [] as Loss[], entryByOrigin: {} as Record<number, number> }
 }
 
 export function recordLoss(
@@ -44,6 +44,7 @@ export function recordLoss(
     reason,
   }
   if ('path' in trip && Array.isArray(trip.path)) entry.road = Math.abs(trip.path[0])
+  if (reason === 'entry') log.entryByOrigin[trip.source] = (log.entryByOrigin[trip.source] ?? 0) + 1
   log.counts[reason]++
   log.recent.unshift(entry)
   if (log.recent.length > 24) log.recent.pop()

@@ -1,3 +1,4 @@
+import { heading, junction } from './direction.ts'
 import type { Game } from '../../city/game.ts'
 import { endpoint } from '../../core/external.ts'
 import { length } from '../../core/geometry.ts'
@@ -15,16 +16,6 @@ const active = new WeakMap<Selection, string>()
 
 export function setRoadStats(view: View, tab: string) {
   if (view.selection) active.set(view.selection, tab)
-}
-
-function heading(edge: Edge) {
-  const angle = Math.atan2(edge.to.y - edge.from.y, edge.to.x - edge.from.x)
-  const compass = ['E', 'SE', 'S', 'SW', 'W', 'NW', 'N', 'NE']
-  return compass[(8 + Math.round((4 * angle) / Math.PI)) % 8] + ' → ' + edge.to.id
-}
-
-function junction(edge: Edge) {
-  return btn('node-id/' + edge.to.id, heading(edge), 'ref', 'Inspect junction ' + edge.to.id)
 }
 
 function roadLink(edge: Edge) {

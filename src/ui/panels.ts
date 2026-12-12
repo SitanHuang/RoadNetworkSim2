@@ -15,6 +15,7 @@ import { junctionPanel, junctionDetail } from '../junctions/ui.ts'
 import { transitPanel } from '../transit/ui.ts'
 import { terrainPanel, profileChart } from '../terrain/ui.ts'
 import { corridorIds } from '../city/game.ts'
+import { entryDetail } from './roads/entries.ts'
 import { roadDetail } from './roads/inspection.ts'
 import {
   head,
@@ -197,7 +198,8 @@ export function detail(game: Game, hit: Selection, v: View) {
       row('Street entrances', sim.demand.driveways.get(z.id)!.length) +
       row('Access score', num((game.access.get(z.id) ?? 0) * 100) + '%') +
       row('Inbound now', arrivals) +
-      row('Outbound now', departures)
+      row('Outbound now', departures) +
+      entryDetail(sim, z.id)
     )
   }
   if (hit.type === 'car') {
