@@ -65,6 +65,15 @@ try {
   await shot('stop-day')
   await click('stats')
   await click('window/1440')
+  const office = page
+    .locator('dialog section')
+    .filter({ has: page.getByRole('heading', { name: /Office returns/ }) })
+    .last()
+  await office.scrollIntoViewIfNeeded()
+  const matchedPark = rush.simulation.commutes.matched.park
+  assert.ok(matchedPark > 0)
+  assert.ok((await office.innerText()).includes(String(matchedPark)))
+  await shot('office-returns', 'dialog')
   const queues = page.locator('.queue-report')
   await queues.scrollIntoViewIfNeeded()
   await shot('queues-day', 'dialog')

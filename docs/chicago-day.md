@@ -4,7 +4,7 @@ The [Chicago starter](presets.md#chicago-streets-and-water) was run for 24 hours
 
 ## Peak traffic and clearance
 
-The table below is retained for comparison with the earlier model. The three saves under **City files → Chicago · Friday** were regenerated with seed 7331 after changes to access, signal costs and link delay. The revised saves include per-road measurements, completed journeys, passenger origins, service timing, road trip durations and development from 07:15. In this run 375 vehicles were on the road at noon, 2,527 at 18:30 and 520 at 20:45. **Starter network** generates a new morning with a different seed.
+The table below is retained for comparison with the earlier model. The three saves under **City files → Chicago · Friday** were regenerated with seed 7331 after changes to district access, signal costs, link delay and office commutes. The revised saves include per-road measurements, completed journeys, passenger origins, service timing, road trip durations and development from 07:15. In this run 375 vehicles were on the road at noon, 2,277 at 18:30 and 477 at 20:45. **Starter network** generates a new morning with a different seed.
 
 In the earlier run at revision `9567fbd`, there were 2,535 vehicles on the roads at 18:47. By 20:45 there were 491 and no vehicles waiting to enter. When the crowds left the stadiums, the entry queue grew to 571 vehicles at 21:32. The queue had cleared by 22:15, partly because requests expire after a 15-minute wait. The table separates these waiting vehicles from those stopped on a road. Hours continue past midnight, so 26:00 means 02:00 on Saturday.
 
@@ -57,9 +57,23 @@ Completed road journeys averaged 14.98 minutes and the 90th percentile was 22.44
 
 The I-290 approach to the Kennedy and Dan Ryan expressways accumulated 5,690 stopped vehicle-minutes. The approach to East 18th Street on Museum Campus Drive accumulated 3,269. The busiest section by volume was on the Kennedy Expressway, with 9,704 exits on directed edge −4428.
 
-The share of journeys by rail fell from 16.9% between 07:45 and 08:45 to 6.6% between 16:45 and 17:45. Parking costs apply at the destination, and the return trip is generated independently. The choice of transport on the way to work therefore places no constraint on the return journey.
+At revision `9567fbd` the share of journeys by rail fell from 16.9% between 07:45 and 08:45 to 6.6% between 16:45 and 17:45. In that version, parking costs applied at the destination and the return trip was generated independently.
 
-## Rail service
+## Office returns
+
+In the current saves, a [trip home from the office](commutes.md) can be matched with one completed arrival from the same housing district. At 18:30 there were 6,346 requests to go home and 5,608 matches. Of those matched travellers, 3,263 had driven to work, 121 had taken a taxi, 433 had walked, 1,402 had walked to transit and 389 had driven to a station. The counts describe the outward trip. Some return journeys were still in progress.
+
+| Measure                              | Independent trips at `359d8b9` | Matched office returns |
+| ------------------------------------ | -----------------------------: | ---------------------: |
+| Transit starts, 07:45–08:45          |                          1,236 |                  1,236 |
+| Transit starts, 16:45–17:45          |                            520 |                  1,025 |
+| Transit share of starts, 16:45–17:45 |                           6.2% |                  12.3% |
+| Passengers on trains at 18:30        |                             95 |                    189 |
+| Vehicles on roads at 18:30           |                          2,527 |                  2,277 |
+
+Both runs used seed 7331. The workplace parking cost also changed for unmatched returns, and the sequence of random draws diverged after the first matches. These shares describe the scenario and have not been calibrated against Chicago traffic counts.
+
+## Rail service at revision `9567fbd`
 
 Of 8,466 rail journeys, 2,338 began with a drive to a station. The 9,242 boardings included 978 transfers. Completed journeys averaged 24.98 minutes, of which 3.45 minutes were spent on platforms. At 08:38 there were 314 passengers on trains. No boarding was denied for lack of space. Even the largest observed load on each line was under 10% of train capacity, so the [service experiments](chicago.md#experiments) are more likely to reveal changes in waiting time than crowding.
 
@@ -103,15 +117,17 @@ One JSON object is written per line. After the initial settings, an interval rec
 
 ## Measures
 
-- **Journeys.** `road`, `transit` and `walk` count starts during the interval. A drive to a station is included once under transit. The additional `parkRide` count identifies this subset. Each transfer adds a boarding. Completed transit trips include the final walk. Journey times are grouped by arrival time and are measured from the trip request.
-- **Vehicles.** `cars` counts vehicles on the road at the end of the interval, including those driving to a station. `stopped` counts vehicles moving at less than 1.4 m/s. The speed is the vehicle mean in km/h. `pending` counts vehicles still waiting to enter a road.
-- **Passengers.** `onboard` counts people on trains and `waiting` counts those at a platform. The wider `riders` count includes passengers driving to a station and walking to, from or between trains. `walking` counts people making their whole trip on foot.
+- **Journeys.** `road`, `transit` and `walk` count starts during the interval. A drive to or from a station is included once under transit. The additional `parkRide` count identifies this subset. Each transfer adds a boarding. Completed transit trips include the final walk or drive. Journey times are grouped by arrival time and are measured from the trip request.
+- **Vehicles.** `cars` counts vehicles on the road at the end of the interval, including those driving to or from a station. `stopped` counts vehicles moving at less than 1.4 m/s. The speed is the vehicle mean in km/h. `pending` counts vehicles still waiting to enter a road.
+- **Passengers.** `onboard` counts people on trains and `waiting` counts those at a platform. The wider `riders` count includes passengers driving to or from a station and walking to, from or between trains. `walking` counts people making their whole trip on foot.
 - **Sampling.** Peak road and passenger counts are taken from minute boundaries. Train loads by line are measured at each departure. For each road direction `mostExits` ranks vehicles leaving a section and `mostStopped` ranks the sum of minute samples of stopped vehicles. A single trip can pass through many sections.
 
 ## Single-lane approaches
 
 Run `node --experimental-strip-types scripts/street-study.mjs` from the repository root to resume the 18:30 save for ten minutes. The 1,325 open sections with one lane per direction include one-way ramps. At each of 60 ten-second samples, both directions are combined for speed, and the higher directional share is used for queue storage.
 
-Of 12,143 occupied section readings, 2,618 had a mean speed below 20% of the posted limit. A single vehicle accounted for 1,880 of those readings. Only 50 readings across all the sections had estimated queues above 40% of directional storage. Three ramps had low speeds for at least half of the ten minutes. The West 18th Street exit had up to 29 queued vehicles. These are repeated samples of a synthetic Friday, so one long wait may contribute to several readings.
+In the current 18:30 save, there were 10,752 occupied section readings. Of the 2,274 below 20% of the limit, 1,741 came from a single vehicle. There were 28 readings with estimated queues above 40% of directional storage. The West North Avenue entrance was the only ramp below 20% of the limit for at least half of the samples. Its queue reached seven vehicles.
 
-To compare delay estimation on the same starting traffic, export the previous checkpoint with `git show 013c192:src/presets/chicago-rush.json.gz > /tmp/friday.gz` and pass the filename to the script. In that earlier run, 2,544 of 3,179 single-vehicle slow readings coincided with a delay estimate above 45 seconds in at least one direction. With the revised routing and access models, 32 of 2,646 did. Subsequent trips diverge as the city develops and drivers choose different routes.
+At revision `359d8b9`, of 12,143 occupied section readings, 2,618 had a mean speed below 20% of the posted limit. A single vehicle accounted for 1,880 of those readings. Only 50 readings across all the sections had estimated queues above 40% of directional storage. Three ramps had low speeds for at least half of the ten minutes. The West 18th Street exit had up to 29 queued vehicles. These are repeated samples of a synthetic Friday, so one long wait may contribute to several readings.
+
+To compare delay estimation on the same starting traffic, export the previous checkpoint with `git show 013c192:src/presets/chicago-rush.json.gz > /tmp/friday.gz` and pass the filename to the script. In that earlier run, 2,544 of 3,179 single-vehicle slow readings coincided with a delay estimate above 45 seconds in at least one direction. At revision `359d8b9`, 32 of 2,646 did. Subsequent trips diverge as the city develops and drivers choose different routes.
