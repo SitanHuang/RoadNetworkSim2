@@ -4,7 +4,7 @@
 
 Select a junction in the map or open either end of a selected road. Letters run clockwise from north in the diagram. Choose an incoming arm in the diagram or the approach list. In the table, click a road name to inspect that road or any other cell in its row to select the approach. Blue lines connect it to the allowed exits. Clear an exit to prohibit that movement from this approach alone. The map arrow indicates the incoming direction, and prohibited exits are marked in red.
 
-Under **Priority**, each arrival can inherit the axis rule, take priority, yield or stop before yielding. These overrides are retained while the junction is under other controls. The **Main axis** also sets the first group of a two-phase signal. Arms within 45° of either direction of that axis belong to the main group.
+Under **Priority**, each arrival can inherit the axis rule, take priority, yield or stop before yielding. These overrides are retained while the junction is under other controls. The **Main axis** also sets the first group of a two-phase signal. At a four-arm signal, the selected arm and its opposite in clockwise order share the first green. At other junctions, arms within 45° of either direction of the axis belong to the main group.
 
 For a 60 s cycle with a 60% main share, main traffic gets 33 s of green and cross traffic gets 21 s. Each group gives up 3 s for clearance. The offset is added to the simulation clock before taking the remainder modulo the cycle, so a larger offset advances the phase. The vertical line marks the current phase and the amber strips mark times when both groups are held. This combines the separate change and clearance intervals discussed in [FHWA's Traffic Signal Timing Manual, chapter 5](https://ops.fhwa.dot.gov/publications/fhwahop08024/chapter5.htm) into a fixed game interval.
 
@@ -12,7 +12,7 @@ For a 60 s cycle with a 60% main share, main traffic gets 33 s of green and cros
 
 Incoming and outgoing lanes are ordered clockwise around the junction. Two movements with distinct arms conflict if their endpoints alternate. At a merge, both drivers cannot claim the same exit lane, and their paths must retain the lane order. At a split, a driver turning across another lane has to wait. A short reservation covers travel from the stop line into the junction. This is a topological approximation to the [movement conflicts described in the FHWA Traffic Signal Timing Manual](https://ops.fhwa.dot.gov/publications/fhwahop08024/chapter4.htm).
 
-On priority approaches, gap checks use the planned exit of each approaching driver. A right turn into a free outside lane can therefore proceed beside through traffic on the opposite carriageway. At uncontrolled junctions there is no signal or priority wait. Occupied paths and insufficient downstream storage can still prevent entry. A moving queue tail beyond the junction is treated as a moving leader until the vehicle reaches the stop line.
+On priority approaches, gap checks use the planned exit of each approaching driver. A right turn into a free outside lane can therefore proceed beside through traffic on the opposite carriageway. At uncontrolled junctions there is no signal or priority wait. Occupied paths and insufficient downstream storage can still prevent entry. Successive vehicles from the same approach lane can follow each other through the same exit lane. Up to four seconds of projected motion are used to estimate exit space, and the current gap still limits each step.
 
 ## Roundabouts
 
