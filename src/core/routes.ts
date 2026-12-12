@@ -1,3 +1,4 @@
+import { reverseRamp } from './ramps.ts'
 import { alignment } from './alignment.ts'
 import { profile } from '../terrain/model.ts'
 import type { RoadProfile } from '../terrain/model.ts'
@@ -114,7 +115,7 @@ export class Graph {
         edge.primary = Math.abs(Math.cos(edge.end-axis)) > Math.SQRT1_2
         applyRules(edge)
         for (const exit of this.outgoing.get(id)!) {
-          if (edge.road === exit.road || node.banned.some(([a,b]) => a === edge.road.id && b === exit.road.id)) continue
+          if (edge.road === exit.road || reverseRamp(edge,exit) || node.banned.some(([a,b]) => a === edge.road.id && b === exit.road.id)) continue
           edge.next.push(exit)
           edge.penalty.push(penalty(edge,exit))
         }

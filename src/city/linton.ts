@@ -63,7 +63,7 @@ export function linton() {
   street('Depot Road',[2300,1080],[2860,1080],[2860,1560])
   street('Wharf Lane',[2300,1270],[2670,1270])
   draw('South Parkway','highway',[[40,1830],[450,1830],[920,1560],[1440,1560],[2000,1850],[2520,1850],[2990,1540]],true)
-  draw('Parkway West','ramp',[[850,1600],[1060,1450],[1290,1460]])
+  draw('Parkway West','ramp',[[1290,1460],[1060,1450],[850,1600]])
   draw('Parkway East','ramp',[[1360,1650],[1490,1700],[1860,1780]])
   street('Western Approach',[260,1370],[260,1830])
   avenue('Dock Road',[2860,1560],[2860,1620])

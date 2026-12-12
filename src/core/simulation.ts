@@ -1,3 +1,4 @@
+import { mergeLane } from './ramps.ts'
 import { risk, cause, baseline } from './incidents.ts'
 import type { Incident, IncidentLog } from './incidents.ts'
 import { speedAt, approachSpeed, radiusAt } from './alignment.ts'
@@ -136,7 +137,12 @@ export class Simulation {
     const first=entry && this.graph.edges.get(entry.edge)
     const last=exit && this.graph.edges.get(exit.edge)
     let path:number[]|undefined
-    if(first && last && entry && exit && !(first.forbidden&bits[vehicle]) && !(last.forbidden&bits[vehicle])) {
+    if(first&&!last&&!(first.forbidden&bits[vehicle])&&this.graph.nodes.has(target)) {
+      const tail=this.graph.route(first.to.id,target,profile,first.id,0,vehicle)
+      if(tail)path=[first.id,...tail]
+    } else if(last&&!first&&!(last.forbidden&bits[vehicle])&&this.graph.nodes.has(origin)) {
+      path=this.graph.route(origin,last.to.id,profile,0,last.id,vehicle)
+    } else if(first && last && entry && exit && !(first.forbidden&bits[vehicle]) && !(last.forbidden&bits[vehicle])) {
       if(first===last && entry.x+6<exit.x) path=[first.id]
       else {
         const rest=this.graph.route(first.to.id,last.to.id,profile,first.id,last.id,vehicle)
@@ -226,7 +232,12 @@ export class Simulation {
       if (!leader && car.path.length>1) {
         if (this.time-car.lastCheck > 140+car.id%90 && remaining < 120 && car.profile !== 2) this.reroute(car,edge)
         next = this.traffic.get(car.path[1])!
-        index = chooseLane(next,this.graph.edges.get(car.path[2]))
+        const merge=mergeLane(edge,next.edge)
+        const same=turn(edge,next.edge)==='straight'&&edge.road.kind===next.edge.road.kind
+        if(next.block)index=chooseLane(next)
+        else if(merge!==undefined&&next.edge.road.kind==='highway')index=merge
+        else if(same)index=Math.min(car.lane,next.lanes.length-1)
+        else index=chooseLane(next,this.graph.edges.get(car.path[2]))
         const tail = next.lanes[index].at(-1)
         if ((tail && tail.x < size(tail.vehicle)+3) || !this.mayEnter(car,edge,next.edge,index)) gap = remaining
         else if (tail) {
@@ -284,6 +295,8 @@ export class Simulation {
             this.busy.set(edge.to.id,held)
           }
           car.x -= edge.length
+          car.approach=edge.id
+          car.approachLane=car.lane
           car.path.shift()
           car.lane = index
           if(car.lastLaneChange!==undefined) car.previousLane=index

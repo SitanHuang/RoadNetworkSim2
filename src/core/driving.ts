@@ -1,3 +1,4 @@
+import { mergeLane } from './ramps.ts'
 import { size } from './vehicles.ts'
 import { turn } from './routes.ts'
 import type { Edge } from './routes.ts'
@@ -7,6 +8,8 @@ export interface Car extends Trip {
   id: number
   path: number[]
   lane: number
+  approach?:number
+  approachLane?:number
   previousLane?: number
   lastLaneChange?: number
   x: number
@@ -63,6 +66,8 @@ export function chooseLane(traffic: Traffic, exit?: Edge) {
     return best
   }
   if (exit) {
+    const diverge=mergeLane(traffic.edge,exit)
+    if(diverge!==undefined)return diverge
     const movement = turn(traffic.edge,exit)
     if (movement === 'left') return 0
     if (movement === 'right') return lanes.length-1
@@ -87,7 +92,7 @@ export function changeLane(t:Traffic,car:Car,index:number,time:number,exit?:Edge
   if(block?.vehicle===car.id)return
   const avoid=block&&block.lane===car.lane&&block.x>=car.x&&block.x-car.x<150
   if(!avoid&&(car.x<15 || edge.length-car.x<35 || (car.lastLaneChange??-10)>time-5)) return
-  if(!avoid&&exit && turn(edge,exit)!=='straight') return
+  if(!avoid&&exit && (turn(edge,exit)!=='straight'||mergeLane(edge,exit)!==undefined)) return
   const leader=current[index-1]
   if(!avoid&&(!leader || leader.x-car.x>100))return
   const before=following(car,leader,edge.limit)
