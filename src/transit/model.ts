@@ -250,6 +250,8 @@ export interface TransitFrame {
   activity: ReturnType<typeof activityFrame>
   survey?: Survey
   lineQueues?: Record<number, Record<number, number>>
+  /** Passengers ready to board, indexed by signed line ID and stop ID. */
+  directionQueues?: Record<number, Record<number, number>>
   time: number
   walkers: Float32Array
   walkerIds: Uint32Array

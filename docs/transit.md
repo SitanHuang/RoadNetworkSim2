@@ -90,6 +90,18 @@ For a candidate with cost T and a direct road trip with cost C, the probability 
 
 The parking cost at a district can be changed in equivalent seconds of driving. Include time spent searching and walking, plus any parking fee converted at the assumed value of time. This replaces the default allowance for private cars ending their trip there. It affects the choice of transport without adding time to the recorded trip. Taxis and the separate cost of parking at a station are unchanged.
 
+## Junction route comparison
+
+The [comparison](../src/transit/alternatives.ts) starts at the current simulation time and ends at the second junction. The car route includes current road and turn delays. There is no driveway or destination parking charge since both endpoints are junctions. A walk of up to 4 km is traced on the pedestrian network.
+
+Two separate searches are made with the [passenger planner](../src/transit/planner.ts). In one, the traveller walks to the first stop. In the other, a drive to a station with available parking is required, even if that station is also reachable on foot. Occupancy includes spaces reserved by drivers on the way. The comparison itself reserves no space and creates no trip.
+
+Elapsed time is calculated before the individual steps are rounded for display. The schedule at the boarding stop is used to estimate the wait. Each full vehicle load waiting for that direction adds a headway, provided another departure is scheduled. Only passengers ready to board when the comparison is made are counted in the display. This can overstate the wait at a later transfer if some have already boarded by the time the traveller arrives. The simulation also considers passengers on the way to the platform who are expected to arrive by departure. Neither estimate forecasts how many passengers will stay aboard from earlier stops.
+
+The comparison uses one fixed set of preferences so routes can be compared across edits. Walking, changing platforms and station parking cost 1.7 times their duration. Waiting costs 1.8 times the expected wait, which can differ from the scheduled wait for frequent services. Bus running time costs 1.15 times its duration. Train travel and intermediate dwell are counted at elapsed time. Each additional boarding adds 120 seconds of cost. A change of platforms takes 45 seconds in addition to the walk between platforms.
+
+Train routes follow the track, including the closing section of a loop. Bus routes are recalculated with current road restrictions and delays. On the map a short line joins each boarding or alighting stop to its road junction. Bus running time is measured between the junctions.
+
 ## Driveway delay in mode choice
 
 At a congested exit, the time to enter the street can be significant even when travel along the route is quick. The [FHWA event handbook](https://ops.fhwa.dot.gov/publications/fhwaop04010/chapter6_04.htm) describes queues extending into parking areas as vehicles compete with traffic on adjacent streets.

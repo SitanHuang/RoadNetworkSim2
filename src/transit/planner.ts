@@ -5,19 +5,26 @@ import type { Random, Trip } from '../core/demand.ts'
 import type { Zone } from '../core/model.ts'
 import { bits } from '../core/vehicles.ts'
 import { center, distance } from '../core/geometry.ts'
-import type { Journey, Leg, TransitState } from './model.ts'
+import type { Journey, Leg, TransitFrame, TransitState } from './model.ts'
 import { nextDeparture, radius, walking } from './network.ts'
 import type { Pattern, TransitNetwork } from './network.ts'
 
+type TimedLeg = Leg & { wait?: number }
+type PlannedJourney = Omit<Journey, 'legs'> & { legs: TimedLeg[] }
+type Inspection = {
+  access: 'walk' | 'park'
+  serves: Map<number, Pattern[]>
+  frame: TransitFrame
+}
 type Label = {
   cost: number
   arrival: number
   walk: number
-  legs: Leg[]
+  legs: TimedLeg[]
   parkingNode?: number
 }
 
-function preferences(rng?: Random) {
+export function preferences(rng?: Random) {
   if (!rng) return { walk: 1.7, wait: 1.8, bus: 1.15, transfer: 120 }
   return {
     walk: 1.5 + 0.5 * rng.draw(),
@@ -104,13 +111,17 @@ function access(
   occupied: Record<number, number>,
   pref: Preferences,
   waits?: DrivewayForecast,
+  mode?: Inspection['access'],
 ) {
   const first = new Map<number, Label>()
-  for (const [id, link] of network.walkRoutes(trip.source, trip.entry)) {
-    const walk = link.seconds
-    improve(first, id, { cost: pref.walk * walk, arrival: trip.start + walk, walk, legs: [] })
+  if (mode !== 'park') {
+    for (const [id, link] of network.walkRoutes(trip.source, trip.entry)) {
+      const walk = link.seconds
+      improve(first, id, { cost: pref.walk * walk, arrival: trip.start + walk, walk, legs: [] })
+    }
   }
-  if (!network.lots.length || trip.vehicle === 'taxi' || trip.commute) return first
+  if (mode === 'walk' || !network.lots.length || trip.vehicle === 'taxi' || trip.commute)
+    return first
   const destination = network.endpoint(trip.destination)
   if (
     trip.purpose === 'Work' &&
@@ -143,27 +154,44 @@ function access(
   return first
 }
 
-function boarding(p: Pattern, index: number, label: Label, state: TransitState, pref: Preferences) {
+function boarding(
+  p: Pattern,
+  index: number,
+  label: Label,
+  state: TransitState,
+  pref: Preferences,
+  frame?: TransitFrame,
+) {
   const { line, offsets } = p,
     stop = p.stops[index]
-  const scheduled = nextDeparture(line, label.arrival - offsets[index]) + offsets[index]
+  const dispatch = nextDeparture(line, label.arrival - offsets[index])
+  const scheduled = dispatch + offsets[index]
   const wait = scheduled - label.arrival
   if (wait > line.headway + 1) return
-  let ahead = 0
+  let ahead = frame?.directionQueues?.[line.id * p.direction]?.[stop] ?? 0
   const queue = state.queues[stop]
-  if (queue)
+  if (!frame && queue)
     for (const r of queue) {
       const leg = r.legs[r.leg]
       if (leg.line === line.id && leg.direction === p.direction && r.ready <= scheduled) ahead++
     }
   const overflow = Math.floor(ahead / line.capacity) * line.headway
+  // The next slot after a full vehicle may fall beyond the final dispatch.
+  if (overflow && nextDeparture(line, dispatch + overflow) !== dispatch + overflow) return
   // Random arrivals see longer intervals more often. Weight observed
   // headways by their duration once there are enough intermediate calls.
-  const c = state.counts[line.id]
+  const c = (frame ?? state).counts[line.id]
   const regularity = c.gaps >= 4 && c.gapSum ? c.gapSquares / c.gapSum : 1
   const expected = line.headway < 600 ? (line.headway * Math.max(1, regularity)) / 2 : wait
   const penalty = label.legs.length ? pref.transfer : 0
-  const leg: Leg = { line: line.id, from: stop, to: stop, direction: p.direction, walk: label.walk }
+  const leg: TimedLeg = {
+    line: line.id,
+    from: stop,
+    to: stop,
+    direction: p.direction,
+    walk: label.walk,
+  }
+  if (frame) leg.wait = wait + overflow
   return {
     cost: label.cost + pref.wait * (expected + overflow) + penalty,
     arrival: scheduled + overflow,
@@ -191,8 +219,6 @@ function retrieve(network: TransitNetwork, state: TransitState, trip: Trip) {
   return { pickup: { stop, until, node, target: trip.target }, walk, drive }
 }
 
-// One scan per direction per round. A label can board once per round.
-// Keeping the lowest generalised cost at each stop bounds the search.
 export function planJourney(
   network: TransitNetwork,
   state: TransitState,
@@ -202,17 +228,42 @@ export function planJourney(
   examined?: Set<number>,
   waits?: DrivewayForecast,
 ): Journey | undefined {
+  return search(network, state, occupied, trip, undefined, rng, examined, waits)
+}
+
+export function inspectJourney(
+  network: TransitNetwork,
+  state: TransitState,
+  trip: Trip,
+  inspection: Inspection,
+) {
+  return search(network, state, inspection.frame.parking, trip, inspection)
+}
+
+// One scan per direction per round. A label can board once per round.
+// Keeping the lowest generalised cost at each stop bounds the search.
+function search(
+  network: TransitNetwork,
+  state: TransitState,
+  occupied: Record<number, number>,
+  trip: Trip,
+  inspection?: Inspection,
+  rng?: Random,
+  examined?: Set<number>,
+  waits?: DrivewayForecast,
+): PlannedJourney | undefined {
   const returnCar = retrieve(network, state, trip)
   if (trip.commute?.mode === 'park' && !returnCar) return
   const exits = returnCar ? undefined : network.walkRoutes(trip.destination, trip.exit)
   if (exits && !exits.size) return
   const approaches = network.walkRoutes(trip.source, trip.entry)
   const pref = preferences(rng)
-  let marked = access(network, trip, occupied, pref, waits)
-  let best: Journey | undefined
+  const serves = inspection?.serves ?? network.serves
+  let marked = access(network, trip, occupied, pref, waits, inspection?.access)
+  let best: PlannedJourney | undefined
   for (let round = 0; round < 3 && marked.size; round++) {
     const patterns = new Set<Pattern>()
-    for (const id of marked.keys()) for (const p of network.serves.get(id) ?? []) patterns.add(p)
+    for (const id of marked.keys()) for (const p of serves.get(id) ?? []) patterns.add(p)
     const next = new Map<number, Label>()
     for (const p of patterns) {
       const { stops, line } = p
@@ -270,7 +321,7 @@ export function planJourney(
         const label = marked.get(id)
         if (!label || label.legs.some((l) => l.line === line.id)) continue
         if (!round && !label.parkingNode && approaches.get(id)!.metres > radius(line.mode)) continue
-        const board = boarding(p, i, label, state, pref)
+        const board = boarding(p, i, label, state, pref, inspection?.frame)
         if (board) examined?.add(line.id)
         if (board && board.cost < (onboard?.cost ?? Infinity)) onboard = board
       }

@@ -14,6 +14,7 @@ export function transitFrame(
   const queues: Record<number, number> = {},
     waiting: Record<number, number> = {}
   const lineQueues: Record<number, Record<number, number>> = {}
+  const directionQueues: Record<number, Record<number, number>> = {}
   const platforms: Record<number, Intent> = {}
   const approaching: TransitFrame['approaching'] = {}
   // Each remaining leg is a prospective boarding. Once passengers have
@@ -48,9 +49,11 @@ export function transitFrame(
         continue
       }
       queues[+stop]++
-      const line = rider.legs[rider.leg].line
+      const { line, direction } = rider.legs[rider.leg]
       const atStop = (lineQueues[line] ??= {})
       atStop[+stop] = (atStop[+stop] ?? 0) + 1
+      const byDirection = (directionQueues[line * direction] ??= {})
+      byDirection[+stop] = (byDirection[+stop] ?? 0) + 1
       waiting[line] = (waiting[line] ?? 0) + 1
     }
   }
@@ -63,6 +66,7 @@ export function transitFrame(
     watched,
     survey: state.survey,
     lineQueues,
+    directionQueues,
     walkerIds: new Uint32Array(ids),
     totals,
     counts,

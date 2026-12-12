@@ -11,6 +11,7 @@ import { bounds, SpatialIndex } from '../core/space.ts'
 import type { Direction, Line, Mode, Stop } from './model.ts'
 
 const day = 86400
+export const transferSeconds = 45
 export function nextDeparture(line: Line, time: number) {
   const start = Math.floor((time - line.first) / day) * day + line.first
   const end =
@@ -31,6 +32,17 @@ export type Pattern = {
   tracks: Point[][]
   duration: number[]
   offsets: number[]
+}
+
+export function servedStops(patterns: Iterable<Pattern>) {
+  const serves = new Map<number, Pattern[]>()
+  for (const pattern of patterns) {
+    for (const id of pattern.stops.slice(0, -1)) {
+      if (!serves.has(id)) serves.set(id, [])
+      serves.get(id)!.push(pattern)
+    }
+  }
+  return serves
 }
 
 export function radius(mode: Mode) {
@@ -129,18 +141,15 @@ export class TransitNetwork {
       if (!forward || !backward || !line.enabled) continue
       for (const pattern of [forward, backward]) {
         this.patterns.set(line.id * pattern.direction, pattern)
-        for (const id of pattern.stops.slice(0, -1)) {
-          if (!this.serves.has(id)) this.serves.set(id, [])
-          this.serves.get(id)!.push(pattern)
-        }
       }
     }
+    this.serves = servedStops(this.patterns.values())
     for (const stop of plan.stops) {
       const nearby = new Map<number, number>()
       const paths = new Map<number, Point[]>()
       for (const other of this.stationIndex.within(bounds([stop], 280))) {
         if (stop === other) {
-          nearby.set(stop.id, 45)
+          nearby.set(stop.id, transferSeconds)
           continue
         }
         const a = stop.entrance ?? stop,
@@ -149,7 +158,7 @@ export class TransitNetwork {
         if (!path) continue
         const link = foot.sidewalk(path)
         const metres = link.metres + distance(a, stop) + distance(b, other)
-        nearby.set(other.id, 45 + walking(metres))
+        nearby.set(other.id, transferSeconds + walking(metres))
         paths.set(other.id, [stop, ...link.points, other])
       }
       this.connections.set(stop.id, nearby)

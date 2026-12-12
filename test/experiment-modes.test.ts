@@ -138,13 +138,39 @@ test('removing a gateway cuts off through trips even if the adjacent metro is st
 
 test('a late queue abandonment is counted as a failure only within its deadline', () => {
   const spec = trial('metro')
-  const line = spec.after.transit!.lines[0]
-  line.capacity = 1
+  // The last train fills at the first stop. The intermediate platform
+  // queue does not include passengers who will already be aboard.
+  const city = spec.after
+  for (const node of city.nodes) node.x *= 3
+  for (const point of city.zones[1].polygon) point.x += 2400
+  const middle = structuredClone(city.zones[0])
+  middle.id = city.next++
+  for (const point of middle.polygon) point.x += 1200
+  city.zones.push(middle)
+  spec.before = structuredClone(city)
+  delete spec.before.transit
+
+  const {
+    stops,
+    lines: [line],
+  } = city.transit!
+  stops[1].x = 3600
+  const stop = { ...stops[0], id: city.next++, name: 'Middle', x: 1200 }
+  stops.push(stop)
+  line.stops.splice(1, 0, stop.id)
+  line.capacity = 5
+  line.first = spec.start + 90
   line.last = spec.start + 130
-  const riders = (limit: number) =>
-    compare({ ...spec, limit }).modes!.find((m) => m.to === 'metro')!
-  const early = riders(20).after
-  const late = riders(40).after
+  line.headway = 240
+  const first = compare({ ...spec, limit: 20 })
+  const late = compare({ ...spec, limit: 40 }).modes!.find((m) => m.to === 'metro')!.after
+  const early = first.modes!.find((m) => m.to === 'metro')!.after
+  const queued = first.origins
+    .find((o) => o.id === middle.id)!
+    .modes!.find((m) => m.to === 'metro')!
+  assert.equal(early.completed, line.capacity)
+  assert.equal(queued.after.unfinished, queued.trips)
+  assert.equal(queued.trips, early.unfinished)
   assert.ok(early.unfinished > 0)
   assert.equal(early.failed, 0)
   assert.equal(late.failed, early.unfinished)
