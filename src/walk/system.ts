@@ -1,0 +1,120 @@
+import type { Random, Trip } from '../core/demand.ts'
+import { at, center, distance } from '../core/geometry.ts'
+import type { City, Point } from '../core/model.ts'
+import type { WalkFrame, WalkRoute, WalkState } from './model.ts'
+import { speed } from './network.ts'
+import type { WalkNetwork } from './network.ts'
+
+// A logistic curve through the midpoints of the first two distance bands
+// in England's 2024 National Travel Survey. See docs/walking.md.
+export function share(metres:number) {
+  return 1/(1+Math.exp((metres-1957)/795))
+}
+
+function initial():WalkState {
+  return {time:0,walkers:[],totals:{chosen:0,completed:0,elapsed:0,distance:0}}
+}
+
+const limit=4000
+
+export class Walking {
+  state=initial()
+  private frameView?:WalkFrame
+  private city:City
+  private network:WalkNetwork
+  private centres=new Map<number,Point>()
+  private routes=new Map<string,WalkRoute|undefined>()
+
+  constructor(city:City,network:WalkNetwork) {
+    this.city=city
+    this.network=network
+    this.indexZones()
+  }
+
+  private indexZones() {
+    this.routes.clear()
+    this.centres.clear()
+    if(this.city.walk?.enabled)for(const z of this.city.zones)this.centres.set(z.id,center(z.polygon))
+  }
+
+  replace(city:City,network:WalkNetwork) {
+    this.city=city
+    this.network=network
+    this.indexZones()
+    this.frameView=undefined
+  }
+
+  restore(state?:WalkState) {
+    this.state=state??initial()
+    this.frameView=undefined
+  }
+
+  get totals() {return this.frameView?.totals??this.state.totals}
+  get active() {return this.frameView?this.frameView.positions.length/2:this.state.walkers.length}
+
+  assign(trips:Trip[],rng:Random) {
+    const plan=this.city.walk
+    if(!plan?.enabled||!this.centres.size||!trips.length)return trips
+    const remaining:Trip[]=[],multiplier=plan.share??1
+    for(const trip of trips) {
+      const {source,destination,start,purpose}=trip
+      const a=this.centres.get(source),b=this.centres.get(destination)
+      if(!a||!b||trip.trial||trip.busRun||trip.parkRide||trip.vehicle&&trip.vehicle!=='car') {
+        remaining.push(trip)
+        continue
+      }
+      const gap=distance(a,b)
+      if(gap>limit){remaining.push(trip);continue}
+      const draw=rng.draw()
+      // Euclidean distance bounds a possible walk from below. Most long
+      // journeys can be rejected before a path search.
+      if(draw>=share(gap)*multiplier){remaining.push(trip);continue}
+      const key=source+'/'+destination
+      if(!this.routes.has(key)) {
+        if(this.routes.size>=16384)this.routes.clear()
+        this.routes.set(key,this.network.route(a,b,limit))
+      }
+      const route=this.routes.get(key)
+      if(!route||draw>=share(route.metres)*multiplier){remaining.push(trip);continue}
+      this.state.totals.chosen++
+      this.state.walkers.push({...route,source,destination,start,purpose})
+    }
+    return remaining
+  }
+
+  step(time:number) {
+    this.frameView=undefined
+    this.state.time=time
+    const {totals,walkers}=this.state
+    let n=0
+    for(const w of walkers) {
+      if(w.start+w.seconds>time)walkers[n++]=w
+      else {
+        totals.completed++
+        totals.elapsed+=w.seconds
+        totals.distance+=w.metres
+      }
+    }
+    walkers.length=n
+  }
+
+  positions(time:number) {
+    if(this.frameView)return this.frameView.positions
+    const positions=new Float32Array(2*this.active)
+    let i=0
+    for(const w of this.state.walkers) {
+      const p=at(w.points,(time-w.start)*speed)
+      positions[i++]=p.x
+      positions[i++]=p.y
+    }
+    return positions
+  }
+
+  frame():WalkFrame {
+    return {totals:{...this.totals},positions:this.positions(this.state.time)}
+  }
+
+  display(frame:WalkFrame) {
+    this.frameView=frame
+  }
+}
