@@ -16,6 +16,10 @@ export interface Line {
   name: string
   mode: Mode
   stops: number[]
+  /** The first stop occurs once, with a final section back to that stop. */
+  loop?: boolean
+  /** Alignment points after each stop in forward order. */
+  guides?: Point[][]
   enabled: boolean
   hold?: boolean
   headway: number
@@ -78,6 +82,10 @@ export interface ServiceRun {
   status: 'boarding' | 'moving'
   since: number
   until: number
+  /** Scheduled departure from the first station of this circuit. */
+  slot?: number
+  /** After the last circuit only alighting is allowed. */
+  retiring?: boolean
   alighted: number
   riders: Rider[]
 }

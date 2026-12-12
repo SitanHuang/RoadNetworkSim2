@@ -3,7 +3,8 @@ import type { Trip, Random } from '../core/demand.ts'
 import type { Graph } from '../core/routes.ts'
 import { counts, initialState } from './model.ts'
 import type { TransitState, TransitFrame, Rider, ServiceRun, Direction, Line, Intent } from './model.ts'
-import { nextDeparture, TransitNetwork } from './network.ts'
+import { circuit, nextDeparture, TransitNetwork } from './network.ts'
+import type { Pattern } from './network.ts'
 import { planJourney, transitShare } from './planner.ts'
 import { pedestrian } from './walking.ts'
 
@@ -57,7 +58,7 @@ export class TransitSystem {
     const cancelled=new Set<number>()
     for(const old of previous.lines.values()) {
       const line=next.lines.get(old.id)
-      if(!line || !next.patterns.has(old.id) || line.mode!==old.mode ||
+      if(!line || !next.patterns.has(old.id) || line.mode!==old.mode || !!line.loop!==!!old.loop ||
         line.stops.length!==old.stops.length || line.stops.some((id,i)=>id!==old.stops[i] ||
           (line.mode==='bus' && previous.nodes.get(id)!==next.nodes.get(id)))) cancelled.add(old.id)
       if(cancelled.has(old.id) || line?.first!==old.first || line?.last!==old.last || line?.headway!==old.headway)
@@ -175,16 +176,31 @@ export class TransitSystem {
       } else this.approach(r,time)
       return false
     })
-    if(run.index===p.stops.length-1) return false
+    if(run.retiring && !run.riders.length) return false
     run.status='boarding'
     run.since=time
     run.alighted=before-run.riders.length
     run.until=time+p.line.dwell
+    if(run.index===p.stops.length-1) {
+      if(!p.line.loop) return false
+      run.index=0
+      const {fleet,period}=circuit(p)
+      const slot=run.slot!+period
+      if(nextDeparture(p.line,slot)!==slot || this.fleet(p)>fleet) {
+        // Finish through journeys, even if their destination comes after
+        // the last scheduled departure from the first station.
+        if(!run.riders.length) return false
+        run.retiring=true
+      } else {
+        run.slot=slot
+        run.until=Math.max(run.until,slot)
+      }
+    } else if(run.slot!==undefined&&!run.retiring) run.until=Math.max(run.until,run.slot+p.offsets[run.index])
     return true
   }
 
   private doorsOpen(run:ServiceRun,time:number,line:Line,stop:number) {
-    const queue=this.state.queues[stop]
+    const queue=run.retiring?undefined:this.state.queues[stop]
     let boarding=0
     if(queue) for(const rider of queue) {
       if(rider.ready>time || boarding>=line.capacity-run.riders.length) break
@@ -227,9 +243,9 @@ export class TransitSystem {
     const stop=p.stops[run.index], next=p.stops[run.index+1]
     if(this.doorsOpen(run,time,p.line,stop) || this.held(run,time,p.line)) return
     const stats=this.state.counts[run.line]
-    if(!run.index) stats.departures++
+    if(!run.index&&!run.retiring) stats.departures++
     const bin=this.state.history.at(-1)!
-    const queue=this.state.queues[stop]
+    const queue=run.retiring?undefined:this.state.queues[stop]
     if(queue) this.state.queues[stop]=queue.filter(r=>{
       if(r.ready>time) return true
       const leg=r.legs[r.leg]
@@ -257,16 +273,28 @@ export class TransitSystem {
     }
   }
 
+  private fleet(pattern:Pattern) {
+    let active=0
+    for(const r of this.state.runs)
+      if(!r.retiring && r.line===pattern.line.id && r.direction===pattern.direction) active++
+    return active
+  }
+
   private launch(line:Line,time:number) {
     const {state}=this
     const departure=state.departures[line.id]??=nextDeparture(line,time)
     if(departure>time) return
     state.departures[line.id]=nextDeparture(line,time+.01)
     for(const direction of [1,-1] as Direction[]) {
+      if(line.loop) {
+        const pattern=this.network.patterns.get(line.id*direction)!
+        if(this.fleet(pattern)>=circuit(pattern).fleet) continue
+      }
       // A blocked platform can hold one train. Drop further slots until it clears.
       if(line.mode!=='bus' && state.runs.some(r=>r.line===line.id && r.direction===direction &&
         r.index===0 && r.status==='boarding')) continue
       state.runs.push({id:state.next++,line:line.id,direction,status:'boarding',index:0,
+        ...(line.loop?{slot:departure}:{}),
         since:time-line.dwell,until:time,alighted:0,riders:[]})
     }
     this.cached=undefined

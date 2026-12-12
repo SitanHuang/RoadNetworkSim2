@@ -110,13 +110,19 @@ export function planJourney(network:TransitNetwork, state:TransitState, occupied
     for(const p of patterns) {
       const {stops,line}=p
       let onboard:Label|undefined
-      for(let i=0;i<stops.length;i++) {
-        const id=stops[i]
+      // A second pass allows alighting past the first stop without an
+      // extra boarding. No ride can improve by returning to its origin.
+      const sections=stops.length-1
+      for(let i=0;i<=(line.loop?2*sections-1:sections);i++) {
+        const id=stops[i>sections?i-sections:i]
         if(onboard) {
           const leg=onboard.legs.at(-1)!
+          if(leg.from===id) break
           leg.to=id
-          onboard.arrival+=p.duration[i-1]
-          onboard.cost+=p.duration[i-1]*(line.mode==='bus'?pref.bus:1)
+          const section=(i-1)%sections
+          const run=p.duration[section]
+          onboard.arrival+=run
+          onboard.cost+=run*(line.mode==='bus'?pref.bus:1)
           const gap=exits.get(id)
           const egress=gap && gap.metres<=radius(line.mode) ? gap.seconds : Infinity
           if(onboard.cost+egress*pref.walk<(best?.cost??Infinity)) {
@@ -129,10 +135,14 @@ export function planJourney(network:TransitNetwork, state:TransitState, occupied
                 walk,legs:onboard.legs.map(l=>({...l})),parkingNode:onboard.parkingNode})
             }
           }
-          onboard.arrival+=line.dwell
-          onboard.cost+=line.dwell
+          const dwell=p.offsets[section+1]-p.offsets[section]-run
+          onboard.arrival+=dwell
+          onboard.cost+=dwell
         }
-        if(i===stops.length-1) break
+        if(i>=sections) {
+          if(!onboard) break
+          continue
+        }
         const label=marked.get(id)
         if(!label || label.legs.some(l=>l.line===line.id)) continue
         if(!round && !label.parkingNode && approaches.get(id)!.metres>radius(line.mode)) continue

@@ -1,8 +1,8 @@
-import { distance, length } from '../core/geometry.ts'
+import { distance } from '../core/geometry.ts'
 import type { Driveway } from '../core/frontage.ts'
 import type { WalkRoute } from '../walk/model.ts'
 import { WalkNetwork, speed } from '../walk/network.ts'
-import { motion, track } from './rail.ts'
+import { alignment, timing } from './rail.ts'
 export { motion, progress } from './rail.ts'
 import type { City, Junction, Point, Zone } from '../core/model.ts'
 import type { Graph } from '../core/routes.ts'
@@ -42,6 +42,15 @@ export type Pattern = {
 
 export function radius(mode: Mode) { return mode==='bus' ? 400 : 800 }
 export function walking(metres:number) { return metres/speed }
+
+// Round a circuit up to whole headways and distribute the recovery time
+// among the stops so through passengers avoid a long wait at stop one.
+export function circuit(p:Pattern) {
+  const duration=p.duration.reduce((sum,run)=>sum+run+p.line.dwell,0)
+  const fleet=Math.ceil(duration/p.line.headway)
+  const period=fleet*p.line.headway
+  return {fleet,period,recovery:period-duration}
+}
 
 export class TransitNetwork {
   graph: Graph
@@ -128,25 +137,26 @@ export class TransitNetwork {
   }
 
   private pattern(line: Line,direction: Direction) {
-    const stops = direction===1 ? line.stops : [...line.stops].reverse()
+    const sequence=line.loop?[...line.stops,line.stops[0]]:line.stops
+    const stops=direction===1?sequence:[...sequence].reverse()
     const pattern: Pattern={line,direction,stops,paths:[],tracks:[],duration:[],offsets:[0]}
+    if(line.mode!=='bus') {
+      const platforms=line.stops.map(id=>this.stops.get(id)!)
+      pattern.tracks=alignment(platforms,line.mode,line.guides,line.loop,direction)
+      pattern.duration=pattern.tracks.map(path=>timing(line.mode,path).seconds)
+      return pattern
+    }
     for(let i=1;i<stops.length;i++) {
       const a=this.stops.get(stops[i-1])!, b=this.stops.get(stops[i])!
-      if(line.mode==='bus') {
-        const origin=this.nodes.get(a.id), target=this.nodes.get(b.id)
-        const path=origin&&target&&this.graph.route(origin,target,0,0,0,'bus')
-        if(!path || !path.length) {
-          const reason=!origin||!target ? 'No local junction within 180 m' :
-            origin===target ? 'Same junction' : 'No bus route'
-          this.issues.set(line.id,`${reason} · ${a.name} → ${b.name}`)
-          return
-        }
-        pattern.paths.push(path)
-      } else {
-        const path=track(a,b)
-        pattern.tracks.push(path)
-        pattern.duration.push(motion(line.mode,length(path)))
+      const origin=this.nodes.get(a.id), target=this.nodes.get(b.id)
+      const path=origin&&target&&this.graph.route(origin,target,0,0,0,'bus')
+      if(!path || !path.length) {
+        const reason=!origin||!target ? 'No local junction within 180 m' :
+          origin===target ? 'Same junction' : 'No bus route'
+        this.issues.set(line.id,`${reason} · ${a.name} → ${b.name}`)
+        return
       }
+      pattern.paths.push(path)
     }
     return pattern
   }
@@ -155,10 +165,10 @@ export class TransitNetwork {
     if(time-this.refreshed<30) return
     this.refreshed=time
     for(const p of this.patterns.values()) {
-      for(let i=0;i<p.stops.length-1;i++) {
-        if(p.line.mode==='bus') p.duration[i]=roadTime(this.graph,p.paths[i],50/3.6)
-        p.offsets[i+1]=p.offsets[i]+p.duration[i]+p.line.dwell
-      }
+      if(p.line.mode==='bus') p.duration=p.paths.map(path=>roadTime(this.graph,path,50/3.6))
+      const dwell=p.line.dwell+(p.line.loop?circuit(p).recovery/p.duration.length:0)
+      for(let i=0;i<p.duration.length;i++) p.offsets[i+1]=p.offsets[i]+p.duration[i]+dwell
+      if(p.line.loop) p.offsets[p.duration.length]=circuit(p).period
     }
   }
 
