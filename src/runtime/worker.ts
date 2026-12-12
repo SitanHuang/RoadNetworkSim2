@@ -48,6 +48,7 @@ self.onmessage = ({ data }: MessageEvent<Request>) => {
     }
     case 'init':
       game = Game.load(data.state)
+      writer = new FrameWriter(game)
       break
     case 'block':
       if (!game.sim.traffic.get(data.edge)?.block)

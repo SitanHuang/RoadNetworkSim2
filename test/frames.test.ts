@@ -20,3 +20,34 @@ test('compact frame updates retain route progress and completed trips across mul
     assert.deepEqual(display.sim.history.samples, game.sim.history.samples)
   }
 })
+
+test('a shared save supplies the initial routes and only new or changed trips are sent', () => {
+  const game = new Game(linton(), 28800)
+  game.sim.rng.state = 344
+  for (let i = 0; i < 375; i++) game.step()
+  const display = Game.load(structuredClone(game.save()))
+  assert.ok(display.sim.cars.size > 10)
+  const writer = new FrameWriter(game)
+  const first = writer.write(game)
+  assert.equal(first.reset, false)
+  assert.equal(first.changed.length, 0)
+  applyFrame(display, structuredClone(first))
+  for (let i = 0; i < 250; i++) game.step()
+  const second = writer.write(game, first.positions.buffer)
+  applyFrame(display, structuredClone(second))
+  assert.deepEqual([...display.sim.cars.values()], [...game.sim.cars.values()])
+  assert.deepEqual(display.sim.history.samples, game.sim.history.samples)
+})
+
+test('a growing fleet can reuse the previous buffer without displaying spare capacity', () => {
+  const game = new Game(linton(), 28800)
+  game.sim.rng.state = 344
+  const writer = new FrameWriter()
+  for (let i = 0; i < 375; i++) game.step()
+  const positions = writer.write(game).positions
+  const car = game.sim.cars.values().next().value!
+  game.sim.cars.set(game.sim.next, { ...car, id: game.sim.next++ })
+  const next = writer.write(game, positions.buffer).positions
+  assert.equal(next.buffer, positions.buffer)
+  assert.equal(next.length, positions.length + positions.length / (game.sim.cars.size - 1))
+})

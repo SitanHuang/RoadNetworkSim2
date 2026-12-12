@@ -13,13 +13,29 @@ export class FrameWriter {
   private next = 0
   private nextWalker = 0
 
+  // Only initialization starts from the same save on both sides. After a
+  // street edit, the display may have missed a tick and needs a full frame.
+  constructor(shared?: Game) {
+    if (!shared) return
+    const { sim } = shared
+    for (const car of sim.cars.values()) this.previous.set(car.id, car.changed)
+    this.next = sim.next
+    this.lastTick = sim.tick
+  }
+
   write(game: Game, buffer?: ArrayBuffer) {
     const { sim } = game
     const changed: Car[] = [],
       removed: number[] = []
     const n = sim.cars.size * stride
-    const positions =
-      buffer && buffer.byteLength >= n * 8 ? new Float64Array(buffer, 0, n) : new Float64Array(n)
+    // Reserve space for incoming traffic so a growing fleet can reuse
+    // the transferred buffer. Only the occupied rows are exposed.
+    const bytes = n * Float64Array.BYTES_PER_ELEMENT
+    if (!buffer || buffer.byteLength < bytes)
+      buffer = new ArrayBuffer(
+        bytes + Math.ceil(sim.cars.size / 8) * stride * Float64Array.BYTES_PER_ELEMENT,
+      )
+    const positions = new Float64Array(buffer, 0, n)
     let i = 0
     for (const car of sim.cars.values()) {
       if (car.id >= this.next || this.previous.get(car.id) !== car.changed) {
