@@ -1,3 +1,4 @@
+import { DemandHistory } from './demand-history.ts'
 import { QueueHistory } from './queue-history.ts'
 import { forEachSample, type RoadSample } from '../core/road-samples.ts'
 import type { Edge, Graph } from '../core/routes.ts'
@@ -5,7 +6,11 @@ import type { Game } from './game.ts'
 import { Reader, Writer, type RoadArchive } from './road-archive.ts'
 
 export type { RoadArchive } from './road-archive.ts'
-type RoadHistoryArchive = RoadArchive & { queueScale?: number; constraints?: RoadArchive }
+type RoadHistoryArchive = RoadArchive & {
+  queueScale?: number
+  constraints?: RoadArchive
+  demand?: ReturnType<DemandHistory['save']>
+}
 
 // A full minute has six ten-second measurements. Store the mean queue
 // in sixths of a vehicle so a brief stop survives integer compression.
@@ -56,6 +61,7 @@ export type Log = {
   mixStart: number
   map: Map<number, Average>
   mapMinutes: number
+  demand: DemandHistory
   constraints: QueueHistory
   archive?: RoadHistoryArchive
 }
@@ -72,6 +78,7 @@ function createLog(graph: Graph, minute: number): Log {
     graph,
     directions: new Map(),
     constraints: new QueueHistory(),
+    demand: new DemandHistory(),
     mix: [],
     mixBytes: 0,
     mixStart: minute + 1,
@@ -158,6 +165,7 @@ export function recordRoadStats(game: Game) {
   log.archive = undefined
   log.map.clear()
   const { last, lastSamples } = game.sim.roadSamples
+  log.demand.record(minute, game.sim.roadDemand.last)
   log.constraints.record(minute, lastSamples, last)
   const observations = new Map<number, RoadSample>()
   forEachSample(last, (id, reading) => observations.set(id, reading))
@@ -306,7 +314,12 @@ export function exportRoadHistory(game: Game): RoadHistoryArchive | undefined {
     writeRows(out, slot.data.minutes, reference)
     writeRows(out, slot.data.quarters, reference, slot.data.relative)
   }
-  log.archive = { ...out.finish(), queueScale, constraints: log.constraints.save() }
+  log.archive = {
+    ...out.finish(),
+    queueScale,
+    constraints: log.constraints.save(),
+    demand: log.demand.save(),
+  }
   return log.archive
 }
 
@@ -315,6 +328,7 @@ export function importRoadHistory(game: Game, archive?: RoadHistoryArchive) {
   const input = new Reader(archive)
   const { graph, time } = game.sim
   const log = createLog(graph, input.get())
+  log.demand.restore(archive.demand)
   log.constraints.restore(archive.constraints)
   log.minute = input.get()
   log.mixStart = input.get()

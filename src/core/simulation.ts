@@ -1,3 +1,4 @@
+import { RoadDemand } from './road-demand.ts'
 import { ActuatedSignals } from '../junctions/actuated.ts'
 import { usableDriveway } from './frontage.ts'
 import { MatchVisits } from '../events/visits.ts'
@@ -50,6 +51,7 @@ export class Simulation {
   private admission = new Admission()
   history: History
   roadMix = new RoadMix()
+  roadDemand = new RoadDemand()
   roadSamples = new RoadSamples()
   districtTrips: DistrictTrips
   entryHistory: EntryHistory
@@ -236,6 +238,17 @@ export class Simulation {
     }
   }
 
+  private recordExit(link: Traffic, car: Car) {
+    const id = link.edge.id
+    observeExit(link, car)
+    this.roadMix.record(id, car)
+    this.roadDemand.record(id, car)
+    if (car.parkRide) {
+      const rider = this.transit.state.driving[car.parkRide]
+      if (rider) (rider.driven ??= []).push(id)
+    }
+  }
+
   private advanceLane(link: Traffic, lane: Car[], controlled: boolean) {
     const edge = link.edge
     let leader: Car | undefined
@@ -297,12 +310,7 @@ export class Simulation {
       }
       if (car.path.length === 1 && car.exit && car.x >= car.exit.x) {
         car.distance -= car.x - car.exit.x
-        if (car.parkRide) {
-          const rider = this.transit.state.driving[car.parkRide]
-          if (rider) (rider.driven ??= []).push(edge.id)
-        }
-        observeExit(link, car)
-        this.roadMix.record(edge.id, car)
+        this.recordExit(link, car)
         this.finish(car)
         this.cars.delete(car.id)
         lane.splice(i--, 1)
@@ -311,12 +319,7 @@ export class Simulation {
         this.cars.delete(car.id)
         lane.splice(i--, 1)
       } else if (car.x >= edge.length && !leader) {
-        observeExit(link, car)
-        this.roadMix.record(edge.id, car)
-        if (car.parkRide) {
-          const rider = this.transit.state.driving[car.parkRide]
-          if (rider) (rider.driven ??= []).push(edge.id)
-        }
+        this.recordExit(link, car)
         lane.splice(i--, 1)
         if (next) {
           delete car.committed
@@ -442,6 +445,7 @@ export class Simulation {
       this.districtTrips.sample(this.time)
       this.entryHistory.sample(this.time)
       this.roadMix.sample()
+      this.roadDemand.sample()
       this.roadSamples.sample()
     }
   }
@@ -469,6 +473,7 @@ export class Simulation {
       if (!t || old.edge.from.id !== t.edge.from.id || old.edge.to.id !== t.edge.to.id) {
         this.entryHistory.retire(id)
         this.roadMix.forget(id)
+        this.roadDemand.forget(id)
         this.roadSamples.forget(id)
         if (t) this.roadSamples.start(id)
       } else {
@@ -545,6 +550,7 @@ export class Simulation {
       districtTrips: this.districtTrips.save(),
       entryHistory: this.entryHistory.save(),
       roadMix: this.roadMix.save(),
+      roadDemand: this.roadDemand.save(),
       roadSamples: this.roadSamples.save(),
       walk: this.walk.state,
       transit: this.transit.state,
@@ -617,6 +623,7 @@ export class Simulation {
       Object.assign(t, { flow, exits, count, speed, queue, departures, loss })
     }
     this.roadMix.restore(state.roadMix, this.traffic)
+    this.roadDemand.restore(state.roadDemand, this.tick % perMinute !== 0)
     this.roadSamples.restore(state.roadSamples)
     this.graph.refresh()
   }

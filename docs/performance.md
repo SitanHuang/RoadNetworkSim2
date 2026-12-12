@@ -55,3 +55,20 @@ The browser test reopens the save, waits 3.5 s and measures a stationary view fo
 | 144,453 | Zoom | 30 | 29.2 | 56.4 | 45.9 | 123.6 |
 
 At the higher load, the clock fell behind during navigation and three frame intervals exceeded 100 ms. An earlier zoom run advanced 27.2 s in 30 s with a longest interval of 453 ms. The high-load case is a stress test and the game cannot reliably sustain real time there. Both files were reopened from browser storage after the runs.
+
+## Road demand history
+
+One hour was simulated in Node from 07:15 on each urban preset with seed 7331 and new crashes disabled. The peak is the largest vehicle count at a minute boundary. Elapsed time includes simulation and road measurements. It excludes rendering, worker messages and archive processing. Other work shared the CPU.
+
+| Preset | Peak vehicles | Section exits in Demand | Row bytes | JSON characters | Simulated hour (s) | Encode (ms) | Round trip (ms) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Beijing | 1,967 | 262,477 | 2,099,816 | 1,425,403 | 12.7 | 20 | 33 |
+| Chicago | 4,478 | 315,759 | 2,526,072 | 1,674,863 | 61.2 | 18 | 33 |
+
+The row count includes repeated exits by the same vehicle on different sections. Row bytes exclude the purpose tables, reports and cached archives. Encode measures the first conversion of this history to the save format. Round trip measures JSON serialisation of the resulting archive, parsing and restoration. These timings cover the demand records alone.
+
+In the [measurement script](../scripts/demand-study.mjs), exit counts are compared with the vehicle class totals for every direction after scheduled buses are excluded. The report for the busiest direction is compared before and after restoration.
+
+```sh
+node --experimental-strip-types scripts/demand-study.mjs beijing-urban chicago-urban
+```

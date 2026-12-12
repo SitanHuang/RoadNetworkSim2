@@ -1,3 +1,4 @@
+import type { DemandFilter } from '../../city/demand-history.ts'
 import type { Edge, Graph } from '../../core/routes.ts'
 import { classifyExits, roadCounts } from '../../core/road-mix.ts'
 import type { Game } from '../../city/game.ts'
@@ -233,4 +234,16 @@ export function queueRanking(game: Game, minutes: number) {
   }
   rankings.set(log, { graph, minute, minutes, rows })
   return rows
+}
+
+export function roadDemand(
+  game: Game,
+  id: number,
+  minutes: number,
+  filter: DemandFilter = 'all',
+  purpose?: string,
+) {
+  const log = history(game)
+  const first = Math.max(firstRoadMinute(game, minutes), log.directions.get(id)?.first ?? Infinity)
+  return log.demand.report(id, first, filter, purpose)
 }
