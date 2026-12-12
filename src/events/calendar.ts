@@ -1,4 +1,6 @@
-import { fraction, releaseMinutes, type ReleaseGroups } from './profile.ts'
+import type { Fixture, MatchVisits } from './visits.ts'
+import type { CommuteMatch } from '../core/commutes.ts'
+import { fraction, remainingShare, releaseMinutes, type ReleaseGroups } from './profile.ts'
 import { center, distance } from '../core/geometry.ts'
 import { VenueAccess } from './access.ts'
 import type { City, Zone } from '../core/model.ts'
@@ -27,7 +29,14 @@ export interface CalendarPlan {
   releaseGroups?: Record<number, ReleaseGroups>
 }
 
-export type Emit = (home: Zone, site: Zone, outbound: boolean, purpose: string) => void
+export type Emit = (
+  home: Zone,
+  site: Zone,
+  outbound: boolean,
+  purpose: string,
+  fixture?: Fixture,
+  plan?: CommuteMatch,
+) => void
 
 export function defaults(): CalendarPlan {
   return { intensity: 1, disabled: [], bookings: [] }
@@ -44,6 +53,7 @@ export type Wave = {
   title: string
   home?: Zone
   booking?: number
+  fixture?: Fixture
   groups?: ReleaseGroups
   start: number
   duration: number
@@ -63,6 +73,7 @@ function draw(site: number, date: number) {
 }
 
 const matchMinutes = 110
+const arrivalMinutes = 120
 
 function kickoff(date: number, spread: number) {
   return (date % 7 === 1 ? 14 : 19) * 60 + 15 * Math.floor(4 * spread)
@@ -126,7 +137,6 @@ export class EventCalendar {
   }
 
   begin(time: number) {
-    if (!this.managed.length && !this.plan.bookings.length) return
     this.bucket = -1
     this.date = Math.floor(time / day)
     this.baseline.clear()
@@ -200,6 +210,7 @@ export class EventCalendar {
       trips: number,
       purpose: string,
       groups?: ReleaseGroups,
+      fixture?: Fixture,
     ) => {
       if (trips <= 0) return
       const start = dayStart + minutes * 60
@@ -210,6 +221,7 @@ export class EventCalendar {
         duration: duration * 60,
         outbound,
         volume: trips,
+        fixture,
         groups,
         purpose,
         ...this.access.supply(site, start),
@@ -253,7 +265,17 @@ export class EventCalendar {
         const crowd =
           committed ??
           Math.min(site.capacity, volume + Math.max(0, attendance - base) * this.plan.intensity)
-        slot('Match', start - 120, 120, false, crowd, 'Event')
+        const fixture = { venue: site.id, whistle: dayStart + (start + matchMinutes) * 60 }
+        slot(
+          'Match',
+          start - arrivalMinutes,
+          arrivalMinutes,
+          false,
+          crowd,
+          'Event',
+          undefined,
+          fixture,
+        )
         // Once departures start, keep the same cumulative distribution
         // for this match even if settings change during the release.
         const frozen =
@@ -267,6 +289,7 @@ export class EventCalendar {
           crowd,
           'Event',
           groups,
+          fixture,
         )
         break
       }
@@ -363,8 +386,50 @@ export class EventCalendar {
     return homes[lo]
   }
 
-  generate(time: number, dt: number, scale: number, rng: Random, emit: Emit) {
-    if (!scale || !this.population) return
+  private sendHome(
+    matches: MatchVisits,
+    fixture: Fixture,
+    site: Zone,
+    chance: number,
+    rng: Random,
+    emit: Emit,
+  ) {
+    for (const { home, plan } of matches.release(fixture, chance, rng)) {
+      const original = this.zones.get(home)
+      const destination =
+        original?.use === 'housing' && original.occupied ? original : this.home(site, rng)
+      emit(destination, site, true, 'Event', fixture, plan)
+    }
+  }
+
+  generate(
+    time: number,
+    dt: number,
+    scale: number,
+    rng: Random,
+    emit: Emit,
+    matches?: MatchVisits,
+  ) {
+    if (matches) matches.since ??= time
+    if (!this.population) return
+    // A journey can end after the final pass or while the programme
+    // is disabled. Keep a way home for people already at the stadium.
+    if (scale && matches)
+      for (const { venue, whistle } of matches.pending(time)) {
+        const site = this.zones.get(venue)
+        if (!site) continue
+        const groups = this.attendance.released?.[venue] ?? this.plan.releaseGroups?.[venue] ?? 1
+        const duration = releaseMinutes(groups) * 60
+        const disabled = !this.plan.intensity || this.plan.disabled.includes(venue)
+        if (time >= whistle + duration || disabled) {
+          const chance = remainingShare(
+            { start: whistle, duration, groups, outbound: true },
+            time,
+            dt,
+          )
+          this.sendHome(matches, { venue, whistle }, site, chance, rng, emit)
+        }
+      }
     const bucket = Math.floor(time / 60)
     if (this.bucket !== bucket || dt > 60) {
       this.commitMatches(time)
@@ -373,14 +438,28 @@ export class EventCalendar {
     }
     for (const wave of this.active) {
       if (time + dt <= wave.start || time >= wave.start + wave.duration) continue
-      const expected = wave.volume * scale * fraction(wave, time, dt)
+      let expected = wave.volume * scale * fraction(wave, time, dt)
+      let counts
+      if (matches && wave.fixture) {
+        const start = wave.fixture.whistle - (matchMinutes + arrivalMinutes) * 60
+        const inbound = { start, duration: arrivalMinutes * 60, outbound: false }
+        const missing = fraction(inbound, start, Math.max(0, matches.since! - start))
+        counts = matches.open(wave.fixture, missing)
+        if (wave.outbound && scale) {
+          this.sendHome(matches, wave.fixture, wave.site, remainingShare(wave, time, dt), rng, emit)
+          expected *= counts.missing
+          if (!expected) continue
+        }
+      }
+      if (!scale) continue
       for (
         let arrival = -Math.log(1 - rng.draw());
         arrival < expected;
         arrival -= Math.log(1 - rng.draw())
       ) {
         const home = wave.home ?? this.home(wave.site, rng)
-        emit(home, wave.site, wave.outbound, wave.purpose)
+        if (wave.outbound && counts) counts.estimated++
+        emit(home, wave.site, wave.outbound, wave.purpose, wave.outbound ? undefined : wave.fixture)
       }
     }
   }

@@ -1,3 +1,4 @@
+import type { Fixture } from '../events/visits.ts'
 import type { BoardingHistory } from './boarding.ts'
 import type { LineActivity, activityFrame } from './activity.ts'
 import type { Survey } from './survey.ts'
@@ -85,6 +86,7 @@ export interface Rider extends Journey {
   source: number
   destination: number
   purpose: string
+  fixture?: Fixture
   start: number
   leg: number
   ready: number

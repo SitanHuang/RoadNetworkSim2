@@ -1,3 +1,4 @@
+import type { Fixture, MatchVisits } from '../events/visits.ts'
 import { dryConnection } from '../terrain/model.ts'
 import { EventCalendar } from '../events/calendar.ts'
 import { External } from './external.ts'
@@ -23,6 +24,7 @@ export class Random {
 }
 
 export interface Trip {
+  fixture?: Fixture
   entryWait?: import('./driveway-gaps.ts').EntryWait
   commute?: import('./commutes.ts').CommuteMatch
   driver?: { profile: number; style: number; perception: number }
@@ -247,7 +249,14 @@ export class Demand {
     return this.calendar
   }
 
-  generate(time: number, dt: number, scale: number, rng: Random, demandMinute?: number) {
+  generate(
+    time: number,
+    dt: number,
+    scale: number,
+    rng: Random,
+    demandMinute?: number,
+    matches?: MatchVisits,
+  ) {
     if (this.period !== Math.floor(time / 60) || demandMinute !== this.demandMinute)
       this.update(time, demandMinute)
     const trips: Trip[] = []
@@ -268,8 +277,19 @@ export class Demand {
       const { pair, outbound, purpose } = this.streams[lo]
       trips.push(this.trip(pair, outbound, purpose, time, rng))
     }
-    this.calendar.generate(time, dt, scale, rng, (home, site, outbound, purpose) =>
-      trips.push(this.trip({ home, site, weight: 1 }, outbound, purpose, time, rng)),
+    this.calendar.generate(
+      time,
+      dt,
+      scale,
+      rng,
+      (home, site, outbound, purpose, fixture, plan) => {
+        const trip = this.trip({ home, site, weight: 1 }, outbound, purpose, time, rng)
+        if (fixture) trip.fixture = fixture
+        if (plan?.mode === 'taxi') trip.vehicle = 'taxi'
+        else if (plan) trip.commute = plan
+        trips.push(trip)
+      },
+      matches,
     )
     for (const event of this.events) {
       const t = (time - event.start) / event.duration

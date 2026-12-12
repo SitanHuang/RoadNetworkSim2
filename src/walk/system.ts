@@ -117,6 +117,7 @@ export class Walking {
       this.state.walkers.push({
         id: this.state.next++,
         ...route,
+        ...(trip.fixture && { fixture: trip.fixture }),
         source,
         destination,
         start,

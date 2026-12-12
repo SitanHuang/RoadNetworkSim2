@@ -1,3 +1,4 @@
+import { releaseMinutes } from '../events/profile.ts'
 import { expireBoardings } from './boarding.ts'
 import { expireActivity } from './activity.ts'
 import type { City } from '../core/model.ts'
@@ -144,6 +145,7 @@ export class TransitSystem {
         wait: 0,
         drive: 0,
       }
+      if (trip.fixture) r.fixture = trip.fixture
       r.districtMode = riderMode(r, network)
       if (trip.entry) r.entry = trip.entry
       if (trip.exit) r.exit = trip.exit
@@ -203,6 +205,13 @@ export class TransitSystem {
           rider.purpose === 'Work' && rider.source > 0 && rider.destination > 0
             ? (Math.floor(time / 86400) + 1) * 86400
             : time + 3600 * (stayHours[rider.purpose] ?? 2)
+        // Leave time to return by transit even for spectators who park
+        // early and stay until the last group leaves the stadium.
+        if (rider.fixture)
+          rider.parkedUntil = Math.max(
+            rider.parkedUntil,
+            rider.fixture.whistle + releaseMinutes(3) * 60 + 7200,
+          )
         parking.push(rider.parkedUntil)
         this.operations.approach(rider, time)
       } else {
@@ -298,6 +307,7 @@ export class TransitSystem {
     const { id, source, destination, purpose, exit } = rider
     pending.push({
       parkRide: id,
+      ...(rider.fixture && { fixture: rider.fixture }),
       vehicle: 'car',
       source,
       destination,

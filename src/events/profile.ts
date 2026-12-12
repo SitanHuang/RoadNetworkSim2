@@ -1,3 +1,4 @@
+import type { MatchCounts } from './visits.ts'
 import type { Wave } from './calendar.ts'
 
 export type ReleaseGroups = 1 | 2 | 3
@@ -55,4 +56,25 @@ export function peakRate(wave: Timing & Pick<Wave, 'volume'>) {
   const result = peaks.get(groups) ?? combinedPeak(groups)
   peaks.set(groups, result)
   return { time: start + result.offset, rate: result.peak * volume * 3600 }
+}
+
+// The last few seconds can contain less mass than one floating point
+// interval. Release everyone still present at the end of the profile.
+export function remainingShare(wave: Timing, time: number, dt: number) {
+  if (time + dt >= wave.start + wave.duration) return 1
+  const remaining = 1 - cumulative(wave, time)
+  return remaining > 0 ? fraction(wave, time, dt) / remaining : 0
+}
+
+export function expectedStarts(wave: Wave, time: number, dt: number, counts?: MatchCounts) {
+  const scheduled = wave.volume * fraction(wave, time, dt)
+  if (
+    !counts ||
+    !wave.outbound ||
+    wave.fixture?.whistle !== counts.whistle ||
+    wave.site.id !== counts.venue
+  )
+    return scheduled
+  const waiting = counts.arrived - counts.requested
+  return waiting * remainingShare(wave, time, dt) + scheduled * counts.missing
 }

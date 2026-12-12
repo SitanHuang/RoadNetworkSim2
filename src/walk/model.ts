@@ -1,3 +1,4 @@
+import type { Fixture } from '../events/visits.ts'
 import type { Point } from '../core/model.ts'
 
 export interface Footpath {
@@ -25,6 +26,7 @@ export interface Walker extends WalkRoute {
   destination: number
   start: number
   purpose: string
+  fixture?: Fixture
 }
 
 export interface WalkTotals {

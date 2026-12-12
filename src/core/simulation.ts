@@ -1,3 +1,4 @@
+import { MatchVisits } from '../events/visits.ts'
 import { congestion, roadTime } from './travel-time.ts'
 import { RoadMix } from './road-mix.ts'
 import { RoadSamples } from './road-samples.ts'
@@ -50,10 +51,12 @@ export class Simulation {
   districtTrips: DistrictTrips
   entryHistory: EntryHistory
   commutes: Commutes
+  matches = new MatchVisits()
   private heldDemand = false
   private journeys: JourneyLog = {
     record: (trip, mode, parking, time = this.time) => {
       this.districtTrips.record(trip, mode)
+      if (trip.fixture) this.matches.arrive(trip, mode, parking)
       if (!this.heldDemand) this.commutes.arrive(trip, mode, time, parking)
     },
   }
@@ -398,6 +401,7 @@ export class Simulation {
           scale,
           this.rng,
           demandMinute,
+          this.matches,
         )
         if (!this.heldDemand)
           for (const trip of fresh) {
@@ -443,6 +447,7 @@ export class Simulation {
     this.graph = new Graph(city)
     this.graph.setHour(Math.floor(this.time / 3600) % 24)
     this.commutes.replace(city)
+    this.matches.replace(city)
     this.transit.replace(city, this.graph)
     this.walk.replace(city, this.transit.network.foot)
     const events = this.demand.events
@@ -515,6 +520,8 @@ export class Simulation {
       attendance: this.demand.calendar.attendance,
       history: this.history.save(),
       commutes: this.commutes.save(),
+      matchSince: this.matches.since,
+      matches: this.matches.save(),
       districtTrips: this.districtTrips.save(),
       entryHistory: this.entryHistory.save(),
       roadMix: this.roadMix.save(),
@@ -547,6 +554,8 @@ export class Simulation {
     this.losses.entryByOrigin ??= {}
     this.history = History.restore(this.time, state.history)
     this.commutes.restore(state.commutes)
+    this.matches = MatchVisits.restore(state.matches)
+    this.matches.since = state.matchSince
     this.districtTrips = DistrictTrips.restore(this.time, state.districtTrips)
     this.entryHistory = EntryHistory.restore(this.time, state.entryHistory)
     this.transit.restore(state.transit)

@@ -157,3 +157,26 @@ test('a fixed rush hour leaves the matching pool unchanged', () => {
   assert.equal(sim.commutes.counts.available, 1)
   assert.equal(sim.commutes.counts.matched.car, 0)
 })
+
+test('a spectator takes the metro back to the same parked car after a save', () => {
+  const city = network()
+  city.zones[1].use = 'stadium'
+  const fixture = { venue: 9, whistle: 18000 }
+  const sim = new Simulation(city, 0, 77)
+  sim.matches.open(fixture, 0)
+  sim.demand.generate = (time) => (time === 0 ? [{ ...outward, purpose: 'Event', fixture }] : [])
+  while (sim.time < 900) sim.step(0)
+  assert.equal(sim.matches.summary(9)?.byMode.park, 1)
+  assert.ok(sim.transit.state.parked[10][0] >= fixture.whistle + 6000)
+  const loaded = new Simulation(city, 0, 77)
+  loaded.restore(JSON.parse(JSON.stringify(sim.save())))
+  const [{ plan }] = loaded.matches.release(fixture, 1, new Random(9))
+  loaded.demand.generate = (time) =>
+    time === fixture.whistle
+      ? [{ ...home, start: time, purpose: 'Event', fixture, commute: plan }]
+      : []
+  while (loaded.time < fixture.whistle + 900) loaded.step(0)
+  assert.equal(loaded.matches.summary(9)?.returned, 1)
+  assert.equal(loaded.transit.state.parked[10].length, 0)
+  assert.equal(loaded.districtTrips.totals(8, 60).inbound.mixed, 1)
+})
