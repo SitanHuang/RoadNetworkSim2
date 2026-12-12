@@ -181,10 +181,21 @@ function evidence(game: Game, line: Line, survey: Survey | undefined) {
         'Mean cost · ' + num(paired) + ' with a driving option',
         section(
           row('Drive + parking', minutes(sample.driving / paired)),
+          sample.entryDelayed
+            ? row(
+                'Estimated driveway wait · ' +
+                  num(sample.entryDelayed) +
+                  (sample.entryDelayed === 1 ? ' trip' : ' trips'),
+                num(sample.entrySeconds! / sample.entryDelayed) + ' s',
+              )
+            : '',
           row('Transit · weighted', minutes(sample.transit / paired)),
           row('Access, transfers & exit', minutes(sample.walking / paired)),
           paragraph(
-            'For the same trips, transit cost includes extra weight for walking and waiting. The last row gives unweighted access time, including transfers and station parking.',
+            (sample.entryDelayed
+              ? 'Driving costs include the estimated driveway wait. The mean wait covers trips with a queue, including people who chose transit. '
+              : '') +
+              'For the same trips, transit cost includes extra weight for walking and waiting. The last row gives unweighted access time, including transfers and station parking.',
           ),
         ),
       )

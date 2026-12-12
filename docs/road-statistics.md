@@ -24,6 +24,8 @@ Click a reason under **First in queue** to inspect the queued vehicle nearest th
 
 When an exit is full, click its road name and check the next junction. Extra green time at the first light may have little effect until traffic can leave the second one.
 
+The live driveway list separates **Oldest**, the elapsed wait for the first request from that origin, from **Est.**, the [estimated wait](transit.md#driveway-delay-in-mode-choice) for a new driver using the same driveway. Other origins that share the driveway contribute to the estimate. A fallback at a junction has no driveway estimate.
+
 ## Queue ranking
 
 In **Statistics**, approaches are ranked by the sum of the minute mean queues during the selected period. Each observation of a slow vehicle contributes ten vehicle-seconds. This is a sampled estimate of time spent below 1.4 m/s, so short queues between readings can be missed. The ranking includes both directions independently. Ten cars waiting for three minutes have the same weight as three waiting for ten.

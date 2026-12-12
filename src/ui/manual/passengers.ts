@@ -29,6 +29,7 @@ export const passengers: Pages = {
     <p>Hover over a district or stop name to locate it. Right-click to centre the map without leaving the panel. In Live, click an origin or destination for one example itinerary and select <b>Inspect passenger</b> to follow that person. Dashed lines indicate walking legs.</p>
     <h3>Empty lines and low ridership</h3>
     <p>Under <b>Demand</b>, compare the successive counts over the same period as on Route. Mean costs use requests for which both driving and transit were available. Timed reports include the current minute and can span edits. Choose <b>All</b> to study decisions since the last network edit. Service totals since opening include earlier layouts.</p>
+    <p><b>Driveway wait</b> appears when the driving option included a queue to enter the street. The count and mean wait cover only those affected requests, including people who chose transit. For park-and-ride, allow for the same wait on the drive to the station. A long queue can mean missing the last train.</p>
     <table><tr><th>Small count</th><th>Checks</th></tr>
     <tr><td>Eligible requests</td><td>Check activity and the time of day. Walking-only trips, service vehicles and matched returns by car or taxi are excluded.</td></tr>
     <tr><td>Boarding considered</td><td>Check hours, station access, transfers and the walk from the last stop to the destination.</td></tr>

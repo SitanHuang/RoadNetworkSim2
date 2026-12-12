@@ -45,8 +45,9 @@ On **Riders** and at a stop, timed reports group actual boardings by origin, des
 | Eligible requests | Trips submitted for transit assignment, after walk-only trips have been taken out. Service vehicles and drives to a station are excluded. |
 | Boarding considered | A search reached a feasible boarding on this service, either directly or after a transfer. At most one count per request and line. |
 | Best transit route uses line | The service was part of the lowest-cost itinerary found for this traveller. A single journey can contribute to several lines. |
-| Chose that route | The traveller chose the transit itinerary over driving. The actual boarding can be later or may fail. |
+| Chose that route | A journey using this line was assigned. This includes returns to a parked car and trips with no road alternative. Boarding may occur later or fail. |
 | Mean cost | Paired estimates on requests where the best itinerary included this line and the road alternative had a finite cost. The access row includes transfer and station parking time before weighting. |
+| Estimated driveway wait | Number of paired road alternatives with an estimated driveway queue and the mean estimate for those requests. The wait is included in driving cost. |
 | Other best routes | The first service of each better transit itinerary that omitted this line. A search without a complete transit itinerary has no entry here. |
 
 Low boarding counts can have different causes. If few searches reach a line, check the hours and pedestrian approaches. When many searches reach it but few use it, compare the alternative services. When the line is often on the best transit route but driving is usually chosen, compare the cost and access rows. The averages describe different travellers and cannot predict a particular choice.
@@ -88,6 +89,14 @@ For services less than ten minutes apart, the initial wait estimate is half the 
 For a candidate with cost T and a direct road trip with cost C, the probability of transit is 1 / (1 + exp((T − C) / 270)). This is a binary logit model, a form discussed in [TAG M2.1](https://www.gov.uk/government/publications/tag-unit-m2-1-variable-demand-modelling). Road time includes congestion, incident penalties and turning delays. The 270 s dispersion and parking allowances of 210 s locally, 420 s at airports and 90 s for outbound trips are scenario assumptions. A taxi specified on the trip has a 60 s allowance. The resulting shares have not been calibrated to Beijing or another particular city.
 
 The parking cost at a district can be changed in equivalent seconds of driving. Include time spent searching and walking, plus any parking fee converted at the assumed value of time. This replaces the default allowance for private cars ending their trip there. It affects the choice of transport without adding time to the recorded trip. Taxis and the separate cost of parking at a station are unchanged.
+
+## Driveway delay in mode choice
+
+At a congested exit, the time to enter the street can be significant even when travel along the route is quick. The [FHWA event handbook](https://ops.fhwa.dot.gov/publications/fhwaop04010/chapter6_04.htm) describes queues extending into parking areas as vehicles compete with traffic on adjacent streets.
+
+The [estimate for a new request](../src/core/driveway-forecast.ts) uses the elapsed wait of the first driver at the same driveway, as in the head-of-line estimator discussed by [Ibrahim and Whitt, section 4.2](https://www.columbia.edu/~ww2040/IbrahimWhittMS2009.pdf). Two game rules bound the estimate. With N requests still waiting, at most one can enter every two seconds, so the estimate is at least 2N seconds before the 900 s entry timeout is applied. An empty line contributes zero. This is a short-term estimate and can be high when a signal is about to change or requests are about to expire.
+
+The line is measured before each batch of choices. Only requests waiting for a gap on the same directed section at the same position are included. A nearby junction used as a fallback has no driveway charge. The estimate enters the cost of a direct drive and both the cost and expected platform arrival time for a drive to a station. Walking to transit avoids that queue. When a traveller actually drives, the measured wait is incurred through the [gap rules](model.md#driveway-queues). No forecast time is added to the simulation clock.
 
 ## Passenger and vehicle movement
 

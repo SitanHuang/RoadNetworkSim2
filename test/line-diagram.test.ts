@@ -67,6 +67,8 @@ test('a service has its own queue, departures and choice evidence at a shared st
     changes: 20,
     chosen: 40,
     paired: 60,
+    entryDelayed: 5,
+    entrySeconds: 400,
     driving: 60 * 60 * 25,
     transit: 60 * 60 * 30,
     walking: 60 * 60 * 8,
@@ -86,6 +88,8 @@ test('a service has its own queue, departures and choice evidence at a shared st
   assert.match(demand, /25.0 min/)
   assert.match(demand, /30.0 min/)
   assert.match(demand, /8.0 min/)
+  assert.match(demand, /Estimated driveway wait .*5 trips/)
+  assert.match(demand, /80 s/)
   const runs = open('section/runs')
   assert.match(runs, />13<\/td>/)
   assert.doesNotMatch(runs, />777<\/td>/)

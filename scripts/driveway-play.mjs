@@ -59,6 +59,7 @@ try {
   await site.hover()
   await site.click()
   await page.mouse.move(20, 90)
+  assert.match(await panel.locator('.entry-queues').first().innerText(), /Est\. [0-9]+ s/)
   await shot('driveway-district')
   await panel.locator('.entry-queues [data-action="focus/1399"]').first().click()
   await site.click()

@@ -39,6 +39,7 @@ test('different driveway positions on a street have separate queues and point at
   assert.equal((road.match(/data-action="driveway\//g) ?? []).length, 3)
   assert.match(road, /zone-id\/8/)
   assert.match(road, /100 s/)
+  assert.match(road, /Est. 100 s/)
   assert.match(road, /Needs space ahead/)
   assert.match(road, /Needs space behind/)
   assert.match(road, /Needs both gaps/)
