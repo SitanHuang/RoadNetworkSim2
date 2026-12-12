@@ -123,12 +123,13 @@ try {
   assert.equal(await pick.inputValue(), '3275')
   assert.ok((await table.locator('td[title*="on green"]').count()) > 0)
   assert.equal(await table.locator('tbody tr').count(), 4)
+  assert.match(await table.locator('tfoot').innerText(), /% through/)
   if (process.env.FULL_TRIAL) {
     const total = await table.locator('tfoot').innerText()
-    assert.match(total, /14 \/ 30/)
-    assert.match(total, /11 \/ 32/)
-    assert.match(total, /244.2/)
-    assert.match(total, /193.5/)
+    assert.match(total, /15 \/ 30/)
+    assert.match(total, /12 \/ 30/)
+    assert.match(total, /266\.5/)
+    assert.match(total, /234\.7/)
   }
   await shot(process.env.FULL_TRIAL ? 'signals-full' : 'signals-comparison', 'dialog')
   const next = await pick.locator('option').nth(1).getAttribute('value')

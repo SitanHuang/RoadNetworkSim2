@@ -1,15 +1,16 @@
 import type { Arrivals } from '../junctions/arrivals.ts'
 import { Spillback } from './spillback.ts'
-import { forEachSample } from '../core/road-samples.ts'
+import { forEachSample, type GreenQueues } from '../core/road-samples.ts'
 import type { Edge } from '../core/routes.ts'
 import type { Simulation } from '../core/simulation.ts'
 
-export type Observation = Arrivals & {
-  control: Edge['control']
-  queue: number
-  greens: number
-  missed: number
-}
+export type Observation = Arrivals &
+  GreenQueues & {
+    control: Edge['control']
+    queue: number
+    greens: number
+    missed: number
+  }
 export type ArmComparison = {
   edge: number
   from: number
@@ -74,6 +75,9 @@ export class Approaches {
           queue: 0,
           greens: 0,
           missed: 0,
+          trackedGreens: 0,
+          queueAtGreen: 0,
+          stillWaiting: 0,
         }
         arm[plan] = observation
         this[plan].set(edge.id, observation)
@@ -103,6 +107,9 @@ export class Approaches {
       arm.queue += row.queue
       arm.greens += row.greens ?? 0
       arm.missed += row.missed ?? 0
+      arm.trackedGreens += row.trackedGreens ?? 0
+      arm.queueAtGreen += row.queueAtGreen ?? 0
+      arm.stillWaiting += row.stillWaiting ?? 0
     })
   }
 

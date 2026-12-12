@@ -1,3 +1,4 @@
+import { dischargeHint } from './discharge.ts'
 import type { Game } from '../../city/game.ts'
 import type { Road } from '../../core/model.ts'
 import { num } from '../html.ts'
@@ -87,6 +88,7 @@ export function speedHint(game: Game, road: Road, minutes: number, first: string
     if (reason) details.push(reason)
     if (row.greens) details.push(num(row.missed) + ' of ' + num(row.greens) + ' greens missed')
     if (details.length) lines.push(heading(edge) + ' · ' + details.join(' · '))
+    if (row.trackedGreens && row.missed) lines.push(dischargeHint(row))
     if (row.spillback) lines.push(spillHint(spillReading(game, edge, minutes)))
   }
   return lines.join('\n')

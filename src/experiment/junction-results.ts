@@ -1,3 +1,4 @@
+import { dischargeHint, dischargeShare } from '../ui/roads/discharge.ts'
 import { arrivalCell, arrivalDefinition } from '../ui/roads/arrivals.ts'
 import type { Game } from '../city/game.ts'
 import { btn, esc, num } from '../ui/html.ts'
@@ -9,7 +10,9 @@ function misses(row?: Observation) {
   if (!row) return '—'
   if (row.control !== 'signal') return 'No signal'
   if (!row.greens) return '0 / 0'
-  return num(row.missed) + ' / ' + num(row.greens)
+  const counts = num(row.missed) + ' / ' + num(row.greens)
+  if (!row.trackedGreens) return counts
+  return counts + `<br><span title="${dischargeHint(row)}">${dischargeShare(row)} through</span>`
 }
 
 function difference({ before, after }: Pick<ArmComparison, 'before' | 'after'>) {
@@ -39,11 +42,17 @@ function total(arms: ArmComparison[], plan: 'before' | 'after') {
       expectedGreen: 0,
       greens: 0,
       missed: 0,
+      trackedGreens: 0,
+      queueAtGreen: 0,
+      stillWaiting: 0,
       queue: 0,
     }
     if (row.control === 'signal') sum.control = row.control
     sum.greens += row.greens
     sum.missed += row.missed
+    sum.trackedGreens += row.trackedGreens
+    sum.queueAtGreen += row.queueAtGreen
+    sum.stillWaiting += row.stillWaiting
     sum.arrivals += row.arrivals
     sum.onGreen += row.onGreen
     sum.expectedGreen += row.expectedGreen
@@ -96,5 +105,5 @@ export function junctionResults(game: Game, junctions: JunctionComparison[], sel
   return `<section class="trial-signals"><div class="row"><h3>Signal approaches</h3>
     <select aria-label="Junction in comparison" title="Changes in signal timing, control, main axis or incoming connections appear first. Other junctions are ranked by change in queue time." data-field="trial-junction">${options.join('')}</select></div>
     <div id="trial-junction-results">${junctionRows(game, current)}</div>
-    <p>Under Missed, 2 / 5 means a vehicle from the initial queue was still behind the line after two of five greens. Only greens that began with a queue and ended during the departure window count. Queue time is estimated from ten-second readings in that window, including warm-up traffic. Green A and B estimate arrivals on green at fixed signals. Hover for counts and green time. A dash means no observation.</p></section>`
+    <p>Under Missed, 2 / 5 means a vehicle from the initial queue was still behind the line after two of five greens. Through is the share of the initial queues that crossed the line. Only greens that began with a queue and ended during the departure window count. Queue time is estimated from ten-second readings in that window, including warm-up traffic. Green A and B estimate arrivals on green at fixed signals. Hover for counts and green time. A dash means no observation.</p></section>`
 }

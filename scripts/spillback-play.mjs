@@ -102,8 +102,21 @@ try {
   )
   await click('stats')
   await click('window/15')
-  await page.locator('dialog .signal-report').waitFor()
-  assert.equal(await page.locator('dialog .spill-report').count(), 0)
+  // Five minutes of the original 15-minute window remain. Earlier
+  // readings have missed-green counts but no individual queue sizes.
+  const signals = page.locator('dialog .signal-report')
+  await signals.scrollIntoViewIfNeeded()
+  assert.match(await signals.innerText(), /Through/)
+  const measured = signals.locator('td[title*="Initial queues"]').first()
+  assert.match(await measured.innerText(), /%\*/)
+  const label = await measured.getAttribute('title')
+  assert.match(label, /through.*still waiting per green/)
+  await shot('signals-through-stats', 'dialog')
+  await measured.locator('xpath=..').locator('[data-action^="focus/"]').click()
+  const counts = panel.locator('.road-line').filter({ hasText: 'Initial queues' }).first()
+  await counts.scrollIntoViewIfNeeded()
+  assert.match(await counts.innerText(), /through/)
+  await shot('signals-through-inspect')
   assert.deepEqual(errors, [])
   console.log('Spillback sampling, map and inspection passed offline.')
 } finally {

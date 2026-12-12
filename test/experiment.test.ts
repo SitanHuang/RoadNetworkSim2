@@ -236,6 +236,9 @@ test('a signal split changes queue time on both axes within the comparison windo
     for (const data of [arm.before!, arm.after!]) {
       assert.ok(data.greens > 0 && data.greens <= spec.minutes)
       assert.ok(data.missed <= data.greens)
+      assert.ok(data.queueAtGreen >= data.greens)
+      assert.ok(data.stillWaiting <= data.queueAtGreen)
+      assert.ok(data.stillWaiting >= data.missed)
     }
   }
   const longer = compare({ ...spec, limit: 10 })

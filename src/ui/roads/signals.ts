@@ -1,3 +1,11 @@
+import type { GreenQueues } from '../../core/road-samples.ts'
+import {
+  dischargeCell,
+  dischargeDefinition,
+  dischargeHint,
+  dischargeLabel,
+  dischargeNote,
+} from './discharge.ts'
 import { arrivalDefinition, arrivalHint } from './arrivals.ts'
 import { history, type Log } from '../../city/road-history.ts'
 import type { Game } from '../../city/game.ts'
@@ -16,7 +24,7 @@ export const signalBands = [
 ] as const
 
 export type GreenCount = { greens: number; missed: number }
-type Result = GreenCount & { edge: Edge; share: number; band: number }
+type Result = GreenCount & GreenQueues & { edge: Edge; share: number; band: number }
 
 export function greenLabel({ greens, missed }: GreenCount) {
   return num(missed) + ' of ' + num(greens)
@@ -25,10 +33,10 @@ export function greenLabel({ greens, missed }: GreenCount) {
 function result(game: Game, edge: Edge, minutes: number): Result | undefined {
   const reading = queueReadings(game, edge.id, minutes)
   if (!reading?.greens) return
-  const { greens, missed } = reading
+  const { greens, missed, trackedGreens, queueAtGreen, stillWaiting } = reading
   const share = missed / greens
   const band = missed === 0 ? 1 : missed === 1 ? 2 : share < 0.25 ? 3 : 4
-  return { edge, greens, missed, share, band }
+  return { edge, greens, missed, share, band, trackedGreens, queueAtGreen, stillWaiting }
 }
 
 export function signalReading(game: Game, road: Road, minutes: number) {
@@ -53,7 +61,8 @@ export function signalHint(row: Result) {
     greenLabel(row) +
     ' greens · ' +
     (100 * row.share).toFixed(1) +
-    '%'
+    '%' +
+    (row.trackedGreens ? '\n' + dischargeHint(row) : '')
   )
 }
 
@@ -74,6 +83,12 @@ export function signalSummary(game: Game, road: Road, minutes: number) {
     rows.push(
       `<div class="road-line" title="${greenDefinition}">${junction(edge)}<span>${label}</span></div>`,
     )
+    if (row?.trackedGreens) {
+      const title = dischargeDefinition + ' ' + dischargeHint(row)
+      rows.push(
+        `<div class="road-line" title="${title}"><span>Initial queues · ${num(row.trackedGreens)} ${row.trackedGreens === 1 ? 'green' : 'greens'}</span><span>${dischargeLabel(row)}</span></div>`,
+      )
+    }
     if (arrivals?.arrivals) {
       const label = arrivalHint(arrivals)
       const link =
@@ -120,14 +135,16 @@ export function signalTotals(game: Game, minutes: number) {
 export function signalReport(game: Game, minutes: number) {
   const { greens, missed, rows } = signalTotals(game, minutes)
   if (!greens) return ''
-  const entries = rows.slice(0, 8).map((row) => {
+  const top = rows.slice(0, 8)
+  const tracked = top.some((row) => row.trackedGreens)
+  const entries = top.map((row) => {
     const { edge, share } = row
     const label = esc(edge.road.name || 'Road ' + edge.road.id)
     const road = btn('focus/' + edge.road.id, label, 'ref', 'Inspect road ' + edge.road.id)
-    return `<tr data-road="${edge.road.id}"><td>${road}</td><td>${junction(edge)}</td><td>${num(row.greens)}</td><td>${num(row.missed)}</td><td>${(share * 100).toFixed(1)}%</td><td><div class="road-share"><i style="width:${100 * share}%"></i></div></td></tr>`
+    return `<tr data-road="${edge.road.id}"><td>${road}</td><td>${junction(edge)}</td><td>${num(row.greens)}</td><td>${num(row.missed)}</td><td>${(share * 100).toFixed(1)}%</td><td><div class="road-share"><i style="width:${100 * share}%"></i></div></td>${tracked ? dischargeCell(row) : ''}</tr>`
   })
   const table = entries.length
-    ? `<table><thead><tr><th>Approach</th><th>To</th><th>Queued greens</th><th>Missed</th><th>Share</th><th>0–100%</th></tr></thead><tbody>${entries.join('')}</tbody></table>`
+    ? `<table><thead><tr><th>Approach</th><th>To</th><th>Queued greens</th><th>Missed</th><th>Share</th><th>0–100%</th>${tracked ? `<th title="${dischargeDefinition}">Through</th>` : ''}</tr></thead><tbody>${entries.join('')}</tbody></table>`
     : ''
-  return `<section class="signal-report"><h3>Missed greens · ${greenLabel({ greens, missed })} across all approaches</h3>${table}<p>${greenDefinition} Check the receiving road for a full exit before extending green.</p></section>`
+  return `<section class="signal-report"><h3>Missed greens · ${greenLabel({ greens, missed })} across all approaches</h3>${table}<p>${greenDefinition} ${tracked ? dischargeNote : ''} Check the receiving road for a full exit before extending green.</p></section>`
 }

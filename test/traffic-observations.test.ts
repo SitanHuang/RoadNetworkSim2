@@ -183,7 +183,7 @@ test('the signal map distinguishes a single missed green from recurring missed g
   assert.match(roadHint(game, roadSection, v), /No queued greens/)
   const { sim } = game
   function minute(missed: boolean) {
-    sim.roadSamples.greenEnd(5, missed)
+    sim.roadSamples.greenEnd(5, 4, missed ? 1 : 0)
     sim.roadSamples.endSnapshot()
     sim.roadSamples.sample()
     sim.tick = (Math.floor(sim.tick / 150) + 1) * 150
@@ -198,6 +198,8 @@ test('the signal map distinguishes a single missed green from recurring missed g
   assert.notEqual(roadColor(game, roadSection, v), once)
   assert.match(roadHint(game, roadSection, v), /2 of 3/)
   assert.match(roadDetail(game, roadSection, v), /2 of 3/)
+  assert.match(roadHint(game, roadSection, v), /10 of 12/)
+  assert.match(roadDetail(game, roadSection, v), /10 of 12/)
   assert.match(queueReport(game, 15), /Missed greens/)
   for (let i = 0; i < 15; i++) minute(false)
   assert.match(roadHint(game, roadSection, v), /0 of 15/)
@@ -270,7 +272,7 @@ test('the speed tooltip separates routine red lights from a blocked entry', () =
   const road = city.roads[0]
   for (const minute of [1, 2]) {
     sim.roadSamples.arrival(5, false, 0.45, 15)
-    sim.roadSamples.greenEnd(5, minute === 2)
+    sim.roadSamples.greenEnd(5, 3, minute === 2 ? 1 : 0)
     sim.roadSamples.endSnapshot()
     const state = sim.roadSamples.save()
     const row = state.rows[0][1]
