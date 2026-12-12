@@ -15,7 +15,7 @@ import { junctionPanel, junctionDetail } from '../junctions/ui.ts'
 import { transitPanel } from '../transit/ui.ts'
 import { terrainPanel, profileChart } from '../terrain/ui.ts'
 import { corridorIds } from '../city/game.ts'
-import { roadMetrics } from './map.ts'
+import { roadDetail } from './roads/inspection.ts'
 import {
   head,
   btn,
@@ -136,10 +136,11 @@ export function panel(game: Game, v: View) {
   if (hit.type === 'road') {
     const r = city.roads.find((r) => r.id === hit.id)!
     const n = corridorIds(city, r.id).size
-    return `${head(name(r))}<section>${input('name', 'Name', r.name, 'maxlength="80"')}
-      <div class="buttons">${btn('corridor', 'Use name on ' + n + ' sections')}</div></section>
-      <section id="detail">${detail(game, hit, v)}</section>
+    // The first update fills the live section before the inspector is painted.
+    return `${head(name(r))}<section id="detail"></section>
       ${intentPanel(game, v)}
+      <section>${input('name', 'Name', r.name, 'maxlength="80"')}
+      <div class="buttons">${btn('corridor', 'Use name on ' + n + ' sections')}</div></section>
       <section>${roadFields(r)}${input('closed', 'Close to traffic', r.closed)}
       <div class="buttons">${btn('reverse', 'Reverse direction')}${remove}</div></section>
       ${incidentTools(game, r)}
@@ -226,26 +227,7 @@ export function detail(game: Game, hit: Selection, v: View) {
   }
   if (hit.type === 'road') {
     const r = city.roads.find((r) => r.id === hit.id)!
-    const m = roadMetrics(game, r)
-    return (
-      row('Length', metres(length(r.points))) +
-      row('On road', m.count) +
-      row('Queued', m.queue) +
-      row('Mean speed', m.count ? num(m.speed) + ' km/h' : '—') +
-      row('Last minute', m.flow + ' exits') +
-      [r.id, -r.id]
-        .map((id) => {
-          const t = sim.traffic.get(id)
-          return t
-            ? btn(
-                'node-id/' + t.edge.to.id,
-                `To ${t.edge.to.id} · ${t.queue} queued · +${num(t.edge.delay)} s ${icon('next', 13)}`,
-                'flat',
-              )
-            : ''
-        })
-        .join('')
-    )
+    return roadDetail(game, r, v)
   }
   return junctionDetail(game, v)
 }

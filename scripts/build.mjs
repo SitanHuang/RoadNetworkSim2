@@ -19,9 +19,10 @@ const bundle = await build({
   charset: 'utf8',
 })
 const html = await readFile('src/index.html', 'utf8')
-const css = await readFile('src/ui/style.css', 'utf8')
+const styles = ['src/ui/style.css', 'src/ui/roads/style.css']
+const css = (await Promise.all(styles.map((path) => readFile(path, 'utf8')))).join('\n')
 await writeFile(
-  'index.html',
+  process.argv[2] ?? 'index.html',
   html
     .replace('/* styles */', () => css)
     .replace('/* app */', () => bundle.outputFiles[0].text.replaceAll(/<\/script/gi, '<\\/script')),

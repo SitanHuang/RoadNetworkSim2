@@ -22,6 +22,8 @@ import type { Tool } from './ui/view.ts'
 import { MapRenderer } from './ui/map.ts'
 import { Editor, field } from './ui/editor.ts'
 import { detail, panel, search } from './ui/panels.ts'
+import { recordRoadStats } from './ui/roads/history.ts'
+import { setRoadStats } from './ui/roads/inspection.ts'
 import { analytics, updateOverview, strip, track } from './ui/stats.ts'
 import type { Series } from './ui/stats.ts'
 import { manual } from './ui/manual.ts'
@@ -86,7 +88,11 @@ function update() {
   const home = v.tool === 'inspect' && !v.selection
   if (home) updateOverview(el('panel'), game, trend)
   el('summary').innerHTML = home ? '' : strip(game)
-  if (v.selection && el('detail') && !el('detail').querySelector('button:hover'))
+  if (
+    v.selection &&
+    el('detail') &&
+    !el('detail').querySelector('button:not([data-action^="roadstats/"]):hover, .road-chart:hover')
+  )
     el('detail').innerHTML = detail(game, v.selection, v)
   if (el('closures') && !el('closures').matches(':hover'))
     el('closures').innerHTML = incidentList(game, v.selection?.id)
@@ -113,7 +119,9 @@ function load(next: Game, camera?: Save['camera']) {
   if (game) disposeExperiment(game)
   runtime?.dispose()
   game = next
+  recordRoadStats(game)
   runtime = new Clock(game, report, () => {
+    recordRoadStats(game)
     el('clock').dataset.tick = String(game.sim.tick)
     if (playback.paused) update()
   })
@@ -266,6 +274,10 @@ async function action(command: string) {
       break
     case 'replan':
       editor.plan()
+      break
+    case 'roadstats':
+      setRoadStats(v, arg)
+      el('detail').innerHTML = detail(game, v.selection!, v)
       break
     case 'intent':
       v.intent = arg as typeof v.intent
