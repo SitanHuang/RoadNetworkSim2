@@ -6,7 +6,7 @@ import type { Detail } from './scale.ts'
 import type { Car } from '../core/driving.ts'
 
 export const tools = { inspect:'Inspect', road:'Build roads', zone:'Land use', erase:'Demolish',
-  route:'Route planner', measure:'Measure', trace:'Reference image', search:'Find' }
+  route:'Route planner', measure:'Measure', transit:'Public transport', terrain:'Terrain', trace:'Reference image', search:'Find' }
 export const layers = { network:'Network', speed:'Traffic', flow:'Volume', zones:'Land use' }
 export type Tool = keyof typeof tools
 export type Selection = { type:'node'|'road'|'zone'|'car', id:number }
@@ -149,7 +149,7 @@ export class View {
     this.snap=p
     this.snapName=''
     this.hover=undefined
-    if (this.dragging || this.tool==='trace' || this.tool==='measure') return
+    if (this.dragging || this.tool==='terrain' || this.tool==='transit' || this.tool==='trace' || this.tool==='measure') return
     if (this.tool==='zone' && this.zoneStyle==='district') {
       if (this.points.length>=3 && distance(p,this.points[0])*this.zoom<12) {
         this.snap=this.points[0]

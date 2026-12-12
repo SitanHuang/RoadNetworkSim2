@@ -1,3 +1,7 @@
+import { terrainAction } from './terrain/ui.ts'
+import { transitAction, transitChange, updateTransit } from './transit/ui.ts'
+import { installTransit } from './transit/scenario.ts'
+import { junctionAction, junctionChange } from './junctions/ui.ts'
 import { emptyCity } from './core/model.ts'
 import { Clock } from './runtime/clock.ts'
 import { dt } from './core/simulation.ts'
@@ -28,12 +32,14 @@ const hints:Record<Tool,string>={
   road:'Click to build   ·   Shift locks angle   ·   Alt releases snap   ·   Right-click ends a road',
   zone:'Click to assign land use   ·   Enter finishes a district',
   route:'Select two junctions to compare distance and delay',
+  transit:'Add stops or select a line   ·   Enter saves   ·   Backspace removes the last stop',
+  terrain:'Download a region or draw a polygon   ·   Enter applies   ·   Right-click clears',
   measure:'Click points to measure   ·   Right-click to clear',
   trace:'Drag to position the image   ·   Middle-drag to pan',
   erase:'Click a road or district to remove it   ·   Ctrl + Z to undo',
   search:'Find a road or district by name'
 }
-const hotkeys:Record<string,Tool>={v:'inspect',r:'road',z:'zone',d:'erase',p:'route',m:'measure',i:'trace'}
+const hotkeys:Record<string,Tool>={v:'inspect',r:'road',z:'zone',d:'erase',p:'route',m:'measure',i:'trace',u:'transit',g:'terrain'}
 
 function initBar() {
   for(const i of document.querySelectorAll<HTMLElement>('[data-icon]')) i.innerHTML=icon(i.dataset.icon!)
@@ -42,7 +48,7 @@ function initBar() {
   el('edit').innerHTML=btn('undo',icon('undo',16),'','Undo (Ctrl+Z)')+btn('redo',icon('redo',16),'','Redo (Ctrl+Y)')
   el('tools').innerHTML=Object.entries(tools).map(([key,title],i)=>{
     const hot=Object.keys(hotkeys).find(k=>hotkeys[k]===key)?.toUpperCase()??'Ctrl+F'
-    const short:Record<string,string>={inspect:'Select',road:'Road',zone:'Zone',erase:'Erase',route:'Route',measure:'Measure',trace:'Trace',search:'Find'}
+    const short:Record<string,string>={inspect:'Select',road:'Road',zone:'Zone',erase:'Erase',route:'Route',measure:'Measure',terrain:'Terrain',transit:'Transit',trace:'Trace',search:'Find'}
     return (i===4?'<div class="divider"></div>':'')+btn('tool/'+key,icon(key,17)+'<span>'+short[key]+'</span>','',title+' ('+hot+')')
   }).join('')
   el('layers').innerHTML=Object.entries(layers).map(([k,l])=>btn('layer/'+k,l)).join('')
@@ -79,7 +85,8 @@ function update() {
   const home=v.tool==='inspect'&&!v.selection
   if(home && !el('panel').querySelector('.plots:hover,tr[data-road]:hover,select:focus')) el('panel').innerHTML=overview(game,trend)
   el('summary').innerHTML=home?'':strip(game)
-  if(v.selection&&el('detail')) el('detail').innerHTML=detail(game,v.selection)
+  if(v.selection&&el('detail')) el('detail').innerHTML=detail(game,v.selection,v)
+  if(v.tool==='transit')updateTransit(game,v)
   if(modal==='stats'&&dialog.open&&!dialog.querySelector('.plots:hover,tr[data-road]:hover')) el('modal').innerHTML=analytics(game,windowSize,series)
 }
 
@@ -118,7 +125,7 @@ async function save(id=String(Date.now())) {
 }
 
 function example(key:string) {
-  const city=key==='linton'?linton():key==='beijing'?beijing():key==='millbrook'?starter():key==='northmoor'?metropolis():emptyCity()
+  const city=key==='linton'?linton():key==='beijing'?beijing():key==='millbrook'?starter():key==='northmoor'?installTransit(metropolis()):emptyCity()
   const g=new Game(city,7.25*3600)
   if(key!=='empty') {
     g.scale=key==='linton'?1.45:key==='northmoor'?.4:1
@@ -142,6 +149,9 @@ async function action(command:string) {
   const [key,arg]=command.split('/')
   const id=Number(arg)
   switch(key) {
+    case 'terrain':await terrainAction(arg,game,v,render);break
+    case 'tx':transitAction(game,v,command);render();break
+    case 'junction':junctionAction(arg,game,v,render);break
     case 'tool':editor.tool(arg as Tool);break
     case 'inspect':editor.tool('inspect');break
     case 'layer':layer(arg as typeof v.layer);break
@@ -261,6 +271,8 @@ async function change(target:HTMLInputElement) {
     if(key==='labels'||key==='vehicles'||key==='nodes'||key==='lots'||key==='lanesVisible') {v[key]=!!value;v.dirty=true}
     return
   }
+  if(key.startsWith('junction/'))return junctionChange(key.slice(9),value,game,v,render)
+  if(key.startsWith('tx/')) {transitChange(game,v,key,value);render();return}
   editor.change(key,value)
 }
 
@@ -299,9 +311,10 @@ function bind() {
       return
     }
     if(key===' ') {e.preventDefault();if(!e.repeat)execute('pause');return}
+    if(v.tool==='transit' && (key==='backspace'||key==='enter')) {e.preventDefault();execute(key==='enter'?'tx/save':'tx/back');return}
     if(key==='escape') {editor.tool(v.points.length?v.tool:'inspect');return}
-    if(key==='enter'&&v.points.length) {e.preventDefault();execute('finish');return}
-    if(key==='backspace'&&v.points.length) {e.preventDefault();v.points.pop();return}
+    if(key==='enter'&&v.points.length) {e.preventDefault();execute(v.tool==='terrain'?'terrain/apply':'finish');return}
+    if(key==='backspace'&&v.points.length) {e.preventDefault();v.points.pop();render();return}
     if(key==='delete') execute('remove')
     if(key==='f') execute('fit')
     if(key==='t') layer(v.layer==='speed'?'network':'speed')

@@ -6,6 +6,8 @@ const paths: Record<string,string> = {
   erase:'M5 17l-2-2 11-12 7 7-10 11H9zM8 10l7 7M11 21h10',
   undo:'M9 5l-6 6 6 6M4 11h10q6 0 6 7v1',redo:'M15 5l6 6-6 6M20 11H10q-6 0-6 7v1',
   fit:'M3 9V3h6M15 3h6v6M21 15v6h-6M9 21H3v-6M10 10h4v4h-4z',
+  transit:'M5 15V6Q5 3 12 3T19 6v9q0 3-3 3H8q-3 0-3-3M5 11h14M8 14h1m6 0h1M9 18l-3 3m9-3 3 3',
+  terrain:'M2 19L10 4l5 9 3-5 5 11zM7 10l3 2 3-2',
   trace:'M3 4h18v16H3zM3 16l5-5 4 4 3-3 6 6M15 8h1',
   stats:'M3 3v18h18M7 16v-5M12 16V5M17 16V8',
   city:'M2 21h20M4 21V9h7v12M11 9V3h9v18M7 13h1m-1 4h1m7-10h1m-1 4h1m-1 4h1',

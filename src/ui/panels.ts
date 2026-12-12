@@ -5,7 +5,9 @@ import { classes, uses } from '../core/model.ts'
 import type { Road, City } from '../core/model.ts'
 import type { Game } from '../city/game.ts'
 import { area, length } from '../core/geometry.ts'
-import { green, turn } from '../core/routes.ts'
+import { junctionPanel, junctionDetail } from '../junctions/ui.ts'
+import { transitPanel } from '../transit/ui.ts'
+import { terrainPanel, profileChart } from '../terrain/ui.ts'
 import { corridorIds } from '../city/game.ts'
 import { roadMetrics } from './map.ts'
 import { head, btn, select, row, input, metric, esc, num, metres, tabs, icon, clock } from './html.ts'
@@ -33,6 +35,8 @@ export function search(city:City,q:string) {
 
 export function panel(game:Game,v:View) {
   const {city,sim}=game
+  if(v.tool==='terrain')return terrainPanel(game,v)
+  if(v.tool==='transit')return transitPanel(game,v)
   if(v.tool==='road') return `${head('Build roads')}
     <section>${tabs('shape',{line:'Straight',curve:'Bézier',arc:'Tangent arc'},v.shape)}
     <p>${v.shape==='line'?'Click successive endpoints.':v.shape==='curve'?'Click the start, a control point and the endpoint.':'Draw a first segment or start on an existing road. Each arc continues the previous heading.'} Right-click ends the chain.</p>
@@ -72,7 +76,7 @@ export function panel(game:Game,v:View) {
   if(v.tool==='route') {
     const edges=v.path.map(id=>sim.graph.edges.get(id)!)
     const total=edges.reduce((s,e)=>s+e.length,0)
-    const free=edges.reduce((s,e)=>s+e.length/e.limit,0)
+    const free=edges.reduce((s,e)=>s+e.seconds,0)
     const delay=edges.reduce((s,e)=>s+e.delay,0)
     return `${head('Route planner')}<section><p>Choose the start and end junctions. The route accounts for turn rules and current delays.</p>
       ${row('From',v.routeStart??'—')}${row('To',v.routeEnd??'—')}
@@ -87,9 +91,10 @@ export function panel(game:Game,v:View) {
     const n=corridorIds(city,r.id).size
     return `${head(name(r))}<section>${input('name','Name',r.name,'maxlength="80"')}
       <div class="buttons">${btn('corridor','Use name on '+n+' sections')}</div></section>
-      <section id="detail">${detail(game,hit)}</section>
+      <section id="detail">${detail(game,hit,v)}</section>
       <section>${roadFields(r)}${input('closed','Close to traffic',r.closed)}
       <div class="buttons">${btn('reverse','Reverse direction')}${remove}</div></section>
+      ${profileChart(sim.graph.edges.get(r.id)?.profile)}
       ${policyPanel(r)}
       <section><h3>Junctions</h3><div class="buttons">${btn('node-id/'+r.a,'Start · '+r.a)}${btn('node-id/'+r.b,'End · '+r.b)}</div></section>`
   }
@@ -98,40 +103,16 @@ export function panel(game:Game,v:View) {
     return `${head(z.name)}<section>${input('name','Name',z.name,'maxlength="80"')}
       ${select('use','Use',z.use,uses)}${numeric('capacity','Capacity',z.capacity,1,1000000)}
       ${numeric('occupied','In use',Math.round(z.occupied),0,z.capacity)}</section>
-      <section id="detail">${detail(game,hit)}</section>
+      <section id="detail">${detail(game,hit,v)}</section>
       ${policyPanel(z)}
       <section><div class="buttons">${z.use!=='housing'?btn('events/'+z.id,'Create event'):''}${remove}</div></section>`
   }
   if(hit.type==='car') return head('Vehicle '+hit.id)+
-    `<section id="detail">${detail(game,hit)}</section><section>${btn('follow',v.follow?'Stop following':'Follow vehicle','wide')}</section>`
-  const n=sim.graph.nodes.get(hit.id)!
-  const incoming=sim.graph.incoming.get(n.id)!, outgoing=sim.graph.outgoing.get(n.id)!
-  const approach=incoming.find(e=>e.id===v.approach)??incoming[0]
-  const control=incoming[0]?.control
-  const options=(edges:typeof incoming)=>Object.fromEntries(edges.map(e=>[e.id,name(e.road)+' · '+e.road.id]))
-  const arms=city.roads.filter(r=>r.a===n.id||r.b===n.id)
-  return `${head('Junction '+n.id)}<section>
-    ${select('control','Control',n.control,{auto:'Auto · '+(control??'free'),signal:'Signal',priority:'Yield',stop:'All-way stop',free:'Uncontrolled'})}
-    ${['signal','priority'].includes(control)?select('priority','Main axis',n.priority??0,{0:'Automatic',...Object.fromEntries(arms.map(r=>[r.id,name(r)+' · '+r.id]))}):''}
-    ${control==='signal'?numeric('cycle','Cycle (s)',n.cycle,30,240)+numeric('split','Main share (%)',Math.round(n.split*100),20,80)+numeric('offset','Offset (s)',n.offset,0,240):''}
-    </section><section id="detail">${detail(game,hit)}</section>
-    <section>${input('external','External connection',!!n.gateway)}
-    ${n.gateway?input('gateway/name','Name',n.gateway.name)+
-      numeric('gateway/inbound','Inbound (veh/h)',n.gateway.inbound,0,12000)+
-      numeric('gateway/outbound','Outbound (veh/h)',n.gateway.outbound,0,12000)+
-      numeric('gateway/through','Through (veh/h)',n.gateway.through,0,12000)+
-      '<p>Set morning peak demand. Inbound and outbound flows reverse in the evening. Through traffic needs a second connection.</p>':''}
-    </section>
-    ${approach?`<section><h3>Permitted turns</h3>
-      ${select('approach','From',approach.id,options(incoming))}
-      ${outgoing.filter(e=>e.road!==approach.road).map(e=>{
-        const allowed=approach.next.includes(e)
-        return input('turn/'+approach.road.id+'/'+e.road.id,
-          esc(name(e.road))+' · '+turn(approach,e),allowed)
-      }).join('')}<p>Choose the incoming road, then check each permitted exit. A change applies to drivers already on the network.</p></section>`:''}`
+    `<section id="detail">${detail(game,hit,v)}</section><section>${btn('follow',v.follow?'Stop following':'Follow vehicle','wide')}</section>`
+  return junctionPanel(game,v)
 }
 
-export function detail(game:Game,hit:Selection) {
+export function detail(game:Game,hit:Selection,v:View) {
   const {sim,city}=game
   if(hit.type==='zone') {
     const z=city.zones.find(z=>z.id===hit.id)!
@@ -161,10 +142,5 @@ export function detail(game:Game,hit:Selection) {
         return t?btn('node-id/'+t.edge.to.id,`To ${t.edge.to.id} · ${t.queue} queued · +${num(t.edge.delay)} s ${icon('next',13)}`,'flat'):''
       }).join('')
   }
-  const incoming=sim.graph.incoming.get(hit.id)!
-  return '<h3>Approaches</h3>'+incoming.map(e=>{
-    const t=sim.traffic.get(e.id)!
-    const signal=e.control==='signal'?`<i class="dot" style="background:${green(e,sim.time)?'#328471':'#c84735'}"></i>`:''
-    return btn('focus/'+e.road.id,`${signal}<span class="ell">${esc(name(e.road))} · ${e.road.id}</span>${t.queue} queued`,'flat')
-  }).join('')
+  return junctionDetail(game,v)
 }

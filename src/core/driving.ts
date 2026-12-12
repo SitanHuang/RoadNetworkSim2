@@ -38,8 +38,10 @@ export function acceleration(speed: number, desired: number, gap: number, leader
   return power*(1-(speed/desired)**4-(safe/Math.max(.1,gap))**2)
 }
 
-export function advance(car: Car, dt: number, limit: number, gap: number, leader: number) {
-  const a = acceleration(car.speed,limit*car.factor,gap,leader,car.gap,car.power)
+export function advance(car: Car, dt: number, limit: number, gap: number, leader: number, grade=0, rain=0) {
+  // Drivers compensate for part of the grade with throttle. Trucks have less spare power.
+  const power=Math.max(.3,Math.min(car.power*1.25,car.power-9.81*grade*(car.vehicle==='truck'||car.vehicle==='bus'?.8:.45)))
+  const a = acceleration(car.speed,limit*car.factor*(1-.12*rain),gap,leader,car.gap*(1+.25*rain),power)
   const t = a < 0 ? Math.min(dt,-car.speed/a) : dt
   const travel = Math.max(0,Math.min(gap,car.speed*t + a*t*t/2))
   car.x += travel

@@ -1,3 +1,5 @@
+import { transitClick } from '../transit/ui.ts'
+import { profile } from '../terrain/model.ts'
 import { editPolicy } from './policies.ts'
 import { area, at, center, distance, inside, length, project } from '../core/geometry.ts'
 import { classes } from '../core/model.ts'
@@ -96,13 +98,15 @@ export class Editor {
     if(v.shape==='curve' && v.points.length===1) {v.points.push(p);return}
     v.snap=p
     const line=v.preview()
+    const bridge=v.bridge||!!profile(game.city.terrain,line)?.water
     let end=p
     game.edit(c=>{
       const segments=addRoad(c,line,v.kind,{name:v.roadName,speed:v.speed,lanes:v.lanes,
-        oneWay:v.oneWay,bridge:v.bridge})
+        oneWay:v.oneWay,bridge})
       if(game.policy.auto) develop(c,segments)
       end=segments.at(-1)!.points.at(-1)!
     })
+    if(bridge&&!v.bridge)notify('Overpass added across water.')
     const prev=line.at(-2)!
     v.tangent=Math.atan2(end.y-prev.y,end.x-prev.x)
     v.points=[end]
@@ -154,7 +158,8 @@ export class Editor {
           v.points.push(p)
         }
         return
-      case 'measure':v.points.push(p);break
+      case 'transit':transitClick(game,v,p);break
+      case 'terrain':case 'measure':v.points.push(p);break
       case 'route':
         if(hit?.type!=='node') {notify('Choose a junction.');return}
         if(v.routeEnd||!v.routeStart) {v.reset();v.routeStart=hit.id}

@@ -1,3 +1,6 @@
+import { drawTransit } from '../transit/ui.ts'
+import { drawTerrain } from '../terrain/render.ts'
+import { drawJunction } from '../junctions/ui.ts'
 import { individual, corridorShade } from './scale.ts'
 import { lateralPosition } from '../core/driving.ts'
 import { Vehicles, baseWidth } from './vehicles.ts'
@@ -108,6 +111,7 @@ export class MapRenderer {
     ctx.clearRect(0,0,this.background.width,this.background.height)
     this.transform(ctx)
     ctx.translate(v.width*.2/z,v.height*.2/z)
+    if(city.terrain)drawTerrain(ctx,city.terrain)
     this.cached={x:v.x,y:v.y,zoom:z}
     const bg=game.underlay
     if(bg) {
@@ -199,6 +203,7 @@ export class MapRenderer {
         stroke(ctx,[q,edge.to],Math.max(1.4,width(edge.road,z)*.8)/z,color)
       }
     }
+    const labels=v.labels && (v.tool!=='transit'||z>1.5)
     const tags:{x:number,y:number,w:number,h:number}[]=[]
     function room(p:Point,w:number,h:number) {
       if(tags.some(t=>Math.abs(t.x-p.x)*z<(t.w+w)/2 && Math.abs(t.y-p.y)*z<(t.h+h)/2)) return false
@@ -220,7 +225,7 @@ export class MapRenderer {
         }
       }
       const size=Math.sqrt(area(zone.polygon))*z
-      if(!v.labels||size<42 || zone.automatic && size<130) continue
+      if(!labels||size<42 || zone.automatic && size<130) continue
       if(zone.name.startsWith('Block ')&&!zoning) continue
       const text=zone.name.toUpperCase()
       const tw=text.length*6.65
@@ -263,7 +268,7 @@ export class MapRenderer {
         stroke(ctx,[{x:-3/z,y:-2/z},{x:0,y:0},{x:-3/z,y:2/z}],1.3/z,'white')
       }
       const name=road.name
-      if(v.labels && name && len*z>name.length*6+28 && (z>.55||road.kind!=='street')
+      if(labels && name && len*z>name.length*6+28 && (z>.55||road.kind!=='street')
           && room(p,name.length*6+24,42)) {
         if(Math.cos(a)<0) ctx.rotate(Math.PI)
         const y=-(w/2+9)/z
@@ -286,7 +291,7 @@ export class MapRenderer {
       stroke(ctx,[{x:0,y:0},{x:13,y:0}],1.4,ink)
       stroke(ctx,[{x:8,y:-4},{x:13,y:0},{x:8,y:4}],1.4,ink)
       ctx.restore()
-      if(v.labels) {
+      if(labels) {
         ctx.font=`${11/z}px Arial`
         ctx.fillStyle='#31383d'
         ctx.fillText(n.gateway.name,n.x+Math.cos(angle)*13/z,n.y+(Math.sin(angle)*13-12)/z)
@@ -450,6 +455,8 @@ export class MapRenderer {
         if(zone) stroke(ctx,[...zone.polygon,zone.polygon[0]],1.5/z,color)
       }
     }
+    drawTransit(ctx,game,v,fraction)
+    drawJunction(ctx,game,v)
     if(v.routeStart) dot(ctx,sim.graph.nodes.get(v.routeStart)!,6/z,accent)
     if(v.routeEnd) dot(ctx,sim.graph.nodes.get(v.routeEnd)!,6/z,'#ba4d25')
     if(v.dragging && v.pointer) {

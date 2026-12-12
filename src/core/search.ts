@@ -103,12 +103,12 @@ export class Search {
   private landmark(origin:number,column:number) {
     const q=this.open
     q.reset()
-    for(const e of this.graph.outgoing.get(origin)!) q.offer(e.index,e.length/e.limit,0,-1)
+    for(const e of this.graph.outgoing.get(origin)!) q.offer(e.index,e.seconds,0,-1)
     while(q.size) {
       const k=q.pop(), e=this.links[k]
       for(let j=0;j<e.next.length;j++) {
         const exit=e.next[j]
-        const cost=q.cost[k]+e.penalty[j]+exit.length/exit.limit
+        const cost=q.cost[k]+e.penalty[j]+exit.seconds
         if(cost<q.cost[exit.index]) q.offer(exit.index,cost,0,k)
       }
     }
@@ -147,7 +147,7 @@ export class Search {
       for(let j=0;j<exits.length;j++) {
         const next=exits[j], k=next.index
         if(next.forbidden&mask)continue
-        const time=next.length/next.limit*(profile===1&&next.road.kind==='street'?1.35:1)
+        const time=next.seconds*(profile===1&&next.road.kind==='street'?1.35:1)
         const cost=base+(edge?edge.penalty[j]:0)+time+next.delay*delayWeight
         if(cost<q.cost[k]) q.offer(k,cost,this.bound(k),parent)
       }

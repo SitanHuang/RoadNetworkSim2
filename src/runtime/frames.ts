@@ -57,7 +57,7 @@ export class FrameWriter {
     const reset=this.lastTick<0
     this.lastTick=sim.tick
     this.next=sim.next
-    return {positions,changed,removed,links,growth,history,reset,
+    return {transit:sim.transit.frame(),positions,changed,removed,links,growth,history,reset,
       tick:sim.tick,failed:sim.failed,completed:sim.completed,pending:sim.pending}
   }
 }
@@ -69,6 +69,7 @@ export type Frame=ReturnType<FrameWriter['write']>
 export function applyFrame(game:Game,frame:Frame) {
   const {sim}=game
   const {positions,links,growth,history}=frame
+  sim.transit.display(frame.transit)
   sim.tick=frame.tick
   sim.graph.setHour(Math.floor(sim.time/3600)%24)
   sim.completed=frame.completed

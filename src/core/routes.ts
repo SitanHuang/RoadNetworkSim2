@@ -1,3 +1,7 @@
+import { alignment } from './alignment.ts'
+import { profile } from '../terrain/model.ts'
+import type { RoadProfile } from '../terrain/model.ts'
+import { applyRules } from '../junctions/control.ts'
 import { bits, restricted, rules } from './vehicles.ts'
 import type { VehicleKind, PolicyRule } from './model.ts'
 import { Search } from './search.ts'
@@ -12,6 +16,9 @@ export interface Edge {
   from: Junction
   to: Junction
   length: number
+  seconds: number
+  profile?: RoadProfile
+  alignment?: ReturnType<typeof alignment>['alignment']
   limit: number
   start: number
   end: number
@@ -75,12 +82,15 @@ export class Graph {
       if (road.closed) continue
       arms.get(road.a)!.push(road)
       arms.get(road.b)!.push(road)
+      const total=length(road.points)
+      const grade=profile(city.terrain,road.points,road.bridge)
       for (const reverse of road.oneWay ? [false] : [false,true]) {
         const from = this.nodes.get(reverse ? road.b : road.a)!
         const to = this.nodes.get(reverse ? road.a : road.b)!
         const edge: Edge = {
           index: this.edges.size,forbidden:0,
-          id: reverse ? -road.id : road.id, road, from, to, length:length(road.points),
+          id: reverse ? -road.id : road.id, road, from, to, length:total,
+          profile:grade,...alignment(road,total,reverse,grade),
           limit:road.speed/3.6, start: angle(road,reverse), end: angle(road,!reverse)+Math.PI,
           control:'free', primary:true, delay:0, next:[], penalty:[]
         }
@@ -101,6 +111,7 @@ export class Graph {
       for (const edge of incoming) {
         edge.control = node.control === 'auto' ? automatic : node.control
         edge.primary = Math.abs(Math.cos(edge.end-axis)) > Math.SQRT1_2
+        applyRules(edge)
         for (const exit of this.outgoing.get(id)!) {
           if (edge.road === exit.road || node.banned.some(([a,b]) => a === edge.road.id && b === exit.road.id)) continue
           edge.next.push(exit)
