@@ -163,12 +163,15 @@ function mapTotals(log: Log, slot: Direction, duration: number, first: number) {
   return totals
 }
 
-export function averageQueue(game: Game, id: number, minutes: number) {
+export function directionTotals(game: Game, id: number, minutes: number) {
   const log = history(game)
   const slot = log.directions.get(id)
-  if (!slot) return
-  const totals = mapTotals(log, slot, minutes, firstRoadMinute(game, minutes))
-  if (totals.samples) return totals.queue / (totals.samples * queueScale)
+  if (slot) return mapTotals(log, slot, minutes, firstRoadMinute(game, minutes))
+}
+
+export function averageQueue(game: Game, id: number, minutes: number) {
+  const totals = directionTotals(game, id, minutes)
+  if (totals?.samples) return totals.queue / (totals.samples * queueScale)
 }
 
 // Only visible roads are reduced. A pan, zoom or change between speed and

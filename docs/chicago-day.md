@@ -187,6 +187,8 @@ Run `node --experimental-strip-types scripts/street-study.mjs` from the reposito
 
 In the 18:30 save with [driveway queues](model.md#driveway-queues), 2,393 of 11,553 occupied readings were below 20% of the speed limit. Only one vehicle was present in 1,905 of those slow readings. In 21 readings the queue exceeded 40% of directional storage. Only the West 18th Street exit, section 4440, ran below 20% of the limit in at least half the samples. Its queue peaked at 18 vehicles.
 
+For the 15 minutes ending at 18:30, 30 single-lane sections had at least three vehicle observations and a mean speed below 20% of the limit. On 24 of these, queues were in the lowest bands on both [queue maps](road-statistics.md#speed-queue-storage-and-flow), so only six sections appeared in full red. For example, West Washington Street (section 564) averaged 19% of the limit over seven vehicle observations. Two vehicles left the section. There was a queue in five of the 90 readings towards junction 563 and it occupied 0.3% of storage on average.
+
 At revision `9b08cae`, the mean speed fell below 20% of the limit in 2,199 of 11,037 occupied readings. In 1,766 of these slow readings only one vehicle was present. The estimated queue exceeded 40% of directional storage in 15 readings. No single-lane section was below 20% of its limit for half the samples.
 
 For the 15 minutes ending at 18:30 in that earlier save, 36 single-lane sections had a mean speed below 20% of the limit. On 28 of those sections even the more frequently queued direction had a queue in fewer than 10% of the readings. At the West North Avenue entrance, there was a queue in 29 of 90 readings. Compare **Traffic → Speed** with **Frequency** over the same period.

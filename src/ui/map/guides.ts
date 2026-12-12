@@ -16,14 +16,16 @@ function scaleInterval(z: number) {
 }
 
 function legend(
-  { layer, growthMetric, trafficMetric, catchment }: View,
+  { layer, growthMetric, trafficMetric, catchment, mapMinutes }: View,
   { aggregate, zoning }: Overlays,
 ): readonly (readonly [string, string])[] {
   if (catchment) return catchment.legend
   if (layer === 'growth') return growthColours[growthMetric]
   if (layer === 'speed' && trafficMetric === 'frequency') return frequencyBands
   if (layer === 'speed')
-    return trafficMetric === 'queue' ? pressureBands : [...speeds, ['#d8a496', 'Pale · 1–2 obs.']]
+    return trafficMetric === 'queue'
+      ? pressureBands
+      : [...speeds, ['#d8a496', mapMinutes ? 'Pale · sparse or brief' : 'Pale · 1–2 obs.']]
   if (layer === 'flow') return flows
   if (aggregate)
     return [
@@ -66,7 +68,7 @@ export function mapWindowButtons(v: View) {
           'traffic-metric/speed',
           'Speed',
           pressure || frequency ? '' : 'on',
-          'Mean speed as a share of the limit. Faded slow roads have fewer than three vehicle observations.',
+          'Mean speed as a share of the limit. Slow roads appear pale with fewer than three vehicle observations. In historical views, they also appear pale when queues occur in under 10% of readings and use under 4% of storage on average in each direction.',
         ) +
         btn(
           'traffic-metric/queue',
@@ -92,7 +94,7 @@ export function mapWindowButtons(v: View) {
       ? 'Mean queue as a share of directional storage, including quiet minutes'
       : v.layer === 'flow'
         ? 'Mean exits per minute in both directions'
-        : 'Mean speed relative to the limit at the end of each minute, weighted by vehicle observations'
+        : 'Mean speed from ten-second readings, weighted by vehicle observations relative to each minute’s speed limit'
   return (
     toggle +
     [0, 15, 30, 60, 180, 360, 720, 1440]

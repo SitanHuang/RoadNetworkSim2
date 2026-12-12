@@ -1,3 +1,4 @@
+import { speeds } from '../src/ui/map/drawing.ts'
 import { packSamples } from '../src/core/road-samples.ts'
 import assert from 'node:assert/strict'
 import test from 'node:test'
@@ -7,7 +8,7 @@ import { history, importRoadHistory, recordRoadStats } from '../src/city/road-hi
 import { averageQueue, historicalRoad, series, queueRanking } from '../src/ui/roads/history.ts'
 import { corridor } from './fixture.ts'
 import { queueFrequency, queueCauses } from '../src/ui/roads/queue-frequency.ts'
-import { roadHint } from '../src/ui/map/network.ts'
+import { roadHint, roadColor } from '../src/ui/map/network.ts'
 import { View } from '../src/ui/view.ts'
 import { mapWindowButtons } from '../src/ui/map/guides.ts'
 
@@ -114,4 +115,52 @@ test('a partial minute allocates only the time observed to a queue', () => {
   recordRoadStats(game)
   assert.equal(queueRanking(game, 15)[0].queue, 1 / 6)
   assert.equal(queueFrequency(game, link.edge.road, 15)?.share, 1)
+})
+
+test('five readings of one short stop stay pale while persistent blockage with no exits stays red', () => {
+  const game = new Game(corridor(), 0)
+  const { sim } = game
+  const road = game.city.roads[0]
+  recordRoadStats(game)
+  const view = new View()
+  view.layer = 'speed'
+  view.mapMinutes = 15
+  for (let minute = 1; minute <= 15; minute++) {
+    sim.tick = minute * 150
+    sim.roadSamples.lastSamples = 6
+    const queue = minute === 1 ? 5 : 0
+    sim.roadSamples.last = packSamples(
+      new Map([
+        [
+          5,
+          {
+            samples: 6,
+            count: queue,
+            speed: 0,
+            queue,
+            blocked: queue,
+            holds: holds.map((h) => (h === 'signal' ? queue : 0)),
+          },
+        ],
+        [
+          6,
+          {
+            samples: 6,
+            count: 6,
+            speed: 0,
+            queue: 6,
+            blocked: 6,
+            holds: holds.map((h) => (h === 'closure' ? 6 : 0)),
+          },
+        ],
+      ]),
+    )
+    sim.traffic.get(5)!.flow = minute === 1 ? 1 : 0
+    recordRoadStats(game)
+  }
+  assert.equal(roadColor(game, road, view), '#d8a496')
+  assert.equal(roadColor(game, game.city.roads[1], view), speeds[0][0])
+  assert.match(roadHint(game, road, view), /0% of limit.*1 exit[^s].*5 of 90.*0.1%/s)
+  assert.match(roadHint(game, game.city.roads[1], view), /0 exits.*90 of 90/s)
+  assert.match(mapWindowButtons(view), /ten-second readings/)
 })

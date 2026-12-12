@@ -1,0 +1,70 @@
+import type { Game } from '../../city/game.ts'
+import type { Road } from '../../core/model.ts'
+import { num } from '../html.ts'
+import { heading } from './direction.ts'
+import { historicalRoad, directionTotals } from './history.ts'
+import { queueFrequency } from './queue-frequency.ts'
+import { queuePressure } from './queue-pressure.ts'
+
+// Each historical reading can include the same car again. Use the lowest
+// bands on both queue maps to distinguish brief stops from recurring ones.
+const pale = new WeakMap<object, boolean>()
+
+export function fadeSpeed(
+  game: Game,
+  road: Road,
+  minutes: number,
+  observations: { count: number },
+) {
+  if (observations.count < 3) return true
+  if (!minutes) return false
+  const cached = pale.get(observations)
+  if (cached !== undefined) return cached
+  const frequency = queueFrequency(game, road, minutes)
+  const brief =
+    !!frequency &&
+    frequency.share < 0.1 &&
+    (queuePressure(game, road, minutes)?.share ?? Infinity) < 0.04
+  pale.set(observations, brief)
+  return brief
+}
+
+function exits(game: Game, road: Road, minutes: number) {
+  const n =
+    (directionTotals(game, road.id, minutes)?.exits ?? 0) +
+    (directionTotals(game, -road.id, minutes)?.exits ?? 0)
+  return num(n) + (n === 1 ? ' exit' : ' exits')
+}
+
+export function speedEvidence(game: Game, road: Road, minutes: number) {
+  const frequency = queueFrequency(game, road, minutes)
+  const storage = queuePressure(game, road, minutes)
+  const values = [exits(game, road, minutes)]
+  if (frequency) {
+    const { reading, edge } = frequency
+    values.push(
+      heading(edge) +
+        ' queued in ' +
+        num(reading.blocked) +
+        ' of ' +
+        num(reading.samples) +
+        ' readings',
+    )
+  }
+  if (storage)
+    values.push(
+      heading(storage.edge) + ' · ' + (100 * storage.share).toFixed(1) + '% mean storage used',
+    )
+  return values
+}
+
+export function speedSummary(game: Game, road: Road, minutes: number) {
+  const speed = historicalRoad(game, road, minutes)
+  if (!speed) return '<div class="road-line">No history in this period</div>'
+  const [exits, ...evidence] = speedEvidence(game, road, minutes)
+  const label = speed.count ? Math.round(speed.ratio * 100) + '% of limit' : 'No speed data'
+  return (
+    `<div class="road-line"><b>${label}${road.oneWay ? '' : ' · Both directions'}</b><span>${exits}</span></div>` +
+    evidence.map((row) => `<div class="road-line">${row}</div>`).join('')
+  )
+}

@@ -507,7 +507,8 @@ export class Editor {
         if (info) tip.textContent = [tip.textContent, info].filter(Boolean).join(' · ')
       }
       tip.style.left = Math.min(q.x + 16, v.width - tip.offsetWidth - 8) + 'px'
-      tip.style.top = Math.max(5, q.y - 35) + 'px'
+      const above = q.y - tip.offsetHeight - 12
+      tip.style.top = (above < 5 ? q.y + 16 : above) + 'px'
     }
     map.addEventListener('pointermove', (e) => {
       cursor = e

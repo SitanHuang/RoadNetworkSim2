@@ -2,12 +2,32 @@
 import { readFile } from 'node:fs/promises'
 import { checkpoint } from '../src/city/checkpoint.ts'
 import { dt } from '../src/core/simulation.ts'
-import { roadMetrics } from '../src/ui/map/network.ts'
+import { View } from '../src/ui/view.ts'
+import { historicalRoad } from '../src/ui/roads/history.ts'
+import { speeds } from '../src/ui/map/drawing.ts'
+import { roadColor, roadHint, roadMetrics } from '../src/ui/map/network.ts'
 import { queuePressure } from '../src/ui/roads/queue-pressure.ts'
 
 const path = process.argv[2] ?? 'src/presets/chicago-rush.json.gz'
 const game = await checkpoint(await readFile(path, 'base64'))
 const roads = game.city.roads.filter((r) => r.lanes === 1 && !r.closed)
+const view = new View()
+view.layer = 'speed'
+for (const minutes of [15, 1440]) {
+  view.mapMinutes = minutes
+  const slow = roads.filter((road) => {
+    const sample = historicalRoad(game, road, minutes)
+    return sample?.count >= 3 && sample.ratio < 0.2
+  })
+  const strong = slow.filter((road) => roadColor(game, road, view) === speeds[0][0])
+  const washington = roads.find((road) => road.id === 564)
+  console.log({
+    minutes,
+    slow: slow.length,
+    strong: strong.length,
+    example: washington && roadHint(game, washington, view),
+  })
+}
 const samples = 60
 const counts = { occupied: 0, slow: 0, alone: 0, aloneWithLongDelay: 0, highStorageUse: 0 }
 const links = new Map()

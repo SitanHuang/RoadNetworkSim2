@@ -262,6 +262,8 @@ canvas {
   transform: translateX(-50%);
 }
 #tip {
+  white-space: pre-line;
+  width: max-content;
   font-family: var(--mono);
 }
 #tip:empty,

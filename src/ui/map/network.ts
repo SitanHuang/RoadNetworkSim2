@@ -1,3 +1,4 @@
+import { fadeSpeed, speedEvidence } from '../roads/speed.ts'
 import type { Game } from '../../city/game.ts'
 import type { City, Road, Point, Zone } from '../../core/model.ts'
 import { classes } from '../../core/model.ts'
@@ -60,7 +61,11 @@ export function roadHint(game: Game, road: Road, v: View) {
   if (v.layer === 'flow') return prefix + metrics.flow.toFixed(v.mapMinutes ? 1 : 0) + ' veh/min'
   if (!metrics.count) return prefix + 'No vehicles observed'
   const unit = v.mapMinutes ? 'vehicle observations' : metrics.count === 1 ? 'vehicle' : 'vehicles'
-  return prefix + Math.round(metrics.ratio * 100) + '% of limit · ' + metrics.count + ' ' + unit
+  const first =
+    prefix + Math.round(metrics.ratio * 100) + '% of limit · ' + metrics.count + ' ' + unit
+  if (!v.mapMinutes) return first
+  const [exits, ...evidence] = speedEvidence(game, road, v.mapMinutes)
+  return [first + ' · ' + exits, ...evidence].join('\n')
 }
 
 export function drawZones(
@@ -132,7 +137,7 @@ export function visibleRoads(city: City, v: View) {
   return city.roads.filter((r) => visible.has(r))
 }
 
-function roadColor(game: Game, r: Road, v: View) {
+export function roadColor(game: Game, r: Road, v: View) {
   if (r.closed) return '#b94a33'
   if (v.layer === 'speed' && v.trafficMetric === 'frequency') {
     const reading = queueFrequency(game, r, v.mapMinutes)
@@ -153,7 +158,9 @@ function roadColor(game: Game, r: Road, v: View) {
     if (v.layer === 'speed') {
       if (!count) return '#c5cbcd'
       const band = ratio < 0.2 ? 0 : ratio < 0.45 ? 1 : ratio < 0.7 ? 2 : 3
-      return count < 3 && band < 3 ? ['#d8a496', '#e6b898', '#ddc891'][band] : speeds[band][0]
+      return band < 3 && fadeSpeed(game, r, v.mapMinutes, metrics)
+        ? ['#d8a496', '#e6b898', '#ddc891'][band]
+        : speeds[band][0]
     }
     return flows[flow < 5 ? 0 : flow < 15 ? 1 : flow < 30 ? 2 : 3][0]
   }
