@@ -1,3 +1,4 @@
+import { drawIntent } from './intent.ts'
 import { drawTransit } from '../transit/ui.ts'
 import { drawTerrain } from '../terrain/render.ts'
 import { drawJunction } from '../junctions/ui.ts'
@@ -436,6 +437,7 @@ export class MapRenderer {
       }
     }
     drawTransit(ctx,game,v,fraction)
+    drawIntent(ctx,game,v)
     drawJunction(ctx,game,v)
     if(v.routeStart) dot(ctx,sim.graph.nodes.get(v.routeStart)!,6/z,accent)
     if(v.routeEnd) dot(ctx,sim.graph.nodes.get(v.routeEnd)!,6/z,'#ba4d25')

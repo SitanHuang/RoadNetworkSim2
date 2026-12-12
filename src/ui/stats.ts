@@ -1,3 +1,4 @@
+import { transitStats } from '../transit/stats.ts'
 import { endpoint } from '../core/external.ts'
 import type { Game } from '../city/game.ts'
 import type { Summary } from '../core/history.ts'
@@ -155,5 +156,5 @@ export function analytics(game:Game,windowSize:number,key:Series) {
     <div><h3>Trip accounting</h3>${row('Arrived',num(game.sim.completed))}${row('Unable to complete',num(game.sim.failed))}
     ${row('Waiting for space',num(game.sim.pending.length))}${row('Route changes in period',num(samples.reduce((a,b)=>a+b.rerouted,0)))}
     <p>Queued vehicles travel below 5 km/h. Delay includes time waiting to enter and time lost below the speed limit. P90 is the 90th percentile of completed trip times per minute.</p></div>
-  </div></section>`
+  </div></section>${transitStats(game)}`
 }

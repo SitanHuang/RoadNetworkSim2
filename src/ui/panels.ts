@@ -1,3 +1,4 @@
+import { intentPanel } from './intent.ts'
 import { policyPanel } from './policies.ts'
 import { names } from '../core/vehicles.ts'
 import { endpoint } from '../core/external.ts'
@@ -92,6 +93,7 @@ export function panel(game:Game,v:View) {
     return `${head(name(r))}<section>${input('name','Name',r.name,'maxlength="80"')}
       <div class="buttons">${btn('corridor','Use name on '+n+' sections')}</div></section>
       <section id="detail">${detail(game,hit,v)}</section>
+      ${intentPanel(game,v)}
       <section>${roadFields(r)}${input('closed','Close to traffic',r.closed)}
       <div class="buttons">${btn('reverse','Reverse direction')}${remove}</div></section>
       ${profileChart(sim.graph.edges.get(r.id)?.profile)}
@@ -104,6 +106,7 @@ export function panel(game:Game,v:View) {
       ${select('use','Use',z.use,uses)}${numeric('capacity','Capacity',z.capacity,1,1000000)}
       ${numeric('occupied','In use',Math.round(z.occupied),0,z.capacity)}</section>
       <section id="detail">${detail(game,hit,v)}</section>
+      ${intentPanel(game,v)}
       ${policyPanel(z)}
       <section><div class="buttons">${z.use!=='housing'?btn('events/'+z.id,'Create event'):''}${remove}</div></section>`
   }
@@ -126,7 +129,7 @@ export function detail(game:Game,hit:Selection,v:View) {
     const c=sim.cars.get(hit.id)
     if(!c) return '<p>This vehicle has left the road network.</p>'
     const zone=(id:number)=>esc(endpoint(city,id)??'Former district')
-    return `<h3>${esc(c.purpose)}</h3>${row('From',zone(c.source))}${row('To',zone(c.destination))}
+    return `<h3>${esc(c.purpose)}</h3>${row('A · From',zone(c.source))}${row('B · To',zone(c.destination))}
       ${row('Vehicle',names[c.vehicle??'car'])}${row('Departed',clock(c.start))}${row('Elapsed',num(sim.time-c.start)+' s')}
       ${row('Distance',metres(c.distance))}${row('Speed',num(c.speed*3.6)+' km/h')}
       ${row('Delay',num(c.delay)+' s')}${row('Route changes',c.changed)}

@@ -25,6 +25,7 @@ export class View {
   tool: Tool = 'inspect'
   selection?: Selection
   hover?: Selection
+  intent:import('./intent.ts').Intent='off'
   follow = false
   labels = true
   lots = true
@@ -136,6 +137,7 @@ export class View {
 
   reset() {
     this.stopMotion()
+    this.intent='off'
     this.points=[]
     this.path=[]
     this.routeStart=this.routeEnd=this.approach=this.dragging=undefined

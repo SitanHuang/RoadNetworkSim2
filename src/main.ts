@@ -1,3 +1,4 @@
+import { intentDetail } from './ui/intent.ts'
 import { terrainAction } from './terrain/ui.ts'
 import { transitAction, transitChange, updateTransit } from './transit/ui.ts'
 import { installTransit } from './transit/scenario.ts'
@@ -86,6 +87,7 @@ function update() {
   if(home && !el('panel').querySelector('.plots:hover,tr[data-road]:hover,select:focus')) el('panel').innerHTML=overview(game,trend)
   el('summary').innerHTML=home?'':strip(game)
   if(v.selection&&el('detail')) el('detail').innerHTML=detail(game,v.selection,v)
+  if(el('intent')&&!el('intent').matches(':hover'))el('intent').innerHTML=intentDetail(game,v)
   if(v.tool==='transit')updateTransit(game,v)
   if(modal==='stats'&&dialog.open&&!dialog.querySelector('.plots:hover,tr[data-road]:hover')) el('modal').innerHTML=analytics(game,windowSize,series)
 }
@@ -174,6 +176,7 @@ async function action(command:string) {
     case 'remove':editor.remove(v.selection);break
     case 'swap':[v.routeStart,v.routeEnd]=[v.routeEnd,v.routeStart];editor.plan();break
     case 'replan':editor.plan();break
+    case 'intent':v.intent=arg as typeof v.intent;render();break
     case 'shape':v.shape=arg;v.points=v.points.slice(0,1);render();break
     case 'zoneStyle':v.zoneStyle=arg;v.points=[];render();break
     case 'finish':editor.finish();break
