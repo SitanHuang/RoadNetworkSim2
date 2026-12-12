@@ -234,7 +234,20 @@ details[open]>summary { margin-bottom:5px }
 button.ref { color:var(--accent); background:none; min-height:18px; border:0; padding:1px 3px; max-width:100%; white-space:normal; text-align:left; overflow-wrap:anywhere }
 button.ref:hover { text-decoration:underline; background:var(--hover) }
 .row>span:has(.ref) { min-width:0; text-align:right }
-td button.ref { max-width:92px; display:flex; padding:0 }
+td button.ref { max-width:110px; display:flex; padding:0 }
 tr td.approach { background:var(--hover); box-shadow:inset 2px 0 var(--accent) }
 tr[data-action]:hover td { background:var(--hover) }
 .journey { margin-top:12px }
+
+.manual { display:grid; grid-template-columns:212px 1fr; height:min(70vh,600px); user-select:text }
+.manual nav { flex-direction:column; align-items:stretch; margin:0; padding:8px; height:auto; gap:2px; border:0; background:var(--pale); border-right:1px solid var(--rule); overflow:auto }
+.manual nav button { justify-content:flex-start; padding:6px 10px; background:none; border-color:transparent }
+.manual nav button:hover { background:var(--hover) }
+.manual nav button.on { color:var(--paper); background:var(--ink) }
+.manual article { overflow:auto; padding:22px 32px 32px; font:14px/1.6 'Segoe UI',Arial,sans-serif }
+.manual h2 { font-size:19px }
+.manual h3 { margin:18px 0 5px; font-size:14px }
+.manual p { font:inherit; color:var(--label) }
+.manual li+li { margin-top:8px }
+.manual math { margin:16px 0; font-size:18px }
+.manual .row { border-bottom:1px solid var(--faint); padding-block:2px }

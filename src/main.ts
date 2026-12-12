@@ -27,7 +27,8 @@ import { Editor, field } from './ui/editor.ts'
 import { detail, panel, search } from './ui/panels.ts'
 import { analytics, overview, strip, track } from './ui/stats.ts'
 import type { Series } from './ui/stats.ts'
-import { citySettings, files, events, help } from './ui/dialogs.ts'
+import { manual } from './ui/manual.ts'
+import { citySettings, files, events } from './ui/dialogs.ts'
 import { btn, clock, el, icon, notify, report } from './ui/html.ts'
 import { preferences } from './ui/preferences.ts'
 import { restoreAuto,onStorageWarning,storageStatus,downloadRecovery,download, entries, read, store } from './ui/storage.ts'
@@ -116,7 +117,7 @@ function update() {
 function show(key:string,html:string) {
   modal=key
   el('modal').innerHTML=html
-  dialog.classList.toggle('large',key==='stats'||key==='trial')
+  dialog.classList.toggle('large',key==='stats'||key==='trial'||key==='help')
   if(!dialog.open) {dialog.showModal();dialog.scrollTop=0}
 }
 
@@ -241,7 +242,7 @@ async function action(command:string) {
     }
     case 'baseline':game.baseline=game.sim.history.samples.slice(-windowSize);update();break
     case 'unpin':game.baseline=undefined;update();break
-    case 'help':show(key,help());break
+    case 'help':show(key,manual(arg));break
     case 'city':show(key,citySettings(game,v));break
     case 'trial':
       if(arg==='open')show('trial',experimentPanel(game))

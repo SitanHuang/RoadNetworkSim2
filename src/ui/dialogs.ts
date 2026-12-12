@@ -74,11 +74,3 @@ export function events(game:Game,id?:number) {
     </section>${incidentList(game)}`
 }
 
-export function help() {
-  const keys=[['Pan','Drag background or middle button'],['Zoom','Wheel at cursor'],['Move junction','Drag in Inspect'],['Inspect','V'],['Build roads','R'],['Change curve','C'],['Overpass','B'],['Angle lock / free placement','Shift / Alt'],['Land use','Z'],['Demolish','D'],['Plan route','P'],['Finish / cancel','Enter / Esc'],['End chain','Right-click'],['Fit map','F'],['Find a name','Ctrl + F'],['Toggle traffic','T'],['Pause','Space'],['Change speed','[ / ]'],['Undo / redo','Ctrl + Z / Ctrl + Y'],['Save snapshot','Ctrl + S']]
-  return `${head('Field guide','close')}<section>
-    <p>Start in Linton or open a blank map from the city name. Join homes to shops and workplaces. Watch the morning commute, then select a queue in the Network panel to inspect the road and its downstream junction.</p>
-    <p>Choose a white dot to follow a trip. Zoom in for lanes and signals. After a redesign, compare the speed and delay charts with a pinned baseline in Statistics.</p>
-    <p>Use the image tool to trace a local map. Press Escape to return to Inspect. Open City to change growth, trip volume or the budget.</p>
-  </section><section>${keys.map(([k,v])=>row(k,'<kbd>'+v+'</kbd>')).join('')}</section>`
-}
