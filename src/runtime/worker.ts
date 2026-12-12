@@ -3,7 +3,6 @@ import { archive } from './archive.ts'
 import { prepare, type Scenario } from '../city/prepare.ts'
 import { applyMetadata, type Metadata } from '../city/metadata.ts'
 import { Game } from '../city/game.ts'
-import { accessibility } from '../city/access.ts'
 import type { City } from '../core/model.ts'
 import type { Policy } from '../city/growth.ts'
 import type { Surge } from '../core/demand.ts'
@@ -76,7 +75,7 @@ self.onmessage = ({ data }: MessageEvent<Request>) => {
     case 'edit':
       game.city = data.city
       game.sim.replace(game.city)
-      game.access = accessibility(game.city, game.sim)
+      game.refreshAccess()
       revision = data.revision
       writer = FrameWriter.afterEdit(data.lastTick)
       break

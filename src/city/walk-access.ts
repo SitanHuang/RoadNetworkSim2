@@ -16,6 +16,7 @@ export function walkAccess(
   foot: WalkNetwork,
   centres: Map<number, Point>,
   penalties: Map<number, number>,
+  winners?: Map<number, number>,
 ) {
   if (!plan?.enabled || (plan.share ?? 1) <= 0) return
   const targets = new SpatialIndex<Target>()
@@ -48,7 +49,11 @@ export function walkAccess(
         if (cache.size >= 16384) cache.delete(cache.keys().next().value!)
         cache.set(key, metres)
       }
-      best = Math.min(best, target.penalty + metres / metresPerSecond)
+      const cost = target.penalty + metres / metresPerSecond
+      if (cost < best) {
+        best = cost
+        winners?.set(id, target.id)
+      }
     }
     return best
   }

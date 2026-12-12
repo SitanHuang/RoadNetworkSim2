@@ -79,6 +79,7 @@ export class FrameWriter {
     const growth = due(750)
       ? {
           access: game.access,
+          connections: game.connections,
           balance: game.policy.balance,
           development: game.development,
           districts: game.city.zones.map(({ occupied, capacity, construction, floorRatio }) => ({
@@ -184,6 +185,7 @@ export function applyFrame(game: Game, frame: Frame) {
     game.development = growth.development
     game.policy.balance = growth.balance
     game.access = growth.access
+    game.connections = growth.connections
     game.city.zones.forEach((z, i) => {
       const district = growth.districts[i]
       z.occupied = district.occupied

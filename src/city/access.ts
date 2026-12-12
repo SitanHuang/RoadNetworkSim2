@@ -14,7 +14,19 @@ function penalty(size: number, reference: number) {
   return decaySeconds * sizeExponent * Math.max(0, Math.log(reference / size))
 }
 
-export function accessibility(city: City, sim: Simulation) {
+const categories = ['Residents', 'Work', 'Shopping', 'Services'] as const
+
+export type Connection = {
+  group: (typeof categories)[number]
+  share: number
+  cost: number
+  penalty?: number
+  destination?: number
+  mode?: 'Car' | 'Walk' | 'Transit'
+}
+
+export function accessibility(city: City, sim: Simulation, details?: Map<number, Connection[]>) {
+  details?.clear()
   const scores = new Map<number, number>()
   if (!city.zones.length) return scores
   const roads = roadAccess(city, sim)
@@ -48,17 +60,36 @@ export function accessibility(city: City, sim: Simulation) {
         sites.set(-n.id, penalty(flow, 900))
       }
     if (!sites.size) continue
-    const road = roads.to(sites, (z) =>
-      Math.max(0, (z.parkingSeconds ?? ordinaryParking) - ordinaryParking),
+    const drivers = details && new Map<number, number>()
+    const riders = details && new Map<number, number>()
+    const walkers = details && new Map<number, number>()
+    const road = roads.to(
+      sites,
+      (z) => Math.max(0, (z.parkingSeconds ?? ordinaryParking) - ordinaryParking),
+      drivers,
     )
-    const transit = transitTimes(sim, sites, origins, patterns)
-    const walk = walkAccess(city.walk, sim.transit.network.foot, roads.centres, sites)
+    const transit = transitTimes(sim, sites, origins, patterns, undefined, riders)
+    const walk = walkAccess(city.walk, sim.transit.network.foot, roads.centres, sites, walkers)
     // Relative frequencies of work, retail and other daily activities.
     const share = [1, 0.52, 0.27, 0.4][i]
     if (i) weight += share
     for (const z of origins) {
-      let cost = Math.min(transit.get(z.id) ?? Infinity, road(z.id))
-      if (walk) cost = walk(z.id, cost)
+      const drive = road(z.id)
+      const ride = transit.get(z.id) ?? Infinity
+      const best = Math.min(drive, ride)
+      const cost = walk?.(z.id, best) ?? best
+      if (details) {
+        const entry: Connection = { group: categories[i], share, cost }
+        if (Number.isFinite(cost)) {
+          const onFoot = cost < best
+          entry.mode = onFoot ? 'Walk' : ride < drive ? 'Transit' : 'Car'
+          entry.destination = (onFoot ? walkers : ride < drive ? riders : drivers)!.get(z.id)!
+          entry.penalty = sites.get(entry.destination)
+        }
+        const links = details.get(z.id) ?? []
+        links.push(entry)
+        details.set(z.id, links)
+      }
       scores.set(z.id, (scores.get(z.id) ?? 0) + share * Math.exp(-cost / decaySeconds))
     }
   }

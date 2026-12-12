@@ -11,7 +11,14 @@ export type ReachPlan = {
   transfers: number
 }
 
-type Option = { cost: number; earliest: number; latest: number; plan?: ReachPlan; to?: number }
+type Option = {
+  cost: number
+  earliest: number
+  latest: number
+  destination: number
+  plan?: ReachPlan
+  to?: number
+}
 type Ride = Option & { to: number }
 type StopOptions = Map<number, Option[]>
 
@@ -88,7 +95,13 @@ function scan(
       const earliest = start + Math.max(first, 0) * line.headway
       const latest = Math.min(end, start + last * line.headway)
       if (earliest <= latest && latest + offset >= now) {
-        const ride: Ride = { cost: exit.cost, earliest, latest, to: stops[i] }
+        const ride: Ride = {
+          cost: exit.cost,
+          earliest,
+          latest,
+          destination: exit.destination,
+          to: stops[i],
+        }
         // The scan adds running time in place. Keep the onward trip and
         // previously visited boarding stops independent of that accumulator.
         if (exit.plan) ride.plan = { ...exit.plan }
@@ -104,7 +117,12 @@ function scan(
       const from = stops[i - 1]
       if (ride.plan && (from === ride.to || from === ride.plan.legs.at(-1)?.to)) continue
       const wait = 0.9 * line.headway
-      const board: Option = { cost: ride.cost + wait, earliest, latest }
+      const board: Option = {
+        cost: ride.cost + wait,
+        earliest,
+        latest,
+        destination: ride.destination,
+      }
       if (ride.plan) {
         const leg = { line: line.id, from, to: ride.to, direction: pattern.direction }
         board.plan = { ...ride.plan, wait: ride.plan.wait + wait, legs: [leg, ...ride.plan.legs] }
@@ -122,6 +140,7 @@ export function transitTimes(
   origins: Zone[],
   patterns: Pattern[],
   plans?: Map<number, ReachPlan>,
+  winners?: Map<number, number>,
 ) {
   const network = sim.transit.network
   const result = new Map<number, number>()
@@ -131,7 +150,12 @@ export function transitTimes(
   for (const [id, penalty] of penalties) {
     for (const [stop, walk] of network.walkRoutes(id)) {
       const seconds = 1.7 * walk.seconds
-      const exit: Option = { cost: penalty + seconds, earliest: sim.time, latest: Infinity }
+      const exit: Option = {
+        cost: penalty + seconds,
+        earliest: sim.time,
+        latest: Infinity,
+        destination: id,
+      }
       if (plans) exit.plan = { legs: [], walk: seconds, wait: 0, ride: 0, transfers: 0 }
       atStop(railExits, stop, exit)
       if (walk.metres <= radius('bus')) atStop(busExits, stop, exit)
@@ -156,6 +180,7 @@ export function transitTimes(
             cost: ride.cost + 120 + walk,
             earliest: Math.max(sim.time, ride.earliest - t),
             latest: ride.latest - t,
+            destination: ride.destination,
           }
           if (ride.plan)
             transfer.plan = {
@@ -179,6 +204,7 @@ export function transitTimes(
       const access = 1.7 * walk
       if (ride.cost + access >= best) return
       best = ride.cost + access
+      winners?.set(origin.id, ride.destination)
       if (ride.plan) plan = { ...ride.plan, walk: ride.plan.walk + access }
     }
     for (const [stop, walk] of network.walkRoutes(origin.id)) {

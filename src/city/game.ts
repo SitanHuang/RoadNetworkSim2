@@ -3,7 +3,7 @@ import { growthBalance } from './development.ts'
 import type { activeJourneys } from './active-journeys.ts'
 import { reconcileTerminals, updateExternalDemand } from './boundary.ts'
 import { applyMetadata, type Metadata } from './metadata.ts'
-import { accessibility } from './access.ts'
+import { type Connection, accessibility } from './access.ts'
 import { defaults, grow, value } from './growth.ts'
 import { Simulation, dt } from '../core/simulation.ts'
 import type { City, Road, Point } from '../core/model.ts'
@@ -58,7 +58,8 @@ export class Game {
   activeJourneys?: ReturnType<typeof activeJourneys>
   policy = defaults()
   scale = 1
-  access: Map<number, number>
+  access = new Map<number, number>()
+  connections = new Map<number, Connection[]>()
   baseline?: Summary[]
   baselineTrips?: Record<number, Pick<TripPeriod, 'delay' | 'p90'>>
 
@@ -83,13 +84,17 @@ export class Game {
     if (city.boundary) reconcileTerminals(city)
     this.sim = new Simulation(city, start)
     this.development = [observation(city, this.sim.time)]
-    this.access = accessibility(city, this.sim)
+    this.refreshAccess()
+  }
+
+  refreshAccess() {
+    this.access = accessibility(this.city, this.sim, this.connections)
   }
 
   step() {
     this.sim.step(this.scale, false, this.policy.demandMinute)
     if (this.sim.tick % (300 / dt) === 0) {
-      this.access = accessibility(this.city, this.sim)
+      this.refreshAccess()
       grow(this.city, this.policy, 300, this.access)
       this.development.push(observation(this.city, this.sim.time))
       if (this.development.length > 289) this.development.shift()
@@ -181,7 +186,7 @@ export class Game {
     this.policy.balance -= charge
     this.city = city
     this.sim.replace(city)
-    this.access = accessibility(city, this.sim)
+    this.refreshAccess()
     this.revision++
   }
 
@@ -211,7 +216,7 @@ export class Game {
     game.sim.restore(data.simulation)
     game.development = data.development ?? [observation(game.city, game.sim.time)]
     importRoadHistory(game, data.roadHistory)
-    game.access = accessibility(game.city, game.sim)
+    game.refreshAccess()
     return game
   }
 }
