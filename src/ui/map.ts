@@ -8,7 +8,7 @@ import { drawTerrain } from '../terrain/render.ts'
 import { drawJunction } from '../junctions/ui.ts'
 import { individual } from './scale.ts'
 import { drawQueues } from './queues.ts'
-import { Vehicles } from './vehicles.ts'
+import { vehicleLayer, type Vehicles } from './vehicles.ts'
 import type { Game } from '../city/game.ts'
 import type { View } from './view.ts'
 import { el } from './html.ts'
@@ -22,12 +22,42 @@ import { drawPreview, drawSelection } from './map/interaction.ts'
 export { colors } from './map/drawing.ts'
 export { roadMetrics } from './map/network.ts'
 
+// Camera movement alone permits reuse. Layer switches, display settings and
+// selection changes must be visible even when the camera follows a vehicle.
+export function backgroundSettings(v: View, highlighted?: string) {
+  return [
+    v.layer,
+    v.tool,
+    v.muteRoads,
+    v.labels,
+    v.lots,
+    v.nodes,
+    v.lanesVisible,
+    v.vehicles,
+    individual(v.zoom, v.detail),
+    v.follow,
+    v.selection?.type,
+    v.selection?.id,
+    highlighted,
+  ].join('/')
+}
+
+type Background = {
+  x: number
+  y: number
+  zoom: number
+  density: number
+  settings: string
+  city: Game['city']
+  period: number
+  drawn: number
+}
+
 export class MapRenderer {
   canvas = el('map') as HTMLCanvasElement
   traffic = el('traffic') as HTMLCanvasElement
   gpu?: Vehicles
-  private highlighted?: string
-  private cached?: { x: number; y: number; zoom: number; density: number }
+  private cached?: Background
   private moving = 0
   private lastX = 0
   private lastY = 0
@@ -38,18 +68,16 @@ export class MapRenderer {
   image = new Image()
   source = ''
   ratio = 1
-  period = -1
   view: View
   constructor(view: View) {
     this.view = view
-    const gl = this.traffic.getContext('webgl2', { antialias: false, depth: false })
-    if (gl) this.gpu = new Vehicles(gl)
+    this.gpu = vehicleLayer(this.traffic)
     this.traffic.addEventListener('webglcontextlost', (e) => {
       e.preventDefault()
       this.gpu = undefined
     })
     this.traffic.addEventListener('webglcontextrestored', () => {
-      this.gpu = new Vehicles(gl!)
+      this.gpu = vehicleLayer(this.traffic)
     })
     this.image.onload = () => (view.dirty = true)
     this.image.onerror = () => {
@@ -96,7 +124,6 @@ export class MapRenderer {
     this.transform(ctx, density)
     ctx.translate((v.width * 0.2) / z, (v.height * 0.2) / z)
     drawTerrain(ctx, city.terrain, navigating)
-    this.cached = { x: v.x, y: v.y, zoom: z, density }
     const bg = game.underlay
     if (bg) {
       if (bg.src !== this.source) {
@@ -125,16 +152,18 @@ export class MapRenderer {
     if (!navigating) drawLabels(ctx, game, v, roads, layers)
     updateGuides(v, layers)
     v.dirty = navigating
+    return density
   }
 
   // Reuse the larger background during a pan or short zoom. Refresh when
   // the visible extent or traffic detail no longer fits the cached drawing.
-  private drawBackground(game: Game, dots: boolean) {
+  private drawBackground(game: Game, trafficLayer: boolean, highlighted?: string) {
     const ctx = this.ctx,
       v = this.view,
       z = v.zoom,
       sim = game.sim
-    const period = Math.floor(sim.time / 10)
+    const period = Math.floor(sim.time / (trafficLayer ? 10 : 300))
+    const settings = backgroundSettings(v, highlighted)
     const now = performance.now()
     if (this.lastX !== v.x || this.lastY !== v.y || this.lastZoom !== z) this.moving = now
     if (!this.cached || this.lastZoom !== z) updateScale(v)
@@ -153,12 +182,27 @@ export class MapRenderer {
       moving &&
       scaleRatio < 1.65 &&
       Math.abs(base.x - v.x) * z < v.width * margin &&
-      Math.abs(base.y - v.y) * z < v.height * margin &&
-      individual(base.zoom, v.detail) === individual(z, v.detail)
-    const refresh = period !== this.period && (!dots || v.layer !== 'network' || period % 30 === 0)
-    if (!base || (!reusable && (v.dirty || refresh))) {
-      this.renderBase(game, moving && !v.follow && game.city.roads.length > 500)
-      this.period = period
+      Math.abs(base.y - v.y) * z < v.height * margin
+    // A long drag can span several queue samples. Bound the cost of
+    // refreshing them during accelerated playback without freezing the layer.
+    if (
+      !base ||
+      base.settings !== settings ||
+      base.city !== game.city ||
+      (!reusable && v.dirty) ||
+      (period !== base.period && (!reusable || now - base.drawn >= 250))
+    ) {
+      const density = this.renderBase(game, moving && !v.follow && game.city.roads.length > 500)
+      this.cached = {
+        x: v.x,
+        y: v.y,
+        zoom: z,
+        density,
+        settings,
+        city: game.city,
+        period,
+        drawn: now,
+      }
     }
     ctx.resetTransform()
     ctx.clearRect(0, 0, this.canvas.width, this.canvas.height)
@@ -193,14 +237,10 @@ export class MapRenderer {
     const highlighted = target
       ? target.id + '/' + target.changed + '/' + target.path.length
       : undefined
-    if (this.highlighted !== highlighted) {
-      this.highlighted = highlighted
-      v.dirty = true
-    }
     if (v.follow && target) v.center(v.locate(game, target, fraction))
-    const { muted } = overlays(v)
+    const { muted, aggregate, thematic } = overlays(v)
     const dots = !muted && v.vehicles && individual(z, v.detail)
-    this.drawBackground(game, dots)
+    this.drawBackground(game, aggregate || thematic, highlighted)
     const gpu = dots && z < 1.25 ? this.gpu : undefined
     this.traffic.hidden = !gpu
     gpu?.draw(sim, v, fraction, this.ratio)

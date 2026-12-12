@@ -44,7 +44,19 @@ try {
     const stats = await page.evaluate(async (step) => {
       const canvas = document.querySelector('#map')
       const tick = () => Number(document.querySelector('#clock').dataset.tick)
+      const extent = () => parseFloat(document.querySelector('#extent').textContent)
+      const settle = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+      function probe() {
+        canvas.dispatchEvent(
+          new PointerEvent('pointermove', { pointerId: 1, clientX: 708, clientY: 460 }),
+        )
+        return document
+          .querySelector('#position')
+          .textContent.match(/-?\d+(?:\.\d+)?/g)
+          .map(Number)
+      }
       const start = tick()
+      const begin = performance.now()
       const results = []
       function wheel(deltaY) {
         canvas.dispatchEvent(
@@ -56,8 +68,8 @@ try {
         ['pan', 0],
         ['zoom out', step],
       ]) {
-        const extent = () => parseFloat(document.querySelector('#extent').textContent)
         const before = extent()
+        const [x, y] = probe()
         if (!delta) await window.middle(true)
         const gaps = []
         const from = performance.now()
@@ -79,15 +91,22 @@ try {
           prior = now
         }
         const ms = prior - from
-        if (!delta) {
-          await window.middle(false)
-          await new Promise((resolve) => setTimeout(resolve, 600))
-        }
+        const renderer = document.querySelector('#traffic').hidden ? '2D' : 'WebGL'
+        if (!delta) await window.middle(false)
+        // Measure the final extent and cursor anchor after easing, outside
+        // the frame timing sample. A stationary pan must fail the test.
+        await settle(600)
+        const [endX, endY] = probe()
+        const displacement = Math.hypot(endX - x, endY - y)
+        if (!delta && displacement < 1) throw new Error('Pan did not change the world position')
+        if (delta && displacement > 0.2)
+          throw new Error('Zoom shifted the cursor by ' + displacement + ' m')
         if (delta && (extent() - before) * delta <= 0)
-          throw new Error(phase + ' failed: ' + before + ' → ' + extent())
+          throw new Error(phase + ' failed to change the extent from ' + before + ' to ' + extent())
         gaps.sort((a, b) => a - b)
         results.push({
           phase,
+          renderer,
           km: extent(),
           fps: Math.round(120000 / ms),
           p95: Math.round(gaps[113]),
@@ -95,10 +114,17 @@ try {
           over50: gaps.filter((x) => x > 50).length,
         })
       }
-      return { results, simSeconds: (tick() - start) * 0.4 }
+      const simSeconds = (tick() - start) * 0.4
+      const wallSeconds = (performance.now() - begin) / 1000
+      return {
+        results,
+        simSeconds: +simSeconds.toFixed(1),
+        wallSeconds: +wallSeconds.toFixed(2),
+        pace: +(simSeconds / wallSeconds).toFixed(2),
+      }
     }, Number(wheelDelta))
     console.log(tool, stats)
-    assert.ok(stats.simSeconds > 0)
+    assert.ok(stats.pace >= 0.8, 'The simulation fell below 80% of real time')
   }
   assert.deepEqual(errors, [])
 } finally {

@@ -55,6 +55,24 @@ function shader(gl: WebGL2RenderingContext, kind: number, source: string) {
   return stage
 }
 
+// Compositing another full-size transparent surface in software costs more
+// than drawing the visible vehicles on the existing map canvas.
+export function softwareRenderer(name: string) {
+  return /SwiftShader|llvmpipe|softpipe|lavapipe|Microsoft Basic Render Driver/i.test(name)
+}
+
+export function vehicleLayer(canvas: HTMLCanvasElement) {
+  const gl = canvas.getContext('webgl2', {
+    antialias: false,
+    depth: false,
+    failIfMajorPerformanceCaveat: true,
+  })
+  if (!gl) return
+  const info = gl.getExtension('WEBGL_debug_renderer_info')
+  if (info && softwareRenderer(gl.getParameter(info.UNMASKED_RENDERER_WEBGL))) return
+  return new Vehicles(gl)
+}
+
 export class Vehicles {
   private gl: WebGL2RenderingContext
   private program: WebGLProgram
