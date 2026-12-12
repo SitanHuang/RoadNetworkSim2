@@ -4,7 +4,7 @@ The [Chicago starter](presets.md#chicago-streets-and-water) was run for 24 hours
 
 ## Peak traffic and clearance
 
-Open **City files → Chicago · Friday** to resume this run at noon, at 18:30 during the evening commute or at 20:45 before the stadium crowds leave. **Starter network** generates a new morning with a different seed.
+The table below is retained for comparison with the earlier model. The three saves under **City files → Chicago · Friday** were regenerated with seed 7331 after changes to growth and signal delays. The revised saves include per-road measurements, completed journeys, passenger origins and development from 07:15. In this run 392 vehicles were on the road at noon, 2,617 at 18:30 and 559 at 20:45. The 20:45 save was continued from the 18:30 snapshot. **Starter network** generates a new morning with a different seed.
 
 At 18:47 there were 2,535 vehicles on the roads. By 20:45 there were 491 and no vehicles waiting to enter. When the crowds left the stadiums, the entry queue grew to 571 vehicles at 21:32. The queue had cleared by 22:15, partly because requests expire after a 15-minute wait. The table separates these waiting vehicles from those stopped on a road. Hours continue past midnight, so 26:00 means 02:00 on Saturday.
 

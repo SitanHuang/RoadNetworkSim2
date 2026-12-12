@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { readFile } from 'node:fs/promises'
+import { recordedMinutes } from '../src/city/road-history.ts'
 import { checkpoint } from '../src/city/checkpoint.ts'
 
 test('Friday starts include earlier traffic history and resume from the same running city', async () => {
@@ -14,6 +15,9 @@ test('Friday starts include earlier traffic history and resume from the same run
     const game = await checkpoint(data)
     const { sim } = game
     assert.equal(sim.time, minutes * 60)
+    assert.equal(recordedMinutes(game, 1440), minutes - 435)
+    assert.equal(game.development.at(-1)!.time, sim.time)
+    assert.equal(sim.districtTrips.minutesFor('through'), minutes - 435)
     assert.equal(sim.history.samples.at(-1)?.active, sim.cars.size)
     assert.ok(sim.completed > previous)
     assert.ok(sim.transit.state.runs.length > 0)
