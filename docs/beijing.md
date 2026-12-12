@@ -29,7 +29,7 @@ The original blocks contain 19,320 residents, 6,116 office jobs and 6,028 retail
 
 ## Development and morning traffic
 
-Both runs start from the same streets, with staggered projects in districts eligible under the selected [development market](growth.md#development-market). The seed is 7331 and the trip multiplier is 0.6. Residents, jobs, active projects and vehicles are counts at the indicated time. Road trip failures are cumulative from 07:15.
+At revision `9b08cae`, both runs started from the same streets, with staggered projects in districts eligible under the selected [development market](growth.md#development-market). The seed is 7331 and the trip multiplier is 0.6. Residents, jobs, active projects and vehicles are counts at the indicated time. Road trip failures are cumulative from 07:15.
 
 | Time | Market | Residents | Jobs | Projects | On road | On ring | Queued | Failed |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -63,3 +63,31 @@ Each run started at 07:15. The table covers 07:45 to 08:15 after 30 minutes of w
 With seed 333, 52 ring sections recorded exits in the original and all 65 did in the urban variant. The busiest section, road 861, recorded 212 and 930 exits respectively at default demand. Raising urban demand to 0.75 increased queues substantially while exits on this section rose to 955.
 
 For repeat measurements, construct a fresh game at 07:15 with walking enabled at share 0.6. Set the demand multiplier and `game.sim.rng.state` before the first step. Set `game.sim.conditions.frequency` to zero to exclude crashes from the comparison. Keep normal growth enabled. Run 150 steps per minute and take observations after each minute. The [network tests](../test/beijing-urban.test.ts) cover all ordered gateway pairs, district access, ramp continuity and merge priority.
+
+## Driveway study
+
+The entrance on road 1399 in 建城小区 is 53 m from junction 14. In the morning peak the queue for junction 15 can extend past the entrance. In the first hour of seed 7331, only two vehicles entered from the driveway while 313 traversed the section at revision `9b08cae`.
+
+The table compares that revision with [courtesy at driveways](model.md#driveway-queues). Each run covers 07:15 to 10:15 on Beijing · Urban with the default City market and trip multiplier of 0.6. Entries, through trips and waiting time refer to road 1399. Timeouts and standstills count failed trips across the whole network.
+
+| Seed | Entry rule | Curb entries | Through trips | Mean through time (s) | Off-street wait (vehicle-min) | Entry timeouts | Standstills |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 333 | Earlier | 5 | 942 | 101 | 271 | 39 | 2 |
+| 333 | Courtesy | 17 | 931 | 99 | 34 | 5 | 5 |
+| 7331 | Earlier | 7 | 931 | 101 | 300 | 32 | 3 |
+| 7331 | Courtesy | 21 | 919 | 101 | 39 | 6 | 1 |
+| 9831 | Earlier | 12 | 970 | 88 | 222 | 26 | 3 |
+| 9831 | Courtesy | 16 | 946 | 96 | 29 | 3 | 0 |
+
+Across the three runs, off-street waiting at this entrance fell from 793 to 102 vehicle-minutes. Through trips fell from 2,843 to 2,796. Network-wide arrivals fell from 89,525 to 89,146. The runs start with the same seeds but subsequent trip draws and congestion can diverge. The comparison measures the tradeoff in these runs and does not establish a general capacity increase.
+
+Run the [driveway study](../scripts/driveway-study.mjs) from the repository root. The arguments select the seed, duration in minutes and directed road ID. To repeat the earlier measurement, use the same script with the source at `9b08cae`.
+
+```sh
+for seed in 333 7331 9831
+do
+  node --experimental-strip-types scripts/driveway-study.mjs "$seed" 180 1399
+done
+```
+
+Each pending request contributes two seconds of waiting at each admission pass. A request offered a gap several times counts once under `requestsOfferedGap`. Through time runs from arrival on the section to departure onto the next section. Trips entering from a driveway on the section or ending on it are excluded from through time.

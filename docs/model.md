@@ -23,6 +23,22 @@ The regular activity rate is held constant within each minute. Independent Poiss
 
 For a local trip, a driveway is sampled at each end when available. A legal path between those points is tried first. On failure, an alternative entrance may be used at one of up to four nearby street or avenue junctions. This fallback represents local access without a separately timed walk. Expressways, ramps and roundabouts cannot themselves provide frontage. See [walking](walking.md) and [public transport](transit.md) for journeys where access and transfers are timed.
 
+## Driveway queues
+
+[Entry requests](../src/core/admission.ts) are considered every two seconds. At a shared position on a directed road, requests are processed in arrival order. Distances are grouped to the nearest millimetre because a projection after an edit can alter the last digits of a position. A request at the front needs the following clearances.
+
+- At least 4 m from its front to the rear of the vehicle ahead.
+- At least `3 + 1.5 v` metres from its rear to the front of the following vehicle, where `v` is the speed of the following vehicle in m/s.
+- No lane obstruction between its rear and 4 m beyond its front.
+
+A moving queue can pass a driveway for minutes without opening both gaps at once. [Chevallier and Leclercq (2009)](https://www.sciencedirect.com/science/article/abs/pii/S0968090X09000096) describe the interaction of car following and gap acceptance at congested merges. The [driveway rule](../src/core/driveway-gaps.ts) represents one way of sharing space in a slow queue. The distances, thresholds and duration below are game assumptions. The merge study did not measure driveway behaviour in Beijing.
+
+After a wait of 30 seconds, a driver upstream can offer a gap. The stopping point is 3 m behind the rear of the entering vehicle. Cars already beyond it continue. The first driver upstream must be travelling at most 1.4 m/s with a desired headway of at least 1.2 s. The stopping point must be within 15 m and at least 1.5 seconds of travel away. The vehicle's rear must be at least 3 m clear of the upstream junction. A driver committed to a turn cannot offer a gap.
+
+For up to 20 seconds the stopping point acts as a stationary leader for that driver. Other vehicles continue under the usual rules. The offer ends when the vehicle enters, the request expires or either driver changes lanes. Only one offer per driver is allowed in 60 seconds. The same clearances are required throughout, so a queue that never moves can still prevent entry.
+
+The waiting request carries the driver identifier, lane and expiry. On load, a lookup for [vehicle motion](../src/core/motion.ts) is rebuilt from these requests. On a layout change the offers are cleared and the driveway positions are projected onto the revised roads. The next attempt is made with the new geometry. See [the morning comparison](beijing.md#driveway-study) for measurements.
+
 ## Route choice
 
 [Travel time](../src/core/search.ts) includes free running time, turn and control penalties, estimated delay and incident penalties. Every ten seconds the link delay is updated with 65% of the previous estimate and 35% of the new estimate. For each direction, the [new estimate](../src/core/link-delay.ts) is the mean time lost on complete traversals ending in the last ten seconds. Driveway entries and exits count towards volume but are excluded from this mean. Loss is accumulated at each step against the driver's desired speed on that step, so a preference for slower driving in rain adds no congestion by itself. The delay reported for a completed trip still uses the driving limit and includes waiting for admission.

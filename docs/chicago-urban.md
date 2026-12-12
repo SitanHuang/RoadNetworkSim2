@@ -20,7 +20,7 @@ The [scenario](../src/city/chicago-urban.ts) uses the following assumptions. No 
 
 ## Development and morning traffic
 
-The Urban starter uses the [City market](growth.md#development-market). The table compares it with Local on the same streets. Both start at 07:15 with a demand multiplier of 0.7 and seed 7331. The number of projects already underway depends on eligibility in each market. Residents, jobs, projects and vehicles are counts at the indicated time. Road and transit arrivals are cumulative from 07:15.
+The Urban starter uses the [City market](growth.md#development-market). The table compares it with Local on the same streets at revision `9b08cae`, before the driveway changes. Both start at 07:15 with a demand multiplier of 0.7 and seed 7331. The number of projects already underway depends on eligibility in each market. Residents, jobs, projects and vehicles are counts at the indicated time. Road and transit arrivals are cumulative from 07:15.
 
 | Time | Market | Residents | Jobs | Projects | On road | Queued | Road arrivals | Transit arrivals |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
