@@ -1,16 +1,18 @@
 # Walking
 
-Open **Walk** with W. Click along a footpath or footbridge and press Enter to build it. Both ends of a bridge should land on dry ground near a street or another path. Select **Route test**, click two points and press Enter to trace the walk. Clear the trace before testing another pair.
+Press W to open **Walk**. Click along a footpath or footbridge and press Enter to build it. Both ends of a bridge should land on dry ground near a street or another path. Select **Route test**, click two points and press Enter to trace the walk. Clear the trace before testing another pair.
 
 The preference setting multiplies the probability of walking the entire trip. A person who walks is removed from the stream of potential car and public transport passengers. Turning off short walks preserves access to public transport on foot. Teal dots represent individual pedestrians. The panel totals cover walking-only journeys, since access to a stop and transfers are accounted for in transit statistics.
 
 ## Network
 
-Sidewalks are assumed on streets and avenues in both directions, including one-way roads and their bridges. Surface expressways, ramps and water interrupt a walk. A footbridge can span those barriers. Its ends connect to the rest of the network, so crossing underneath the span does not create an interchange.
+Streets and avenues have a sidewalk on each side. Both can be walked in either direction, even along one-way roads and bridges. A sidewalk follows the bends in the road at an offset of 1.5 m beyond the traffic lanes. At a junction, adjacent sidewalks meet at the corners and a crosswalk spans each accessible street or avenue. Zoom in with **Walk** selected to see the crossings. At the end of a cul-de-sac, pedestrians can walk round the end of the road.
 
-Pedestrian links are sampled every 40 m at most. The ends of hand-drawn paths join nearby links within 35 m. A journey starts and ends at the chosen driveways, with district centres used when a driveway is unavailable. Access to nearby sidewalks is allowed within 100 m. A short direct walk of up to 120 m is allowed within a block. A direct walk can also be used where no sidewalk is close to one end. All of these connectors are checked for barriers.
+Surface expressways, ramps and water interrupt a walk. A footbridge can span those barriers. Only its ends connect to the rest of the network, so crossing underneath the span does not create an interchange. Hand-drawn paths can cross local streets and their ends connect to the nearest accessible link within 35 m.
 
-A bounded shortest-path search is used for longer walks. Each pedestrian follows the assigned polyline and completes the trip even if the path is subsequently edited. The offsets along the curb are schematic. Pedestrians do not interact with vehicles at crossings or with one another in crowds.
+Walks begin and end at the chosen driveways, with district centres used when a driveway is unavailable. A sidewalk or path within 100 m can be reached on foot. A short walk of up to 120 m between sites inside a block can go directly across open ground. Direct access across open ground is also allowed when one end is too far from any path. These connections cannot cross a street centreline.
+
+The walking distance and time are calculated along the same path used on the map, including crossings and the final approach to a stop. A bounded shortest-path search is used for this route. Each pedestrian completes the assigned walk even if the path is subsequently edited. Signal delays, interactions with vehicles at crossings and crowding on sidewalks are omitted.
 
 ## Assumptions
 

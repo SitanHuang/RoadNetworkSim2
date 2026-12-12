@@ -34,7 +34,9 @@ test('a street bridge carries walkers in either direction across a river',()=>{
   const walk=net.route(p(-60),p(60),400)!
   assert.equal(length(walk.points),walk.metres)
   assert.equal(walk.metres,net.route(p(60),p(-60),400)!.metres)
-  assert.ok(walk.points.some(q=>q.y===50))
+  // The nearer sidewalk on this one-way bridge is 3.25 m from its centreline.
+  assert.ok(walk.points.some(q=>q.x===-60&&q.y===46.75))
+  assert.ok(walk.points.some(q=>q.x===60&&q.y===46.75))
 })
 
 test('walkers follow local streets on a long trip and can use a shorter dedicated link',()=>{
