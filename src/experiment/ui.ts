@@ -39,13 +39,13 @@ export function disposeExperiment(game: Game) {
 
 function pin(game: Game, previous: boolean) {
   disposeExperiment(game)
-  const city = previous ? game.past.at(-1)!.city : game.city
+  const city = previous ? game.previousLayout! : game.city
   const start = Math.floor(game.sim.time / 60) * 60
   sessions.set(game, {
     reference: structuredClone(city),
     scale: game.scale,
     events: structuredClone(game.sim.demand.events),
-    source: previous ? 'Before last edit' : 'Revision ' + game.revision,
+    source: previous ? 'Previous layout' : 'Revision ' + game.revision,
     settings: { start, minutes: 15, warmup: 5, limit: 30, seed: 1729 },
     improvements: false,
     progress: 0,
@@ -132,7 +132,7 @@ export function experimentPanel(game: Game) {
     <p>Pin the current layout and demand. Edit roads, signals or access rules, then return here to compare the two plans with the same trips.</p>
     <p>Both runs start with empty roads. Growth, transit and incidents are off. The reference and results stay available until you switch cities or reload.</p>
     <div class="line">${back}${btn('trial/pin', 'Pin current plan', 'solid')}
-    ${game.past.length ? btn('trial/previous', 'Use layout before last edit') : ''}</div>
+    ${game.previousLayout ? btn('trial/previous', 'Use previous layout') : ''}</div>
   </section>`
   if (state.worker) {
     const done = Math.floor(state.progress * 100)

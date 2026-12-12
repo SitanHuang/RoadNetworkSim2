@@ -1,6 +1,22 @@
-import type { City, Road } from '../core/model.ts'
+import type { City, Junction, Road } from '../core/model.ts'
 import { bounds } from '../core/space.ts'
 import { distance } from '../core/geometry.ts'
+
+export function gatewayLabel(n: Junction, road: Road) {
+  const inner = road.a === n.id ? road.points[1] : road.points.at(-2)!
+  const heading = Math.round((Math.atan2(n.y - inner.y, n.x - inner.x) * 4) / Math.PI)
+  const direction = [
+    'East',
+    'Southeast',
+    'South',
+    'Southwest',
+    'West',
+    'Northwest',
+    'North',
+    'Northeast',
+  ][(heading + 8) % 8]
+  return direction + ' · ' + (road.name || 'Expressway ' + n.id)
+}
 
 // Only open expressway terminals pointing away from the built area are
 // candidates. A junction that a player has edited keeps its own settings.
@@ -27,19 +43,8 @@ export function reconcileTerminals(city: City) {
       (n.x - inner.x) * (n.x - center.x) + (n.y - inner.y) * (n.y - center.y) <= 0
     )
       continue
-    const heading = Math.round((Math.atan2(n.y - inner.y, n.x - inner.x) * 4) / Math.PI)
-    const direction = [
-      'East',
-      'Southeast',
-      'South',
-      'Southwest',
-      'West',
-      'Northwest',
-      'North',
-      'Northeast',
-    ][(heading + 8) % 8]
     n.gateway = {
-      name: direction + ' · ' + (road.name || 'Expressway ' + n.id),
+      name: gatewayLabel(n, road),
       automatic: true,
       inbound: 0,
       outbound: 0,

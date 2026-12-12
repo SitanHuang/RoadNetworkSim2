@@ -283,18 +283,21 @@ export class Editor {
 
   roadAction(action: string) {
     const hit = this.v.selection!
-    this.game.edit((c) => {
-      const r = c.roads.find((r) => r.id === hit.id)!
-      if (action === 'reverse') reverseRoad(r)
-      else {
-        const group = corridorIds(c, r.id)
-        for (const section of c.roads)
-          if (group.has(section.id)) {
-            section.name = r.name
-            section.generated = r.generated
-          }
-      }
-    })
+    if (action === 'reverse') {
+      this.game.edit((city) => reverseRoad(city.roads.find((r) => r.id === hit.id)!))
+    } else {
+      const city = this.game.city
+      const road = city.roads.find((r) => r.id === hit.id)!
+      const sections = corridorIds(city, road.id)
+      this.game.metadata(
+        ...Array.from(sections, (id) => ({
+          type: 'road' as const,
+          id,
+          name: road.name,
+          generated: road.generated,
+        })),
+      )
+    }
     this.v.dirty = true
     this.render()
   }
@@ -324,6 +327,12 @@ export class Editor {
       else if (key === 'bgx') bg.x = Number(value)
       else if (key === 'bgy') bg.y = Number(value)
       else return
+    } else if (key === 'name' && hit && (hit.type === 'road' || hit.type === 'node')) {
+      game.metadata({ type: hit.type, id: hit.id, name: String(value) })
+    } else if (key === 'name' && hit?.type === 'zone') {
+      game.metadata({ type: 'zone', id: hit.id, name: String(value), automatic: false })
+    } else if (key === 'gateway/name' && hit?.type === 'node') {
+      game.metadata({ type: 'gateway', id: hit.id, name: String(value), automatic: false })
     } else if (hit) {
       game.edit((c) => {
         if (hit.type === 'node') {

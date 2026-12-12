@@ -1,4 +1,5 @@
 import { reconcileTerminals, updateExternalDemand } from './boundary.ts'
+import { applyMetadata, type Metadata } from './metadata.ts'
 import { accessibility } from './access.ts'
 import { defaults, grow, value } from './growth.ts'
 import { Simulation, dt } from '../core/simulation.ts'
@@ -6,7 +7,7 @@ import type { City, Road, Point } from '../core/model.ts'
 import type { Summary } from '../core/history.ts'
 
 export type Underlay = Point & { src: string; width: number; opacity: number }
-type Edit = { city: City; charge: number }
+type Edit = { city: City; charge: number } | { metadata: Metadata[] }
 
 export function corridorIds(city: City, id: number) {
   const found = new Set<number>()
@@ -50,6 +51,7 @@ export class Game {
   past: Edit[] = []
   future: Edit[] = []
   revision = 0
+  private pendingMetadata: Metadata[] = []
 
   constructor(city: City, start?: number) {
     this.city = city
@@ -70,6 +72,35 @@ export class Game {
     }
   }
 
+  get previousLayout(): City | undefined {
+    for (let i = this.past.length - 1; i >= 0; i--) {
+      const entry = this.past[i]
+      if ('city' in entry) return entry.city
+    }
+  }
+
+  private remember(entry: Edit) {
+    this.past.push(entry)
+    if (this.past.length > 60) this.past.shift()
+    this.future = []
+  }
+
+  private changeMetadata(changes: Metadata[]) {
+    const inverse = applyMetadata(this.city, changes)
+    this.pendingMetadata.push(...changes)
+    return { metadata: inverse }
+  }
+
+  metadata(...changes: Metadata[]) {
+    if (changes.length) this.remember(this.changeMetadata(changes))
+  }
+
+  drainMetadata() {
+    const changes = this.pendingMetadata
+    if (changes.length) this.pendingMetadata = []
+    return changes
+  }
+
   edit(change: (city: City) => void) {
     const { terrain, regional, ...layout } = this.city
     const city: City = { ...structuredClone(layout), terrain, regional }
@@ -78,9 +109,7 @@ export class Game {
     const charge = this.policy.mode === 'budget' ? Math.max(0, value(city) - value(this.city)) : 0
     if (charge > 0 && charge > this.policy.balance)
       throw new Error('Construction exceeds the available balance.')
-    this.past.push({ city: this.city, charge })
-    if (this.past.length > 60) this.past.shift()
-    this.future = []
+    this.remember({ city: this.city, charge })
     this.apply(city, charge)
   }
 
@@ -89,6 +118,10 @@ export class Game {
     const to = redo ? this.past : this.future
     const entry = from.pop()
     if (!entry) return
+    if ('metadata' in entry) {
+      to.push(this.changeMetadata(entry.metadata))
+      return
+    }
     to.push({ city: this.city, charge: entry.charge })
     const current = new Map(this.city.zones.map((z) => [z.id, z]))
     for (const z of entry.city.zones) {
@@ -99,6 +132,8 @@ export class Game {
   }
 
   private apply(city: City, charge: number) {
+    // A new revision includes these edits in the full city sent to the worker.
+    this.pendingMetadata = []
     this.policy.balance -= charge
     this.city = city
     this.sim.replace(city)
