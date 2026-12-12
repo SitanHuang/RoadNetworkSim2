@@ -51,6 +51,7 @@ export function chart(
   height: number,
   baseline?: Summary[],
   labels = true,
+  windowSize = samples.length,
 ) {
   if (!samples.length) return '<p>History begins at the next full minute.</p>'
   const data = samples.map((s) => s[key]),
@@ -64,11 +65,18 @@ export function chart(
     r = width - 19,
     t = 9,
     b = height - (labels ? 20 : 9)
-  const size = Math.max(1, data.length - 1)
-  const x = (i: number) => l + ((r - l) * i) / size
+  const size = Math.max(1, windowSize - 1)
+  const missing = windowSize - data.length
+  const end = samples.at(-1)!.time
+  const x = (i: number) => l + ((r - l) * (missing + i)) / size
   const y = (v: number) => b - ((b - t) * (v - min)) / (max - min)
   const line = (d: number[]) =>
-    d.map((v, i) => (i ? 'L' : 'M') + x(i).toFixed(1) + ' ' + y(v).toFixed(1)).join('')
+    d
+      .map(
+        (v, i) =>
+          (i ? 'L' : 'M') + x(i + data.length - d.length).toFixed(1) + ' ' + y(v).toFixed(1),
+      )
+      .join('')
   let marks = ''
   for (let n = min; n <= max + step / 10; n += step) {
     const label = n >= 10000 ? +(n / 1000).toFixed(1) + 'k' : +n.toFixed(2)
@@ -76,18 +84,18 @@ export function chart(
   }
   const interval =
     [1, 2, 5, 10, 15, 30, 60, 120, 240, 360].find((v) => v >= (size * 51) / (r - l)) ?? 360
-  for (let j = 0; j < samples.length; j++) {
-    const minute = Math.round(samples[j].time / 60)
+  for (let j = -missing; j < samples.length; j++) {
+    const minute = Math.round(end / 60) - data.length + 1 + j
     const major = minute % interval === 0
     if (major) {
       marks += `<path d="M${x(j)} ${t}V${b}" stroke="#d7dee1"/>`
       if (labels)
-        marks += `<text text-anchor="middle" x="${x(j)}" y="${b + 15}">${clock(samples[j].time)}</text>`
+        marks += `<text text-anchor="middle" x="${x(j)}" y="${b + 15}">${clock((minute * 60 + 86400) % 86400)}</text>`
     }
     if (major || minute % (interval / 5) === 0)
       marks += `<path d="M${x(j)} ${b}v${major ? 4 : 2}" stroke="#51575b"/>`
   }
-  return `<svg class="plot" data-key="${key}" data-size="${samples.length}" viewBox="0 0 ${width} ${height}">
+  return `<svg class="plot" data-key="${key}" data-size="${samples.length}" data-window="${windowSize}" data-end="${end}" viewBox="0 0 ${width} ${height}">
     <g shape-rendering="crispEdges" stroke-width=".75">${marks}
     <rect x="${l}" y="${t}" width="${r - l}" height="${b - t}" fill="none" stroke="#747e86"/></g>
     <path d="${line(before)}" fill="none" stroke="#626c74" stroke-width="1.25" stroke-dasharray="4 3"/>
@@ -101,21 +109,27 @@ export function track(plot: SVGSVGElement, clientX: number, game: Game) {
     width = plot.viewBox.baseVal.width
   const fraction = (((clientX - rect.left) / rect.width) * width - 36) / (width - 55)
   const count = Number(plot.dataset.size)
-  const i = Math.max(0, Math.min(count - 1, Math.round(fraction * (count - 1))))
-  const sample = game.sim.history.samples.at(i - count)
-  if (!sample) return
+  const widthInMinutes = Number(plot.dataset.window)
+  const i = Math.max(0, Math.min(widthInMinutes - 1, Math.round(fraction * (widthInMinutes - 1))))
+  const target = Number(plot.dataset.end) - 60 * (widthInMinutes - 1 - i)
+  const sample =
+    i < widthInMinutes - count
+      ? undefined
+      : game.sim.history.samples.find((row) => row.time === target)
   const root = plot.closest('.plots') ?? plot.parentElement!
   for (const svg of root.querySelectorAll<SVGSVGElement>('.plot')) {
     const cursor = svg.querySelector<SVGPathElement>('.cross')!
-    cursor.style.display = 'block'
+    cursor.style.display = sample ? 'block' : 'none'
     cursor.setAttribute(
       'transform',
-      `translate(${36 + ((width - 55) * i) / Math.max(count - 1, 1)},0)`,
+      `translate(${36 + ((width - 55) * i) / Math.max(widthInMinutes - 1, 1)},0)`,
     )
     const k = svg.dataset.key as Series
     const field = root.querySelector<HTMLElement>('[data-readout="' + k + '"]')
     if (field)
-      field.textContent = clock(sample.time) + '   ' + +sample[k].toFixed(1) + ' ' + units[k]
+      field.textContent = sample
+        ? clock(sample.time) + '   ' + +sample[k].toFixed(1) + ' ' + units[k]
+        : 'No sample'
   }
 }
 
@@ -160,7 +174,22 @@ export function bottlenecks(game: Game, n = 6) {
       .join('')}</tbody></table>`
 }
 
-export function overview(game: Game, minutes: number) {
+export function updateOverview(panel: HTMLElement, game: Game, minutes: number, force = false) {
+  if (!panel.querySelector('[data-field="trend"]')) {
+    panel.innerHTML = overview(game, minutes)
+    return
+  }
+  // The native select must stay mounted while its popup has focus.
+  const next = document.createElement('template')
+  next.innerHTML = overview(game, minutes)
+  for (const content of next.content.querySelectorAll<HTMLElement>('[data-live]')) {
+    const current = panel.querySelector<HTMLElement>(`[data-live="${content.dataset.live}"]`)!
+    if (!force && current.matches('.plots:hover,:has(tr[data-road]:hover)')) continue
+    current.replaceWith(content)
+  }
+}
+
+function overview(game: Game, minutes: number) {
   const { speed, count, queue, population } = snapshot(game)
   const sim = game.sim,
     h = sim.history.samples.slice(-minutes),
@@ -174,8 +203,8 @@ export function overview(game: Game, minutes: number) {
     labels = false,
   ) => `<div class="row"><span style="color:${inks[k]}">${series[k]}${units[k] ? ' (' + units[k] + ')' : ' (veh)'}</span>
     <b class="readout" data-readout="${k}">${last ? +last[k].toFixed(1) : '—'}</b></div>
-    ${chart(h, k, 318, labels ? 91 : 80, game.baseline, labels)}`
-  return `<div class="dock">${group('Network state', `<span class="mono">${game.city.roads.length} links</span>`)}
+    ${chart(h, k, 318, labels ? 91 : 80, game.baseline, labels, minutes)}`
+  return `<div class="dock" data-live="network">${group('Network state', `<span class="mono">${game.city.roads.length} links</span>`)}
     <div class="values">
       ${row('On road', num(count))}${row('Queued', num(queue))}
       ${row('Speed', speed.toFixed(1) + ' km/h')}${row('Waiting', num(sim.pending.length))}
@@ -184,10 +213,10 @@ export function overview(game: Game, minutes: number) {
       ${game.policy.mode === 'budget' ? row('Balance', num(game.policy.balance)) : ''}
     </div></div>
     <div class="dock">${group('Time series', select('trend', '', minutes, { 15: '15 min', 30: '30 min', 60: '1 h', 180: '3 h' }) + btn('stats', icon('expand', 14), 'clear', 'Expand statistics'))}
-      <div class="plots">${h.length ? plot('active') + plot('speed') + plot('stopped', true) : '<p>Sampling every minute</p>'}</div>
+      <div class="plots" data-live="history">${h.length ? plot('active') + plot('speed') + plot('stopped', true) : '<p>Sampling every minute</p>'}</div>
     </div>
-    <div class="dock">${group('Queues by approach', '<span class="mono">10 s</span>')}${bottlenecks(game)}</div>
-    <div class="dock">${group('Trip performance', '<span class="mono">1 min</span>')}
+    <div class="dock" data-live="queues">${group('Queues by approach', '<span class="mono">10 s</span>')}${bottlenecks(game)}</div>
+    <div class="dock" data-live="trips">${group('Trip performance', '<span class="mono">1 min</span>')}
     <div class="values">${row('Arrivals', last?.arrivals ?? 0)}${row('Delay', num(last?.delay ?? 0) + ' s')}
       ${row('Mean trip', ((last?.mean ?? 0) / 60).toFixed(1) + ' min')}${row('90th pct.', ((last?.p90 ?? 0) / 60).toFixed(1) + ' min')}
       ${row('Completed', num(sim.completed))}${row('Failed', num(sim.failed))}
@@ -272,7 +301,7 @@ export function analytics(game: Game, windowSize: number, key: Series) {
     <p>Averages over ${samples.length} one-minute samples. ${base?.length ? `Changes use the ${base.length} samples ending at ${clock(base.at(-1)!.time)}. The dashed line is the baseline.` : 'Pin the current period to compare it with a later one.'}</p>
     <div class="stats">${(Object.keys(series) as Series[]).map(comparison).join('')}</div>
   </section>
-  <section>${tabs('series', series, key)}<div class="plots"><div class="row"><span>${series[key]} (${units[key] || 'veh'})</span><b class="readout" data-readout="${key}"></b></div>${chart(samples, key, 910, 180, base)}</div></section>
+  <section>${tabs('series', series, key)}<div class="plots"><div class="row"><span>${series[key]} (${units[key] || 'veh'})</span><b class="readout" data-readout="${key}"></b></div>${chart(samples, key, 910, 180, base, true, windowSize)}</div></section>
   <section><div class="grid">
     <div><h3>Completed trips by purpose · all time</h3>${top(h.purposes)
       .map(([p, n]) => row(esc(p), num(n)))

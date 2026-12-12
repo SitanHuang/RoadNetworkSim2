@@ -22,7 +22,7 @@ import type { Tool } from './ui/view.ts'
 import { MapRenderer } from './ui/map.ts'
 import { Editor, field } from './ui/editor.ts'
 import { detail, panel, search } from './ui/panels.ts'
-import { analytics, overview, strip, track } from './ui/stats.ts'
+import { analytics, updateOverview, strip, track } from './ui/stats.ts'
 import type { Series } from './ui/stats.ts'
 import { manual } from './ui/manual.ts'
 import { citySettings, files, events } from './ui/dialogs.ts'
@@ -84,8 +84,7 @@ function update() {
   el('clock').textContent = clock(sim.time)
   el('clock').dataset.tick = String(sim.tick)
   const home = v.tool === 'inspect' && !v.selection
-  if (home && !el('panel').querySelector('.plots:hover,tr[data-road]:hover,select:focus'))
-    el('panel').innerHTML = overview(game, trend)
+  if (home) updateOverview(el('panel'), game, trend)
   el('summary').innerHTML = home ? '' : strip(game)
   if (v.selection && el('detail') && !el('detail').querySelector('button:hover'))
     el('detail').innerHTML = detail(game, v.selection, v)
@@ -465,7 +464,7 @@ async function change(target: HTMLInputElement) {
         : target.value
   if (key === 'trend') {
     trend = Number(value)
-    update()
+    updateOverview(el('panel'), game, trend, true)
     return
   }
   if (key === 'cityName') {

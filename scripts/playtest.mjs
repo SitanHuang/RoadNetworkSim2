@@ -33,6 +33,20 @@ try {
   await page.waitForSelector('#panel .values')
   await page.waitForTimeout(1000)
   await click('pause')
+  const trend = field('trend')
+  const plot = page.locator('#panel .plot').first()
+  for (const [period, available] of [
+    [15, 15],
+    [60, 30],
+    [180, 30],
+    [30, 30],
+  ]) {
+    await trend.focus()
+    await trend.selectOption(String(period))
+    assert.equal(await plot.getAttribute('data-size'), String(available))
+    assert.equal(await plot.getAttribute('data-window'), String(period))
+    assert.equal(await trend.evaluate((select) => document.activeElement === select), true)
+  }
   await shot('home')
   await click('city')
   await field('theme').selectOption('dark')
