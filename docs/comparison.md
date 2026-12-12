@@ -1,4 +1,4 @@
-# Road plan comparison
+# Plan comparison
 
 Open **Statistics → Compare plans** and pin plan A before making edits. Return to the same dialog after editing plan B. To test a single edit already made, use the layout before the last edit. Both options capture the current trip multiplier and scheduled event waves. With the last-edit shortcut, the earlier occupancy and gateway settings come from the undo history.
 
@@ -6,11 +6,21 @@ The comparison runs in a separate offline worker. You can close the window, keep
 
 ## Trial design
 
-The two road simulations start empty. The requests on both networks come from a single draw of demand for A, including trips to or from a gateway. Departure time, origin and destination districts, purpose, vehicle class, routing profile and driver preferences are paired. Drivers choose routes under each plan's restrictions and congestion, so they can arrive by different roads.
+Both networks start empty. The requests on both networks come from a single draw of demand for A, including trips to or from a gateway. Departure time, origin and destination districts, purpose, fallback vehicle class, routing profile and driver preferences are paired. Drivers choose routes under each plan's restrictions and congestion, so they can arrive by different roads.
 
 If a road is divided or replaced, a driveway is matched to the closest available driveway in the same district. A junction that still serves the district is retained where possible, with another nearby junction as a fallback. A deleted district has no access, and so its requests still count toward the total. Imported regional trips retain their original junction IDs.
 
-Growth, rain, incident generation, walking and transit are disabled during the run. Changes to the layout or restrictions can affect access. Adding a new destination to B alone produces no additional demand. A comparison therefore measures a short-term road intervention under fixed demand. It cannot predict relocation, induced travel or shifts between transport modes.
+Growth, rain and incident generation are disabled during the run. Adding a new destination to B alone produces no additional demand. A comparison measures short-term changes under fixed demand. It cannot predict relocation or induced travel. Return trips are sampled from A without matching them to individual outward journeys.
+
+## Mode choice
+
+By default, all requests travel by road. Select **Include walking and scheduled transit** to test a path, station, parking or timetable change. Each plan retains its own walking settings and scheduled services. The [walking model](walking.md) is applied before the transit choice, as in live play. Both plans use the same preference draws for a given request. For instance, if the trip is short enough to walk in B, the next traveller in B still has the same preferences as their counterpart in A. Service availability, parking occupancy, road queues and actual waiting times can differ.
+
+Under **Mode choice by origin**, select a district or external connection to filter the two mode tables. The upper table counts each request once under each plan. Transfers between metro lines count as Metro, while a bus followed by a metro counts as Mixed transit. Drivers who park before boarding count as Park and ride. Bus covers scheduled services and Road includes taxis, freight and other road vehicles. A removed district or external connection appears under No endpoint.
+
+Each row in the lower table follows a group of travellers through both plans. For instance, Road in A and Metro in B means that all travellers on this row would drive or use another road vehicle in A and take the metro in B. The arrivals column counts those who reached the destination within their own deadline. Capped times are means in seconds across the entire row. Walking, waiting, transfers and any initial driving leg count towards elapsed time. Scheduled buses use road space but generate no additional passenger requests. A rider still on board at the deadline is unfinished. A rider who abandoned the queue before the deadline is counted as failed.
+
+A separate random stream is used for each departure in the [experiment worker](../src/experiment/compare.ts). A walk or transit choice is recorded at assignment. The arrival is recorded after the last leg. Parking and intermediate boardings therefore cannot count as arrivals. Only the aggregate [outcomes](../src/experiment/outcomes.ts) are returned to the interface. The live city and its saved journeys are unchanged.
 
 ## Time window
 
@@ -27,7 +37,7 @@ All requests within the selected departure window are counted, including those s
 | Failed | Trips with no usable route or abandoned during the wait. |
 | Still travelling or waiting | Trips unresolved when their allowance expired, including vehicles waiting to enter. |
 | Arrival mean and P90 | Elapsed time from the scheduled start for completed trips, including the entry queue. P90 is the 90th percentile of those times. |
-| Paired change | Mean change for the same drivers arriving under both plans. |
+| Paired change | Mean change for the same travellers arriving under both plans. |
 | Origin impact | Difference in total capped minutes for all departures from that district or gateway. |
 
 A positive change means more time or more unserved trips under B. The capped mean and the unserved count should be read together, since arrival times alone can improve when a plan cuts off a slow district. Increasing the limit helps distinguish long regional trips from failures.
@@ -57,3 +67,23 @@ In all three runs the total queue time at junction 3275 fell. The citywide chang
 ```sh
 node --experimental-strip-types scripts/green-plans.mjs 1729 1730 1731
 ```
+
+## Fuchengmen footbridge
+
+In **Beijing · Inner city**, build the [footbridge to 阜成门](walking.md#footbridge-trial-at-阜成门) from (15250, 11709) to the station entrance. Select **Statistics → Compare plans → Use previous layout**, then check **Include walking and scheduled transit**. Set the start to 07:45 and the seed to 7331. Keep the 15-minute window, five-minute warm-up and 30-minute limit. Select 月坛北里 in the origin list to compare trips on foot with those by metro.
+
+The citywide figures from the [replay script](../scripts/footbridge-plans.mjs) use the initial district populations and a demand multiplier of 0.55. The city in the game has already grown for 30 minutes by the time it opens at 07:45, so the requests in a new game can differ from those in the table.
+
+```sh
+node --experimental-strip-types scripts/footbridge-plans.mjs 7331 7332 7333
+```
+
+| Seed | Requests | Road to walk | Road to metro | Metro to road | Arrived A | Arrived B | Mean capped time B − A (s) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 7331 | 7,425 | 23 | 7 | 4 | 7,129 | 7,128 | −1.0 |
+| 7332 | 7,506 | 16 | 4 | 1 | 7,263 | 7,287 | −7.7 |
+| 7333 | 7,574 | 19 | 7 | 3 | 7,302 | 7,306 | −6.4 |
+
+More people switched from road travel to walking than to metro in all three runs. The citywide mean fell slightly in each run, but the number arriving by the deadline fell by one in the first and rose by 24 and four in the others. In the first run, only 12 of the 23 people who switched to walking arrived within 30 minutes. All 23 arrived on time by road under A. A footbridge can make a longer walk possible even when driving would be faster.
+
+For a control run, both plans used the original layout and seed 7331. All 7,425 requests retained their mode. Both plans had 7,129 timely arrivals, two failures and 294 unfinished trips. The mean difference in paired arrival times was zero.

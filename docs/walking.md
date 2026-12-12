@@ -38,10 +38,10 @@ The [offline browser check](../scripts/station-play.mjs) includes two trials. A 
 
 The [morning comparison](../scripts/beijing-footbridge.mjs) starts both layouts at 07:15 with seed 7331 and crash generation disabled. First boardings at 阜成门 were counted from 07:15 to 09:45. Transfers were excluded.
 
-| Origin | Entrances in range before | After | First boardings before | After |
-| --- | ---: | ---: | ---: | ---: |
-| 阜外医院 | 0 of 9 | 4 of 9 | 0 | 0 |
-| 百万庄 | 0 of 8 | 1 of 8 | 0 | 11 |
-| 月坛北里 | 0 of 9 | 2 of 9 | 0 | 24 |
+| Origin   | Entrances in range before |  After | First boardings before | After |
+| -------- | ------------------------: | -----: | ---------------------: | ----: |
+| 阜外医院 |                    0 of 9 | 4 of 9 |                      0 |     0 |
+| 百万庄   |                    0 of 8 | 1 of 8 |                      0 |    11 |
+| 月坛北里 |                    0 of 9 | 2 of 9 |                      0 |    24 |
 
-Both runs use the same initial seed. After the first change in travel choices, later random draws can be used for different trips. Citywide road entry timeouts increased from 146 to 152 in this pair of runs. A single pair cannot establish whether the link reduces congestion. The [road plan comparison](comparison.md) holds departures fixed but excludes walking and transit, so it cannot measure the effect of the bridge.
+Both runs use the same initial seed. After the first change in travel choices, later random draws can be used for different trips. Citywide road entry timeouts increased from 146 to 152 in this pair of runs. A single pair cannot establish whether the link reduces congestion. For a [paired comparison](comparison.md#fuchengmen-footbridge) of the same departures under both layouts, enable **Include walking and scheduled transit**.
