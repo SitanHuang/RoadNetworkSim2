@@ -1,0 +1,56 @@
+export type Point = { x: number, y: number }
+export type Control = 'auto' | 'priority' | 'stop' | 'signal' | 'free'
+export interface Junction extends Point {
+  id: number
+  control: Control
+  cycle: number
+  split: number
+  offset: number
+  priority?: number
+  banned: [number, number][]
+}
+export const classes = {
+  street: { title: 'Street', speed: 40, lanes: 1, oneWay: false },
+  avenue: { title: 'Avenue', speed: 60, lanes: 2, oneWay: false },
+  highway: { title: 'Expressway', speed: 100, lanes: 3, oneWay: false },
+  ramp: { title: 'Ramp', speed: 50, lanes: 1, oneWay: true }
+}
+export type Kind = keyof typeof classes
+export interface Road {
+  id: number
+  name: string
+  a: number
+  b: number
+  points: Point[]
+  kind: Kind
+  lanes: number
+  oneWay: boolean
+  speed: number
+  bridge: boolean
+  closed: boolean
+}
+export const uses = {
+  housing: 'Residential', office: 'Office', retail: 'Commercial', industry: 'Industrial',
+  school: 'School', stadium: 'Stadium', airport: 'Airport', leisure: 'Attraction', hospital: 'Hospital'
+}
+export type Use = keyof typeof uses
+export interface Zone {
+  id: number
+  name: string
+  use: Use
+  polygon: Point[]
+  capacity: number
+  occupied: number
+  frontage?: number
+  automatic?: boolean
+}
+export interface City {
+  name: string
+  next: number
+  nodes: Junction[]
+  roads: Road[]
+  zones: Zone[]
+}
+export function emptyCity(name = 'New town'): City {
+  return { name, next: 1, nodes: [], roads: [], zones: [] }
+}
