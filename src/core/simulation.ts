@@ -5,10 +5,10 @@ import type { Incident, IncidentLog } from './incidents.ts'
 import { speedAt, approachSpeed, radiusAt } from './alignment.ts'
 import { gradeAt } from '../terrain/model.ts'
 import { TransitSystem } from '../transit/system.ts'
-import { size, bits, vehicleFor } from './vehicles.ts'
+import { size, bits } from './vehicles.ts'
 import { Demand, Random } from './demand.ts'
 import type { Trip } from './demand.ts'
-import { advance, chooseLane, changeLane } from './driving.ts'
+import { advance, changeLane } from './driving.ts'
 import type { Car, Traffic } from './driving.ts'
 import { lossLog, recordLoss } from './losses.ts'
 import type { Reason } from './losses.ts'
@@ -16,11 +16,10 @@ import { History } from './history.ts'
 import type { City } from './model.ts'
 import { Graph, green } from './routes.ts'
 import type { Edge } from './routes.ts'
-import type { Driveway } from './frontage.ts'
-import { at, project } from './geometry.ts'
+import { Admission } from './admission.ts'
+import { relocation } from './relocation.ts'
 
 export const dt = .4
-type EntryPlan={path:number[],curb:boolean,reconsider:number}
 const perMinute = 60/dt
 
 export class Simulation {
@@ -35,7 +34,7 @@ export class Simulation {
   traffic = new Map<number,Traffic>()
   cars = new Map<number,Car>()
   pending: Trip[] = []
-  private plans = new Map<Trip,EntryPlan>()
+  private admission = new Admission()
   history = new History()
   tick: number
   next = 1
@@ -72,7 +71,7 @@ export class Simulation {
     if(t.block)throw new Error('This direction already has a blocked lane.')
     const entry={id:this.incidents.next++,edge,lane,x,start:this.time,end:this.time+seconds,kind,cause,vehicle}
     this.incidents.active.push(entry)
-    for(const [trip,plan] of this.plans)if(plan.path.includes(edge))this.plans.delete(trip)
+    this.admission.invalidate(edge)
     this.attach(entry)
     this.graph.refresh()
     return entry
@@ -135,76 +134,14 @@ export class Simulation {
     this.history.failed++
   }
 
-  // Waiting for an entry gap takes many admission cycles. Stagger route
-  // reviews by driver style and keep the original choice of street access.
-  private entryPlan(trip:Trip):EntryPlan|undefined {
-    const {origin,target}=trip
-    const vehicle=trip.vehicle!
-    const {profile,perception,style}=trip.driver!
-    const {entry,exit}=trip
-    let curb=true
-    const first=entry && this.graph.edges.get(entry.edge)
-    const last=exit && this.graph.edges.get(exit.edge)
-    let path:number[]|undefined
-    if(first&&!last&&!(first.forbidden&bits[vehicle])&&this.graph.nodes.has(target)) {
-      const tail=this.graph.route(first.to.id,target,profile,first.id,0,vehicle,perception)
-      if(tail)path=[first.id,...tail]
-    } else if(last&&!first&&!(last.forbidden&bits[vehicle])&&this.graph.nodes.has(origin)) {
-      path=this.graph.route(origin,last.to.id,profile,0,last.id,vehicle,perception)
-    } else if(first && last && entry && exit && !(first.forbidden&bits[vehicle]) && !(last.forbidden&bits[vehicle])) {
-      if(first===last && entry.x+6<exit.x) path=[first.id]
-      else {
-        const rest=this.graph.route(first.to.id,last.to.id,profile,first.id,last.id,vehicle,perception)
-        if(rest) path=[first.id,...rest]
-      }
-    }
-    // A cul-de-sac or a turn ban can make a particular driveway inaccessible.
-    // Allow a walk to another entrance before counting an unserved trip.
-    if(!path) {
-      curb=false
-      if(this.graph.nodes.has(origin) && this.graph.nodes.has(target))
-        path=this.graph.route(origin,target,profile,0,0,vehicle,perception)
-    }
-    if(path?.length)return {path,curb,reconsider:this.time+30+60*style}
-  }
-
   private spawn(trip: Trip) {
-    const {target,start} = trip
-    const vehicle=trip.vehicle??=vehicleFor(trip.purpose,this.rng.draw())
-    const heavy=vehicle==='truck'||vehicle==='bus'
-    if(!trip.driver) {
-      const draw=this.rng.draw()
-      trip.driver={profile:trip.trial?.profile??(draw<.25?1:draw<.5?2:0),
-        style:trip.trial?.style??this.rng.draw(),
-        perception:trip.busRun?0:1+(trip.trial?trip.trial.id%32:Math.floor(this.rng.draw()*32))}
+    const result=this.admission.attempt(this,trip)
+    if(result==='waiting')return false
+    if(typeof result==='string')this.fail(trip,result)
+    else {
+      if(!trip.trial)this.next++
+      this.cars.set(result.id,result)
     }
-    const {profile,style}=trip.driver
-    let plan=this.plans.get(trip)
-    if(!plan || plan.reconsider<=this.time)plan=this.entryPlan(trip)
-    if(!plan || this.time-start>900) {
-      this.plans.delete(trip)
-      const missing=!trip.entry&&trip.origin<0||!trip.exit&&trip.target<0
-      this.fail(trip,plan?'entry':missing?'access':'route')
-      return true
-    }
-    const {path,curb}=plan
-    const entry=curb?trip.entry:undefined, exit=curb?trip.exit:undefined
-    const t=this.traffic.get(path[0])!
-    const lane=chooseLane(t,this.graph.edges.get(path[1]))
-    const x=entry?.x??0, line=t.lanes[lane]
-    let slot=line.length
-    while(slot && line[slot-1].x<x) slot--
-    const follower=line[slot]
-    if(slot && line[slot-1].x-x<size(line[slot-1].vehicle)+4 || follower && x-follower.x<size(vehicle)+3+follower.speed*1.5) {
-      this.plans.set(trip,plan)
-      return false
-    }
-    this.plans.delete(trip)
-    const car: Car = { ...trip, entry, exit, target:exit?this.graph.edges.get(exit.edge)!.to.id:target, path:[...path],lane,id:trip.trial?.id??this.next++,speed:0,x,
-      standstill:0,distance:0,delay:this.time-start,profile,gap:heavy?1.95-style*.45:1.8-style*.9,
-      power:heavy?.8+.3*style:1.1+style, factor:heavy?.86+style*.12:.88+style*.23, changed:0,lastCheck:this.time }
-    this.cars.set(car.id,car)
-    line.splice(slot,0,car)
     return true
   }
 
@@ -362,7 +299,7 @@ export class Simulation {
 
   private refreshPolicies() {
     if(!this.graph.hasAccessRules)return
-    this.plans.clear()
+    this.admission.invalidate()
     // A save can fall on the hour, before the first step under the new rules.
     // On restore the masks are current but the vehicles still need rerouting.
     this.graph.setHour(Math.floor(this.time/3600)%24)
@@ -419,7 +356,7 @@ export class Simulation {
   }
 
   replace(city: City) {
-    this.plans.clear()
+    this.admission.invalidate()
     this.junctions=new RightOfWay()
     const previous = this.traffic
     this.traffic = new Map()
@@ -439,24 +376,7 @@ export class Simulation {
         t.exits = old.exits
       }
     }
-    const relocate=(location:Driveway) => {
-      const old=previous.get(location.edge)?.edge
-      if(!old)return
-      const current=this.graph.edges.get(old.id)
-      if(current && old.from.id===current.from.id && old.to.id===current.to.id)
-        return {edge:current.id,x:location.x*current.length/old.length}
-      const point=at(old.road.points,old.id>0?location.x:old.length-location.x)
-      let best=1, found
-      for(const candidate of this.graph.edges.values()) {
-        if(Math.sign(candidate.id)!==Math.sign(old.id))continue
-        const snap=project(candidate.road.points,point)
-        if(snap.distance<best) {
-          best=snap.distance
-          found={edge:candidate.id,x:old.id>0?snap.along:candidate.length-snap.along}
-        }
-      }
-      return found
-    }
+    const {relocate,restoreCar}=relocation(previous,this.graph,this.traffic)
     this.incidents.active=this.incidents.active.filter(entry=>{
       const next=relocate(entry)
       if(!next)return false
@@ -470,40 +390,10 @@ export class Simulation {
       if(trip.exit)trip.exit=relocate(trip.exit)
     }
     for (const car of this.cars.values()) {
-      const where=relocate({edge:car.path[0],x:car.x})
-      const t=where && this.traffic.get(where.edge)
-      if(car.exit) {
-        car.exit=relocate(car.exit)
-        if(car.exit) car.target=this.graph.edges.get(car.exit.edge)!.to.id
-      }
-      if(!t || !this.graph.nodes.has(car.target)) {
+      if(!restoreCar(car)){
         this.fail(car,'edit')
         this.cars.delete(car.id)
-        continue
       }
-      car.x=where!.x
-      // Keep a driver's planned route if every remaining movement is legal.
-      // A local edit should only trigger searches for the affected drivers.
-      let valid=car.path[0]===t.edge.id
-      let last=t.edge
-      for(let i=1;valid && i<car.path.length;i++) {
-        const next=this.graph.edges.get(car.path[i])
-        if(!next || next.forbidden&bits[car.vehicle??'car'] || !last.next.includes(next))valid=false
-        else last=next
-      }
-      if(!valid || last.to.id!==car.target || car.exit && car.exit.edge!==last.id) {
-        const atExit=car.exit && car.exit.edge===t.edge.id && car.exit.x>=car.x
-        const remaining=atExit?[]:this.graph.route(t.edge.to.id,car.target,car.profile,t.edge.id,car.exit?.edge,car.vehicle,car.driver?.perception)
-        if(!remaining) {
-          this.fail(car,'edit')
-          this.cars.delete(car.id)
-          continue
-        }
-        car.path=[t.edge.id,...remaining]
-      }
-      if(!valid||car.committed!==undefined&&car.committed>=(this.traffic.get(car.path[1])?.lanes.length??0))delete car.committed
-      car.lane = Math.min(car.lane,t.lanes.length-1)
-      t.lanes[car.lane].push(car)
     }
     this.sortLanes()
     this.measure()
@@ -517,7 +407,7 @@ export class Simulation {
     return {
       incidents:this.incidents,conditions:this.conditions,hazards:this.hazards.state,
       tick:this.tick,next:this.next,seed:this.rng.state,completed:this.completed,failed:this.failed,losses:this.losses,
-      cars:[...this.cars.values()],pending:this.pending,plans:this.pending.map(t=>this.plans.get(t)??null),events:this.demand.events,history:this.history,
+      cars:[...this.cars.values()],pending:this.pending,plans:this.admission.snapshot(this.pending),events:this.demand.events,history:this.history,
       walk:this.walk.state,transit:this.transit.state,
       busy:this.junctions.snapshot(),traffic:[...this.traffic].map(([id,t]) =>
         [id,t.edge.delay,t.flow,t.exits,t.count,t.speed,t.queue])
@@ -536,8 +426,7 @@ export class Simulation {
     this.transit.restore(state.transit)
     this.walk.restore(state.walk)
     this.pending = state.pending
-    this.plans.clear()
-    state.plans?.forEach((plan,i)=>{if(plan)this.plans.set(this.pending[i],plan)})
+    this.admission.restore(this.pending,state.plans)
     this.junctions.restore(state.busy)
     this.demand.events = state.events
     this.init()
