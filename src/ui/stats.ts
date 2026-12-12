@@ -112,6 +112,7 @@ export function overview(game:Game,minutes:number) {
       ${row('On road',num(count))}${row('Queued',num(queue))}
       ${row('Speed',speed.toFixed(1)+' km/h')}${row('Waiting',num(sim.pending.length))}
       ${row('Residents',num(population))}${row('Active events',events.length)}
+      ${sim.incidents.active.length?btn('events',sim.incidents.active.length+' lane closures','danger'):''}
       ${game.policy.mode==='budget'?row('Balance',num(game.policy.balance)) : ''}
     </div></div>
     <div class="dock">${group('Time series',select('trend','',minutes,{15:'15 min',30:'30 min',60:'1 h',180:'3 h'})+btn('stats',icon('expand',14),'clear','Expand statistics'))}
@@ -141,7 +142,7 @@ export function analytics(game:Game,windowSize:number,key:Series) {
   return `${head('Traffic statistics','close')}
   <section>
     <div class="row">${tabs('window',{'15':'15 min','60':'1 hour','360':'6 hours','1440':'24 hours'},String(windowSize))}
-    <div class="line">${btn('baseline',base?'Replace baseline':'Pin baseline')}${base?btn('unpin','Clear'):''}${btn('csv','Export CSV')}</div></div>
+    <div class="line">${btn('trial/open','Compare plans')}${btn('baseline',base?'Replace baseline':'Pin baseline')}${base?btn('unpin','Clear'):''}${btn('csv','Export CSV')}</div></div>
     <p>Averages over ${samples.length} one-minute samples. ${base?.length?`Changes use the ${base.length} samples ending at ${clock(base.at(-1)!.time)}. The dashed line is the baseline.`:'Pin the current period to compare it with a later one.'}</p>
     <div class="stats">${(Object.keys(series) as Series[]).map(comparison).join('')}</div>
   </section>

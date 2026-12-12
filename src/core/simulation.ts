@@ -78,6 +78,18 @@ export class Simulation {
     if(reverse&&entry.kind==='Crash')reverse.opposite=t.edge.length-entry.x
   }
 
+  displayIncidents(log:IncidentLog) {
+    if(!this.incidents.active.length&&!log.active.length&&this.incidents.next===log.next)return
+    for(const i of this.incidents.active) {
+      const t=this.traffic.get(i.edge)!
+      t.block=undefined
+      t.edge.disruption=0
+    }
+    this.incidents=log
+    for(const i of log.active)this.attach(i)
+    this.graph.refresh()
+  }
+
   clearIncident(id:number) {
     const list=this.incidents.active
     const i=list.findIndex(entry=>entry.id===id)

@@ -1,3 +1,5 @@
+import { disposeExperiment, experimentPanel, experimentAction } from './experiment/ui.ts'
+import { incidentList } from './ui/incidents.ts'
 import { intentDetail } from './ui/intent.ts'
 import { terrainAction } from './terrain/ui.ts'
 import { transitAction, transitChange, updateTransit } from './transit/ui.ts'
@@ -87,6 +89,7 @@ function update() {
   if(home && !el('panel').querySelector('.plots:hover,tr[data-road]:hover,select:focus')) el('panel').innerHTML=overview(game,trend)
   el('summary').innerHTML=home?'':strip(game)
   if(v.selection&&el('detail')) el('detail').innerHTML=detail(game,v.selection,v)
+  if(el('closures')&&!el('closures').matches(':hover'))el('closures').innerHTML=incidentList(game,v.selection?.id)
   if(el('intent')&&!el('intent').matches(':hover'))el('intent').innerHTML=intentDetail(game,v)
   if(v.tool==='transit')updateTransit(game,v)
   if(modal==='stats'&&dialog.open&&!dialog.querySelector('.plots:hover,tr[data-road]:hover')) el('modal').innerHTML=analytics(game,windowSize,series)
@@ -95,11 +98,12 @@ function update() {
 function show(key:string,html:string) {
   modal=key
   el('modal').innerHTML=html
-  dialog.classList.toggle('large',key==='stats')
+  dialog.classList.toggle('large',key==='stats'||key==='trial')
   if(!dialog.open) {dialog.showModal();dialog.scrollTop=0}
 }
 
 function load(next:Game,camera?:Save['camera']) {
+  if(game)disposeExperiment(game)
   runtime?.dispose()
   game=next
   runtime=new Clock(game,report)
@@ -212,6 +216,21 @@ async function action(command:string) {
     case 'unpin':game.baseline=undefined;update();break
     case 'help':show(key,help());break
     case 'city':show(key,citySettings(game,v));break
+    case 'trial':
+      if(arg==='open')show('trial',experimentPanel(game))
+      else experimentAction(command,game,()=>{
+        if(dialog.open&&modal==='trial')el('modal').innerHTML=experimentPanel(game)
+      })
+      break
+    case 'block':{
+      const edge=Number(field('edge').value)
+      if(!field('percent').reportValidity()||!field('clearance').reportValidity())return
+      const x=game.sim.graph.edges.get(edge)!.length*Number(field('percent').value)/100
+      runtime.block(edge,Number(field('lane').value),x,60*Number(field('clearance').value),arg as 'Crash'|'Works')
+      render()
+      break
+    }
+    case 'clearIncident':runtime.clear(id);if(dialog.open)await action('events');else render();break
     case 'stats':show(key,analytics(game,windowSize,series));break
     case 'events':show(key,events(game,id));break
     case 'cancel':game.sim.demand.events.splice(id,1);await action('events');break
@@ -269,6 +288,7 @@ async function change(target:HTMLInputElement) {
   if(dialog.open) {
     if(modal!=='city') return
     if(key==='mode') {game.policy.mode=value as typeof game.policy.mode;await action('city')}
+    if(key==='rain'||key==='frequency')game.sim.conditions[key]=Number(value)
     if(key==='pace') game.policy.pace=Number(value)
     if(key==='scale') game.scale=Number(value)
     if(key==='detail') {v.detail=value as typeof v.detail;v.dirty=true}

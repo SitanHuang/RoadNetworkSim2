@@ -1,3 +1,4 @@
+import { transitInspect } from '../transit/inspect.ts'
 import { transitClick } from '../transit/ui.ts'
 import { profile } from '../terrain/model.ts'
 import { editPolicy } from './policies.ts'
@@ -166,7 +167,7 @@ export class Editor {
         else {v.routeEnd=hit.id;this.plan()}
         break
       case 'erase':this.remove(hit);return
-      default:this.inspect(hit);return
+      default:if(!transitInspect(game,v,p))this.inspect(hit);else this.render();return
     }
     this.render()
   }
@@ -200,6 +201,7 @@ export class Editor {
   change(key:string,value:string|number|boolean) {
     const {game,v}=this
     const hit=v.selection
+    if(['edge','lane','clearance','percent'].includes(key))return
     if(key==='auto') game.policy.auto=Boolean(value)
     else if(key==='approach') v.approach=Number(value)
     else if(v.tool==='road') {

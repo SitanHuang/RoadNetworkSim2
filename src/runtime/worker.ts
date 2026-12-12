@@ -6,10 +6,12 @@ import { compare } from '../experiment/compare.ts'
 import type { TrialSpec } from '../experiment/compare.ts'
 import { FrameWriter } from './frames.ts'
 
-type Settings={name:string,scale:number,policy:Policy,events:Surge[]}
+type Settings={conditions:{rain:number,frequency:number},name:string,scale:number,policy:Policy,events:Surge[]}
 export type Request=
   | {type:'compare',spec:TrialSpec}
   | {type:'init',state:ReturnType<Game['save']>}
+  | {type:'block',edge:number,lane:number,x:number,seconds:number,kind:'Crash'|'Works'}
+  | {type:'clear',id:number}
   | {type:'edit',city:City,revision:number}
   | {type:'settings',settings:Settings}
   | {type:'advance',steps:number,buffer?:ArrayBuffer}
@@ -29,6 +31,10 @@ self.onmessage=({data}:MessageEvent<Request>)=>{
     case 'init':
       game=Game.load(data.state)
       break
+    case 'block':
+      if(!game.sim.traffic.get(data.edge)?.block)game.sim.block(data.edge,data.lane,data.x,data.seconds,data.kind)
+      break
+    case 'clear':game.sim.clearIncident(data.id);break
     case 'edit':
       game.city=data.city
       game.sim.replace(game.city)
@@ -37,6 +43,7 @@ self.onmessage=({data}:MessageEvent<Request>)=>{
       break
     case 'settings': {
       const {policy,events,name,scale}=data.settings
+      game.sim.conditions=data.settings.conditions
       game.policy=policy
       game.scale=scale
       game.city.name=name

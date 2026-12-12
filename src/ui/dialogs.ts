@@ -1,4 +1,5 @@
 import type { Game } from '../city/game.ts'
+import { incidentList } from './incidents.ts'
 import { finances, value } from '../city/growth.ts'
 import { length } from '../core/geometry.ts'
 import type { View } from './view.ts'
@@ -27,6 +28,8 @@ export function citySettings(game:Game,v:View) {
     ${select('mode','Development',policy.mode,{access:'Access and jobs',planned:'Planned growth',fixed:'Hold occupancy',budget:'Access with budget'})}
     ${input('pace','Growth multiplier',policy.pace,'min="0" max="10" step=".1"')}
     ${input('scale','Trip multiplier',game.scale,'min="0" max="8" step=".1"')}
+    ${select('rain','Weather',game.sim.conditions.rain,{0:'Dry',0.5:'Light rain',1:'Heavy rain'})}
+    ${select('frequency','Crash exposure',game.sim.conditions.frequency,{0:'Off',1:'Base',10:'Elevated ×10',100:'Stress test ×100'})}
     ${input('auto','Develop new roads',policy.auto)}
     <p>Access depends on travel time to homes and destinations. Planned growth fills districts at the selected pace regardless of access. Hold occupancy to isolate the effects of a road edit.</p>
     ${policy.mode==='budget'?`<p>Construction and upgrades cost credits. Taxes and upkeep accrue throughout the day. Growth stops in debt.</p>
@@ -57,7 +60,7 @@ export function events(game:Game,id?:number) {
     <div class="buttons">${btn('schedule','Schedule traffic','solid')}</div>`}
     </section><section><h3>Scheduled waves</h3>
     ${sim.demand.events.map((e,i)=>`<div class="row"><div>${esc(destinations[e.zone])} · ${e.outbound?'Out':'In'}<br><small>Day ${Math.floor(e.start/86400)+1} · ${clock(e.start)}–${clock(e.start+e.duration)} · ${num(e.volume)} vehicles</small></div>${btn('cancel/'+i,'Cancel')}</div>`).join('')||'<p>No extra trips scheduled.</p>'}
-    </section>`
+    </section>${incidentList(game)}`
 }
 
 export function help() {

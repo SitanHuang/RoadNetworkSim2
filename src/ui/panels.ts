@@ -1,3 +1,5 @@
+import { incidentTools } from './incidents.ts'
+import { transitItinerary } from '../transit/inspect.ts'
 import { intentPanel } from './intent.ts'
 import { policyPanel } from './policies.ts'
 import { names } from '../core/vehicles.ts'
@@ -96,6 +98,7 @@ export function panel(game:Game,v:View) {
       ${intentPanel(game,v)}
       <section>${roadFields(r)}${input('closed','Close to traffic',r.closed)}
       <div class="buttons">${btn('reverse','Reverse direction')}${remove}</div></section>
+      ${incidentTools(game,r)}
       ${profileChart(sim.graph.edges.get(r.id)?.profile)}
       ${policyPanel(r)}
       <section><h3>Junctions</h3><div class="buttons">${btn('node-id/'+r.a,'Start · '+r.a)}${btn('node-id/'+r.b,'End · '+r.b)}</div></section>`
@@ -134,6 +137,7 @@ export function detail(game:Game,hit:Selection,v:View) {
       ${row('Distance',metres(c.distance))}${row('Speed',num(c.speed*3.6)+' km/h')}
       ${row('Delay',num(c.delay)+' s')}${row('Route changes',c.changed)}
       ${row('Preference',['Travel time','Main roads','Familiar route'][c.profile])}
+      ${transitItinerary(game,c)}
       <p>${[...new Set(c.path.map(id=>esc(name(sim.graph.edges.get(id)!.road))))].join(' → ')}</p>`
   }
   if(hit.type==='road') {

@@ -57,12 +57,24 @@ export class Clock {
       this.sentRevision=g.revision
       this.send({type:'edit',city:g.city,revision:g.revision})
     }
-    const settings={name:g.city.name,policy:g.policy,scale:g.scale,events:g.sim.demand.events}
+    const settings={conditions:g.sim.conditions,name:g.city.name,policy:g.policy,scale:g.scale,events:g.sim.demand.events}
     const signature=JSON.stringify(settings)
     if(this.settings!==signature) {
       this.settings=signature
       this.send({type:'settings',settings})
     }
+  }
+
+  block(edge:number,lane:number,x:number,seconds:number,kind:'Crash'|'Works') {
+    this.sync()
+    this.game.sim.block(edge,lane,x,seconds,kind)
+    this.send({type:'block',edge,lane,x,seconds,kind})
+  }
+
+  clear(id:number) {
+    this.sync()
+    this.game.sim.clearIncident(id)
+    this.send({type:'clear',id})
   }
 
   update(delta:number) {
