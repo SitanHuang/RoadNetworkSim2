@@ -26,7 +26,8 @@ export function beijing() { return unpack(data,'Beijing') }
 
 function unpack(layout:Layout,name:string) {
   const c=emptyCity(name)
-  const kind:Record<string,Kind>={Driveway:'street',Street:'street',Boulevard:'avenue',Highway:'highway',Freeway:'highway',Ramp:'ramp'}
+  // Legacy L4 highways served roadside buildings. L41 freeways had controlled access.
+  const kind:Record<string,Kind>={Driveway:'street',Street:'street',Boulevard:'avenue',Highway:'avenue',Freeway:'highway',Ramp:'ramp'}
   const cells=new Map<string,{x:number,y:number,homes:number,jobs:number,visits:number}>()
   for(const [x,y,type] of layout.nodes) {
     c.nodes.push({x:+x*75,y:+y*75,id:c.next++,control:type==='light'?'signal':type==='stop'?'stop':type==='yield'?'priority':'free',
