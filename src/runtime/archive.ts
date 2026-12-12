@@ -1,0 +1,36 @@
+import type { Game } from '../city/game.ts'
+import { dt } from '../core/simulation.ts'
+
+type State = ReturnType<Game['save']>
+type Camera = { x: number; y: number; zoom: number }
+export type Save = { state: State; camera: Camera }
+
+type Archive = Pick<State, 'underlay' | 'baseline'> & {
+  payload: Blob
+  name: string
+  time: number
+}
+export type Snapshot = State | Archive
+export type StoredSave = { state: Snapshot; camera: Camera }
+
+// Large saves can contain millions of route entries. Keep those objects
+// off the rendering thread until the player reopens the city.
+export function archive(state: State): Archive {
+  return {
+    underlay: state.underlay,
+    baseline: state.baseline,
+    name: state.city.name,
+    time: state.simulation.tick * dt,
+    payload: new Blob([JSON.stringify({ ...state, underlay: undefined, baseline: undefined })], {
+      type: 'application/json',
+    }),
+  }
+}
+
+export async function unpack({ state, camera }: StoredSave): Promise<Save> {
+  if (!('payload' in state)) return { state, camera }
+  const restored: State = JSON.parse(await state.payload.text())
+  restored.underlay = state.underlay
+  restored.baseline = state.baseline
+  return { state: restored, camera }
+}

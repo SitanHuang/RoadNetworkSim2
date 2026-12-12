@@ -1,3 +1,4 @@
+import { archive } from './archive.ts'
 import { Game } from '../city/game.ts'
 import { accessibility } from '../city/access.ts'
 import type { City } from '../core/model.ts'
@@ -90,8 +91,14 @@ self.onmessage = ({ data }: MessageEvent<Request>) => {
       scope.postMessage({ type: 'frame', revision, frame }, buffers)
       break
     }
-    case 'snapshot':
-      scope.postMessage({ type: 'snapshot', id: data.id, state: game.save() })
+    case 'snapshot': {
+      const state = game.save()
+      scope.postMessage({
+        type: 'snapshot',
+        id: data.id,
+        state: game.sim.cars.size >= 10000 ? archive(state) : state,
+      })
       break
+    }
   }
 }

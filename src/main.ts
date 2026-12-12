@@ -36,7 +36,7 @@ import {
   read,
   store,
 } from './ui/storage.ts'
-import type { Save } from './ui/storage.ts'
+import { unpack, type Save } from './runtime/archive.ts'
 
 const v = new View(),
   map = new MapRenderer(v)
@@ -114,6 +114,7 @@ function load(next: Game, camera?: Save['camera']) {
   runtime?.dispose()
   game = next
   runtime = new Clock(game, report, () => {
+    el('clock').dataset.tick = String(game.sim.tick)
     if (playback.paused) update()
   })
   playback.refresh(game.sim.time)
@@ -312,7 +313,11 @@ async function action(command: string) {
       el('open').click()
       break
     case 'export':
-      download(game.city.name + '.json', JSON.stringify(await snapshot()), 'application/json')
+      download(
+        game.city.name + '.json',
+        JSON.stringify(await unpack(await snapshot())),
+        'application/json',
+      )
       break
     case 'csv': {
       const samples = game.sim.history.samples

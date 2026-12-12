@@ -1,9 +1,7 @@
 import { Game } from '../city/game.ts'
 
-export type Save = {
-  state: ReturnType<Game['save']>
-  camera: { x: number; y: number; zoom: number }
-}
+import { unpack, type Save, type StoredSave } from '../runtime/archive.ts'
+export type { Save }
 export type Entry = { id: string; name: string; when: number; time: number; temporary?: boolean }
 
 function database() {
@@ -22,7 +20,7 @@ function database() {
   })
 }
 
-async function readDisk(id: string): Promise<Save | undefined> {
+async function readDisk(id: string): Promise<StoredSave | undefined> {
   const db = await database()
   const req = db.transaction('cities').objectStore('cities').get(id)
   db.close()
@@ -42,7 +40,7 @@ async function entriesDisk(): Promise<Entry[]> {
   })
 }
 
-async function storeDisk(id: string, save?: Save) {
+async function storeDisk(id: string, save?: StoredSave) {
   const db = await database()
   const tr = db.transaction(['cities', 'index'], 'readwrite')
   if (save) {
@@ -60,7 +58,7 @@ async function storeDisk(id: string, save?: Save) {
   })
 }
 
-export function download(name: string, data: string, type: string) {
+export function download(name: string, data: string | Blob, type: string) {
   const link = document.createElement('a')
   link.download = name
   link.href = URL.createObjectURL(new Blob([data], { type }))
@@ -68,7 +66,9 @@ export function download(name: string, data: string, type: string) {
   setTimeout(() => URL.revokeObjectURL(link.href), 5000)
 }
 
-function metadata(id: string, save: Save): Entry {
+function metadata(id: string, save: StoredSave): Entry {
+  if ('payload' in save.state)
+    return { id, name: save.state.name, when: Date.now(), time: save.state.time }
   const { city, simulation } = save.state
   return { id, name: city.name, when: Date.now(), time: simulation.tick * 0.4 }
 }
@@ -78,8 +78,8 @@ type Warning = (message: string) => void
 
 export class CityStore {
   private repository: typeof indexed
-  private memory = new Map<string, { save: Save; entry: Entry }>()
-  private unreadable?: Save
+  private memory = new Map<string, { save: StoredSave; entry: Entry }>()
+  private unreadable?: StoredSave
   private canRead = true
   private listener?: Warning
   readonly status = { temporary: false, recovery: false, warning: '' }
@@ -110,7 +110,7 @@ export class CityStore {
     this.warn(reason + ' New saves are kept in this tab only. Export JSON before closing.', error)
   }
 
-  async read(id: string): Promise<Save | undefined> {
+  private async fetch(id: string): Promise<StoredSave | undefined> {
     const copy = this.memory.get(id)
     if (copy) return structuredClone(copy.save)
     if (id === 'auto' && this.status.recovery) return
@@ -124,6 +124,11 @@ export class CityStore {
       if (saved !== undefined) return saved
     }
     if (id !== 'auto') throw new Error('This snapshot is no longer available.')
+  }
+
+  async read(id: string) {
+    const save = await this.fetch(id)
+    if (save) return unpack(save)
   }
 
   async entries() {
@@ -142,7 +147,7 @@ export class CityStore {
     return [...index.values()].sort((a, b) => b.when - a.when)
   }
 
-  async store(id: string, save?: Save) {
+  async store(id: string, save?: StoredSave) {
     if (!save) {
       if (this.memory.delete(id) || (id === 'auto' && this.status.recovery)) return
       await this.repository.store(id)
@@ -162,18 +167,24 @@ export class CityStore {
   }
 
   async restoreAuto() {
-    const saved = await this.read('auto')
-    if (saved === undefined) return
+    const record = await this.fetch('auto')
+    if (record === undefined) return
     try {
+      const saved = await unpack(record)
       return { game: Game.load(saved.state), camera: saved.camera }
     } catch (error) {
       this.status.recovery = true
-      this.unreadable = saved
+      this.unreadable = record
       this.warn(
         'The previous autosave could not be opened and has been preserved. Use Save snapshot or Export JSON to keep new work.',
         error,
       )
     }
+  }
+
+  get recoveryPayload() {
+    const state = this.unreadable?.state
+    if (state && 'payload' in state) return state.payload
   }
 
   recoveryJSON() {
@@ -186,9 +197,13 @@ export const storageStatus = files.status
 export const onStorageWarning = (fn: Warning) => files.onWarning(fn)
 export const warnPreferences = (error: unknown) =>
   files.warn('Display preferences are only available in this tab.', error)
-export const store = (id: string, save?: Save) => files.store(id, save)
+export const store = (id: string, save?: StoredSave) => files.store(id, save)
 export const read = (id: string) => files.read(id)
 export const entries = () => files.entries()
 export const restoreAuto = () => files.restoreAuto()
 export const downloadRecovery = () =>
-  download('unreadable-autosave.json', files.recoveryJSON(), 'application/json')
+  download(
+    'unreadable-autosave.json',
+    files.recoveryPayload ?? files.recoveryJSON(),
+    'application/json',
+  )

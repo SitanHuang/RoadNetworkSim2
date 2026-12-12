@@ -1,11 +1,12 @@
+import type { Snapshot } from './archive.ts'
 import { applyFrame } from './frames.ts'
 import { dt } from '../core/simulation.ts'
 import type { Game } from '../city/game.ts'
 import type { Request } from './worker.ts'
 
 declare const workerSource: string
-type State = ReturnType<Game['save']>
-type Pending = { resolve: (state: State) => void; reject: (reason: Error) => void }
+
+type Pending = { resolve: (state: Snapshot) => void; reject: (reason: Error) => void }
 
 export class Clock {
   private worker: Worker
@@ -112,10 +113,10 @@ export class Clock {
   }
 
   snapshot() {
-    if (this.failure) return Promise.reject<State>(this.failure)
+    if (this.failure) return Promise.reject<Snapshot>(this.failure)
     this.sync()
     const id = ++this.serial
-    const promise = new Promise<State>((resolve, reject) =>
+    const promise = new Promise<Snapshot>((resolve, reject) =>
       this.pending.set(id, { resolve, reject }),
     )
     this.send({ type: 'snapshot', id })
