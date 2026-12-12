@@ -1,13 +1,16 @@
 import type { City } from '../core/model.ts'
 import { gatewayLabel, updateExternalDemand } from './boundary.ts'
-import type { Generated } from './names.ts'
+import { renameGenerated, type Generated, type Naming } from './names.ts'
 
-export type Metadata =
+type Label =
   | { type: 'line'; id: number; name?: string; color?: string }
   | { type: 'stop'; id: number; name: string }
   | { type: 'node'; id: number; name?: string }
   | { type: 'road'; id: number; name: string; generated?: Generated }
   | { type: 'zone' | 'gateway'; id: number; name: string; automatic?: boolean }
+
+type Language = { type: 'naming'; naming?: Naming; labels?: Record<number, string> }
+export type Metadata = Label | Language
 
 type Fields = {
   name?: string
@@ -16,7 +19,7 @@ type Fields = {
   automatic?: boolean
 }
 
-function target(city: City, change: Metadata): Fields {
+function target(city: City, change: Label): Fields {
   const match = ({ id }: { id: number }) => id === change.id
   switch (change.type) {
     case 'line':
@@ -43,25 +46,46 @@ function exchange<K extends keyof Fields>(item: Fields, change: Fields, key: K) 
   change[key] = previous
 }
 
+// Generating a name again can produce a different suffix after a road has been
+// upgraded. Keep the previous labels in undo history for that reason.
+function applyLanguage(city: City, change: Language): Language {
+  const labels: Record<number, string> = {}
+  const previous = city.naming
+  if (change.naming === undefined) delete city.naming
+  else city.naming = change.naming
+  for (const item of [...city.roads, ...city.zones]) {
+    if (!item.generated || item.generated.label !== item.name) continue
+    labels[item.id] = item.name
+    if (change.labels) {
+      item.name = change.labels[item.id]
+      item.generated = { group: item.generated.group, label: item.name }
+    }
+  }
+  if (!change.labels) renameGenerated(city)
+  return { type: 'naming', naming: previous, labels }
+}
+
+function relabelGateways(city: City) {
+  for (const node of city.nodes) {
+    if (!node.gateway?.automatic) continue
+    const road = city.roads.find((r) => r.a === node.id || r.b === node.id)!
+    node.gateway.name = gatewayLabel(node, road)
+  }
+}
+
 /** Apply a batch in place and return the batch needed to undo it. */
 export function applyMetadata(city: City, changes: Metadata[]): Metadata[] {
-  let gateways = false
   const inverse = changes.map((change) => {
+    if (change.type === 'naming') return applyLanguage(city, change)
     const item = target(city, change)
     const restore = { ...change }
     for (const key of ['name', 'color', 'generated', 'automatic'] as const) {
       if (key in restore) exchange(item, restore, key)
     }
-    if (change.type === 'road' && city.boundary) {
-      const road = city.roads.find((r) => r.id === change.id)!
-      for (const id of [road.a, road.b]) {
-        const node = city.nodes.find((n) => n.id === id)!
-        if (node.gateway?.automatic) node.gateway.name = gatewayLabel(node, road)
-      }
-    }
-    if (change.type === 'gateway' && 'automatic' in change) gateways = true
     return restore
   })
-  if (gateways) updateExternalDemand(city)
+  if (city.boundary && changes.some((c) => c.type === 'road' || c.type === 'naming'))
+    relabelGateways(city)
+  if (changes.some((c) => c.type === 'gateway' && 'automatic' in c)) updateExternalDemand(city)
   return inverse.reverse()
 }

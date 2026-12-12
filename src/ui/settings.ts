@@ -1,5 +1,4 @@
 import type { Game } from '../city/game.ts'
-import { renameGenerated } from '../city/names.ts'
 import type { Naming } from '../city/names.ts'
 import { controls } from './navigation.ts'
 import { preferences } from './preferences.ts'
@@ -13,10 +12,7 @@ export function restorePreferences() {
 
 export function applySetting(game: Game, v: View, key: string, value: string | number | boolean) {
   if (key === 'naming') {
-    game.edit((city) => {
-      city.naming = value as Naming
-      renameGenerated(city)
-    })
+    game.metadata({ type: 'naming', naming: value as Naming })
     v.dirty = true
   }
   if (key === 'boundary') {

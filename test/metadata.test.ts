@@ -5,6 +5,7 @@ import { applyMetadata } from '../src/city/metadata.ts'
 import { service } from '../src/transit/model.ts'
 import { Editor } from '../src/ui/editor.ts'
 import { View } from '../src/ui/view.ts'
+import { applySetting } from '../src/ui/settings.ts'
 import { corridor } from './fixture.ts'
 
 function starter() {
@@ -169,4 +170,40 @@ test('an automatic gateway follows road names until the gateway is named manuall
   game.undo()
   assert.equal(a.gateway!.name, 'West · Main')
   assert.equal(game.revision, 0)
+})
+
+test('an automatic naming language change restores the labels in use before the change', () => {
+  const city = corridor()
+  city.boundary = 1
+  city.roads[0].kind = 'highway'
+  city.roads[0].generated = { group: 5, label: 'Main' }
+  city.roads[1].generated = { group: 6, label: 'Customised' }
+  city.zones[0].generated = { group: 8, label: city.zones[0].name }
+  const game = new Game(city)
+  const original = structuredClone(city)
+  const peer = structuredClone(city)
+  const v = new View()
+  const flush = () => {
+    applyMetadata(peer, structuredClone(game.drainMetadata()))
+    assert.deepEqual(peer, city)
+    assert.equal(game.revision, 0)
+  }
+  applySetting(game, v, 'naming', 'zh')
+  flush()
+  assert.match(city.roads[0].name, /高速公路|快速路/)
+  assert.equal(city.nodes[0].gateway!.name, 'West · ' + city.roads[0].name)
+  assert.equal(city.roads[1].name, 'Main')
+  assert.match(city.zones[0].name, /[\u3400-\u9fff]/)
+  const chinese = structuredClone(city)
+  applySetting(game, v, 'naming', 'off')
+  flush()
+  assert.equal(city.naming, 'off')
+  assert.equal(city.roads[0].name, chinese.roads[0].name)
+  game.undo()
+  game.undo()
+  flush()
+  assert.deepEqual(city, original)
+  game.undo(true)
+  flush()
+  assert.deepEqual(city, chinese)
 })
