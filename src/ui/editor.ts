@@ -160,7 +160,7 @@ export class Editor {
         }
         return
       case 'transit':transitClick(game,v,p);break
-      case 'terrain':case 'measure':v.points.push(p);break
+      case 'walk':case 'terrain':case 'measure':v.points.push(p);break
       case 'route':
         if(hit?.type!=='node') {notify('Choose a junction.');return}
         if(v.routeEnd||!v.routeStart) {v.reset();v.routeStart=hit.id}

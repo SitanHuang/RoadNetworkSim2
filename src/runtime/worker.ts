@@ -57,7 +57,7 @@ self.onmessage=({data}:MessageEvent<Request>)=>{
         if(performance.now()-start>25)break
       }
       const frame=writer.write(game,data.buffer)
-      const buffers=[frame.positions.buffer as ArrayBuffer]
+      const buffers=[frame.positions.buffer as ArrayBuffer,frame.walk.positions.buffer as ArrayBuffer]
       if(frame.links)buffers.push(frame.links.buffer as ArrayBuffer)
       scope.postMessage({type:'frame',revision,frame},buffers)
       break

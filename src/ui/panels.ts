@@ -1,3 +1,4 @@
+import { walkPanel } from '../walk/ui.ts'
 import { incidentTools } from './incidents.ts'
 import { transitItinerary } from '../transit/inspect.ts'
 import { intentPanel } from './intent.ts'
@@ -38,6 +39,7 @@ export function search(city:City,q:string) {
 
 export function panel(game:Game,v:View) {
   const {city,sim}=game
+  if(v.tool==='walk')return walkPanel(game,v)
   if(v.tool==='terrain')return terrainPanel(game,v)
   if(v.tool==='transit')return transitPanel(game,v)
   if(v.tool==='road') return `${head('Build roads')}

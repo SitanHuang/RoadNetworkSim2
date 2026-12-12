@@ -1,3 +1,4 @@
+import { Walking } from '../walk/system.ts'
 import { mergeLane } from './ramps.ts'
 import { risk, cause, baseline } from './incidents.ts'
 import type { Incident, IncidentLog } from './incidents.ts'
@@ -25,6 +26,7 @@ export class Simulation {
   graph: Graph
   demand: Demand
   transit: TransitSystem
+  walk: Walking
   rng: Random
   conditions={rain:0,frequency:1}
   incidents:IncidentLog={next:1,active:[],past:[],exposure:0}
@@ -43,6 +45,7 @@ export class Simulation {
     this.graph = new Graph(city)
     this.demand = new Demand(city,this.graph)
     this.transit=new TransitSystem(city,this.graph)
+    this.walk=new Walking(city,this.transit.network.foot)
     this.rng = new Random(seed)
     this.hazards=new Random(seed^0x1a5d328)
     this.incidents.exposure=-Math.log(1-this.hazards.draw())
@@ -378,11 +381,11 @@ export class Simulation {
       else if(this.tick%25===0)this.attach(entry)
     }
     if(this.tick%9000===0)this.refreshPolicies()
-    if(!controlled)this.transit.step(this.time,this.pending)
+    if(!controlled){this.walk.step(this.time);this.transit.step(this.time,this.pending)}
     if (this.tick%5 === 0) {
       if(!controlled) {
         const fresh=this.demand.generate(this.time,dt*5,scale,this.rng)
-        this.pending.push(...this.transit.assign(fresh,this.rng))
+        this.pending.push(...this.transit.assign(this.walk.assign(fresh,this.rng),this.rng))
       }
       if (this.pending.length) this.pending = this.pending.filter(trip => !this.spawn(trip))
     }
@@ -410,6 +413,7 @@ export class Simulation {
     this.graph = new Graph(city)
     this.graph.setHour(Math.floor(this.time/3600)%24)
     this.transit.replace(city,this.graph)
+    this.walk.replace(city,this.transit.network.foot)
     const events = this.demand.events
     this.demand = new Demand(city,this.graph)
     this.demand.events = events.filter(event => this.demand.gates.has(event.zone))
@@ -501,7 +505,7 @@ export class Simulation {
       incidents:this.incidents,conditions:this.conditions,hazards:this.hazards.state,
       tick:this.tick,next:this.next,seed:this.rng.state,completed:this.completed,failed:this.failed,
       cars:[...this.cars.values()],pending:this.pending,events:this.demand.events,history:this.history,
-      transit:this.transit.state,
+      walk:this.walk.state,transit:this.transit.state,
       busy:[...this.busy],traffic:[...this.traffic].map(([id,t]) =>
         [id,t.edge.delay,t.flow,t.exits,t.count,t.speed,t.queue])
     }
@@ -516,6 +520,7 @@ export class Simulation {
     this.failed = state.failed
     this.history = Object.assign(new History(),state.history)
     this.transit.restore(state.transit)
+    this.walk.restore(state.walk)
     this.pending = state.pending
     this.busy = new Map(state.busy.filter(([,value])=>Array.isArray(value)))
     this.demand.events = state.events

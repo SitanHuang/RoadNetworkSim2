@@ -1,3 +1,4 @@
+import type { WalkPlan } from '../walk/model.ts'
 import type { TransitPlan } from '../transit/model.ts'
 import type { TerrainData } from '../terrain/model.ts'
 export type VehicleKind = 'car' | 'truck' | 'bus' | 'service' | 'taxi'
@@ -60,6 +61,7 @@ export interface City {
   nodes: Junction[]
   roads: Road[]
   zones: Zone[]
+  walk?: WalkPlan
   transit?: TransitPlan
   terrain?: TerrainData
   regional?: { pairs:number[], hourly:number }

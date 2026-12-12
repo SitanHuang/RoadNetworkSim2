@@ -1,3 +1,4 @@
+import { walkAction, updateWalk } from './walk/ui.ts'
 import { disposeExperiment, experimentPanel, experimentAction } from './experiment/ui.ts'
 import { incidentList } from './ui/incidents.ts'
 import { intentDetail } from './ui/intent.ts'
@@ -35,6 +36,7 @@ const hints:Record<Tool,string>={
   road:'Click to build   ·   Shift locks angle   ·   Alt releases snap   ·   Right-click ends a road',
   zone:'Click to assign land use   ·   Enter finishes a district',
   route:'Select two junctions to compare distance and delay',
+  walk:'Click a path or trace a walk   ·   Enter applies   ·   Right-click clears',
   transit:'Add stops or select a line   ·   Enter saves   ·   Backspace removes the last stop',
   terrain:'Download a region or draw a polygon   ·   Enter applies   ·   Right-click clears',
   measure:'Click points to measure   ·   Right-click to clear',
@@ -42,7 +44,7 @@ const hints:Record<Tool,string>={
   erase:'Click a road or district to remove it   ·   Ctrl + Z to undo',
   search:'Find a road or district by name'
 }
-const hotkeys:Record<string,Tool>={v:'inspect',r:'road',z:'zone',d:'erase',p:'route',m:'measure',i:'trace',u:'transit',g:'terrain'}
+const hotkeys:Record<string,Tool>={v:'inspect',r:'road',z:'zone',d:'erase',p:'route',m:'measure',i:'trace',w:'walk',u:'transit',g:'terrain'}
 
 function initBar() {
   for(const i of document.querySelectorAll<HTMLElement>('[data-icon]')) i.innerHTML=icon(i.dataset.icon!)
@@ -51,7 +53,7 @@ function initBar() {
   el('edit').innerHTML=btn('undo',icon('undo',16),'','Undo (Ctrl+Z)')+btn('redo',icon('redo',16),'','Redo (Ctrl+Y)')
   el('tools').innerHTML=Object.entries(tools).map(([key,title],i)=>{
     const hot=Object.keys(hotkeys).find(k=>hotkeys[k]===key)?.toUpperCase()??'Ctrl+F'
-    const short:Record<string,string>={inspect:'Select',road:'Road',zone:'Zone',erase:'Erase',route:'Route',measure:'Measure',terrain:'Terrain',transit:'Transit',trace:'Trace',search:'Find'}
+    const short:Record<string,string>={inspect:'Select',road:'Road',zone:'Zone',erase:'Erase',route:'Route',measure:'Measure',terrain:'Terrain',walk:'Walk',transit:'Transit',trace:'Trace',search:'Find'}
     return (i===4?'<div class="divider"></div>':'')+btn('tool/'+key,icon(key,17)+'<span>'+short[key]+'</span>','',title+' ('+hot+')')
   }).join('')
   el('layers').innerHTML=Object.entries(layers).map(([k,l])=>btn('layer/'+k,l)).join('')
@@ -91,6 +93,7 @@ function update() {
   if(v.selection&&el('detail')) el('detail').innerHTML=detail(game,v.selection,v)
   if(el('closures')&&!el('closures').matches(':hover'))el('closures').innerHTML=incidentList(game,v.selection?.id)
   if(el('intent')&&!el('intent').matches(':hover'))el('intent').innerHTML=intentDetail(game,v)
+  if(v.tool==='walk')updateWalk(game)
   if(v.tool==='transit')updateTransit(game,v)
   if(modal==='stats'&&dialog.open&&!dialog.querySelector('.plots:hover,tr[data-road]:hover')) el('modal').innerHTML=analytics(game,windowSize,series)
 }
@@ -133,6 +136,7 @@ async function save(id=String(Date.now())) {
 
 function example(key:string) {
   const city=key==='linton'?linton():key==='beijing'?beijing():key==='millbrook'?starter():key==='northmoor'?installTransit(metropolis()):emptyCity()
+  city.walk={enabled:true,paths:[]}
   const g=new Game(city,7.25*3600)
   if(key!=='empty') {
     g.scale=key==='linton'?1.45:key==='northmoor'?.4:1
@@ -156,6 +160,7 @@ async function action(command:string) {
   const [key,arg]=command.split('/')
   const id=Number(arg)
   switch(key) {
+    case 'walk':walkAction(arg,game,v,render);break
     case 'terrain':await terrainAction(arg,game,v,render);break
     case 'tx':transitAction(game,v,command);render();break
     case 'junction':junctionAction(arg,game,v,render);break
@@ -338,7 +343,7 @@ function bind() {
     if(key===' ') {e.preventDefault();if(!e.repeat)execute('pause');return}
     if(v.tool==='transit' && (key==='backspace'||key==='enter')) {e.preventDefault();execute(key==='enter'?'tx/save':'tx/back');return}
     if(key==='escape') {editor.tool(v.points.length?v.tool:'inspect');return}
-    if(key==='enter'&&v.points.length) {e.preventDefault();execute(v.tool==='terrain'?'terrain/apply':'finish');return}
+    if(key==='enter'&&v.points.length) {e.preventDefault();execute(v.tool==='terrain'||v.tool==='walk'?v.tool+'/apply':'finish');return}
     if(key==='backspace'&&v.points.length) {e.preventDefault();v.points.pop();render();return}
     if(key==='delete') execute('remove')
     if(key==='f') execute('fit')
