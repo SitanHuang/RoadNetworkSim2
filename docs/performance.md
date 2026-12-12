@@ -26,6 +26,17 @@ node scripts/navigation.mjs '' index.html 2 2.5
 node scripts/navigation.mjs '' index.html 2 9
 ```
 
+## Directional speed map
+
+The [street benchmark](../scripts/frames.mjs) opens **Traffic → Speed → 15m**, enables **By direction** and selects W Roosevelt Rd (3282) in Chicago or 阜成门内大街 (2395) in Beijing. The queue inspector stays open. The Chicago run starts from the Friday 18:30 save. A fresh morning is prepared for Beijing, so queues may differ between runs.
+
+```sh
+node scripts/frames.mjs chicago-rush 6
+node scripts/frames.mjs beijing-inner 6
+```
+
+In two trials in a 1440 × 900 offline browser at device scale 1, both views averaged 60 frames/s with the camera stationary and during wheel zoom. The 95th-percentile frame interval during zoom was 17.6–17.7 ms in Chicago and 17.5–17.6 ms in Beijing. Six seconds elapsed in the simulation during each six-second measurement at 1×. These short runs exclude startup and cover only the selected streets.
+
 ## Traffic over time
 
 [Chicago over a full day](chicago-day.md) includes speeds, station use, unfinished trips and queue lengths. Demand changes through the day, so the morning snapshot alone cannot establish whether the road network clears between peaks. In particular, a decline in waiting vehicles can indicate that trip requests expired. Check arrivals and failures over the same period.

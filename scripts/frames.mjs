@@ -20,6 +20,11 @@ const click = (cmd) =>
     .first()
     .click()
 const field = (key) => page.locator('[data-field="' + key + '"]')
+const source = process.argv[2]
+const streets = new Map([
+  ['chicago-rush', 3282],
+  ['beijing-inner', 2395],
+])
 const duration = Number(process.argv[3] ?? 8) * 1000
 const shot = async (name) => {
   await page.waitForTimeout(300)
@@ -31,16 +36,36 @@ try {
   await page.goto('file://' + process.cwd() + '/index.html')
   await page.waitForSelector('#panel .values')
   await click('rate/1')
-  await page.locator('#open').setInputFiles(process.argv[2])
-  await page.waitForFunction(() => document.querySelector('#name').textContent !== 'Linton')
-  await page.waitForTimeout(3500)
+  const road = streets.get(source)
+  if (road) {
+    await click('files')
+    await click('new/' + source)
+    await page.waitForFunction(
+      () => document.querySelector('#name').textContent !== 'Linton',
+      undefined,
+      { timeout: 120000 },
+    )
+    await click('layer/speed')
+    await click('map-window/15')
+    await click('directions')
+    await page.keyboard.press('Control+f')
+    await page.fill('#query', 'Road ' + road)
+    await click('focus/' + road)
+    await click('rate/1')
+    await page.waitForSelector('[data-action="directions"].on')
+    await page.waitForTimeout(2500)
+  } else {
+    await page.locator('#open').setInputFiles(source)
+    await page.waitForFunction(() => document.querySelector('#name').textContent !== 'Linton')
+    await page.waitForTimeout(3500)
+  }
   if (process.env.INDIVIDUAL) {
     await click('city')
     await field('detail').selectOption('individual')
     await click('close')
   }
   console.log((await txt('panel')).slice(0, 160), await txt('fps'))
-  await shot('regional')
+  await shot(road ? source + '-street' : 'regional')
   for (const move of [false, true]) {
     const res = await page.evaluate(
       async ({ move, duration }) => {
