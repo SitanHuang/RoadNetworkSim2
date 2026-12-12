@@ -34,6 +34,9 @@ export function stopWarning(game: Game, stop: Stop) {
 const clamp = (n: number, min: number, max: number) => Math.max(min, Math.min(max, Math.round(n)))
 function setLine(line: Line, key: string, value: number | string | boolean) {
   switch (key) {
+    case 'color':
+      line.color = String(value)
+      break
     case 'name':
       line.name = String(value).trim() || line.name
       break

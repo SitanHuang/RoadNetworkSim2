@@ -264,6 +264,7 @@ export function transitAction(game: Game, v: View, command: string) {
 }
 
 export function transitChange(game: Game, v: View, key: string, value: string | number | boolean) {
-  changeProperty(game, editing(game), key, value)
+  if (key === 'tx/muted') v.muteRoads = Boolean(value)
+  else changeProperty(game, editing(game), key, value)
   v.dirty = true
 }

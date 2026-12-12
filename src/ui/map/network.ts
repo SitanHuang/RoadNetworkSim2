@@ -86,12 +86,14 @@ function roadColor(game: Game, r: Road, layer: View['layer']) {
   return r.kind === 'street' ? '#353a3f' : '#171b20'
 }
 
+const contextRoads = { street: '#d3d7da', avenue: '#b6bec3', highway: '#9ba6ad', ramp: '#a9b3b9' }
+
 export function drawRoads(
   ctx: Context,
   game: Game,
   v: View,
   roads: Road[],
-  { thematic }: Overlays,
+  { thematic, muted }: Overlays,
 ) {
   const z = v.zoom,
     chosen = v.selection
@@ -112,7 +114,7 @@ export function drawRoads(
     }
     for (const r of roads) {
       if (bridge !== r.bridge) continue
-      const color = roadColor(game, r, v.layer)
+      const color = muted && !r.closed ? contextRoads[r.kind] : roadColor(game, r, v.layer)
       const w = width(r, z, v.lanesVisible)
       if (r.closed) ctx.setLineDash([6 / z, 6 / z])
       stroke(ctx, pavement(game.sim.graph, r), w / z, color)
@@ -123,6 +125,7 @@ export function drawRoads(
     if (bridge)
       for (const [road, color] of ramps)
         joinRamp(ctx, game.sim.graph, road, z, color, v.lanesVisible)
+    if (muted) continue
     for (const road of roads)
       if (bridge === road.bridge) markings(ctx, game.sim.graph, road, z, v.lanesVisible, thematic)
   }

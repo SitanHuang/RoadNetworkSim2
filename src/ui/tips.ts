@@ -119,6 +119,9 @@ const fields: Record<string, string> = {
   'cal/duration': 'Minutes over which each wave starts. Shorter windows concentrate demand.',
   'cal/stay': 'For a return journey, wait this many minutes after the inbound wave ends.',
 
+  'tx/muted':
+    'Fade roads and hide ordinary traffic while planning public transport. Traffic and Volume layers still show road conditions.',
+  'tx/color': 'Choose the colour of this service on the map and in the service list.',
   'tx/name': 'Change the name used on the transit map, timetable and passenger itineraries.',
   'tx/enforce':
     'Require space for full platforms and keep the curve radius above the minimum on every rail section.',

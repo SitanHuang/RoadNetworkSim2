@@ -190,19 +190,20 @@ export class MapRenderer {
       v.dirty = true
     }
     if (v.follow && target) v.center(v.locate(game, target, fraction))
-    const dots = v.vehicles && individual(z, v.detail)
+    const { muted } = overlays(v)
+    const dots = !muted && v.vehicles && individual(z, v.detail)
     this.drawBackground(game, dots)
     const gpu = dots && z < 1.25 ? this.gpu : undefined
     this.traffic.hidden = !gpu
     gpu?.draw(sim, v, fraction, this.ratio)
-    drawTraffic(ctx, game, v, gpu ? 'gpu' : dots ? 'canvas' : 'none')
+    if (!muted) drawTraffic(ctx, game, v, gpu ? 'gpu' : dots ? 'canvas' : 'none')
     drawSelection(ctx, game, v)
-    if (v.vehicles) drawWalkers(ctx, sim.walk, sim.time + fraction, z)
+    if (!muted && v.vehicles) drawWalkers(ctx, sim.walk, sim.time + fraction, z)
     drawTransit(ctx, game, v, fraction)
     drawIntent(ctx, game, v)
     if (walker) traceWalk(ctx, walker, sim.time + fraction, z)
     if (target) transitHighlight(ctx, game, v, target)
-    drawIncidents(ctx, game, z)
+    if (!muted) drawIncidents(ctx, game, z)
     drawJunction(ctx, game, v)
     drawPreview(ctx, game, v)
   }

@@ -1104,6 +1104,19 @@ tr td.approach {
 tr[data-action]:hover td {
   background: var(--hover);
 }
+.transit-map {
+  padding: 3px 12px;
+  background: var(--pale);
+  border-bottom: 1px solid var(--line);
+}
+.transit-map .row {
+  margin: 0;
+}
+input[type='color'] {
+  padding: 1px 3px;
+  width: 76px;
+  cursor: pointer;
+}
 .journey {
   margin-top: 12px;
 }

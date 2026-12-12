@@ -29,10 +29,13 @@ export const flows = [
 ] as const
 
 export function overlays(v: View) {
+  const muted =
+    v.tool === 'transit' && v.muteRoads && (v.layer === 'network' || v.layer === 'zones')
   return {
+    muted,
     thematic: v.layer === 'speed' || v.layer === 'flow',
     zoning: v.layer === 'zones' || v.tool === 'zone',
-    aggregate: v.vehicles && !individual(v.zoom, v.detail) && v.layer === 'network',
+    aggregate: !muted && v.vehicles && !individual(v.zoom, v.detail) && v.layer === 'network',
     labels: v.labels && (v.tool !== 'transit' || v.zoom > 1.5),
   }
 }

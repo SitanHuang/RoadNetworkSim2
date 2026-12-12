@@ -43,6 +43,7 @@ export class View {
   lots = true
   lanesVisible = false
   vehicles = true
+  muteRoads = true
   detail: Detail = 'auto'
   nodes = false
   pointer?: Point

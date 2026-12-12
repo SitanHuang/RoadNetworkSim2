@@ -13,6 +13,7 @@ export interface Stop extends Point {
 }
 export interface Line {
   id: number
+  color?: string
   name: string
   mode: Mode
   stops: number[]

@@ -1,6 +1,6 @@
 import type { Game } from '../city/game.ts'
 import { endpoint } from '../core/external.ts'
-import { btn, clock, esc, head, num, row, tabs } from '../ui/html.ts'
+import { btn, clock, esc, head, input, num, row, tabs } from '../ui/html.ts'
 import type { View } from '../ui/view.ts'
 import { editing, transitClick as place } from './editor.ts'
 import { block, ell, heading, paragraph, section, table, values } from './components.ts'
@@ -11,7 +11,7 @@ import type { Point } from '../core/model.ts'
 import { counts, modes } from './model.ts'
 import type { Line, Mode, Stop, TransitFrame } from './model.ts'
 import { circuit, nextDeparture } from './network.ts'
-import { colour } from './render.ts'
+import { colour } from './colour.ts'
 
 export { drawTransit } from './render.ts'
 export { transitAction, transitChange } from './editor.ts'
@@ -236,10 +236,11 @@ function live(game: Game) {
   return overview(game, frame)
 }
 
-export function transitPanel(game: Game, _v: View) {
+export function transitPanel(game: Game, v: View) {
   const { page, draft, warning } = editing(game)
   return (
     head('Public transport') +
+    `<div class="transit-map">${input('tx/muted', 'Mute roads on network map', v.muteRoads)}</div>` +
     (draft ? '' : tabs('tx/tab', { lines: 'Lines', stops: 'Stops', journeys: 'Journeys' }, page)) +
     (warning ? `<section class="bad">${esc(warning)}</section>` : '') +
     controls(game) +

@@ -15,14 +15,7 @@ import { drawIntent, drawJourney } from './overlay.ts'
 import { walkerPoint } from './walking.ts'
 import { passengerPosition } from './position.ts'
 
-const tones = {
-  bus: ['#9b4e20', '#994331', '#92561a'],
-  metro: ['#116394', '#1f4f84', '#177390'],
-  rail: ['#176558', '#276246', '#326652'],
-}
-export function colour(line: Pick<Line, 'id' | 'mode'>) {
-  return tones[line.mode][line.id % 3]
-}
+import { colour } from './colour.ts'
 
 const buses = new WeakMap<Game, Map<number, Car>>()
 export function busCars(game: Game, runs: RunFrame[]) {
@@ -312,7 +305,9 @@ export function drawTransit(ctx: CanvasRenderingContext2D, game: Game, v: View, 
   }
   const headings = new Map<Stop, number>()
   if (draft) {
-    const tint = tones[draft.mode][0]
+    const tint = colour(
+      draft.existing ? network.lines.get(draft.existing)! : { id: 0, mode: draft.mode },
+    )
     const edit = proposal(draft, snap)
     if (draft.mode === 'bus') {
       path(edit.loop ? [...edit.stops, edit.stops[0]] : edit.stops, tint, 2.5, true)

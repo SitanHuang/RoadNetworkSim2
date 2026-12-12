@@ -5,6 +5,7 @@ import { block, buttons, ell, heading, paragraph, section, table } from './compo
 import type { Draft } from './draft.ts'
 import { editing } from './editor.ts'
 import { modes } from './model.ts'
+import { colour } from './colour.ts'
 import type { Line, Mode, Stop } from './model.ts'
 import type { TransitNetwork } from './network.ts'
 import { alignment, platform, railWarnings, stopAngle, tightRadius, timing } from './rail.ts'
@@ -141,6 +142,7 @@ function lineControls(network: TransitNetwork, line: Line) {
   return section(
     heading(modes[mode]),
     input('tx/name', 'Line name', line.name, 'maxlength="40"'),
+    `<label class="row"><span>Line colour</span><input type="color" data-field="tx/color" value="${colour(line)}"></label>`,
     field('headway', 'Headway (min)', line.headway / 60, 1, 120),
     field('capacity', 'Passengers', line.capacity, 1, 3000),
     field('dwell', 'Min. dwell (s)', line.dwell, 5, 180),
