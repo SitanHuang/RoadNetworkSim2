@@ -4,7 +4,7 @@ import { dt } from '../core/simulation.ts'
 import type { Game } from '../city/game.ts'
 import type { Request } from './worker.ts'
 
-declare const workerSource: string
+import { startWorker } from './launch.ts'
 
 type Pending = { resolve: (state: Snapshot) => void; reject: (reason: Error) => void }
 
@@ -24,9 +24,7 @@ export class Clock {
 
   constructor(game: Game, onError: (error: Error) => void, onFrame = () => {}) {
     this.game = game
-    const url = URL.createObjectURL(new Blob([workerSource], { type: 'text/javascript' }))
-    this.worker = new Worker(url)
-    URL.revokeObjectURL(url)
+    this.worker = startWorker()
     this.worker.onerror = (event) => {
       this.failure = new Error(event.message || 'Simulation worker stopped.')
       for (const promise of this.pending.values()) promise.reject(this.failure)

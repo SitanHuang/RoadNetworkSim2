@@ -6,7 +6,7 @@ import { btn, clock, el, esc, head, num } from '../ui/html.ts'
 import type { Comparison, TrialSpec } from './compare.ts'
 import { results } from './results.ts'
 
-declare const workerSource: string
+import { startWorker } from '../runtime/launch.ts'
 
 type Settings = Required<Pick<TrialSpec, 'start' | 'minutes' | 'warmup' | 'limit' | 'seed'>>
 type Run = { settings: Settings; revision: number; result: Comparison }
@@ -78,13 +78,7 @@ function readSettings(): Settings | undefined {
 }
 
 function startTrial(game: Game, state: State, settings: Settings, render: () => void) {
-  const url = URL.createObjectURL(new Blob([workerSource], { type: 'text/javascript' }))
-  let worker: Worker
-  try {
-    worker = new Worker(url)
-  } finally {
-    URL.revokeObjectURL(url)
-  }
+  const worker = startWorker()
   state.worker = worker
   state.progress = 0
   state.settings = settings

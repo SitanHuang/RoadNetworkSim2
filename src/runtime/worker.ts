@@ -1,4 +1,5 @@
 import { archive } from './archive.ts'
+import { prepare, type Scenario } from '../city/prepare.ts'
 import { Game } from '../city/game.ts'
 import { accessibility } from '../city/access.ts'
 import type { City } from '../core/model.ts'
@@ -17,6 +18,7 @@ type Settings = {
   events: Surge[]
 }
 export type Request =
+  | { type: 'prepare'; scenario: Scenario }
   | { type: 'compare'; spec: TrialSpec }
   | { type: 'init'; state: ReturnType<Game['save']> }
   | {
@@ -40,6 +42,13 @@ const scope = self as unknown as { postMessage: (value: unknown, transfer?: Arra
 
 self.onmessage = ({ data }: MessageEvent<Request>) => {
   switch (data.type) {
+    case 'prepare': {
+      const city = prepare(data.scenario, (minute) =>
+        scope.postMessage({ type: 'progress', minute }),
+      )
+      scope.postMessage({ type: 'ready', state: city.save() })
+      break
+    }
     case 'compare': {
       const result = compare(data.spec, (fraction) =>
         scope.postMessage({ type: 'trial-progress', fraction }),

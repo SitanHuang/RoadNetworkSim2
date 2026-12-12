@@ -1,4 +1,5 @@
-import { example } from './city/examples.ts'
+import { example, scenario } from './city/examples.ts'
+import { populate } from './runtime/launch.ts'
 import { Playback } from './ui/playback.ts'
 import { hints, initBar, bindShortcuts } from './ui/toolbar.ts'
 import { applySetting, restorePreferences } from './ui/settings.ts'
@@ -153,6 +154,27 @@ function layer(key: typeof v.layer) {
   render()
 }
 
+async function startExample(key: string) {
+  if (key !== 'chicago') return example(key)
+  const setup = scenario(key)
+  show(
+    'prepare',
+    `<div class="head"><h1>Chicago</h1></div>
+  <section><p>Running the morning commute from 07:15 to 07:45.</p>
+  <label class="row"><progress max="${setup.minutes}" value="0"></progress><span id="preparing">07:15</span></label>
+  <div class="buttons">${btn('close', 'Cancel')}</div></section>`,
+  )
+  try {
+    return await populate(setup, dialog, (minute) => {
+      dialog.querySelector('progress')!.value = minute
+      el('preparing').textContent = clock(7.25 * 3600 + 60 * minute)
+    })
+  } catch (error) {
+    dialog.close()
+    throw error
+  }
+}
+
 async function action(command: string) {
   const [key, arg] = command.split('/')
   const id = Number(arg)
@@ -297,7 +319,8 @@ async function action(command: string) {
     case 'new':
     case 'load': {
       const data = key === 'load' ? await read(arg) : undefined
-      const next = data ? Game.load(data.state) : example(arg)
+      const next = data ? Game.load(data.state) : await startExample(arg)
+      if (!next) return
       await save()
       load(next, data?.camera)
       await save('auto')

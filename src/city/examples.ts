@@ -1,13 +1,12 @@
-import { Game } from './game.ts'
+import { prepare } from './prepare.ts'
 import { linton } from './linton.ts'
 import { beijing } from './beijing.ts'
 import { metropolis, starter } from './scenarios.ts'
 import { emptyCity } from '../core/model.ts'
-import { dt } from '../core/simulation.ts'
 import { installTransit } from '../transit/scenario.ts'
 import { preset } from '../presets/index.ts'
 
-export function example(key: string) {
+export function scenario(key: string) {
   const [region, kind] = key.split('-')
   const terrainOnly = kind === 'terrain'
   const geographic =
@@ -24,13 +23,11 @@ export function example(key: string) {
   city.naming = region === 'capital' || region === 'beijing' ? 'zh' : 'en'
   city.walk = { enabled: true, share: 0.6, paths: [] }
 
-  // Populate the network before the first morning inspection.
-  const game = new Game(city, 7.25 * 3600)
-  if (key !== 'empty' && !terrainOnly) {
-    const rates: Record<string, number> = { linton: 1.45, northmoor: 0.4 }
-    game.scale = geographic ? 0.7 : (rates[key] ?? 1)
-    const warmup = 30 * 60
-    for (let elapsed = 0; elapsed < warmup / dt; elapsed++) game.step()
-  }
-  return game
+  const rates: Record<string, number> = { linton: 1.45, northmoor: 0.4 }
+  const minutes = key === 'empty' || terrainOnly ? 0 : 30
+  return { city, scale: geographic ? 0.7 : (rates[key] ?? 1), minutes }
+}
+
+export function example(key: string) {
+  return prepare(scenario(key))
 }
