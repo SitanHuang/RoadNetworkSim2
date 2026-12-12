@@ -1,3 +1,4 @@
+import { separateDirections } from './map/directions.ts'
 import { drawAccess } from '../transit/access-map.ts'
 import { constrainPeriod } from './roads/timeline.ts'
 import { drawDemand } from './map/demand.ts'
@@ -41,6 +42,8 @@ export function backgroundSettings(v: View, highlighted?: string) {
     v.timeline,
     v.mapMinutes,
     v.trafficMetric,
+    v.byDirection,
+    separateDirections(v),
     v.tool,
     v.muteRoads,
     v.labels,

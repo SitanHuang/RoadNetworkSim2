@@ -28,9 +28,9 @@ export function queueReadings(game: Game, id: number, minutes: number) {
   if (reading.samples) return reading
 }
 
-export function queueFrequency(game: Game, road: Road, minutes: number) {
+export function queueFrequency(game: Game, road: Road, minutes: number, direction?: Edge) {
   let peak: { edge: Edge; share: number; reading: QueueReport } | undefined
-  for (const id of [road.id, -road.id]) {
+  for (const id of direction ? [direction.id] : [road.id, -road.id]) {
     const reading = queueReadings(game, id, minutes)
     if (!reading) continue
     const share = reading.blocked / reading.samples

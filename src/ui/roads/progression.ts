@@ -23,11 +23,12 @@ export const progressionBands = [
 ] as const
 export const progressionDefinition =
   arrivalDefinition +
-  ' Colours compare the share arriving on green with the share of the cycle that was green, in percentage points. The lower difference among directions with 30 or more detections sets the colour.'
+  ' Colours compare the share arriving on green with the share of the cycle that was green, in percentage points. In the combined view, the lower difference among directions with 30 or more detections sets the colour.'
 
 type Reading = Arrivals & { edge: Edge; difference: number; band: number; queue: number }
 type Summary = Arrivals & {
   roads: Map<number, Reading>
+  directions: Map<number, Reading>
   rows: Reading[]
   minute: number
   minutes: number
@@ -53,6 +54,7 @@ export function progressionTotals(game: Game, minutes: number) {
     onGreen: 0,
     expectedGreen: 0,
     roads: new Map(),
+    directions: new Map(),
     rows: [],
     minute,
     minutes,
@@ -75,6 +77,7 @@ export function progressionTotals(game: Game, minutes: number) {
       difference,
       band: band(arrivals, difference),
     }
+    totals.directions.set(edge.id, row)
     const other = totals.roads.get(edge.road.id)
     if (
       !other ||

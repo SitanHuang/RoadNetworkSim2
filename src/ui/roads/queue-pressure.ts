@@ -9,9 +9,9 @@ export function storageShare(edge: Edge, queued: number) {
   return (queued * 7) / (edge.length * edge.road.lanes)
 }
 
-export function queuePressure(game: Game, road: Road, minutes: number) {
+export function queuePressure(game: Game, road: Road, minutes: number, direction?: Edge) {
   let peak: { edge: Edge; queued: number; share: number } | undefined
-  for (const id of [road.id, -road.id]) {
+  for (const id of direction ? [direction.id] : [road.id, -road.id]) {
     const link = game.sim.traffic.get(id)
     if (!link) continue
     const queued = minutes ? averageQueue(game, id, minutes) : link.queue

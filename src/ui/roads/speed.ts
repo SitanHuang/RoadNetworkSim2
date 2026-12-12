@@ -1,5 +1,6 @@
 import { dischargeHint } from './discharge.ts'
 import type { Game } from '../../city/game.ts'
+import type { Edge } from '../../core/routes.ts'
 import type { Road } from '../../core/model.ts'
 import { num } from '../html.ts'
 import { heading } from './direction.ts'
@@ -17,16 +18,17 @@ export function fadeSpeed(
   road: Road,
   minutes: number,
   observations: { count: number },
+  direction?: Edge,
 ) {
   if (observations.count < 3) return true
   if (!minutes) return false
   const cached = pale.get(observations)
   if (cached !== undefined) return cached
-  const frequency = queueFrequency(game, road, minutes)
+  const frequency = queueFrequency(game, road, minutes, direction)
   const brief =
     !!frequency &&
     frequency.share < 0.1 &&
-    (queuePressure(game, road, minutes)?.share ?? Infinity) < 0.04
+    (queuePressure(game, road, minutes, direction)?.share ?? Infinity) < 0.04
   pale.set(observations, brief)
   return brief
 }

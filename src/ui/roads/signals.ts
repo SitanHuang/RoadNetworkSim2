@@ -39,7 +39,8 @@ function result(game: Game, edge: Edge, minutes: number): Result | undefined {
   return { edge, greens, missed, share, band, trackedGreens, queueAtGreen, stillWaiting }
 }
 
-export function signalReading(game: Game, road: Road, minutes: number) {
+export function signalReading(game: Game, road: Road, minutes: number, direction?: Edge) {
+  if (direction) return result(game, direction, minutes)
   let peak: Result | undefined
   for (const id of [road.id, -road.id]) {
     const edge = game.sim.graph.edges.get(id)

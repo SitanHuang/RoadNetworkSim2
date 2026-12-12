@@ -1,3 +1,4 @@
+import { separateDirections } from './directions.ts'
 import { progressionTotals, progressionDefinition, progressionBands } from '../roads/progression.ts'
 import { arrivalShare, greenShare } from '../roads/arrivals.ts'
 import { spillBands, spillDefinition } from '../roads/spillback.ts'
@@ -74,25 +75,33 @@ export function mapWindowButtons(v: View) {
   const spill = v.layer === 'speed' && v.trafficMetric === 'spillback'
   const progression = v.layer === 'speed' && v.trafficMetric === 'progression'
   const pressure = v.layer === 'speed' && v.trafficMetric === 'queue'
+  const split = separateDirections(v)
   const toggle =
     v.layer === 'speed'
       ? btn(
           'traffic-metric/speed',
           'Speed',
           v.trafficMetric === 'speed' ? 'on' : '',
-          'Mean speed as a share of the limit. Slow roads appear pale with fewer than three vehicle observations. In historical views, they also appear pale when queues occur in under 10% of readings and use under 4% of storage on average in each direction.',
+          'Mean speed as a share of the limit. Slow traffic appears pale with fewer than three vehicle observations. In historical views, it also appears pale when queues occur in under 10% of readings and use under 4% of storage on average' +
+            (split ? ' in that direction.' : ' in each direction.'),
         ) +
         btn(
           'traffic-metric/queue',
           'Queues',
           pressure ? 'on' : '',
-          'Higher of the two directional estimates. Each vehicle below 5 km/h counts as 7 m of lane space.',
+          (split
+            ? 'Each direction is shown separately. '
+            : 'Higher of the two directional estimates. ') +
+            'Each vehicle below 5 km/h counts as 7 m of lane space.',
         ) +
         btn(
           'traffic-metric/frequency',
           'Frequency',
           frequency ? 'on' : '',
-          'Share of ten-second readings with a queue. The more frequently queued direction sets the colour.',
+          'Share of ten-second readings with a queue. ' +
+            (split
+              ? 'Each direction is shown separately.'
+              : 'The more frequently queued direction sets the colour.'),
         ) +
         btn('traffic-metric/signals', 'Signals', signals ? 'on' : '', greenDefinition) +
         btn(
@@ -106,7 +115,8 @@ export function mapWindowButtons(v: View) {
   const live = pressure
     ? 'Queue at the latest ten-second sample'
     : v.layer === 'flow'
-      ? 'Vehicle exits in the last complete minute, both directions'
+      ? 'Vehicle exits in the last complete minute' +
+        (separateDirections(v) ? ' by direction' : ', both directions')
       : 'Mean speed at the latest 10-second sample, relative to the speed limit'
   const metric = progression
     ? progressionDefinition
@@ -119,10 +129,17 @@ export function mapWindowButtons(v: View) {
           : pressure
             ? 'Mean queue as a share of directional storage, including quiet minutes'
             : v.layer === 'flow'
-              ? 'Mean exits per minute in both directions'
+              ? 'Mean exits per minute' +
+                (separateDirections(v) ? ' by direction' : ' in both directions')
               : 'Mean speed from ten-second readings, weighted by vehicle observations relative to each minute’s speed limit'
   return (
     toggle +
+    btn(
+      'directions',
+      'By direction',
+      v.byDirection ? 'on' : '',
+      'Separate the two directions of travel at street scale. Each colour is on the driver’s right. Zoom in to see arrows.',
+    ) +
     [0, 15, 30, 60, 180, 360, 720, 1440]
       .filter((duration) => duration || !(frequency || signals || spill || progression))
       .map((duration) =>
@@ -146,6 +163,11 @@ function mapControls(v: View, samples: number, signalText: string) {
   controls.setAttribute('role', 'group')
   controls.setAttribute('aria-label', 'Map averaging period')
   controls.innerHTML = mapWindowButtons(v)
+  if (v.byDirection && !separateDirections(v)) {
+    const hint = document.createElement('span')
+    hint.textContent = 'Zoom in to separate directions'
+    controls.append(hint)
+  }
   if (v.mapMinutes) {
     const info = document.createElement('span')
     const frequency =
@@ -224,6 +246,8 @@ export function updateGuides(game: Game, v: View, layers: Overlays) {
     v.growthMetric,
     v.catchment?.minutes,
     v.trafficMetric,
+    v.byDirection,
+    separateDirections(v),
     layers.aggregate,
     layers.movement,
     layers.zoning,

@@ -491,6 +491,10 @@ async function action(command: string) {
       setTimeline(game, v, arg)
       render()
       break
+    case 'directions':
+      v.byDirection = !v.byDirection
+      v.dirty = true
+      break
     case 'traffic-metric':
       v.trafficMetric = arg as typeof v.trafficMetric
       syncRoadPeriod()

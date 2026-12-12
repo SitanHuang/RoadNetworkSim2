@@ -48,6 +48,7 @@ export class View {
   trafficMetric: 'speed' | 'queue' | 'frequency' | 'signals' | 'progression' | 'spillback' = 'speed'
   stationWalk?: import('../transit/access-map.ts').WalkStudy
   timeline?: number
+  byDirection = false
   mapMinutes = 0
   roadMinutes = 60
   tool: Tool = 'inspect'
