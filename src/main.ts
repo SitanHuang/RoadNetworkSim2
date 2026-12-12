@@ -136,7 +136,7 @@ async function save(id=String(Date.now())) {
 
 function example(key:string) {
   const city=key==='linton'?linton():key==='beijing'?beijing():key==='millbrook'?starter():key==='northmoor'?installTransit(metropolis()):emptyCity()
-  city.walk={enabled:true,paths:[]}
+  city.walk={enabled:true,share:.6,paths:[]}
   const g=new Game(city,7.25*3600)
   if(key!=='empty') {
     g.scale=key==='linton'?1.45:key==='northmoor'?.4:1
@@ -292,6 +292,10 @@ async function change(target:HTMLInputElement) {
   if(key==='auto') {game.policy.auto=!!value;return}
   if(dialog.open) {
     if(modal!=='city') return
+    if(key==='theme') {
+      localStorage.setItem('theme',String(value))
+      document.documentElement.dataset.theme=String(value)
+    }
     if(key==='mode') {game.policy.mode=value as typeof game.policy.mode;await action('city')}
     if(key==='rain'||key==='frequency')game.sim.conditions[key]=Number(value)
     if(key==='pace') game.policy.pace=Number(value)
@@ -377,6 +381,7 @@ function frame(now:number) {
 }
 
 async function start() {
+  document.documentElement.dataset.theme=localStorage.getItem('theme')??'light'
   initBar()
   const saved=await read('auto').catch(report)
   if(saved) load(Game.load(saved.state),saved.camera)
