@@ -255,31 +255,43 @@ export class Editor {
     this.render()
   }
 
+  refreshPointer?:()=>void
+
   private bind() {
     const v=this.v,map=el('map')
     let down:Point|undefined, start:Point|undefined, button=0, dragging=false
-    const point=(e:MouseEvent)=>({x:e.clientX-map.getBoundingClientRect().left,y:e.clientY-map.getBoundingClientRect().top})
+    let cursor:PointerEvent|WheelEvent|undefined
+    const point=(e:MouseEvent)=>{
+      const rect=map.getBoundingClientRect()
+      return {x:(e.clientX-rect.left)*v.width/rect.width,y:(e.clientY-rect.top)*v.height/rect.height}
+    }
+    this.refreshPointer=()=>{
+      if(cursor&&!down)aim(cursor)
+    }
     map.addEventListener('contextmenu',e=>e.preventDefault())
     map.addEventListener('wheel',e=>{
       e.preventDefault()
       v.follow=false
-      v.scale(Math.exp(-Math.max(-200,Math.min(200,e.deltaY))*.0017),point(e))
-      v.aim(this.game,v.world(point(e)),e.altKey,e.shiftKey)
+      const delta=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?v.height:1)
+      cursor=e
+      v.zoomBy(Math.exp(-Math.max(-200,Math.min(200,delta))*.0017),point(e))
     },{passive:false})
     map.addEventListener('pointerleave',()=>{
+      cursor=undefined
       v.hover=v.snap=undefined
       el('tip').textContent=''
     })
     map.addEventListener('pointerdown',e=>{
       if(document.activeElement instanceof HTMLElement) document.activeElement.blur()
       map.setPointerCapture(e.pointerId)
+      v.stopMotion()
       down=point(e)
       start=v.world(down)
       v.aim(this.game,start,e.altKey,e.shiftKey)
       button=e.button
       dragging=false
     })
-    map.addEventListener('pointermove',e=>{
+    const aim=(e:PointerEvent|WheelEvent)=>{
       const q=point(e),p=v.world(q)
       el('position').textContent='X '+p.x.toFixed(1)+'   Y '+p.y.toFixed(1)+' m'
       const tip=el('tip')
@@ -295,7 +307,8 @@ export class Editor {
           v.dirty=true
         } else {
           v.follow=false
-          v.center({x:v.x+start.x-p.x,y:v.y+start.y-p.y})
+          v.hover=v.snap=undefined
+          v.panTo({x:v.x+start.x-p.x,y:v.y+start.y-p.y})
         }
         return
       }
@@ -311,9 +324,12 @@ export class Editor {
       } else if(v.hover?.type==='car') tip.textContent='Vehicle '+v.hover.id
       tip.style.left=Math.min(q.x+16,v.width-tip.offsetWidth-8)+'px'
       tip.style.top=Math.max(5,q.y-35)+'px'
-    })
+    }
+    map.addEventListener('pointermove',e=>{cursor=e;aim(e)})
+    map.addEventListener('pointercancel',()=>{down=start=v.dragging=undefined;dragging=false})
     map.addEventListener('pointerup',e=>{
       if(!down) return
+      if(dragging)aim(e)
       down=undefined
       try {
         const p=v.world(point(e))

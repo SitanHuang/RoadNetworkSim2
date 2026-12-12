@@ -1,4 +1,7 @@
-import type { Point, Kind, Use } from '../core/model.ts'
+import { lateralPosition } from '../core/driving.ts'
+import { width } from './vehicles.ts'
+import { bounds, SpatialIndex } from '../core/space.ts'
+import type { Road, Junction, City, Point, Kind, Use } from '../core/model.ts'
 import type { Game } from '../city/game.ts'
 import { at, curve, distance, inside, length, project } from '../core/geometry.ts'
 import { individual } from './scale.ts'
@@ -52,6 +55,47 @@ export class View {
   calibrate = false
   dragging?: number
 
+  fraction=0
+  private destination?:Point
+  private targetZoom?:number
+  private anchor?:Point
+  private indexed?:City
+  private roads=new SpatialIndex<Road>(180)
+  private junctions=new SpatialIndex<Junction>(180)
+
+  stopMotion() {
+    this.destination=this.targetZoom=undefined
+  }
+
+  zoomBy(factor:number,anchor?:Point) {
+    this.destination=undefined
+    this.anchor=anchor
+    this.targetZoom=Math.max(.003,Math.min(16,(this.targetZoom??this.zoom)*factor))
+  }
+
+  panTo(point:Point) {
+    this.targetZoom=undefined
+    this.destination=point
+  }
+
+  animate(seconds:number) {
+    if(this.targetZoom!==undefined) {
+      const log=Math.log(this.targetZoom/this.zoom)
+      const done=Math.abs(log)<.0005
+      this.scale(Math.exp(log*(done?1:1-Math.exp(-seconds/.047))),this.anchor)
+      if(done)this.targetZoom=undefined
+    } else if(this.destination) {
+      const dx=this.destination.x-this.x,dy=this.destination.y-this.y
+      const done=Math.hypot(dx,dy)*this.zoom<.05
+      const amount=done?1:1-Math.exp(-seconds/.021)
+      this.x+=dx*amount
+      this.y+=dy*amount
+      if(done)this.destination=undefined
+      this.dirty=true
+    } else return false
+    return true
+  }
+
   world(p: Point): Point {
     return {x:this.x+(p.x-this.width/2)/this.zoom, y:this.y+(p.y-this.height/2)/this.zoom}
   }
@@ -61,6 +105,7 @@ export class View {
   }
 
   center(p: Point) {
+    this.stopMotion()
     this.x = p.x
     this.y = p.y
     this.dirty = true
@@ -90,6 +135,7 @@ export class View {
   }
 
   reset() {
+    this.stopMotion()
     this.points=[]
     this.path=[]
     this.routeStart=this.routeEnd=this.approach=this.dragging=undefined
@@ -109,33 +155,62 @@ export class View {
     return [...this.points,p]
   }
 
-  locate(game: Game, car: Car, fraction=0): Point {
-    const e = game.sim.graph.edges.get(car.path[0])!
-    const d = Math.min(e.length,car.x+fraction*car.speed)
-    return at(e.road.points,e.id>0?d:e.length-d)
+  pose(game:Game,car:Car,fraction=this.fraction) {
+    const edge=game.sim.graph.edges.get(car.path[0])!
+    const road=edge.road,z=this.zoom
+    const d=Math.min(edge.length,car.x+fraction*car.speed)
+    const p=at(road.points,edge.id>0?d:edge.length-d)
+    const q=at(road.points,edge.id>0?d-1:edge.length-d+1)
+    const a=d>0?Math.atan2(p.y-q.y,p.x-q.x):edge.start
+    const w=width(road,z,this.lanesVisible)
+    const spacing=w/(road.lanes*(road.oneWay?1:2))
+    const lane=lateralPosition(car,game.sim.time+fraction)+.5-(road.oneWay?road.lanes/2:0)
+    const detailed=this.lanesVisible||z>.8
+    const offset=lane*spacing/z*(detailed?1:road.kind==='street'?.26:.68)
+    return {x:p.x-Math.sin(a)*offset,y:p.y+Math.cos(a)*offset,a,w,spacing,detailed}
+  }
+
+  locate(game:Game,car:Car,fraction=this.fraction):Point {
+    const {x,y}=this.pose(game,car,fraction)
+    return {x,y}
+  }
+
+  nearby(city:City,p:Point,margin:number) {
+    if(this.indexed!==city) {
+      this.indexed=city
+      this.roads=new SpatialIndex(180)
+      this.junctions=new SpatialIndex(180)
+      for(const n of city.nodes)this.junctions.insert(n,bounds([n]))
+      for(const r of city.roads)this.roads.insert(r,bounds(r.points))
+    }
+    const box=bounds([p],margin)
+    return {roads:this.roads.within(box),nodes:this.junctions.within(box)}
   }
 
   pick(game: Game, p: Point, cars = true): Selection | undefined {
     const {city,sim}=game
     let hit: Selection|undefined
     let best = 10/this.zoom
-    for (const n of city.nodes) {
+    const nearby=this.nearby(city,p,Math.max(24,(this.tool==='zone'?45:20)/this.zoom))
+    for (const n of nearby.nodes) {
       const d = distance(p,n)
       if (d<best) { hit={type:'node',id:n.id}; best=d }
     }
     if (this.tool==='route' || this.tool==='road' && hit) return hit
     if (cars && this.vehicles && individual(this.zoom,this.detail) && this.tool==='inspect') {
-      let gap = Math.min(best,6/this.zoom+3)
+      let gap = Math.min(best,Math.max(4/this.zoom,2.25))
       for (const car of sim.cars.values()) {
+        if(sim.cars.size>1500&&!nearby.roads.has(sim.graph.edges.get(car.path[0])!.road))continue
         const d = distance(this.locate(game,car),p)
         if (d<gap) { hit={type:'car',id:car.id}; gap=d }
       }
     }
     if (hit && this.tool!=='erase' && this.tool!=='zone') return hit
     best = (this.tool==='zone'?45:9)/this.zoom
-    for (const r of city.roads) {
+    for (const r of nearby.roads) {
       const d=project(r.points,p).distance
-      if (d < best) { hit={type:'road',id:r.id}; best=d }
+      const tolerance=Math.max(best,(width(r,this.zoom,this.lanesVisible)/2+2)/this.zoom)
+      if (d < (hit?.type==='road'?best:tolerance)) { hit={type:'road',id:r.id}; best=d }
     }
     if (hit?.type==='road') return hit
     for (let i=city.zones.length-1;i>=0;i--) {

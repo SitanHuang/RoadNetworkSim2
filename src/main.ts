@@ -120,6 +120,7 @@ async function snapshot() {
 async function save(id=String(Date.now())) {
   const save=await snapshot()
   await store(id,save)
+  if(id!=='auto')await store('auto',save)
   lastSave=performance.now()
   if(id!=='auto') notify('Snapshot saved in this browser.')
 }
@@ -156,8 +157,8 @@ async function action(command:string) {
     case 'inspect':editor.tool('inspect');break
     case 'layer':layer(arg as typeof v.layer);break
     case 'fit':v.follow=false;v.fit(game);break
-    case 'in':v.scale(1.4);break
-    case 'out':v.scale(1/1.4);break
+    case 'in':v.zoomBy(1.4);break
+    case 'out':v.zoomBy(1/1.4);break
     case 'pause':paused=!paused;transport();break
     case 'faster':setSpeed((speeds.indexOf(speed)+1)%speeds.length);break
 
@@ -297,6 +298,7 @@ function bind() {
     if(target.id==='query') el('results').innerHTML=search(game.city,target.value)
   })
   dialog.addEventListener('close',()=>{modal='';render()})
+  new ResizeObserver(()=>map.resize()).observe(map.canvas)
   window.addEventListener('resize',()=>map.resize())
   window.addEventListener('keydown',e=>{
     const key=e.key.toLowerCase()
@@ -333,6 +335,7 @@ function frame(now:number) {
   const delta=previous?Math.max(0,(now-previous)/1000):0
   previous=now
   accumulator=runtime.update(paused||document.hidden?0:delta*speed)
+  if(v.animate(delta))editor.refreshPointer?.()
   map.draw(game,accumulator)
   if(now-lastUI>=650) {update();lastUI=now}
   frames++

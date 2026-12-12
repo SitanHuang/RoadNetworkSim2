@@ -2,8 +2,7 @@ import { drawTransit } from '../transit/ui.ts'
 import { drawTerrain } from '../terrain/render.ts'
 import { drawJunction } from '../junctions/ui.ts'
 import { individual, corridorShade } from './scale.ts'
-import { lateralPosition } from '../core/driving.ts'
-import { Vehicles, baseWidth } from './vehicles.ts'
+import { Vehicles, width } from './vehicles.ts'
 import type { Game } from '../city/game.ts'
 import type { Point, Road, Use } from '../core/model.ts'
 import { uses } from '../core/model.ts'
@@ -47,16 +46,6 @@ export function roadMetrics(game:Game,road:Road) {
   const ratio=count?((a?a.speed*a.count:0)+(b?b.speed*b.count:0))*3.6/count/road.speed:1
   return {count,queue,flow,ratio,speed:ratio*road.speed}
 }
-function width(road:Road,z:number,lanesVisible=false) {
-  const lanes=road.lanes*(road.oneWay?1:2)
-  const w=baseWidth(road.kind,lanes)
-  const metric=(lanes*3.5+1.2)*z
-  const overview=w*Math.min(1.45,Math.pow(z/.3,.42))
-  if(lanesVisible) return Math.max(metric,w*1.85)
-  const detail=Math.min(1,Math.max(0,(z-.46)/.8))
-  return Math.max(road.kind==='highway'?1.3:road.kind==='avenue'?.8:.42,overview+(metric-overview)*detail)
-}
-
 export class MapRenderer {
   canvas=el('map') as HTMLCanvasElement
   traffic=el('traffic') as HTMLCanvasElement
@@ -88,8 +77,9 @@ export class MapRenderer {
   resize() {
     const v=this.view
     this.ratio=devicePixelRatio
-    v.width=this.canvas.clientWidth
-    v.height=this.canvas.clientHeight
+    const rect=this.canvas.getBoundingClientRect()
+    v.width=rect.width
+    v.height=rect.height
     this.traffic.width=this.canvas.width=v.width*this.ratio
     this.traffic.height=this.canvas.height=v.height*this.ratio
     this.background.width=this.canvas.width*1.4
@@ -359,6 +349,7 @@ export class MapRenderer {
 
   draw(game:Game,fraction:number) {
     const ctx=this.ctx,v=this.view,z=v.zoom,sim=game.sim
+    v.fraction=fraction
     const selected=v.selection
     if(v.follow&&selected?.type==='car') {
       const car=sim.cars.get(selected.id)
@@ -399,20 +390,9 @@ export class MapRenderer {
         }
       }
     } else if(dots) for(const car of sim.cars.values()) {
-      const edge=sim.graph.edges.get(car.path[0])!
-      const road=edge.road
-      const p=v.locate(game,car,fraction)
-      if(p.x<x0||p.y<y0||p.x>x1||p.y>y1) continue
-      const w=width(road,z,v.lanesVisible)
-      const count=road.lanes*(road.oneWay?1:2)
-      const spacing=w/count
-      const detailed=v.lanesVisible||z>.8
-      const offset=(lateralPosition(car,sim.time+fraction)+.5-(road.oneWay?road.lanes/2:0))*spacing/z*(detailed?1:road.kind==='street'?.26:.68)
-      const d=Math.min(edge.length,car.x+fraction*car.speed)
-      const q=at(road.points,edge.id>0?Math.max(0,d-1):Math.min(edge.length,edge.length-d+1))
-      const l=distance(p,q)
-      const a=l ? Math.atan2(p.y-q.y,p.x-q.x) : edge.start
-      const pt={x:p.x-Math.sin(a)*offset,y:p.y+Math.cos(a)*offset}
+      const pt=v.pose(game,car,fraction)
+      if(pt.x<x0||pt.y<y0||pt.x>x1||pt.y>y1) continue
+      const {a,w,spacing,detailed}=pt
       const r=(detailed?Math.max(1.15,Math.min(spacing*.45,1.6+z*.5)):Math.min(2.3,1.2+z*1.85))/z
       const embedded=detailed||w>4.8
       const color=car.purpose==='Event'?'#009bc1':car.speed<1.4?'#ed712b':embedded?'#ffffff':'#1c2227'

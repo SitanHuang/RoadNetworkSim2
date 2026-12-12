@@ -1,6 +1,7 @@
 import { lateralPosition } from '../core/driving.ts'
 import { at } from '../core/geometry.ts'
 import type { Simulation } from '../core/simulation.ts'
+import type { Road } from '../core/model.ts'
 import type { View } from './view.ts'
 
 const vertex=`#version 300 es
@@ -130,4 +131,13 @@ export class Vehicles {
 export function baseWidth(kind:string, lanes:number) {
   const base=kind==='highway'?3.8:kind==='avenue'?2.2:kind==='street'?1:1.25
   return base+lanes*(kind==='street'?.33:.46)
+}
+export function width(road:Road,z:number,lanesVisible=false) {
+  const lanes=road.lanes*(road.oneWay?1:2)
+  const w=baseWidth(road.kind,lanes)
+  const metric=(lanes*3.5+1.2)*z
+  const overview=w*Math.min(1.45,Math.pow(z/.3,.42))
+  if(lanesVisible) return Math.max(metric,w*1.85)
+  const detail=Math.min(1,Math.max(0,(z-.46)/.8))
+  return Math.max(road.kind==='highway'?1.3:road.kind==='avenue'?.8:.42,overview+(metric-overview)*detail)
 }
