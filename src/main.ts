@@ -28,7 +28,7 @@ import { detail, panel, search } from './ui/panels.ts'
 import { analytics, overview, strip, track } from './ui/stats.ts'
 import type { Series } from './ui/stats.ts'
 import { citySettings, files, events, help } from './ui/dialogs.ts'
-import { btn, clock, el, icon, notify, report, select } from './ui/html.ts'
+import { btn, clock, el, icon, notify, report } from './ui/html.ts'
 import { preferences } from './ui/preferences.ts'
 import { restoreAuto,onStorageWarning,storageStatus,downloadRecovery,download, entries, read, store } from './ui/storage.ts'
 import type { Save } from './ui/storage.ts'
@@ -68,14 +68,18 @@ function initBar() {
   el('zoom').innerHTML=btn('fit',icon('fit'),'','Fit map (F)')+btn('out',icon('minus'),'','Zoom out')+btn('in',icon('plus'),'','Zoom in')
 }
 
+let sampleStart=0, sampleTime=0
 function transport() {
-  el('transport').innerHTML=btn('pause',icon(paused?'play':'pause'),'on',paused?'Play (Space)':'Pause (Space)')+
-    select('rate','',speed,Object.fromEntries(speeds.map(n=>[n,n+'×'])))+
-    btn('faster',icon('more'),'','Next speed (])')
+  el('transport').innerHTML=btn('pause',icon(paused?'play':'pause'),paused?'on':'',paused?'Play (Space)':'Pause (Space)')+
+    speeds.map(n=>btn('rate/'+n,n+'×',speed===n&&!paused?'on':'',n===1?'Resume in real time':'Resume at '+n+' simulated seconds per second')).join('')
+  sampleStart=performance.now()
+  sampleTime=game.sim.time
+  el('pace').classList.remove('bad')
+  el('pace').textContent=paused?'Paused':''
 }
 
 function render() {
-  transport()
+  if(!el('transport').children.length)transport()
   document.title=game.city.name+' · Road Network Sim'
   el('name').textContent=game.city.name
   el('mode').textContent=tools[v.tool]
@@ -118,7 +122,8 @@ function load(next:Game,camera?:Save['camera']) {
   if(game)disposeExperiment(game)
   runtime?.dispose()
   game=next
-  runtime=new Clock(game,report)
+  runtime=new Clock(game,report,()=>{if(paused)update()})
+  transport()
   if(!editor) editor=new Editor(game,v,render)
   editor.game=game
   if(camera) Object.assign(v,camera)
@@ -184,7 +189,7 @@ async function action(command:string) {
     case 'in':v.zoomBy(1.4);break
     case 'out':v.zoomBy(1/1.4);break
     case 'pause':paused=!paused;transport();break
-    case 'faster':setSpeed((speeds.indexOf(speed)+1)%speeds.length);break
+    case 'rate':setSpeed(speeds.indexOf(id));break
 
     case 'series':series=arg as Series;update();break
     case 'window':windowSize=id;update();break
@@ -302,7 +307,6 @@ async function change(target:HTMLInputElement) {
   if(!target.reportValidity()||target.type==='number'&&!target.value) return
   const value=target.type==='checkbox'?target.checked:target.type==='number'?Number(target.value):target.value
   if(key==='trend') {trend=Number(value);update();return}
-  if(key==='rate') {speed=Number(value);paused=false;transport();return}
   if(key==='cityName') {game.city.name=String(value).trim()||'New town';render();return}
   if(key==='auto') {game.policy.auto=!!value;return}
   if(dialog.open) {
@@ -395,16 +399,24 @@ function bind() {
   document.addEventListener('visibilitychange',()=>{
     if(document.hidden) save('auto').catch(report)
     previous=performance.now()
+    transport()
   })
 }
 
 function frame(now:number) {
   const delta=previous?Math.max(0,(now-previous)/1000):0
   previous=now
-  accumulator=runtime.update(paused||document.hidden?0:delta*speed)
+  accumulator=runtime.update(paused||document.hidden?0:delta,speed)
   editor.animate(delta)
   map.draw(game,accumulator)
   if(!paused&&now-lastUI>=650&&!document.querySelector('button:active,tr:active')) {update();lastUI=now}
+  if(!paused && now-sampleStart>=4000) {
+    const actual=1000*(game.sim.time-sampleTime)/(now-sampleStart)
+    el('pace').textContent=actual.toFixed(actual<10?1:0)+'×'
+    el('pace').classList.toggle('bad',actual<speed*.8)
+    sampleStart=now
+    sampleTime=game.sim.time
+  }
   frames++
   if(now-lastCount>=1000) {
     el('fps').textContent=Math.round(frames*1000/(now-lastCount))+' fps'

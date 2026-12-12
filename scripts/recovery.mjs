@@ -73,7 +73,7 @@ async function soak() {
   let speed
   for(let pass=0;pass<=intervals;pass++) {
     if(pass) {
-      await field('rate').selectOption('300')
+      await click('rate/300')
       await page.waitForFunction(t=>Number(document.querySelector('#clock').dataset.tick)>=t,
         samples[0].tick+pass*ticksPerHour/intervals,{timeout:120000})
     }

@@ -16,10 +16,11 @@ export class Clock {
   private serial=0
   private elapsed=0
   private busy=false
+  private edited=false
   private buffer?:ArrayBuffer
   private failure?:Error
 
-  constructor(game:Game,onError:(error:Error)=>void) {
+  constructor(game:Game,onError:(error:Error)=>void,onFrame=()=>{}) {
     this.game=game
     const url=URL.createObjectURL(new Blob([workerSource],{type:'text/javascript'}))
     this.worker=new Worker(url)
@@ -43,6 +44,7 @@ export class Clock {
       if(revision!==game.revision) return
       this.elapsed=Math.max(0,this.elapsed-(frame.tick-game.sim.tick)*dt)
       applyFrame(game,frame)
+      onFrame()
     }
     this.send({type:'init',state:{...game.save(),underlay:undefined}})
   }
@@ -55,6 +57,7 @@ export class Clock {
     const g=this.game
     if(g.revision!==this.sentRevision) {
       this.sentRevision=g.revision
+      this.edited=true
       this.send({type:'edit',city:g.city,revision:g.revision})
     }
     const settings={conditions:g.sim.conditions,name:g.city.name,policy:g.policy,scale:g.scale,events:g.sim.demand.events}
@@ -77,15 +80,17 @@ export class Clock {
     this.send({type:'clear',id})
   }
 
-  update(delta:number) {
+  update(delta:number,speed=1) {
     if(this.failure) return 0
     this.sync()
-    this.elapsed=Math.min(300,this.elapsed+delta)
-    if(!this.busy && delta>0 && this.elapsed>=dt) {
+    // Carry at most one second of real time across slow frames.
+    this.elapsed=Math.min(delta?speed:dt,this.elapsed+delta*speed)
+    if(!this.busy && (this.edited || delta>0 && this.elapsed>=dt)) {
+      this.edited=false
       this.busy=true
       const buffer=this.buffer
       this.buffer=undefined
-      this.send({type:'advance',steps:Math.floor(this.elapsed/dt),buffer},buffer?[buffer]:[])
+      this.send({type:'advance',steps:delta?Math.floor(this.elapsed/dt):0,buffer},buffer?[buffer]:[])
     }
     return Math.min(dt,this.elapsed)
   }

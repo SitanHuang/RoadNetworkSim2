@@ -98,9 +98,20 @@ header { padding:0 7px; gap:2px; background:var(--surface); border-bottom:1px so
 #time { height:25px; padding:0 9px; gap:12px }
 #clock { font:600 15px var(--mono); letter-spacing:0 }
 #day { color:var(--ink); font:12px var(--mono) }
-#transport { gap:2px }
-#transport button,#transport select { min-width:27px; height:25px; padding:3px; font:12px var(--mono) }
-#transport select { width:60px }
+#transport { gap:0; border:1px solid var(--rule); background:var(--paper) }
+#transport button { min-width:30px; height:23px; min-height:23px; padding:2px 5px; font:12px var(--mono); border:0; border-left:1px solid var(--line); border-radius:0 }
+#transport button:first-child { border-left:0 }
+#pace { font:11px var(--mono); flex:none }
+@media(max-width:1110px) {
+  #name { max-width:12vw }
+  #time { gap:5px; padding-inline:5px }
+  nav button i { display:none }
+}
+@media(max-width:960px) {
+  #transport button { min-width:24px; padding-inline:3px }
+  #day { display:none }
+  #menu { min-width:72px }
+}
 #edit,nav,#ribbon,#tools,#layers { display:flex; align-items:center; gap:1px }
 #edit,nav { padding-left:6px; border-left:1px solid var(--line); margin-left:4px; height:23px }
 nav button { height:26px; font-size:12px; padding:2px 9px }

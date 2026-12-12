@@ -16,10 +16,15 @@ try{
 page.setDefaultTimeout(35000)
 await page.goto('file://'+process.cwd()+'/index.html')
 await page.waitForSelector('#panel .values')
-await field('rate').selectOption('1')
+await click('rate/1')
 await page.locator('#open').setInputFiles(process.argv[2])
-await page.getByText('Chicago Regional',{exact:true}).waitFor()
+await page.waitForFunction(()=>document.querySelector('#name').textContent!=='Linton')
 await page.waitForTimeout(3500)
+if(process.env.INDIVIDUAL){
+  await click('city')
+  await field('detail').selectOption('individual')
+  await click('close')
+}
 console.log((await txt('panel')).slice(0,160),await txt('fps'))
 await shot('regional')
 for(const move of [false,true]) {
@@ -41,4 +46,5 @@ for(const move of [false,true]) {
  },move)
  console.log(move?'wheel':'static',res)
 }
+assert.deepEqual(failures,[])
 }finally{await browser.close()}
