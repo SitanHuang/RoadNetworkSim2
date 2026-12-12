@@ -95,6 +95,36 @@ export function sample(map:TerrainData|undefined,p:Point) {
   return {elevation:top*(1-fy)+bottom*fy,water:!!water[Math.floor(v)*cols+Math.floor(u)]}
 }
 
+// Walk the water mask from one cell boundary to the next. A line touching a
+// single corner of a wet cell without crossing its interior stays dry.
+export function dryConnection(map:TerrainData|undefined,a:Point,b:Point) {
+  if(!map)return true
+  const {cols,rows,cell}=map
+  const x=(a.x-map.x)/cell,y=(a.y-map.y)/cell
+  const dx=(b.x-a.x)/cell,dy=(b.y-a.y)/cell
+  let start=0,end=1
+  if(dx) {
+    start=Math.max(start,((dx>0?0:cols)-x)/dx)
+    end=Math.min(end,((dx>0?cols:0)-x)/dx)
+  }
+  if(dy) {
+    start=Math.max(start,((dy>0?0:rows)-y)/dy)
+    end=Math.min(end,((dy>0?rows:0)-y)/dy)
+  }
+  if(start>end)return true
+  const {water}=grid(map)
+  let i=Math.floor(x+dx*start),j=Math.floor(y+dy*start)
+  const sx=Math.sign(dx),sy=Math.sign(dy)
+  for(;;) {
+    if(i>=0&&i<cols&&j>=0&&j<rows&&water[j*cols+i])return false
+    const nextX=dx?(i+(dx>0?1:0)-x)/dx:Infinity
+    const nextY=dy?(j+(dy>0?1:0)-y)/dy:Infinity
+    if(Math.min(nextX,nextY)>end)return true
+    if(nextX<=nextY)i+=sx
+    if(nextY<=nextX)j+=sy
+  }
+}
+
 export function paint(map:TerrainData,polygon:Point[],kind:Paint,height=0) {
   const layer=grid(map)
   const heights=layer.heights.slice(),water=layer.water.slice()

@@ -1,6 +1,8 @@
 import { at, inside, length, project } from './geometry.ts'
 import { bounds, SpatialIndex } from './space.ts'
-import type { City, Point, Zone } from './model.ts'
+import type { City, Point, Road, Zone } from './model.ts'
+import type { TerrainData } from '../terrain/model.ts'
+import { dryConnection } from '../terrain/model.ts'
 
 export interface Lot extends Point {
   road:number
@@ -20,6 +22,29 @@ function hash(id:number) {
   return ((n^(n>>>16))>>>0)/4294967296
 }
 
+function dryLot(map:TerrainData,lot:Lot,kerb:Point) {
+  const c=Math.cos(lot.angle),s=Math.sin(lot.angle)
+  if(!dryConnection(map,kerb,lot))return false
+  for(const x of [-lot.width/2,lot.width/2])for(const y of [-lot.depth/2,lot.depth/2]) {
+    if(!dryConnection(map,lot,{x:lot.x+c*x-s*y,y:lot.y+s*x+c*y}))return false
+  }
+  return true
+}
+
+// One shared driveway per group of contiguous lots on the same side.
+// Avenues have longer groups to reduce conflicts with through traffic.
+function entrances(row:Lot[],road:Road,pitch:number,total:number,out:Driveway[]) {
+  const group=road.kind==='avenue'?8:5
+  for(let first=0;first<row.length;) {
+    let end=first+1
+    while(end<row.length&&end-first<group&&row[end].along-row[end-1].along<1.5*pitch)end++
+    const lot=row[(first+end)>>1]
+    const forward=road.oneWay||lot.side===1
+    out.push({edge:forward?road.id:-road.id,x:forward?lot.along:total-lot.along})
+    first=end
+  }
+}
+
 export function streetLots(city:City) {
   const zones=new SpatialIndex<Zone>(200)
   const frontages=new Map<number,Zone[]>()
@@ -33,11 +58,14 @@ export function streetLots(city:City) {
   }
   const access=new Map<number,Driveway[]>()
   for(const z of city.zones) access.set(z.id,[])
+  const roads=new SpatialIndex<Road>(200)
+  for(const r of city.roads)if(!r.bridge)roads.insert(r,bounds(r.points,80))
   for(const r of city.roads) {
     if(r.roundabout||r.bridge||r.kind==='highway'||r.kind==='ramp') continue
     const total=length(r.points)
     if(total<32) continue
     const adjacent=zones.within(bounds(r.points))
+    const others=[...roads.within(bounds(r.points))].filter(road=>road!==r)
     const count=Math.max(1,Math.round((total-26)/23))
     const frontage=(total-26)/count
     const entries=new Map<number,Lot[]>()
@@ -49,6 +77,7 @@ export function streetLots(city:City) {
         const nx=-Math.sin(angle)*side,ny=Math.cos(angle)*side
         const setback=(r.oneWay?1:2)*r.lanes*1.75+6
         const probe={x:p.x+nx*(setback+12),y:p.y+ny*(setback+12)}
+        if(!dryConnection(city.terrain,p,probe))continue
         let selected=frontages.get(r.id)?.find(z=>inside(z.polygon,probe))
         if(!selected) {
           let best=64
@@ -57,6 +86,7 @@ export function streetLots(city:City) {
             const delta=project([...zone.polygon,zone.polygon[0]],probe)
             if(delta.distance>=best)continue
             if((delta.point.x-p.x)*nx+(delta.point.y-p.y)*ny<setback)continue
+            if(!dryConnection(city.terrain,p,delta.point))continue
             best=delta.distance
             selected=zone
           }
@@ -66,15 +96,17 @@ export function streetLots(city:City) {
         const depth=(selected.use==='housing'?14:selected.use==='industry'?30:22)*(1+hash(id)*.65)
         const lot={road:r.id,along:d,side,angle,width:frontage*(.62+.3*hash(id+31)),
           depth,rank:hash(id+91),x:p.x+nx*(setback+depth/2),y:p.y+ny*(setback+depth/2)}
+        if(city.terrain&&!dryLot(city.terrain,lot,p))continue
+        if(others.some(road=>project(road.points,lot).distance<
+          (road.oneWay?1:2)*road.lanes*1.75+Math.min(lot.width,depth)/2))continue
         lots.get(selected.id)!.push(lot)
-        if(!entries.has(selected.id)) entries.set(selected.id,[])
-        entries.get(selected.id)!.push(lot)
+        const key=selected.id*side
+        if(!entries.has(key)) entries.set(key,[])
+        entries.get(key)!.push(lot)
       }
     }
     if(!r.closed) for(const [id,row] of entries) {
-      const middle=row[Math.floor(row.length/2)]
-      const forward=r.oneWay || middle.side===1
-      access.get(id)!.push({edge:forward?r.id:-r.id,x:forward?middle.along:total-middle.along})
+      entrances(row,r,frontage,total,access.get(Math.abs(id))!)
     }
   }
   return { lots,access }

@@ -1,6 +1,7 @@
 import type { City, Kind, Point, Road, Use, Zone } from '../core/model.ts'
 import { uses } from '../core/model.ts'
 import { area, at, center, distance, inside, length } from '../core/geometry.ts'
+import { dryConnection } from '../terrain/model.ts'
 
 // The economic rates are game settings. Occupancy is kept fractional so that
 // short steps accumulate. Construction is charged when a road edit is accepted.
@@ -91,9 +92,18 @@ export function district(city: City, polygon: Point[], use: Use, density: number
 }
 
 export function frontage(city: City, road: Road, use: Use, density: number, side: 1|-1): Zone {
-  const zone = district(city, strip(road, density, side), use, density)
-  zone.frontage = road.id
-  return zone
+  if(!local(road))throw new Error('Choose a street or avenue at ground level.')
+  const polygons=strips(city,road,density,side,false)
+  if(!polygons.length)throw new Error('Choose a longer, dry stretch of road.')
+  return polygons.map(polygon=>{
+    const zone=district(city,polygon,use,density)
+    zone.frontage=road.id
+    return zone
+  }).reduce((best,z)=>z.capacity>best.capacity?z:best)
+}
+
+function local(road:Road) {
+  return !road.roundabout&&!road.bridge&&(road.kind==='street'||road.kind==='avenue')
 }
 
 // Shops and offices go on avenues and homes on streets after the functional road hierarchy,
@@ -101,14 +111,14 @@ export function frontage(city: City, road: Road, use: Use, density: number, side
 // drawn districts since it is usually kept apart from homes.
 export function develop(city: City, roads: Road[]) {
   for (const road of roads) {
-    if (road.bridge || (road.kind !== 'street' && road.kind !== 'avenue')) continue
+    if (!local(road)) continue
     const density = road.kind === 'avenue' ? 2 : 1
     for (const side of [1, -1] as const) {
-      const polygon = strip(road, density, side)
-      if (city.zones.some(z => overlaps(z.polygon, polygon))) continue
-      const zone = district(city, polygon, pick(city, road.kind === 'avenue'), density)
-      zone.frontage = road.id
-      zone.automatic = true
+      for(const polygon of strips(city,road,density,side,true)) {
+        const zone = district(city, polygon, pick(city, road.kind === 'avenue'), density)
+        zone.frontage = road.id
+        zone.automatic = true
+      }
     }
   }
 }
@@ -122,15 +132,43 @@ function pick(city: City, avenue: boolean): Use {
   return homes <= 1.5*work ? 'housing' : 'retail'
 }
 
-// Ends are trimmed by the strip's outer offset so that strips of roads meeting at right angles
-// or wider do not overlap at the corner.
-function strip(road: Road, density: number, side: 1|-1): Point[] {
+// Test roughly one lot at a time and join consecutive available parcels. A short
+// inlet or an existing district need only interrupt part of a street side.
+function strips(city:City,road:Road,density:number,side:1|-1,automatic:boolean) {
   const lanes = road.oneWay ? road.lanes : 2*road.lanes
   const near = lanes*laneWidth/2 + verge, far = near + depth[density-1]
   const total = length(road.points)
+  if(total<32)return []
   const trim = Math.min(far, total/4)
   const line = slice(road.points, trim, total - trim)
-  return [...offset(line, side*near), ...offset(line, side*far).reverse()]
+  const full=[...offset(line,side*near),...offset(line,side*far).reverse()]
+  const neighbors=automatic?city.zones.filter(z=>overlaps(z.polygon,full)):[]
+  if(!neighbors.length&&!city.terrain)return [full]
+  const count=Math.max(1,Math.round((total-2*trim)/20))
+  const pitch=(total-2*trim)/count
+  function polygon(a:number,b:number) {
+    const run=slice(road.points,trim+a*pitch,trim+b*pitch)
+    return [...offset(run,side*near),...offset(run,side*far).reverse()]
+  }
+  const result:Point[][]=[]
+  let start=0
+  for(let i=0;i<count;i++) {
+    const lot=polygon(i,i+1)
+    if(neighbors.some(z=>overlaps(z.polygon,lot))||!available(city,lot,at(road.points,trim+(i+.5)*pitch))) {
+      if(start<i)result.push(polygon(start,i))
+      start=i+1
+    }
+  }
+  if(start<count)result.push(polygon(start,count))
+  return result
+}
+
+function available(city:City,polygon:Point[],p:Point) {
+  if(!city.terrain)return true
+  if(!dryConnection(city.terrain,p,center(polygon)))return false
+  for(let i=0,j=polygon.length-1;i<polygon.length;j=i++)
+    if(!dryConnection(city.terrain,polygon[j],polygon[i]))return false
+  return true
 }
 
 function slice(points: Point[], from: number, to: number): Point[] {
