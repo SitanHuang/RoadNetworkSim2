@@ -20,6 +20,7 @@ test('Chicago includes the Loop, Chicago River and Lake Michigan on both offline
 test('the Chicago starter connects named expressway exits, stations and neighbourhoods', () => {
   const city = preset('chicago')
   assert.ok(city.roads.length > 2000)
+  assert.ok(city.transit!.lines.length >= 7)
   assert.ok(city.roads.filter((r) => r.kind === 'ramp').length >= 30)
   for (const name of [
     'Kennedy',
@@ -36,6 +37,12 @@ test('the Chicago starter connects named expressway exits, stations and neighbou
       name,
     )
   const game = new Game(city)
+  const parking = city.transit!.stops.filter((s) => s.parking)
+  assert.ok(parking.length >= 7)
+  assert.deepEqual(
+    game.sim.transit.network.lots.map((s) => s.id),
+    parking.map((s) => s.id),
+  )
   const gateways = city.nodes.filter((n) => n.gateway)
   assert.ok(gateways.length >= 6)
   for (const gate of gateways) {
@@ -56,4 +63,5 @@ test('the Chicago starter connects named expressway exits, stations and neighbou
   }
   const saved = Game.load(JSON.parse(JSON.stringify(game.save())))
   assert.equal(saved.city.roads.length, city.roads.length)
+  assert.equal(saved.city.transit!.lines.length, city.transit!.lines.length)
 })

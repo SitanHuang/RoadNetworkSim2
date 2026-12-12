@@ -4,6 +4,7 @@ import { raster } from '../terrain/model.ts'
 import type { TerrainData } from '../terrain/model.ts'
 import maps from './maps.json' with { type: 'json' }
 import { chicago } from './chicago.ts'
+import { installChicagoTransit } from './chicago-transit.ts'
 import { Layout } from './layout.ts'
 import { capital, sf, vegas } from './routes.ts'
 
@@ -54,6 +55,7 @@ export function preset(id: Region, empty = false): City {
   if (empty) return city
   if (id === 'chicago') {
     chicago(city)
+    installChicagoTransit(city)
   } else ({ sf, vegas, capital })[id](new Layout(city))
   return city
 }
