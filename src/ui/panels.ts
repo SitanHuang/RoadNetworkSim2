@@ -1,3 +1,4 @@
+import { endpoint } from '../core/external.ts'
 import { classes, uses } from '../core/model.ts'
 import type { Road, City } from '../core/model.ts'
 import type { Game } from '../city/game.ts'
@@ -110,6 +111,13 @@ export function panel(game:Game,v:View) {
     ${['signal','priority'].includes(control)?select('priority','Main axis',n.priority??0,{0:'Automatic',...Object.fromEntries(arms.map(r=>[r.id,name(r)+' · '+r.id]))}):''}
     ${control==='signal'?numeric('cycle','Cycle (s)',n.cycle,30,240)+numeric('split','Main share (%)',Math.round(n.split*100),20,80)+numeric('offset','Offset (s)',n.offset,0,240):''}
     </section><section id="detail">${detail(game,hit)}</section>
+    <section>${input('external','External connection',!!n.gateway)}
+    ${n.gateway?input('gateway/name','Name',n.gateway.name)+
+      numeric('gateway/inbound','Inbound (veh/h)',n.gateway.inbound,0,12000)+
+      numeric('gateway/outbound','Outbound (veh/h)',n.gateway.outbound,0,12000)+
+      numeric('gateway/through','Through (veh/h)',n.gateway.through,0,12000)+
+      '<p>Set morning peak demand. Inbound and outbound flows reverse in the evening. Through traffic needs a second connection.</p>':''}
+    </section>
     ${approach?`<section><h3>Permitted turns</h3>
       ${select('approach','From',approach.id,options(incoming))}
       ${outgoing.filter(e=>e.road!==approach.road).map(e=>{
@@ -126,13 +134,13 @@ export function detail(game:Game,hit:Selection) {
     const n=sim.demand.gates.get(z.id)!.length
     let arrivals=0,departures=0
     for(const c of sim.cars.values()){if(c.source===z.id)departures++;if(c.destination===z.id)arrivals++}
-    return row('Area',(area(z.polygon)/10000).toFixed(2)+' ha')+row('Access points',n||'Disconnected')+
+    return row('Area',(area(z.polygon)/10000).toFixed(2)+' ha')+row('Nearby junctions',n||'Disconnected')+row('Street entrances',sim.demand.driveways.get(z.id)!.length)+
       row('Access score',num((game.access.get(z.id)??0)*100)+'%')+row('Inbound now',arrivals)+row('Outbound now',departures)
   }
   if(hit.type==='car') {
     const c=sim.cars.get(hit.id)
     if(!c) return '<p>This vehicle has left the road network.</p>'
-    const zone=(id:number)=>esc(city.zones.find(z=>z.id===id)?.name??'Former district')
+    const zone=(id:number)=>esc(endpoint(city,id)??'Former district')
     return `<h3>${esc(c.purpose)}</h3>${row('From',zone(c.source))}${row('To',zone(c.destination))}
       ${row('Departed',clock(c.start))}${row('Elapsed',num(sim.time-c.start)+' s')}
       ${row('Distance',metres(c.distance))}${row('Speed',num(c.speed*3.6)+' km/h')}

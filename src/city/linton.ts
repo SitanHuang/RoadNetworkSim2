@@ -95,5 +95,7 @@ export function linton() {
   block('Docks','industry',960,2460,1300,370,231)
   block('Freight Yard','industry',730,2702,1110,129,154)
   for(const n of c.nodes) n.offset=Math.round((n.x+n.y)/15)%60
+  c.nodes.find(n=>n.x===40)!.gateway={name:'West',inbound:260,outbound:110,through:430}
+  c.nodes.find(n=>n.x===2990)!.gateway={name:'East',inbound:190,outbound:260,through:330}
   return c
 }

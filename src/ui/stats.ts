@@ -1,3 +1,4 @@
+import { endpoint } from '../core/external.ts'
 import type { Game } from '../city/game.ts'
 import type { Summary } from '../core/history.ts'
 import { btn,select,clock,esc,head,metric,num,row,tabs,icon } from './html.ts'
@@ -125,7 +126,7 @@ export function overview(game:Game,minutes:number) {
 
 export function analytics(game:Game,windowSize:number,key:Series) {
   const h=game.sim.history, samples=h.samples.slice(-windowSize), base=game.baseline?.slice(-windowSize)
-  const zone=(id:string)=>esc(game.city.zones.find(z=>z.id===Number(id))?.name??'Removed')
+  const zone=(id:string)=>esc(endpoint(game.city,Number(id))??'Removed')
   function average(s:Summary[],k:Series) {
     return s.reduce((sum,v)=>sum+v[k],0)/(s.length||1)
   }

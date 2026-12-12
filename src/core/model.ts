@@ -7,6 +7,7 @@ export interface Junction extends Point {
   split: number
   offset: number
   priority?: number
+  gateway?: { name:string, inbound:number, outbound:number, through:number }
   banned: [number, number][]
 }
 export const classes = {

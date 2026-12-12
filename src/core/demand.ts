@@ -1,3 +1,4 @@
+import { External } from './external.ts'
 import type { Driveway } from './frontage.ts'
 import { streetLots } from "./frontage.ts"
 import { center, distance, inside, project } from './geometry.ts'
@@ -84,6 +85,7 @@ export class Demand {
   gates = new Map<number,number[]>()
   events: Surge[] = []
   private homes:Zone[]
+  private external:External
   private sites:Zone[]
   private pairs: Pair[] = []
   get candidateCount() { return this.pairs.length }
@@ -102,6 +104,7 @@ export class Demand {
     this.homes=city.zones.filter(z=>z.use==='housing')
     this.sites=city.zones.filter(z=>z.use!=='housing')
     for (const z of city.zones) this.gates.set(z.id,access(z,graph,nodes))
+    this.external=new External(city,this.gates)
     // Sample within each activity separately so rare destinations still
     // compete for trips even in cities with thousands of street frontages.
     const groups=new Map<Use,Zone[]>()
@@ -204,6 +207,7 @@ export class Demand {
         trips.push(this.trip(pair,event.outbound,'Event',time,rng))
       }
     }
+    this.external.generate(trips,time,scale,rng,count)
     return trips
   }
 }

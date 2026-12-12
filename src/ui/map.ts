@@ -247,6 +247,22 @@ export class MapRenderer {
       }
       ctx.restore()
     }
+    for(const n of city.nodes) if(n.gateway) {
+      const e=game.sim.graph.outgoing.get(n.id)?.[0]
+      const angle=e?e.start+Math.PI:0
+      ctx.save()
+      ctx.translate(n.x,n.y)
+      ctx.rotate(angle)
+      ctx.scale(1/z,1/z)
+      stroke(ctx,[{x:0,y:0},{x:13,y:0}],1.4,ink)
+      stroke(ctx,[{x:8,y:-4},{x:13,y:0},{x:8,y:4}],1.4,ink)
+      ctx.restore()
+      if(v.labels) {
+        ctx.font=`${11/z}px Arial`
+        ctx.fillStyle='#31383d'
+        ctx.fillText(n.gateway.name,n.x+Math.cos(angle)*13/z,n.y+(Math.sin(angle)*13-12)/z)
+      }
+    }
     if(v.nodes||v.tool==='road'||v.tool==='route') for(const n of city.nodes) {
       dot(ctx,n,4.2/z,ink)
       dot(ctx,n,2.5/z,'white')
