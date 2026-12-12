@@ -1,0 +1,203 @@
+import type { Point, Kind, Use } from '../core/model.ts'
+import type { Game } from '../city/game.ts'
+import { area, at, center, curve, distance, inside, length, project } from '../core/geometry.ts'
+import type { Car } from '../core/driving.ts'
+
+export const tools = { inspect:'Inspect', road:'Build roads', zone:'Land use', erase:'Demolish',
+  route:'Route planner', measure:'Measure', trace:'Reference image', search:'Find' }
+export const layers = { network:'Network', speed:'Traffic', flow:'Volume', zones:'Land use' }
+export type Tool = keyof typeof tools
+export type Selection = { type:'node'|'road'|'zone'|'car', id:number }
+
+export class View {
+  width = 0
+  height = 0
+  zoom = 1
+  x = 0
+  y = 0
+  dirty = true
+  layer: keyof typeof layers = 'network'
+  tool: Tool = 'inspect'
+  selection?: Selection
+  hover?: Selection
+  follow = false
+  labels = true
+  vehicles = true
+  nodes = false
+  pointer?: Point
+  snap?: Point
+  snapName = ''
+  points: Point[] = []
+  shape = 'line'
+  tangent?: number
+  angle = 15
+  kind: Kind = 'street'
+  speed = 40
+  lanes = 1
+  oneWay = false
+  bridge = false
+  roadName = ''
+  use: Use = 'housing'
+  density = 2
+  zoneStyle = 'district'
+  path: number[] = []
+  routeStart?: number
+  routeEnd?: number
+  approach?: number
+  calibrate = false
+  dragging?: number
+
+  world(p: Point): Point {
+    return {x:this.x+(p.x-this.width/2)/this.zoom, y:this.y+(p.y-this.height/2)/this.zoom}
+  }
+
+  screen(p: Point): Point {
+    return {x:(p.x-this.x)*this.zoom+this.width/2,y:(p.y-this.y)*this.zoom+this.height/2}
+  }
+
+  center(p: Point) {
+    this.x = p.x
+    this.y = p.y
+    this.dirty = true
+  }
+
+  scale(factor: number, mouse?: Point) {
+    const before = mouse && this.world(mouse)
+    this.zoom = Math.max(.003,Math.min(16,this.zoom*factor))
+    if (before && mouse) {
+      const after = this.world(mouse)
+      this.x += before.x-after.x
+      this.y += before.y-after.y
+    }
+    this.dirty = true
+  }
+
+  fit(game: Game) {
+    let points: Point[] = game.city.nodes
+    const bg = game.underlay
+    if (!points.length && bg) points = [bg,{x:bg.x+bg.width,y:bg.y+bg.width}]
+    if (!points.length) points = [{x:-1100,y:-750},{x:1100,y:750}]
+    const xs = points.map(p=>p.x), ys=points.map(p=>p.y)
+    const left=Math.min(...xs), top=Math.min(...ys)
+    const w=Math.max(...xs)-left, h=Math.max(...ys)-top
+    this.zoom=Math.max(.003,Math.min((this.width-150)/Math.max(300,w),(this.height-145)/Math.max(300,h)))
+    this.center({x:left+w/2-20/this.zoom,y:top+h/2+20/this.zoom})
+  }
+
+  reset() {
+    this.points=[]
+    this.path=[]
+    this.routeStart=this.routeEnd=this.approach=this.dragging=undefined
+    this.tangent=undefined
+    this.selection=this.snap=this.hover=undefined
+    this.follow=this.calibrate=false
+    this.dirty=true
+  }
+
+  preview() {
+    const [a,b]=this.points, p=this.snap
+    if (!a || !p) return this.points
+    if (this.tool==='road') {
+      if (this.shape==='curve' && b) return curve(a,b,p)
+      if (this.shape==='arc' && this.tangent!==undefined) return arc(a,this.tangent,p)
+    }
+    return [...this.points,p]
+  }
+
+  locate(game: Game, car: Car, fraction=0): Point {
+    const e = game.sim.graph.edges.get(car.path[0])!
+    const d = Math.min(e.length,car.x+fraction*car.speed)
+    return at(e.road.points,e.id>0?d:e.length-d)
+  }
+
+  pick(game: Game, p: Point, cars = true): Selection | undefined {
+    const {city,sim}=game
+    let hit: Selection|undefined
+    let best = 10/this.zoom
+    for (const n of city.nodes) {
+      const d = distance(p,n)
+      if (d<best) { hit={type:'node',id:n.id}; best=d }
+    }
+    if (this.tool==='route' || this.tool==='road' && hit) return hit
+    if (cars && this.vehicles && this.tool==='inspect') {
+      let gap = Math.min(best,6/this.zoom+3)
+      for (const car of sim.cars.values()) {
+        const d = distance(this.locate(game,car),p)
+        if (d<gap) { hit={type:'car',id:car.id}; gap=d }
+      }
+    }
+    if (hit && this.tool!=='erase' && this.tool!=='zone') return hit
+    best = (this.tool==='zone'?45:9)/this.zoom
+    for (const r of city.roads) {
+      const d=project(r.points,p).distance
+      if (d < best) { hit={type:'road',id:r.id}; best=d }
+    }
+    if (hit?.type==='road') return hit
+    for (let i=city.zones.length-1;i>=0;i--) {
+      const z=city.zones[i]
+      if (inside(z.polygon,p)) return {type:'zone',id:z.id}
+    }
+  }
+
+  aim(game: Game,p: Point, free: boolean, constrained: boolean) {
+    this.pointer=p
+    this.snap=p
+    this.snapName=''
+    this.hover=undefined
+    if (this.dragging || this.tool==='trace' || this.tool==='measure') return
+    if (this.tool==='zone' && this.zoneStyle==='district') {
+      if (this.points.length>=3 && distance(p,this.points[0])*this.zoom<12) {
+        this.snap=this.points[0]
+        this.snapName='Close'
+      }
+      return
+    }
+    if (free && this.tool==='road') return
+    this.hover=this.pick(game,p)
+    if (this.tool!=='road') return
+    const origin = this.points.at(-1)
+    if (origin && constrained) {
+      const step = this.angle*Math.PI/180
+      const angle = Math.round(Math.atan2(p.y-origin.y,p.x-origin.x)/step)*step
+      const d = distance(origin,p)
+      this.snap={x:origin.x+d*Math.cos(angle),y:origin.y+d*Math.sin(angle)}
+      this.snapName='Angle'
+      return
+    }
+    if (this.hover?.type==='node') {
+      const n=game.sim.graph.nodes.get(this.hover.id)!
+      this.snap={x:n.x,y:n.y}
+      this.snapName='Junction'
+    } else if (this.hover?.type==='road') {
+      const r=game.city.roads.find(r=>r.id===this.hover!.id)!
+      const m=at(r.points,length(r.points)/2)
+      if (distance(m,p)*this.zoom<7) {this.snap=m; this.snapName='Midpoint'}
+      else {this.snap=project(r.points,p).point; this.snapName='Road'}
+    } else if (origin && this.tangent!==undefined && this.shape!=='arc') {
+      const x=Math.cos(this.tangent), y=Math.sin(this.tangent)
+      const d=(p.x-origin.x)*x+(p.y-origin.y)*y
+      const q={x:origin.x+d*x,y:origin.y+d*y}
+      if (d>0 && distance(p,q)*this.zoom<7) {this.snap=q; this.snapName='Tangent'}
+    }
+  }
+}
+
+// The centre lies on the normal at a and on the perpendicular bisector of ab.
+export function arc(a: Point, heading: number, b: Point) {
+  const nx=-Math.sin(heading), ny=Math.cos(heading)
+  const span=2*((b.x-a.x)*nx+(b.y-a.y)*ny)
+  if (Math.abs(span)<.01) return [a,b]
+  const radius=distance(a,b)**2/span
+  const c={x:a.x+nx*radius,y:a.y+ny*radius}
+  const start=Math.atan2(a.y-c.y,a.x-c.x), end=Math.atan2(b.y-c.y,b.x-c.x)
+  let sweep=end-start
+  if (sweep*radius<0) sweep+=Math.sign(radius)*2*Math.PI
+  if (Math.abs(sweep)>Math.PI*1.75) return [a,b]
+  const steps=Math.max(4,Math.ceil(Math.abs(sweep)*Math.sqrt(Math.abs(radius))))
+  const result=[a]
+  for(let i=1;i<steps;i++){
+    const theta=start+sweep*i/steps
+    result.push({x:c.x+Math.abs(radius)*Math.cos(theta),y:c.y+Math.abs(radius)*Math.sin(theta)})
+  }
+  return [...result,b]
+}

@@ -1,0 +1,302 @@
+import type { Game } from '../city/game.ts'
+import type { Point, Road, Use } from '../core/model.ts'
+import { uses } from '../core/model.ts'
+import { at, area, center, distance, length } from '../core/geometry.ts'
+import { green } from '../core/routes.ts'
+import type { View } from './view.ts'
+import { el, metres } from './html.ts'
+
+export const colors: Record<Use,string> = {
+  housing:'#7ca693',office:'#809fc7',retail:'#d7a25c',industry:'#a59f95',school:'#b695bc',
+  stadium:'#d77c60',airport:'#8096a3',leisure:'#9eaf67',hospital:'#cf8088'
+}
+const ink='#24282b', accent='#007a86'
+const speeds=['#c24130','#df7b34','#d0a82b','#39877a']
+const flows=['#bac3c6','#78959e','#35667a','#183846']
+type Context=CanvasRenderingContext2D
+
+function path(ctx:Context, points:Point[]) {
+  ctx.beginPath()
+  ctx.moveTo(points[0].x,points[0].y)
+  for(let i=1;i<points.length;i++) ctx.lineTo(points[i].x,points[i].y)
+}
+function stroke(ctx:Context, points:Point[], width:number, color:string) {
+  path(ctx,points)
+  ctx.lineWidth=width
+  ctx.strokeStyle=color
+  ctx.stroke()
+}
+function dot(ctx:Context,p:Point,radius:number,color:string) {
+  ctx.beginPath()
+  ctx.arc(p.x,p.y,radius,0,Math.PI*2)
+  ctx.fillStyle=color
+  ctx.fill()
+}
+
+export function roadMetrics(game:Game,road:Road) {
+  const a=game.sim.traffic.get(road.id), b=game.sim.traffic.get(-road.id)
+  const count=(a?.count??0)+(b?.count??0)
+  const queue=(a?.queue??0)+(b?.queue??0)
+  const flow=(a?.flow??0)+(b?.flow??0)
+  const ratio=count?((a?a.speed*a.count:0)+(b?b.speed*b.count:0))*3.6/count/road.speed:1
+  return {count,queue,flow,ratio,speed:ratio*road.speed}
+}
+function width(road:Road,z:number) {
+  const lanes=road.lanes*(road.oneWay?1:2)
+  return Math.max((lanes*3.5+1.8)*z,(road.kind==='highway'?3.8:2.4)+lanes*1.28)
+}
+
+export class MapRenderer {
+  canvas=el('map') as HTMLCanvasElement
+  ctx=this.canvas.getContext('2d')!
+  background=document.createElement('canvas')
+  base=this.background.getContext('2d')!
+  image=new Image()
+  source=''
+  ratio=1
+  period=-1
+  view:View
+  constructor(view:View) {
+    this.view=view
+    this.image.onload=()=>view.dirty=true
+    this.image.onerror=()=>{throw new Error('The reference image could not be decoded.')}
+    this.resize()
+  }
+
+  resize() {
+    const v=this.view
+    this.ratio=devicePixelRatio
+    v.width=this.canvas.clientWidth
+    v.height=this.canvas.clientHeight
+    this.canvas.width=this.background.width=v.width*this.ratio
+    this.canvas.height=this.background.height=v.height*this.ratio
+    v.dirty=true
+  }
+
+  private transform(ctx:Context) {
+    const {width,height,x,y,zoom}=this.view
+    const r=this.ratio
+    ctx.setTransform(r*zoom,0,0,r*zoom,(width/2-x*zoom)*r,(height/2-y*zoom)*r)
+    ctx.lineCap=ctx.lineJoin='round'
+  }
+
+  private renderBase(game:Game) {
+    const ctx=this.base,v=this.view,z=v.zoom,city=game.city
+    ctx.resetTransform()
+    ctx.clearRect(0,0,this.background.width,this.background.height)
+    this.transform(ctx)
+    const bg=game.underlay
+    if(bg) {
+      if(bg.src!==this.source) {this.source=bg.src;this.image.src=bg.src}
+      if(this.image.naturalWidth) {
+        ctx.globalAlpha=bg.opacity
+        ctx.drawImage(this.image,bg.x,bg.y,bg.width,bg.width*this.image.naturalHeight/this.image.naturalWidth)
+        ctx.globalAlpha=1
+      }
+    }
+    const thematic=v.layer==='speed'||v.layer==='flow'
+    const zoning=v.layer==='zones'||v.tool==='zone'
+    for(const zone of city.zones) {
+      path(ctx,zone.polygon)
+      ctx.closePath()
+      const color=colors[zone.use]
+      ctx.fillStyle=color+(zoning?'70':thematic?'08':'29')
+      ctx.fill()
+      ctx.lineWidth=.85/z
+      ctx.strokeStyle=color+(zoning?'de':thematic?'35':'5b')
+      ctx.stroke()
+    }
+    const chosen=v.selection, hover=v.hover
+    const target=chosen?.type==='car'?game.sim.cars.get(chosen.id):undefined
+    const highlight=new Set((target?.path??v.path).map(Math.abs))
+    for(const bridge of [false,true]) {
+      for(const r of city.roads) {
+        if (bridge!==r.bridge) continue
+        const w=width(r,z)
+        if(bridge) stroke(ctx,r.points,(w+5)/z,'#fff')
+        if(highlight.has(r.id)||chosen?.type==='road'&&chosen.id===r.id)
+          stroke(ctx,r.points,(w+6)/z,accent)
+      }
+      for(const r of city.roads) {
+        if (bridge!==r.bridge) continue
+        let color=ink
+        const w=width(r,z)
+        if (thematic) {
+          const m=roadMetrics(game,r)
+          if(v.layer==='speed') color=m.count?speeds[m.ratio<.2?0:m.ratio<.45?1:m.ratio<.7?2:3]:'#c5cbcd'
+          else color=flows[m.flow<5?0:m.flow<15?1:m.flow<30?2:3]
+        }
+        if(r.closed) {ctx.setLineDash([6/z,6/z]);color='#b94a33'}
+        stroke(ctx,r.points,w/z,color)
+        if(r.closed) ctx.setLineDash([])
+      }
+    }
+    const tags:{x:number,y:number,w:number,h:number}[]=[]
+    function room(p:Point,w:number,h:number) {
+      if(tags.some(t=>Math.abs(t.x-p.x)*z<(t.w+w)/2 && Math.abs(t.y-p.y)*z<(t.h+h)/2)) return false
+      tags.push({...p,w,h})
+      return true
+    }
+    ctx.textAlign='center'
+    ctx.textBaseline='middle'
+    for(const zone of city.zones) {
+      const p=center(zone.polygon)
+      if(chosen?.type==='zone' && chosen.id===zone.id) {
+        stroke(ctx,[...zone.polygon,zone.polygon[0]],2/z,accent)
+        for(const id of game.sim.demand.gates.get(zone.id)!) {
+          const n=game.sim.graph.nodes.get(id)!
+          ctx.setLineDash([4/z,4/z])
+          stroke(ctx,[p,n],1.4/z,accent)
+          ctx.setLineDash([])
+          dot(ctx,n,5/z,accent)
+        }
+      }
+      const size=Math.sqrt(area(zone.polygon))*z
+      if(!v.labels||size<42 || zone.automatic && size<130) continue
+      const text=zone.name
+      if(!room(p,text.length*7,26)) continue
+      ctx.font=`500 ${12/z}px Arial`
+      ctx.lineWidth=3/z
+      ctx.strokeStyle='#f8f9f9dc'
+      ctx.strokeText(text,p.x,p.y)
+      ctx.fillStyle='#454e52'
+      ctx.fillText(text,p.x,p.y)
+      if(zoning && size>73) {
+        ctx.font=`${10/z}px Arial`
+        ctx.fillText(uses[zone.use],p.x,p.y+14/z)
+      }
+    }
+    for(const road of city.roads) {
+      const len=length(road.points), w=width(road,z)
+      if (len*z<25) continue
+      const p=at(road.points,len/2), q=at(road.points,len/2+1)
+      const a=Math.atan2(q.y-p.y,q.x-p.x)
+      ctx.save()
+      ctx.translate(p.x,p.y)
+      ctx.rotate(a)
+      if(road.oneWay) {
+        stroke(ctx,[{x:-3/z,y:-2/z},{x:0,y:0},{x:-3/z,y:2/z}],1.3/z,'white')
+      }
+      const name=road.name
+      if(v.labels && name && len*z>name.length*6+28 && (z>.55||road.kind!=='street')
+          && room(p,name.length*6+24,42)) {
+        if(Math.cos(a)<0) ctx.rotate(Math.PI)
+        const y=-(w/2+9)/z
+        ctx.font=`${11/z}px Arial`
+        ctx.lineWidth=3/z
+        ctx.strokeStyle='#f8f9f9'
+        ctx.strokeText(name,0,y)
+        ctx.fillStyle='#596064'
+        ctx.fillText(name,0,y)
+      }
+      ctx.restore()
+    }
+    if(v.nodes||v.tool==='road'||v.tool==='route') for(const n of city.nodes) {
+      dot(ctx,n,4.2/z,ink)
+      dot(ctx,n,2.5/z,'white')
+    }
+    const step=10**Math.floor(Math.log10(110/z))
+    const d=[5,2,1].find(n=>n*step*z<=110)!*step
+    el('scale').style.width=d*z+'px'
+    el('scale').innerHTML=`<span>${metres(d)}</span>`
+    const legend = v.layer==='speed'?speeds.map((c,i)=>[c,['<20%','20–45%','45–70%','>70% of limit'][i]]):
+      v.layer==='flow'?flows.map((c,i)=>[c,['0–4','5–14','15–29','30+ veh/min'][i]]):
+      zoning ? Object.entries(uses).map(([k,l])=>[colors[k as Use],l]):[]
+    el('legend').innerHTML=legend.map(([color,title])=>`<span><i class="dot" style="background:${color}"></i>${title}</span>`).join('')
+    v.dirty=false
+  }
+
+  draw(game:Game,fraction:number) {
+    const ctx=this.ctx,v=this.view,z=v.zoom,sim=game.sim
+    const selected=v.selection
+    if(v.follow&&selected?.type==='car') {
+      const car=sim.cars.get(selected.id)
+      if(car) v.center(v.locate(game,car,fraction))
+    }
+    const period=Math.floor(sim.time/10)
+    if(v.dirty || period!==this.period && v.layer!=='network') this.renderBase(game)
+    this.period=period
+    ctx.resetTransform()
+    ctx.clearRect(0,0,this.canvas.width,this.canvas.height)
+    ctx.drawImage(this.background,0,0)
+    this.transform(ctx)
+    const x0=v.x-v.width/2/z-20, y0=v.y-v.height/2/z-20
+    const x1=v.x+v.width/2/z+20, y1=v.y+v.height/2/z+20
+    if(v.vehicles) for(const car of sim.cars.values()) {
+      const edge=sim.graph.edges.get(car.path[0])!
+      const road=edge.road
+      const p=v.locate(game,car,fraction)
+      if(p.x<x0||p.y<y0||p.x>x1||p.y>y1) continue
+      const w=width(road,z)
+      const count=road.lanes*(road.oneWay?1:2)
+      const spacing=w/count
+      const offset=(car.lane+.5-(road.oneWay?road.lanes/2:0))*spacing/z
+      const d=Math.min(edge.length,car.x+fraction*car.speed)
+      const q=at(road.points,edge.id>0?Math.max(0,d-1):Math.min(edge.length,edge.length-d+1))
+      const l=distance(p,q)
+      const a=l ? Math.atan2(p.y-q.y,p.x-q.x) : edge.start
+      const pt={x:p.x-Math.sin(a)*offset,y:p.y+Math.cos(a)*offset}
+      const r=Math.max(1.05,Math.min(spacing*.41,1.35+z*.58))/z
+      const color=v.layer!=='network'?'#fff':car.purpose==='Event'?'#65cfea':car.speed<1.4?'#ff9c58':'#fcfcf9'
+      if(z>1.25) {
+        const dx=Math.cos(a)*1.25,dy=Math.sin(a)*1.25
+        stroke(ctx,[{x:pt.x-dx,y:pt.y-dy},{x:pt.x+dx,y:pt.y+dy}],1.85,color)
+      } else dot(ctx,pt,r,color)
+      if(selected?.type==='car'&&selected.id===car.id) {
+        ctx.beginPath()
+        ctx.arc(pt.x,pt.y,Math.max(8/z,3.5),0,2*Math.PI)
+        ctx.strokeStyle=accent
+        ctx.lineWidth=2.5/z
+        ctx.stroke()
+      }
+    }
+    for(const edge of sim.graph.edges.values()) {
+      if(z<.75 && !(selected?.type==='node'&&selected.id===edge.to.id)) continue
+      if(edge.control==='signal') {
+        const back=(6+width(edge.road,z)/2)/z
+        const p=at(edge.road.points,edge.id>0?edge.length-back:back)
+        dot(ctx,p,3.4/z,'#1f2729')
+        dot(ctx,p,2.3/z,green(edge,sim.time)?'#6cdea0':'#ff715e')
+      }
+    }
+    for(const hit of [selected,v.hover]) {
+      if(!hit) continue
+      const color=v.tool==='erase'?'#b03725':accent
+      if(hit.type==='node') {
+        const p=sim.graph.nodes.get(hit.id)
+        if(p) {dot(ctx,p,6/z,color);dot(ctx,p,3/z,'white')}
+      } else if(hit.type==='road' && hit!==selected) {
+        const r=game.city.roads.find(r=>r.id===hit.id)
+        if(r) stroke(ctx,r.points,(width(r,z)+3)/z,color+'66')
+      } else if(hit.type==='zone' && hit!==selected) {
+        const zone=game.city.zones.find(s=>s.id===hit.id)
+        if(zone) stroke(ctx,[...zone.polygon,zone.polygon[0]],1.5/z,color)
+      }
+    }
+    if(v.routeStart) dot(ctx,sim.graph.nodes.get(v.routeStart)!,6/z,accent)
+    if(v.routeEnd) dot(ctx,sim.graph.nodes.get(v.routeEnd)!,6/z,'#ba4d25')
+    if(v.dragging && v.pointer) {
+      for (const r of game.city.roads) if(r.a===v.dragging||r.b===v.dragging)
+        stroke(ctx,[v.pointer,sim.graph.nodes.get(r.a===v.dragging?r.b:r.a)!],2/z,accent)
+    }
+    if(v.points.length&&v.snap) {
+      const preview=v.preview()
+      if(v.tool==='zone') {
+        path(ctx,preview)
+        ctx.fillStyle=colors[v.use]+'70'
+        ctx.fill()
+      }
+      if(v.shape==='curve' && v.tool==='road') {
+        ctx.setLineDash([5/z,4/z])
+        stroke(ctx,[...v.points,v.snap],1/z,ink)
+        ctx.setLineDash([])
+      }
+      stroke(ctx,preview,(v.tool==='road'?4:2)/z,accent)
+      for(const p of v.points) dot(ctx,p,4/z,accent)
+    }
+    if(v.snap&&(v.tool==='road'||v.points.length)) {
+      dot(ctx,v.snap,5/z,accent)
+      dot(ctx,v.snap,3/z,'white')
+    }
+  }
+}
