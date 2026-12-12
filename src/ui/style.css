@@ -1029,6 +1029,18 @@ tr[data-road]:hover button {
   }
 }
 
+#scenery {
+  position: absolute;
+  inset: 0 auto auto 0;
+  transform-origin: 0 0;
+  width: 140%;
+  height: 140%;
+  pointer-events: none;
+  will-change: transform;
+}
+#map {
+  position: relative;
+}
 #traffic {
   position: absolute;
   inset: 0;

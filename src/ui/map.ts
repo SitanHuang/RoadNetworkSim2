@@ -71,6 +71,8 @@ export class MapRenderer {
   view: View
   constructor(view: View) {
     this.view = view
+    this.background.id = 'scenery'
+    this.canvas.before(this.background)
     this.gpu = vehicleLayer(this.traffic)
     this.traffic.addEventListener('webglcontextlost', (e) => {
       e.preventDefault()
@@ -208,17 +210,12 @@ export class MapRenderer {
     ctx.clearRect(0, 0, this.canvas.width, this.canvas.height)
     const saved = this.cached!,
       scale = z / saved.zoom
-    ctx.drawImage(
-      this.background,
-      0,
-      0,
-      (this.background.width * saved.density) / this.ratio,
-      (this.background.height * saved.density) / this.ratio,
-      Math.round(this.canvas.width * (0.5 - 0.7 * scale) + (saved.x - v.x) * z * this.ratio),
-      Math.round(this.canvas.height * (0.5 - 0.7 * scale) + (saved.y - v.y) * z * this.ratio),
-      this.background.width * scale,
-      this.background.height * scale,
-    )
+    // Leave static scenery on its own surface so panning does not copy
+    // the entire background into the moving vehicle layer on every frame.
+    const dx = v.width * (0.5 - 0.7 * scale) + (saved.x - v.x) * z
+    const dy = v.height * (0.5 - 0.7 * scale) + (saved.y - v.y) * z
+    const magnification = (scale * this.ratio) / saved.density
+    this.background.style.transform = `matrix(${magnification},0,0,${magnification},${dx},${dy})`
     drawRulers(ctx, v, this.ratio)
     this.transform(ctx)
   }
