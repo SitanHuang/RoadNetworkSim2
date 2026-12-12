@@ -1,3 +1,5 @@
+import { progressionTotals, progressionDefinition, progressionBands } from '../roads/progression.ts'
+import { arrivalShare, greenShare } from '../roads/arrivals.ts'
 import { spillBands, spillDefinition } from '../roads/spillback.ts'
 import { updateTimeline } from './timeline.ts'
 import { signalTotals, greenLabel, signalBands, greenDefinition } from '../roads/signals.ts'
@@ -25,6 +27,7 @@ function legend(
   if (catchment) return catchment.legend
   if (layer === 'speed' && trafficMetric === 'spillback') return spillBands
   if (layer === 'speed' && trafficMetric === 'signals') return signalBands
+  if (layer === 'speed' && trafficMetric === 'progression') return progressionBands
   if (layer === 'growth') return growthColours[growthMetric]
   if (layer === 'speed' && trafficMetric === 'frequency') return frequencyBands
   if (layer === 'speed')
@@ -69,13 +72,14 @@ export function mapWindowButtons(v: View) {
   const frequency = v.layer === 'speed' && v.trafficMetric === 'frequency'
   const signals = v.layer === 'speed' && v.trafficMetric === 'signals'
   const spill = v.layer === 'speed' && v.trafficMetric === 'spillback'
+  const progression = v.layer === 'speed' && v.trafficMetric === 'progression'
   const pressure = v.layer === 'speed' && v.trafficMetric === 'queue'
   const toggle =
     v.layer === 'speed'
       ? btn(
           'traffic-metric/speed',
           'Speed',
-          pressure || frequency || signals || spill ? '' : 'on',
+          v.trafficMetric === 'speed' ? 'on' : '',
           'Mean speed as a share of the limit. Slow roads appear pale with fewer than three vehicle observations. In historical views, they also appear pale when queues occur in under 10% of readings and use under 4% of storage on average in each direction.',
         ) +
         btn(
@@ -91,6 +95,12 @@ export function mapWindowButtons(v: View) {
           'Share of ten-second readings with a queue. The more frequently queued direction sets the colour.',
         ) +
         btn('traffic-metric/signals', 'Signals', signals ? 'on' : '', greenDefinition) +
+        btn(
+          'traffic-metric/progression',
+          'Progression',
+          progression ? 'on' : '',
+          progressionDefinition,
+        ) +
         btn('traffic-metric/spillback', 'Spillback', spill ? 'on' : '', spillDefinition)
       : ''
   const live = pressure
@@ -98,21 +108,23 @@ export function mapWindowButtons(v: View) {
     : v.layer === 'flow'
       ? 'Vehicle exits in the last complete minute, both directions'
       : 'Mean speed at the latest 10-second sample, relative to the speed limit'
-  const metric = spill
-    ? spillDefinition
-    : signals
-      ? greenDefinition
-      : frequency
-        ? 'Share of ten-second readings with at least one vehicle under 5 km/h'
-        : pressure
-          ? 'Mean queue as a share of directional storage, including quiet minutes'
-          : v.layer === 'flow'
-            ? 'Mean exits per minute in both directions'
-            : 'Mean speed from ten-second readings, weighted by vehicle observations relative to each minute’s speed limit'
+  const metric = progression
+    ? progressionDefinition
+    : spill
+      ? spillDefinition
+      : signals
+        ? greenDefinition
+        : frequency
+          ? 'Share of ten-second readings with at least one vehicle under 5 km/h'
+          : pressure
+            ? 'Mean queue as a share of directional storage, including quiet minutes'
+            : v.layer === 'flow'
+              ? 'Mean exits per minute in both directions'
+              : 'Mean speed from ten-second readings, weighted by vehicle observations relative to each minute’s speed limit'
   return (
     toggle +
     [0, 15, 30, 60, 180, 360, 720, 1440]
-      .filter((duration) => duration || !(frequency || signals || spill))
+      .filter((duration) => duration || !(frequency || signals || spill || progression))
       .map((duration) =>
         btn(
           'map-window/' + duration,
@@ -139,24 +151,28 @@ function mapControls(v: View, samples: number, signalText: string) {
     const frequency =
       v.layer === 'speed' && (v.trafficMetric === 'frequency' || v.trafficMetric === 'spillback')
     const signals = v.layer === 'speed' && v.trafficMetric === 'signals'
-    info.textContent = signals
-      ? signalText
-      : frequency
-        ? samples
-          ? samples.toLocaleString('en-US') + ' samples'
-          : v.trafficMetric === 'spillback'
-            ? 'No spillback readings'
-            : 'No ten-second history'
-        : samples
-          ? samples + '/' + v.mapMinutes + ' min'
-          : 'Waiting for first minute'
+    const progression = v.layer === 'speed' && v.trafficMetric === 'progression'
+    info.textContent =
+      signals || progression
+        ? signalText
+        : frequency
+          ? samples
+            ? samples.toLocaleString('en-US') + ' samples'
+            : v.trafficMetric === 'spillback'
+              ? 'No spillback readings'
+              : 'No ten-second history'
+          : samples
+            ? samples + '/' + v.mapMinutes + ' min'
+            : 'Waiting for first minute'
     if (v.vehicles && individual(v.zoom, v.detail)) info.textContent += ' · Live vehicles'
     info.title =
-      (signals
-        ? greenDefinition
-        : frequency
-          ? 'Ten-second readings with or without a queue. Older saves may have fewer readings.'
-          : 'Minutes recorded within this period. New roads may have fewer readings.') +
+      (progression
+        ? progressionDefinition
+        : signals
+          ? greenDefinition
+          : frequency
+            ? 'Ten-second readings with or without a queue. Older saves may have fewer readings.'
+            : 'Minutes recorded within this period. New roads may have fewer readings.') +
       (v.mapMinutes > 180 ? ' ' + grouped : '') +
       (v.layer === 'speed' && v.trafficMetric === 'speed'
         ? ' Grey roads had no observed vehicles.'
@@ -189,11 +205,19 @@ export function updateGuides(game: Game, v: View, layers: Overlays) {
     layers.thematic && v.layer === 'speed' && v.trafficMetric === 'signals'
       ? signalTotals(game, v.mapMinutes)
       : undefined
-  const signalText = signals
-    ? signals.greens
-      ? 'Missed ' + greenLabel(signals)
-      : 'No queued greens recorded'
-    : ''
+  const progression =
+    layers.thematic && v.layer === 'speed' && v.trafficMetric === 'progression'
+      ? progressionTotals(game, v.mapMinutes)
+      : undefined
+  const signalText = progression
+    ? progression.arrivals
+      ? arrivalShare(progression) + ' on green · ' + greenShare(progression) + ' green time'
+      : 'No fixed-signal detections'
+    : signals
+      ? signals.greens
+        ? 'Missed ' + greenLabel(signals)
+        : 'No queued greens recorded'
+      : ''
   const version = [
     signalText,
     v.layer,

@@ -1,3 +1,4 @@
+import { progressionTotals, progressionBands, progressionHint } from '../roads/progression.ts'
 import { timelineColor, timelineHint } from './timeline.ts'
 import { spillTotals, spillHint, spillBands } from '../roads/spillback.ts'
 import { signalTotals, signalReading, signalBands, signalHint } from '../roads/signals.ts'
@@ -44,6 +45,8 @@ export function roadHint(game: Game, road: Road, v: View) {
   const prefix = name + ' · ' + mapPeriod(v.mapMinutes) + ' · '
   if (v.layer === 'speed' && v.trafficMetric === 'spillback')
     return prefix + spillHint(spillTotals(game, v.mapMinutes).roads.get(road.id))
+  if (v.layer === 'speed' && v.trafficMetric === 'progression')
+    return prefix + progressionHint(progressionTotals(game, v.mapMinutes).roads.get(road.id))
   if (v.layer === 'speed' && v.trafficMetric === 'signals') {
     const reading = signalReading(game, road, v.mapMinutes)
     return prefix + (reading ? signalHint(reading) : 'No queued greens recorded')
@@ -160,6 +163,8 @@ export function roadColor(game: Game, r: Road, v: View) {
   }
   if (v.layer === 'speed' && v.trafficMetric === 'signals')
     return signalBands[signalReading(game, r, v.mapMinutes)?.band ?? 0][0]
+  if (v.layer === 'speed' && v.trafficMetric === 'progression')
+    return progressionBands[progressionTotals(game, v.mapMinutes).roads.get(r.id)?.band ?? 0][0]
   if (v.layer === 'speed' && v.trafficMetric === 'frequency') {
     const reading = queueFrequency(game, r, v.mapMinutes)
     if (!reading) return '#e0e4e6'
@@ -237,16 +242,21 @@ export function drawRoads(
     v.timeline === undefined &&
     !muted &&
     v.layer === 'speed' &&
-    (v.trafficMetric === 'signals' || v.trafficMetric === 'spillback') &&
+    (v.trafficMetric === 'signals' ||
+      v.trafficMetric === 'progression' ||
+      v.trafficMetric === 'spillback') &&
     z < 0.2
   ) {
     // At city scale a short link can be narrower than a pixel. Mark
     // spillback at the entry junction and missed greens at the signal.
     const spill = v.trafficMetric === 'spillback'
-    const palette = spill ? spillBands : signalBands
-    const rows = spill
-      ? spillTotals(game, v.mapMinutes).rows
-      : signalTotals(game, v.mapMinutes).rows
+    const progression = v.trafficMetric === 'progression'
+    const palette = spill ? spillBands : progression ? progressionBands : signalBands
+    const rows = progression
+      ? progressionTotals(game, v.mapMinutes).rows
+      : spill
+        ? spillTotals(game, v.mapMinutes).rows
+        : signalTotals(game, v.mapMinutes).rows
     const markers = new Map<number, { point: Point; band: number }>()
     for (const { edge, band } of rows) {
       const point = spill ? edge.from : edge.to

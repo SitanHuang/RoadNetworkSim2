@@ -45,7 +45,7 @@ export class View {
   section?: import('./roads/section.ts').SectionDraft
   catchment?: import('./catchment.ts').Catchment
   districtMinutes = 0
-  trafficMetric: 'speed' | 'queue' | 'frequency' | 'signals' | 'spillback' = 'speed'
+  trafficMetric: 'speed' | 'queue' | 'frequency' | 'signals' | 'progression' | 'spillback' = 'speed'
   stationWalk?: import('../transit/access-map.ts').WalkStudy
   timeline?: number
   mapMinutes = 0

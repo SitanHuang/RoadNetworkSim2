@@ -1,3 +1,4 @@
+import { progressionReport } from './progression.ts'
 import { spillReport } from './spillback.ts'
 import { signalReport } from './signals.ts'
 import type { Game } from '../../city/game.ts'
@@ -53,7 +54,10 @@ export function queueReport(game: Game, minutes: number) {
   const cached = reports.get(rows)
   if (cached) return cached
   const result =
-    render(game, minutes, rows) + signalReport(game, minutes) + spillReport(game, minutes)
+    render(game, minutes, rows) +
+    signalReport(game, minutes) +
+    progressionReport(game, minutes) +
+    spillReport(game, minutes)
   reports.set(rows, result)
   return result
 }

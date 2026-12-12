@@ -203,3 +203,55 @@ test('the signal map distinguishes a single missed green from recurring missed g
   v.mapMinutes = 60
   assert.match(roadHint(game, roadSection, v), /2 of 18/)
 })
+
+test('progression compares the green share with arrivals and separates small samples', () => {
+  const city = corridor()
+  city.nodes[1].control = 'signal'
+  const game = new Game(city, 54)
+  recordRoadStats(game)
+  const view = new View()
+  view.layer = 'speed'
+  view.trafficMetric = 'progression'
+  view.mapMinutes = 15
+  const road = city.roads[0]
+  assert.doesNotMatch(mapWindowButtons(view), /map-window\/0"/)
+  const { sim } = game
+  const empty = roadColor(game, road, view)
+  function minute(n: number, green: number) {
+    for (let i = 0; i < n; i++) sim.roadSamples.arrival(5, i < green, 0.6)
+    sim.roadSamples.endSnapshot()
+    sim.roadSamples.sample()
+    sim.tick = (Math.floor(sim.tick / 150) + 1) * 150
+    recordRoadStats(game)
+  }
+  minute(25, 5)
+  assert.equal(roadColor(game, road, view), empty)
+  assert.match(roadHint(game, road, view), /5 of 25/)
+  minute(25, 10)
+  assert.notEqual(roadColor(game, road, view), empty)
+  assert.match(roadHint(game, road, view), /15 of 50.*30.0%.*60.0%/)
+  assert.match(roadDetail(game, road, view), /15 of 50/)
+  assert.match(queueReport(game, 15), /15 of 50/)
+  for (let i = 0; i < 15; i++) minute(0, 0)
+  assert.equal(roadColor(game, road, view), empty)
+})
+
+test('a ten point gap is coloured on either side of the green time share', () => {
+  const game = new Game(corridor(), 54)
+  recordRoadStats(game)
+  const v = new View()
+  v.layer = 'speed'
+  v.trafficMetric = 'progression'
+  v.mapMinutes = 15
+  const { sim } = game
+  for (let i = 0; i < 40; i++) {
+    sim.roadSamples.arrival(5, i < 18, 0.55)
+    sim.roadSamples.arrival(6, i < 22, 0.45)
+  }
+  sim.roadSamples.endSnapshot()
+  sim.roadSamples.sample()
+  sim.tick = 150
+  recordRoadStats(game)
+  assert.equal(roadColor(game, game.city.roads[0], v), '#dc8c35')
+  assert.equal(roadColor(game, game.city.roads[1], v), '#278375')
+})

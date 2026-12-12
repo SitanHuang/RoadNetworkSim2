@@ -246,6 +246,7 @@ function syncRoadPeriod() {
     v.layer === 'speed' &&
     (v.trafficMetric === 'frequency' ||
       v.trafficMetric === 'signals' ||
+      v.trafficMetric === 'progression' ||
       v.trafficMetric === 'spillback')
   )
     v.mapMinutes = 15
@@ -438,8 +439,13 @@ async function action(command: string) {
       corridor.center(el('modal'))
       break
     case 'timing':
-      if (arg === 'open') {
-        timing = new SignalTiming(game, Number(context), Number(period) || v.roadMinutes)
+      if (arg === 'open' || arg === 'profile') {
+        timing = new SignalTiming(
+          game,
+          Number(context),
+          Number(period) || v.roadMinutes,
+          arg === 'profile',
+        )
         show('timing', timing.html())
         dialog.scrollTop = 0
       } else if (timing?.action(arg)) {

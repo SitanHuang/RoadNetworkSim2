@@ -1,3 +1,4 @@
+import { arrivalDefinition, arrivalHint } from './arrivals.ts'
 import { history, type Log } from '../../city/road-history.ts'
 import type { Game } from '../../city/game.ts'
 import type { Edge, Graph } from '../../core/routes.ts'
@@ -65,13 +66,27 @@ export function signalSummary(game: Game, road: Road, minutes: number) {
     const edge = game.sim.graph.edges.get(id)
     if (!edge) continue
     const row = result(game, edge, minutes)
-    if (!row && edge.control !== 'signal') continue
+    const arrivals = queueReadings(game, id, minutes)
+    if (!row && !arrivals?.arrivals && edge.control !== 'signal') continue
     const label = row
       ? 'Queue remained after ' + greenLabel(row) + ' greens'
       : 'No queued greens recorded'
     rows.push(
       `<div class="road-line" title="${greenDefinition}">${junction(edge)}<span>${label}</span></div>`,
     )
+    if (arrivals?.arrivals) {
+      const label = arrivalHint(arrivals)
+      const link =
+        edge.control === 'signal' && !edge.to.actuated
+          ? btn(
+              'timing/profile/' + edge.id + '/' + minutes,
+              label,
+              'ref',
+              'Plot arrivals at J' + edge.to.id + '. ' + arrivalDefinition,
+            )
+          : label
+      rows.push(`<div class="road-line" title="${arrivalDefinition}">${link}</div>`)
+    }
   }
   return rows.join('')
 }

@@ -252,6 +252,7 @@
     border-left: 0;
   }
 }
+.progression-report td:first-child button,
 .queue-report td:first-child button,
 .spill-report td:first-child button,
 .signal-report td:first-child button {
@@ -574,4 +575,21 @@
 .trial-share i + i {
   margin-top: 2px;
   background: var(--accent);
+}
+.arrival-gauge {
+  position: relative;
+  min-width: 110px;
+  height: 7px;
+  background: var(--line);
+}
+.arrival-gauge i {
+  display: block;
+  background: var(--accent);
+  height: 100%;
+}
+.arrival-gauge b {
+  position: absolute;
+  top: -3px;
+  height: 13px;
+  border-left: 2px solid var(--ink);
 }

@@ -1,3 +1,4 @@
+import { arrivalCell, arrivalDefinition } from '../ui/roads/arrivals.ts'
 import { greenDefinition, greenLabel } from '../ui/roads/signals.ts'
 import type { Game } from '../city/game.ts'
 import { holds } from '../core/driving.ts'
@@ -34,13 +35,15 @@ export function approachHistory(game: Game, arms: Arm[], minutes: number) {
     )
   })
   const greens = readings
-    .filter((r) => r.queue?.greens)
+    .filter((r) => r.queue?.greens || r.queue?.arrivals)
     .map(({ key, queue, edge }) => {
       const arm = btn('focus/' + edge.road.id, key, 'ref', 'Inspect road ' + edge.road.id)
-      return `<tr><td>${arm}</td><td>${greenLabel(queue!)}</td><td>${((100 * queue!.missed) / queue!.greens).toFixed(1)}%</td></tr>`
+      const missed = queue?.greens ? greenLabel(queue) : '—'
+      const share = queue?.greens ? ((100 * queue.missed) / queue.greens).toFixed(1) + '%' : '—'
+      return `<tr><td>${arm}</td><td>${missed}</td><td>${share}</td>${arrivalCell(queue)}</tr>`
     })
   const signals = greens.length
-    ? `<table><thead><tr><th>Arm</th><th>Missed greens</th><th>Share</th></tr></thead><tbody>${greens.join('')}</tbody></table><p>${greenDefinition}</p>`
+    ? `<table><thead><tr><th>Arm</th><th>Missed greens</th><th>Share</th><th title="${arrivalDefinition}">On green</th></tr></thead><tbody>${greens.join('')}</tbody></table><p>${greenDefinition} Hover over On green for the counts and available green time.</p>`
     : ''
   return `<div class="road-stats"><h3>Approach history</h3>
     ${roadWindowButtons(minutes)}
