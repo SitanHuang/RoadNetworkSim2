@@ -1,13 +1,19 @@
 import type { Game } from '../city/game.ts'
-import { endpoint } from '../core/external.ts'
 import { btn, clock, esc, head, input, num, row, tabs } from '../ui/html.ts'
 import type { View } from '../ui/view.ts'
 import { editing, transitClick as place } from './editor.ts'
-import { block, ell, heading, paragraph, section, table, values } from './components.ts'
+import { block, ell, section, table, values } from './components.ts'
 import { controls } from './forms.ts'
 import { matrix } from './matrix.ts'
 import { chart } from './chart.ts'
-import { manifest, passengerDetail, transitInspect, vehicleDetail } from './inspect.ts'
+import {
+  journeyTitle,
+  lineLink,
+  manifest,
+  passengerDetail,
+  transitInspect,
+  vehicleDetail,
+} from './inspect.ts'
 import type { Point } from '../core/model.ts'
 import { counts } from './model.ts'
 import type { Line, Mode, Stop, TransitFrame } from './model.ts'
@@ -45,16 +51,28 @@ function overview(game: Game, frame: TransitFrame) {
   })
   const aboard = frame.runs.reduce((n, r) => n + r.load, 0)
   return (
-    block('Services · both directions', table(['Line', 'Every', 'Queue', 'Boards'], rows)) +
+    block(
+      'Services · both directions',
+      table(
+        [
+          'Line',
+          '<span title="Scheduled interval between departures in each direction">Headway</span>',
+          '<span title="People waiting for this line at all stops">Waiting now</span>',
+          '<span title="All boardings since the line opened, including transfers">Boardings</span>',
+        ],
+        rows,
+      ) +
+        '<p class="tx-note">Headway is the scheduled gap between departures in each direction. Boardings count every time a passenger got on since the line opened, including transfers.</p>',
+    ) +
     block(
       'Live operation',
       values([
-        ['Vehicles', frame.runs.length],
+        ['Vehicles', num(frame.runs.length)],
         ['On board', num(aboard)],
         ['Waiting', num(total(frame.queues))],
-        ['Walking', num(frame.walking)],
-        ['Driving', num(frame.driving)],
-        ['P+R used', num(total(frame.parking))],
+        ['On foot or changing', num(frame.walking)],
+        ['Driving to stops', num(frame.driving)],
+        ['P+R incl. reserved', num(total(frame.parking))],
       ]),
     ) +
     chart(frame)
@@ -132,9 +150,15 @@ function lineDetail(game: Game, line: Line, frame: TransitFrame) {
   return (
     lap +
     (vehicles.length
-      ? block('Vehicles · next stop', table(['Stop', 'Arrival', 'Load'], vehicles))
+      ? block(
+          'Vehicles · now',
+          table(['At / next stop', 'ETA / status', 'Aboard / cap.'], vehicles),
+        )
       : section('No active vehicles.')) +
-    block('Scheduled departures', table(['Stop', 'Queue', 'Next ↓', 'Next ↑'], stops))
+    block(
+      'Scheduled departures · local time',
+      table(['Stop', 'Waiting now', 'Next ↓', 'Next ↑'], stops),
+    )
   )
 }
 
@@ -152,19 +176,17 @@ function stopDetail(game: Game, stop: Stop, frame: TransitFrame) {
   return (
     block(
       'Station',
-      `<section>${row('Waiting', num(frame.queues[stop.id] ?? 0))}
+      `<section>${row('Waiting now', num(frame.queues[stop.id] ?? 0))}
       ${row('Parking · incl. reservations', num(frame.parking[stop.id] ?? 0) + ' / ' + num(stop.parking))}
-      ${row('Street access', network.nodes.has(stop.id) ? 'Junction ' + network.nodes.get(stop.id) : 'No junction')}</section>`,
+      ${row('Street access', network.nodes.has(stop.id) ? btn('node-id/' + network.nodes.get(stop.id), 'Junction ' + network.nodes.get(stop.id), 'ref') : 'No junction')}</section>`,
     ) +
-    (frame.platforms[stop.id]
-      ? manifest(game, frame.platforms[stop.id], editing(game).destination)
-      : '') +
+    manifest(game, frame.platforms[stop.id], 'stop') +
     (rows.length
-      ? block('Scheduled departures', table(['Line', 'To / loop via', 'Next'], rows))
+      ? block('Scheduled departures · local time', table(['Line', 'To / loop via', 'Next'], rows))
       : '') +
     (links.length
       ? block(
-          'Walking transfers',
+          'Walking transfers · before waiting',
           table(
             ['Stop', 'Time'],
             links.map(([id, seconds]) => [stopButton(network.stops.get(id)!), minutes(seconds)]),
@@ -177,22 +199,24 @@ function stopDetail(game: Game, stop: Stop, frame: TransitFrame) {
 function journeys(game: Game, frame: TransitFrame) {
   const { totals } = frame
   const { network } = game.sim.transit
-  const name = (id: number) => endpoint(game.city, id) ?? 'Removed'
   const lines = frame.samples
     .map((r) => {
-      const chain = r.legs.map((l) => network.lines.get(l.line)?.name ?? 'Removed').join(' → ')
+      const chain = r.legs.map((l) => lineLink(network, l.line)).join(' → ')
       return section(
-        heading(name(r.source) + ' → ' + name(r.destination)),
+        journeyTitle(game, r),
         row(esc(r.purpose) + ' · ' + clock(r.start), minutes(r.ready - r.start)),
-        paragraph((r.parkingNode ? 'Drive' : 'Walk') + ' → ' + chain + ' → Walk'),
+        '<p>' + (r.parkingNode ? 'Drive and park' : 'Walk') + ' → ' + chain + ' → Walk</p>',
       )
     })
     .join('')
-  const summary = section(
-    row('Started', num(totals.chosen)),
-    row('Walking now', num(frame.walkerIds.length)),
+  const current = section(
+    row('Driving to stops', num(frame.driving)),
+    row('Walking, parking or changing', num(frame.walking)),
     row('Waiting at platforms', num(total(frame.queues))),
     row('On board', num(frame.runs.reduce((sum, r) => sum + r.load, 0))),
+  )
+  const summary = section(
+    row('Started', num(totals.chosen)),
     row('With car access', num(totals.drive)),
     row('Transfers made', num(totals.transfers)),
     row('Completed', num(totals.completed)),
@@ -200,7 +224,8 @@ function journeys(game: Game, frame: TransitFrame) {
     row('Cancelled or stranded', num(totals.lost)),
   )
   return (
-    block('Passenger journeys', summary) +
+    block('Transit passengers · now', current) +
+    block('Transit journeys · all time', summary) +
     block('Recent arrivals', lines || section('No completed journeys yet.'))
   )
 }
@@ -227,7 +252,7 @@ function live(game: Game) {
       num(frame.queues[s.id] ?? 0),
       s.parking ? num(frame.parking[s.id] ?? 0) + ' / ' + num(s.parking) : '—',
     ])
-    return rows.length ? table(['Stop', 'Waiting', 'P+R'], rows) : ''
+    return rows.length ? table(['Stop', 'Waiting now', 'P+R used / total'], rows) : ''
   }
   return overview(game, frame)
 }
@@ -257,6 +282,16 @@ export function transitPanel(game: Game, v: View) {
 
 export function updateTransit(game: Game, _v: View) {
   const panel = document.getElementById('tx-live')
-  if (panel && !panel.querySelector('button:hover,button:focus,.tx-plot:hover'))
-    panel.innerHTML = live(game)
+  if (
+    !panel ||
+    panel.querySelector(
+      'button:not([data-action^="tx/group/"]):hover,button:focus,[data-preview]:hover,.tx-plot:hover',
+    )
+  )
+    return
+  const offsets = Array.from(panel.querySelectorAll('.tx-intent'), (el) => el.scrollTop)
+  panel.innerHTML = live(game)
+  panel.querySelectorAll('.tx-intent').forEach((el, i) => {
+    el.scrollTop = offsets[i] ?? 0
+  })
 }

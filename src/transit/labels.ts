@@ -1,5 +1,7 @@
 import type { View } from '../ui/view.ts'
 
+export type LabelBox = { x: number; y: number; half: number }
+
 export interface StationLabel {
   x: number
   y: number
@@ -10,8 +12,14 @@ export interface StationLabel {
 
 // Coordinates are in pixels relative to the centre of the viewport. Place
 // interchanges and termini before local names and keep the station dots clear.
-export function stationLabels(ctx: CanvasRenderingContext2D, v: View, stations: StationLabel[]) {
+export function stationLabels(
+  ctx: CanvasRenderingContext2D,
+  v: View,
+  stations: StationLabel[],
+  reserved?: LabelBox[],
+) {
   const occupied = stations.map((s) => ({ x: s.x, y: s.y, half: 6 }))
+  if (reserved) occupied.push(...reserved)
   const overview = v.zoom < 0.065 && stations.length > 30
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'

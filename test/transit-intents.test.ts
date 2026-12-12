@@ -93,3 +93,171 @@ test('the driver itinerary continues past the car leg, then the same group appea
   transitAction(game, v, 'tx/destination/' + trip.destination)
   assert.match(transitPanel(game, v), /Air Train/)
 })
+
+test('origins survive parking, line changes and a transfer platform without mixing in people walking to it', () => {
+  const { game, trip, stops, metro } = flight()
+  const system = game.sim.transit
+  game.city.nodes[0].gateway = { name: 'West gate', inbound: 1, outbound: 0, through: 0 }
+  const v = new View()
+  v.tool = 'transit'
+  const control = (action: string) => {
+    transitAction(game, v, 'tx/' + action)
+    return transitPanel(game, v)
+  }
+  const cars = system.assign([trip, trip], rng)
+  for (const car of cars) system.finish(car, trip.start + 60, true)
+  const advance = (time: number) => {
+    game.sim.tick = time / 0.4
+    system.step(time, [])
+  }
+  advance(metro.first - 1)
+  const first = system.frame().platforms[stops[0].id]
+  assert.equal(first.origins[trip.source], 2)
+  assert.equal(first.board[stops[0].id], 2)
+  control('stop/' + stops[0].id)
+  const queue = control('group/origins')
+  assert.match(queue, /tx\/origin\/-1/)
+  assert.match(queue, /West gate/)
+  assert.doesNotMatch(queue, /tx\/destination\//)
+  advance(metro.first)
+  const metroRun = system.frame().runs.find((r) => r.load)!
+  assert.equal(metroRun.intent.origins[trip.source], 2)
+  assert.equal(metroRun.intent.alight[stops[1].id], 2)
+  const time = Math.ceil(metroRun.until)
+  advance(time)
+  assert.equal(system.frame().queues[stops[1].id], 0)
+  assert.deepEqual(system.frame().platforms[stops[1].id].origins, {})
+  advance(time + 46)
+  const transfer = system.frame().platforms[stops[1].id]
+  assert.equal(transfer.origins[trip.source], 2)
+  assert.equal(transfer.previousLines[metro.id], 2)
+  assert.equal(transfer.board[stops[1].id], 2)
+  assert.match(control('stop/' + stops[1].id), /West gate/)
+  const rail = game.city.transit!.lines[1]
+  advance(rail.first + rail.headway)
+  const train = system.frame().runs.find((r) => r.line === rail.id && r.load)!
+  const aboard = control('run/' + train.id)
+  assert.match(aboard, /Boarding stops/)
+  assert.match(aboard, /West gate/)
+  assert.match(aboard, /Central/)
+  const journey = control('origin/-1')
+  assert.match(journey.replace(/<[^>]*>/g, ''), /West gate → Terminal/)
+  assert.match(journey, /node-id\/1/)
+  assert.ok(journey.includes('zone-id/' + trip.destination))
+  assert.match(journey, /Drive and park/)
+  assert.match(journey, /Air Train/)
+  assert.match(journey, /tx\/passenger\/1/)
+  const destinations = control('group/destinations')
+  assert.match(destinations, /Final destinations/)
+  assert.match(destinations, /Alighting stops/)
+  assert.doesNotMatch(destinations, /Example journey/)
+  control('line/' + rail.id)
+  control('section/riders')
+  const line = control('group/origins')
+  assert.match(line, /Previous line/)
+  assert.match(line, /Red/)
+  assert.match(line, /West gate/)
+  control('origin/-1')
+  const passenger = control('passenger/1')
+  assert.match(passenger, /On board/)
+  assert.match(passenger.replace(/<[^>]*>/g, ''), /West gate → Terminal/)
+  advance(Math.ceil(train.until))
+  assert.match(transitPanel(game, v), /Final walk/)
+  advance(Math.ceil(train.until) + 300)
+  assert.match(transitPanel(game, v), /Arrived/)
+})
+
+test('a selected origin maps the original drive, with a distinct label for the boarding stop', async () => {
+  const { drawIntent } = await import('../src/transit/overlay.ts')
+  const { game, trip, metro, stops } = flight()
+  const v = new View()
+  v.tool = 'transit'
+  v.zoom = 0.5
+  v.width = 12000
+  v.height = 3000
+  const system = game.sim.transit
+  const [car] = system.assign([trip], rng)
+  system.state.driving[car.parkRide!].driven = [5, 6, 7]
+  system.finish(car, trip.start + 60, true)
+  system.step(metro.first - 1, [])
+  const intent = system.frame().platforms[stops[0].id]
+  const labels: string[] = [],
+    paths: number[] = []
+  const ctx = new Proxy(
+    {
+      fillText(text: string) {
+        labels.push(text)
+      },
+      moveTo(x: number) {
+        paths.push(x)
+      },
+      measureText(text: string) {
+        return { width: (text.length * 7) / v.zoom }
+      },
+    },
+    {
+      get(target, key) {
+        return Reflect.get(target, key) ?? (() => {})
+      },
+    },
+  ) as unknown as CanvasRenderingContext2D
+  drawIntent(ctx, game, v, intent, trip.source, 'origins')
+  assert.ok(paths.includes(400))
+  assert.ok(labels.some((s) => s.startsWith('A ')))
+  assert.ok(labels.includes('+1'))
+  labels.length = 0
+  drawIntent(ctx, game, v, intent, 99, 'destinations')
+  assert.ok(labels.some((s) => s.startsWith('B ')))
+  assert.ok(labels.includes('−1'))
+})
+
+test('the services table identifies clock rates, current waits and accumulated boardings', () => {
+  const { game, metro } = flight()
+  const v = new View()
+  v.tool = 'transit'
+  const frame = game.sim.transit.frame()
+  frame.counts[metro.id].boarded = 1278
+  frame.waiting[metro.id] = 4
+  const html = transitPanel(game, v)
+  assert.match(html, /Headway/)
+  assert.match(html, /Waiting now/)
+  assert.match(html, /Boardings/)
+  assert.match(html, /since the line opened/)
+  assert.match(html, /1,278/)
+  transitAction(game, v, 'tx/line/' + metro.id)
+  transitAction(game, v, 'tx/section/demand')
+  assert.match(transitPanel(game, v), /Since opening/)
+})
+
+test('partial five-minute charts put the current interval under the latest timestamp', async () => {
+  const { chart } = await import('../src/transit/chart.ts')
+  const { game } = flight()
+  const frame = game.sim.transit.frame()
+  frame.history = [{ time: 2400, boarded: 9, waiting: 2, denied: 1 }]
+  const html = chart(frame)
+  assert.match(html, /waiting at start/i)
+  assert.match(html, /00:40/)
+  const barX = Number(html.match(/<rect x="([^"]+)/)?.[1])
+  assert.ok(barX > 230)
+})
+
+test('line and station links open transit from a park-and-ride car inspector', () => {
+  const { game, stops, metro, trip } = flight()
+  const [car] = game.sim.transit.assign([trip], rng)
+  const details = transitItinerary(game, car as Car)
+  for (const command of ['tx/line/' + metro.id, 'tx/stop/' + stops[0].id]) {
+    assert.ok(details.includes(command))
+    const v = new View()
+    v.tool = 'transit'
+    transitAction(game, v, 'tx/new/bus')
+    assert.ok(editing(game).draft)
+    v.tool = 'inspect'
+    transitAction(game, v, command)
+    assert.equal(v.tool, 'transit')
+    assert.equal(editing(game).draft, undefined)
+    assert.match(
+      transitPanel(game, v),
+      command.includes('/line/') ? /tx\/section\/route/ : /Stop name/,
+    )
+  }
+})

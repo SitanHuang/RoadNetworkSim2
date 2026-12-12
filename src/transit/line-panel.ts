@@ -30,14 +30,17 @@ export function lineHeader(game: Game, line: Line) {
   const { network } = game.sim.transit
   const issue = network.issues.get(line.id)
   const limits = network.railExceptions.get(line.id)
-  const status = !line.enabled ? 'Off' : issue ? 'Suspended' : line.headway / 60 + ' min'
-  const name = (id: number) => network.stops.get(id)!.name
+  const status = !line.enabled ? 'Off' : issue ? 'Suspended' : 'every ' + line.headway / 60 + ' min'
+  const name = (id: number) => {
+    const label = esc(network.stops.get(id)!.name)
+    return `<span data-preview="tx/stop/${id}" title="${label}">${label}</span>`
+  }
   const route = line.loop
     ? 'Loop via ' + name(line.stops[0])
     : name(line.stops[0]) + ' ↔ ' + name(line.stops.at(-1)!)
   return (
-    `<div class="tx-heading"><div style="--route:${colour(line)}">${ell(line.name)}<span>${modes[line.mode]} · ${status}</span></div>
-    ${ell(route)}</div>` +
+    `<div class="tx-heading"><div data-preview="tx/line/${line.id}" style="--route:${colour(line)}">${ell(line.name)}<span>${modes[line.mode]} · ${status}</span></div>
+    <span class="ell">${route}</span></div>` +
     (issue
       ? section(esc(issue))
       : limits && editing(game).section !== 'edit'
@@ -96,12 +99,12 @@ export function diagram(game: Game, line: Line, frame: TransitFrame) {
   const circuit = line.loop ? 'Both directions return to stop 1. ' : ''
   return (
     `<div class="tx-route" style="--route:${colour(line)}">
-    <div class="tx-station tx-columns"><span></span><span>Station</span><span title="Waiting for this service">Queue</span><span>↓ Load</span><span>↑ Load</span></div>
+    <div class="tx-station tx-columns"><span></span><span>Station</span><span title="Waiting now for this service in either direction">Queue</span><span>↓ Load</span><span>↑ Load</span></div>
     ${rows}</div>` +
     section(
       paragraph(
         circuit +
-          'Queues include only riders waiting for this service. Load is the share of capacity used on departure in each direction. Transfer times include the walk and interchange allowance.',
+          'Queue counts riders waiting now for this line. Load is the share of capacity used across departures since the last network edit. ↓ follows stop order and ↑ runs in reverse. Transfer times include walking and a 45 s change.',
       ),
     )
   )
@@ -118,12 +121,7 @@ function ranked(game: Game, title: string, data: Record<number, number>) {
 }
 
 export function riders(game: Game, line: Line, frame: TransitFrame) {
-  const intent = lineIntent(frame.runs, line.id)
-  return (
-    ranked(game, 'Next transfer · on board now', intent.nextLines ?? {}) +
-    (manifest(game, intent, editing(game).destination) ||
-      section('No passengers on board. Open Demand for earlier trip choices.'))
-  )
+  return manifest(game, lineIntent(frame.runs, line.id), 'line')
 }
 
 function evidence(game: Game, line: Line, frame: TransitFrame) {
@@ -183,15 +181,16 @@ export function demand(game: Game, line: Line, frame: TransitFrame) {
   return (
     evidence(game, line, frame) +
     block(
-      'Line totals',
+      'Since opening · both directions',
       values([
-        ['Boarded', num(stats.boarded)],
+        ['Boardings', num(stats.boarded)],
         ['Denied', num(stats.denied)],
         ['Mean wait', stats.boarded ? minutes(stats.wait / stats.boarded) : '—'],
-        ['Peak load', num(stats.peak)],
+        ['Peak aboard', num(stats.peak)],
         ['Departures', num(stats.departures)],
-        ['Waiting', num(frame.waiting[line.id] ?? 0)],
-      ]),
+        ['Waiting now', num(frame.waiting[line.id] ?? 0)],
+      ]) +
+        '<p class="tx-note">Mean wait includes riders who boarded. Departures count starts at terminals or stop 1 on a loop. Each missed boarding at a full vehicle counts as a denial.</p>',
     )
   )
 }

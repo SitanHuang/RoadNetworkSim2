@@ -198,7 +198,11 @@ export function initialState(): TransitState {
 }
 
 export type Intent = {
-  nextLines?: Record<number, number>
+  previousLines: Record<number, number>
+  nextLines: Record<number, number>
+  origins: Record<number, number>
+  originExamples: Record<number, Rider>
+  board: Record<number, number>
   destinations: Record<number, number>
   alight: Record<number, number>
   transfer: number

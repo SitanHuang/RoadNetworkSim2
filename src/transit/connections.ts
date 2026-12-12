@@ -1,4 +1,5 @@
 import type { Intent, Line, RunFrame } from './model.ts'
+import { emptyIntent, mergeIntent } from './intent.ts'
 import type { TransitNetwork } from './network.ts'
 
 interface Connection {
@@ -22,30 +23,14 @@ export function interchanges(network: TransitNetwork, line: Line, origin: number
   return [...changes.values()].sort((a, b) => a.seconds - b.seconds)
 }
 
-function add(total: Record<number, number>, data: Record<number, number>) {
-  for (const [id, n] of Object.entries(data)) total[+id] = (total[+id] ?? 0) + n
-}
-
 const manifests = new WeakMap<RunFrame[], Map<number, Intent>>()
 export function lineIntent(runs: RunFrame[], id: number): Intent {
   let frame = manifests.get(runs)
   if (!frame) manifests.set(runs, (frame = new Map()))
   const cached = frame.get(id)
   if (cached) return cached
-  const nextLines: Record<number, number> = {}
-  const result: Intent = { destinations: {}, alight: {}, transfer: 0, examples: {}, nextLines }
-  for (const run of runs) {
-    if (run.line !== id) continue
-    const intent = run.intent
-    add(result.destinations, intent.destinations)
-    add(result.alight, intent.alight)
-    add(nextLines, intent.nextLines ?? {})
-    result.transfer += intent.transfer
-    for (const [key, sample] of Object.entries(intent.examples)) {
-      const prior = result.examples[+key]
-      if (!prior || sample.legs.length > prior.legs.length) result.examples[+key] = sample
-    }
-  }
+  const result = emptyIntent()
+  for (const run of runs) if (run.line === id) mergeIntent(result, run.intent)
   frame.set(id, result)
   return result
 }

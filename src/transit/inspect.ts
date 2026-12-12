@@ -4,7 +4,10 @@ import type { Car } from '../core/driving.ts'
 import type { Point } from '../core/model.ts'
 import { distance, length, project } from '../core/geometry.ts'
 import { endpoint } from '../core/external.ts'
-import { btn, clock, esc, head, metres, num, row } from '../ui/html.ts'
+import { btn, clock, esc, head, metres, num, row, tabs } from '../ui/html.ts'
+import { block, section, ell, table } from './components.ts'
+import type { TransitNetwork } from './network.ts'
+import { grouped } from './intent.ts'
 import { editing, selectPassenger } from './editor.ts'
 import { platformHit, trainCars } from './rail.ts'
 import { busCars } from './render.ts'
@@ -121,7 +124,7 @@ export function transitInspect(game: Game, v: View, p: Point) {
     v.reset()
     v.tool = 'transit'
   }
-  editor.placing = editor.draft = editor.destination = undefined
+  editor.placing = editor.draft = editor.endpoint = undefined
   editor.run = run
   editor.stop = run ? undefined : stop
   editor.section = undefined
@@ -178,8 +181,8 @@ export function passengerDetail(game: Game, frame: TransitFrame, id: number) {
   if (leg && phase !== 'lost') {
     const at = phase === 'onboard' ? leg.to : leg.from
     details.push(
-      row('Line', esc(network.lines.get(leg.line)?.name)),
-      row(phase === 'onboard' ? 'Alighting at' : 'Boarding at', esc(network.stops.get(at)?.name)),
+      row('Line', lineLink(network, leg.line)),
+      row(phase === 'onboard' ? 'Alighting at' : 'Boarding at', stopLink(network, at)),
     )
   }
   if (watched.ahead !== undefined) details.push(row('Ahead in this queue', num(watched.ahead)))
@@ -195,11 +198,30 @@ export function passengerDetail(game: Game, frame: TransitFrame, id: number) {
     title + '<section>' + details.join('') + '</section>' + head('Journey', '') + itinerary(game, r)
   )
 }
+export function lineLink(network: TransitNetwork, id: number) {
+  const line = network.lines.get(id)
+  return line ? btn('tx/line/' + id, esc(line.name), 'ref') : 'Former line'
+}
+
+function stopLink(network: TransitNetwork, id: number) {
+  const stop = network.stops.get(id)
+  return stop ? btn('tx/stop/' + id, esc(stop.name), 'ref') : 'Former stop'
+}
+
+function placeLink(game: Game, id: number) {
+  const name = endpoint(game.city, id)
+  return name
+    ? btn(id < 0 ? 'node-id/' + -id : 'zone-id/' + id, esc(name), 'ref')
+    : 'Former district'
+}
+
+export function journeyTitle(game: Game, r: Rider) {
+  return `<h3>${placeLink(game, r.source)} → ${placeLink(game, r.destination)}</h3>`
+}
+
 export function itinerary(game: Game, r: Rider) {
   const { network } = game.sim.transit
-  const stop = (id: number) => esc(network.stops.get(id)?.name ?? 'Former stop')
-  const end = (id: number) => esc(endpoint(game.city, id) ?? 'Former district')
-  const line = (id: number) => esc(network.lines.get(id)?.name ?? 'Former line')
+  const stop = (id: number) => stopLink(network, id)
   const first = r.parkingNode ? 'Drive and park' : 'Walk'
   const legs = r.legs
     .map((leg, i) => {
@@ -210,45 +232,81 @@ export function itinerary(game: Game, r: Rider) {
       const via = pattern?.line.loop
         ? row('Loop via', stop(pattern.stops[pattern.stops.indexOf(leg.from) + 1]))
         : ''
-      return path + via + row(line(leg.line) + ' →', stop(leg.to))
+      return path + via + row(lineLink(network, leg.line) + ' →', stop(leg.to))
     })
     .join('')
-  return `<section><h3>${end(r.source)} → ${end(r.destination)}</h3>
+  return `<section>${journeyTitle(game, r)}
     ${row(esc(r.purpose) + ' · start', clock(r.start))}${legs}
-    ${row('Final walk', minutes(r.egress))}${row('Destination', end(r.destination))}
+    ${row('Final walk', minutes(r.egress))}
     </section>`
 }
 
-export function manifest(game: Game, intent: Intent, selected?: number) {
+export function manifest(game: Game, intent: Intent | undefined, scope: 'stop' | 'run' | 'line') {
   const { network } = game.sim.transit
+  const { group, endpoint: selection } = editing(game)
+  const origins = group === 'origins'
+  const switcher = tabs('tx/group', { origins: 'Origins', destinations: 'Destinations' }, group)
   const entries = (data: Record<number, number>) => Object.entries(data).sort((a, b) => b[1] - a[1])
-  const destinations = entries(intent.destinations)
-  if (!destinations.length) return ''
-  const total = destinations.reduce((sum, [, n]) => sum + n, 0)
-  const sample = selected && intent.examples[selected]
-  const bars = (data: [string, number][], destination: boolean) => {
+  const empty = {
+    stop: 'No passengers waiting at this stop.',
+    run: 'No passengers aboard.',
+    line: 'No passengers on board. Open Demand for earlier trip choices.',
+  }
+  if (!intent) return switcher + section(empty[scope])
+  const { endpoints, stops, connections, rider, selected } = grouped(intent, group, selection)
+  const places = entries(endpoints)
+  if (!places.length) return switcher + section(empty[scope])
+  const total = places.reduce((sum, [, n]) => sum + n, 0)
+  const bars = (data: [string, number][], place: boolean) => {
     const rows = data
       .map(([key, n]) => {
         const id = Number(key)
-        const name =
-          (destination ? endpoint(game.city, id) : network.stops.get(id)?.name) ?? 'Removed'
-        const command = destination ? 'tx/destination/' : 'tx/locate/'
-        const label = `<span style="color:var(--ink)" class="ell">${esc(name)}</span>`
-        const colour =
-          destination && selected === id ? '#0a3349' : destination ? '#30718c' : '#59686e'
+        const name = (place ? endpoint(game.city, id) : network.stops.get(id)?.name) ?? 'Removed'
+        const command = place ? (origins ? 'tx/origin/' : 'tx/destination/') : 'tx/locate/'
+        const label = `<span class="ell">${esc(name)}</span>`
+        const colour = !place ? '#59686e' : origins ? '#167466' : '#30718c'
         const bar = `<svg style="filter:var(--drawing,none)" width="76" height="8" aria-hidden="true"><rect width="76" height="8" fill="#e6ebed"/>
         <rect width="${(76 * n) / total}" height="8" fill="${colour}"/></svg>`
-        return `<tr><td>${btn(command + key, label, 'flat', name)}</td>
+        const style = place && selected === id ? 'flat on' : 'flat'
+        return `<tr><td>${btn(command + key, label, style, name)}</td>
         <td>${bar}</td><td>${num(n)}</td><td>${Math.round((100 * n) / total)}%</td></tr>`
       })
       .join('')
-    return `<div class="tx-intent" style="max-height:185px;overflow:auto"><table><tbody>${rows}</tbody></table></div>`
+    return `<div class="tx-intent"><table><tbody>${rows}</tbody></table></div>`
   }
-  return `<div class="dock">${head('Final destinations · ' + num(total), '')}
-      ${bars(destinations, true)}</div>
-    ${sample ? head('Example journey', '') + itinerary(game, sample) + observe(sample.id) : '<section>Select a destination to inspect one journey.</section>'}
-    <div class="dock">${head('Alighting stops · ' + num(intent.transfer) + ' transferring', '')}
-      ${bars(entries(intent.alight), false)}</div>`
+  const transfers = entries(connections)
+  const transferTable = transfers.length
+    ? block(
+        origins ? 'Previous line' : 'Next transfer',
+        table(
+          ['Line', 'Riders'],
+          transfers.map(([id, n]) => {
+            const line = network.lines.get(Number(id))
+            return [
+              line ? btn('tx/line/' + id, ell(line.name), 'flat', line.name) : 'Removed',
+              num(n),
+            ]
+          }),
+        ),
+      )
+    : ''
+  const example = rider
+    ? head('Example journey', '') + itinerary(game, rider) + observe(rider.id)
+    : section(
+        origins
+          ? 'Select an origin to inspect one journey.'
+          : 'Select a destination to inspect one journey.',
+      )
+  const title = origins ? 'A · Journey origins' : 'B · Final destinations'
+  const label = scope === 'stop' ? 'waiting' : 'on board'
+  const stopTitle = origins ? '+ Boarding stops' : '− Alighting stops'
+  return (
+    switcher +
+    block(title + ' · ' + num(total) + ' ' + label, bars(places, true)) +
+    example +
+    transferTable +
+    block(stopTitle, bars(entries(stops), false))
+  )
 }
 
 function occupancy(run: RunFrame, line: Line) {
@@ -269,18 +327,18 @@ export function vehicleDetail(game: Game, r: RunFrame) {
   const pattern = network.patterns.get(r.line * r.direction)!
   const index = r.index + (r.status === 'moving' ? 1 : 0)
   const next = pattern.stops[index]
-  const name = (id: number) => esc(network.stops.get(id)!.name)
+  const name = (id: number) => stopLink(network, id)
   const kind = line.mode === 'bus' ? 'Bus' : line.mode === 'metro' ? 'Metro' : 'Train'
   const route = line.loop
     ? row('Loop', r.direction === 1 ? 'Forward ↓' : 'Reverse ↑')
     : row('Towards', name(pattern.stops.at(-1)!))
-  return `<section><h3>${kind} ${r.id} · ${esc(line.name)}</h3>
+  return `<section><h3>${kind} ${r.id} · ${lineLink(network, line.id)}</h3>
     ${route}${row(r.status === 'boarding' ? 'At stop' : 'Next stop', name(next))}
     ${r.retiring ? '<p>Last circuit · alighting only.</p>' : ''}
     ${row('Passengers', num(r.load) + ' / ' + num(line.capacity))}
     ${occupancy(r, line)}
     <div class="buttons">${btn('tx/line/' + line.id, 'Line service')}${btn('tx/locate/' + next, 'Locate stop')}</div>
-    </section>${r.load ? manifest(game, r.intent, editing(game).destination) : '<section>No passengers aboard.</section>'}`
+    </section>${manifest(game, r.intent, 'run')}`
 }
 
 export function transitItinerary(game: Game, car: Car) {
@@ -294,7 +352,7 @@ export function transitItinerary(game: Game, car: Car) {
   if (!run) return ''
   return `<section>${row('On board', run.load)}
     ${row('Transferring', run.intent.transfer)}
-    ${btn('tx/run/' + run.id, 'Inspect passenger destinations', 'wide')}</section>`
+    ${btn('tx/run/' + run.id, 'Inspect passenger origins and destinations', 'wide')}</section>`
 }
 
 export function transitHighlight(ctx: CanvasRenderingContext2D, game: Game, v: View, car: Car) {
@@ -305,6 +363,6 @@ export function transitHighlight(ctx: CanvasRenderingContext2D, game: Game, v: V
     if (r) drawJourney(ctx, game, v, r)
   } else {
     const run = frame.runs.find((r) => r.id === car.busRun)
-    if (run) drawIntent(ctx, game, v, run.intent)
+    if (run) drawIntent(ctx, game, v, run.intent, undefined, editing(game).group)
   }
 }

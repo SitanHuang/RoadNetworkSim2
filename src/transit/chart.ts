@@ -22,12 +22,17 @@ export function chart({ history }: TransitFrame) {
       (
         b,
         i,
-      ) => `<g><title>${clock(b.time)} · ${b.boarded} boardings · ${b.waiting} waiting · ${b.denied} left</title>
+      ) => `<g><title>${clock(b.time)} · ${b.boarded} boardings · ${b.waiting} waiting at start · ${b.denied} denied boardings</title>
     <rect x="${x(i) - width / 2}" y="${y(b.boarded)}" width="${width}" height="${85 - y(b.boarded)}" fill="#4a758b"/>
+    <rect x="${x(i) - step / 2}" y="11" width="${step}" height="74" fill="transparent"/>
     ${b.denied ? `<circle cx="${x(i)}" cy="${y(b.denied)}" r="1.9" fill="#b94c27"/>` : ''}</g>`,
     )
     .join('')
-  const line = history.map((b, i) => x(i) + ',' + y(b.waiting)).join(' ')
+  const points = history.map((b, i) => x(i) + ',' + y(b.waiting)).join(' ')
+  const line =
+    history.length === 1
+      ? `<circle cx="${x(0)}" cy="${y(history[0].waiting)}" r="1.9" fill="#15242c"/>`
+      : `<polyline points="${points}" fill="none" stroke="#15242c" stroke-width="1.3"/>`
   const axis = [0, bins / 3, (2 * bins) / 3, bins - 1]
     .map(
       (i) =>
@@ -35,11 +40,11 @@ export function chart({ history }: TransitFrame) {
     )
     .join('')
   return block(
-    'Platform counts · 5 min',
+    'All lines · 5 min intervals',
     `<div class="plots">
     <svg class="tx-plot" style="font:10.5px var(--mono);fill:#3c4448;display:block;filter:var(--drawing,none)" viewBox="0 0 302 104" width="100%" role="img" aria-label="Boardings, passengers waiting at the start of the interval and denied boardings">
-      ${grid}${bars}<polyline points="${line}" fill="none" stroke="#15242c" stroke-width="1.3"/>${axis}
-    </svg><div class="line" style="font-size:11px;justify-content:space-around"><span>▮ Boardings</span><span>— Waiting</span><span class="bad">● Denied</span></div>
+      ${grid}${bars}<g pointer-events="none">${line}</g>${axis}
+    </svg><div class="line" style="font-size:11px;justify-content:space-around"><span>▮ Boardings</span><span>— Waiting at start</span><span class="bad">● Denied</span></div>
     </div>`,
   )
 }

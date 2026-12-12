@@ -28,6 +28,10 @@ test('a service manifest combines both directions and keeps transfers separate f
     intent: {
       transfer: 1,
       destinations: { 7: 2 },
+      origins: { [i + 10]: 2 },
+      board: { 5: 2 },
+      previousLines: { 6: 1 },
+      originExamples: {},
       alight: { 3: 2 },
       examples: {},
       nextLines: { 8: 1 },
@@ -35,6 +39,9 @@ test('a service manifest combines both directions and keeps transfers separate f
   })) as unknown as RunFrame[]
   const counts = lineIntent(runs, 1)
   assert.deepEqual(counts.destinations, { 7: 4 })
+  assert.deepEqual(counts.origins, { 10: 2, 11: 2 })
+  assert.deepEqual(counts.board, { 5: 4 })
+  assert.deepEqual(counts.previousLines, { 6: 2 })
   assert.deepEqual(counts.alight, { 3: 4 })
   assert.equal(counts.transfer, 2)
   assert.deepEqual(counts.nextLines, { 8: 2 })

@@ -4,6 +4,7 @@ import { bounds } from '../core/space.ts'
 import type { Point } from '../core/model.ts'
 import type { View } from '../ui/view.ts'
 import { notify } from '../ui/html.ts'
+import type { Group } from './intent.ts'
 import type { Draft } from './draft.ts'
 import { addPoint, easeCurve, editDraft, prepareLine } from './draft.ts'
 import { changeProperty, newStop, stopWarning, setHeading } from './properties.ts'
@@ -17,7 +18,8 @@ export interface Editor {
   line?: number
   stop?: number
   run?: number
-  destination?: number
+  endpoint?: number
+  group: Group
   placing?: 'new' | 'move' | 'rail' | 'metro'
   draft?: Draft
   revision: number
@@ -30,7 +32,7 @@ const editors = new WeakMap<Game, Editor>()
 export function editing(game: Game) {
   let editor = editors.get(game)
   if (!editor) {
-    editor = { page: 'lines', catchment: true, revision: game.revision }
+    editor = { page: 'lines', group: 'destinations', catchment: true, revision: game.revision }
     editors.set(game, editor)
   }
   if (editor.revision !== game.revision) {
@@ -151,12 +153,12 @@ export function transitClick(game: Game, v: View, p: Point) {
     editor.placing = undefined
     editor.page = 'stops'
   } else if (existing) {
-    editor.run = editor.destination = undefined
+    editor.run = editor.endpoint = undefined
     editor.page = 'stops'
     editor.stop = existing.id
     editor.line = undefined
   } else {
-    editor.run = editor.destination = undefined
+    editor.run = editor.endpoint = undefined
     editor.stop = editor.line = undefined
     editor.page = 'lines'
   }
@@ -173,7 +175,7 @@ export function selectPassenger(game: Game, v: View, id: number) {
   editor.stop =
     editor.line =
     editor.run =
-    editor.destination =
+    editor.endpoint =
     editor.draft =
     editor.placing =
       undefined
@@ -185,19 +187,20 @@ export function transitAction(game: Game, v: View, command: string) {
   const [, key, arg] = command.split('/')
   const editor = editing(game)
   editor.warning = undefined
-  const { draft } = editor,
-    id = Number(arg)
+  const id = Number(arg)
   const { network } = game.sim.transit
   v.dirty = true
-  if (key === 'run' && v.tool !== 'transit') {
+  if (['run', 'line', 'stop'].includes(key) && v.tool !== 'transit') {
+    editor.draft = undefined
     v.reset()
     v.tool = 'transit'
   }
   if (['line', 'stop', 'tab', 'run'].includes(key)) {
     editor.section = undefined
-    editor.run = editor.destination = undefined
+    editor.run = editor.endpoint = undefined
     game.sim.transit.watch()
   }
+  const { draft } = editor
   if (draft && editDraft(draft, key, id)) return
   switch (key) {
     case 'passenger':
@@ -210,7 +213,7 @@ export function transitAction(game: Game, v: View, command: string) {
     }
     case 'section':
       editor.section = arg as Editor['section']
-      editor.destination = undefined
+      editor.endpoint = undefined
       break
     case 'tab':
       editor.page = arg as Editor['page']
@@ -232,8 +235,13 @@ export function transitAction(game: Game, v: View, command: string) {
       editor.line = editor.stop = editor.placing = editor.draft = undefined
       editor.page = 'lines'
       break
+    case 'group':
+      if (editor.group !== arg) editor.endpoint = undefined
+      editor.group = arg as Group
+      break
+    case 'origin':
     case 'destination':
-      editor.destination = editor.destination === id ? undefined : id
+      editor.endpoint = editor.endpoint === id ? undefined : id
       break
     case 'locate':
       v.center(network.stops.get(id)!)

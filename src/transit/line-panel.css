@@ -154,3 +154,22 @@
 .tx-occupancy span {
   margin-left: 4px;
 }
+.tx-intent {
+  max-height: 185px;
+  overflow: auto;
+}
+#tx-live td:first-child:has(button.flat) {
+  width: 100%;
+  max-width: 0;
+}
+.tx-intent button.flat.on {
+  background: var(--tool-selection);
+  color: var(--tool-text);
+}
+
+.tx-note {
+  color: var(--mute);
+  font-size: 11.5px;
+  line-height: 1.4;
+  margin: 5px 11px 8px;
+}

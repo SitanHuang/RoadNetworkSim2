@@ -104,7 +104,7 @@ function draftControls(draft: Draft) {
         : ''
     return [
       String(i + 1),
-      ell(s.name),
+      `<span data-preview="tx/draft/${i}">${ell(s.name)}</span>`,
       btn(
         'tx/insert/' + (i + 1),
         'After',

@@ -1,28 +1,7 @@
-import type { Intent, PassengerView, Rider, TransitFrame, TransitState } from './model.ts'
+import type { Intent, PassengerView, TransitFrame, TransitState } from './model.ts'
 import type { TransitNetwork } from './network.ts'
 import { pedestrian } from './walking.ts'
-
-function intents(riders: Rider[], now: number): Intent {
-  const destinations: Record<number, number> = {},
-    alight: Record<number, number> = {},
-    examples: Record<number, Rider> = {}
-  let transfer = 0
-  const nextLines: Record<number, number> = {}
-  for (const r of riders) {
-    if (r.ready > now) continue
-    const target = r.legs[r.leg].to
-    alight[target] = (alight[target] ?? 0) + 1
-    destinations[r.destination] = (destinations[r.destination] ?? 0) + 1
-    const next = r.legs[r.leg + 1]
-    if (next) {
-      transfer++
-      nextLines[next.line] = (nextLines[next.line] ?? 0) + 1
-    }
-    const prior = examples[r.destination]
-    if (!prior || prior.legs.length < r.legs.length) examples[r.destination] = r
-  }
-  return { destinations, alight, transfer, examples, nextLines }
-}
+import { intents } from './intent.ts'
 
 export function transitFrame(
   network: TransitNetwork,

@@ -15,7 +15,7 @@ import { drawIntent, drawJourney } from './overlay.ts'
 import { walkerPoint } from './walking.ts'
 import { passengerPosition } from './position.ts'
 
-import { stationLabels, type StationLabel } from './labels.ts'
+import { stationLabels, type StationLabel, type LabelBox } from './labels.ts'
 import { lineIntent } from './connections.ts'
 import { colour } from './colour.ts'
 
@@ -293,11 +293,12 @@ export function drawTransit(ctx: CanvasRenderingContext2D, game: Game, v: View, 
   }
   ctx.globalAlpha = 1
 
+  let reserved: LabelBox[] | undefined
   if (intent || passenger) {
     ctx.save()
     ctx.scale(z, z)
     ctx.translate(-v.x, -v.y)
-    if (intent) drawIntent(ctx, game, v, intent, editor.destination)
+    if (intent) reserved = drawIntent(ctx, game, v, intent, editor.endpoint, editor.group)
     if (passenger) drawJourney(ctx, game, v, passenger, true)
     ctx.restore()
   }
@@ -409,7 +410,7 @@ export function drawTransit(ctx: CanvasRenderingContext2D, game: Game, v: View, 
   }
   for (const stop of network.stops.values()) if (!draft?.stops.includes(stop)) station(stop)
   if (draft) draft.stops.forEach(station)
-  if (active) stationLabels(ctx, v, labels)
+  if (active) stationLabels(ctx, v, labels, reserved)
   if (snap && !snap.existing)
     circle(snap.point, draft?.guide === undefined ? 5 : 3, '#fff', '#164968', 2)
   if (v.vehicles) {

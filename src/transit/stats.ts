@@ -77,10 +77,11 @@ export function transitStats(game: Game) {
     }
     ${
       lines
-        ? `<h3 style="margin-top:12px">Service reliability</h3>
+        ? `<h3 style="margin-top:12px">Service reliability · both directions since opening</h3>
     <table><thead><tr><th>Line</th><th>Boardings</th><th>Waiting now</th><th>Mean wait</th><th>Denied</th><th>Peak / capacity</th><th>Short gaps</th><th>Holding</th></tr></thead>
       <tbody>${lines}</tbody></table>
-    <p>Each missed boarding at a full vehicle counts as one denial. Short gaps are departures from an intermediate stop less than half a scheduled headway apart.</p>`
+    <p>Boardings include transfers. Waiting now counts people on platforms. Mean wait covers those who boarded. Each missed boarding at a full vehicle counts as one denial. Peak is the largest number on board one vehicle, beside its current capacity.</p>
+    <p>Short gaps are the share of departures less than half a scheduled headway apart at the same intermediate stop in the same direction. Gaps over four headways are excluded. Holding is the total time buses were held to maintain spacing.</p>`
         : ''
     }
     </section>`
