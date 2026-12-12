@@ -92,6 +92,7 @@ export class FrameWriter {
       growth,
       history,
       districtTrips,
+      roadMix: history ? sim.roadMix.last : undefined,
       reset,
       tick: sim.tick,
       failed: sim.failed,
@@ -135,6 +136,7 @@ export function applyFrame(game: Game, frame: Frame) {
     sim.graph.refresh()
   }
   if (history) sim.history = Object.assign(new History(), history)
+  if (frame.roadMix) sim.roadMix.last = frame.roadMix
   if (frame.districtTrips) sim.districtTrips.display(frame.districtTrips, frame.reset)
   if (growth) {
     game.policy.balance = growth.balance

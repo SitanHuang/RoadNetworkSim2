@@ -1,3 +1,4 @@
+import { RoadMix } from './road-mix.ts'
 import { Walking } from '../walk/system.ts'
 import { RightOfWay } from '../junctions/priority.ts'
 import { risk, cause, baseline } from './incidents.ts'
@@ -37,6 +38,7 @@ export class Simulation {
   pending: Trip[] = []
   private admission = new Admission()
   history = new History()
+  roadMix = new RoadMix()
   districtTrips: DistrictTrips
   tick: number
   next = 1
@@ -272,6 +274,7 @@ export class Simulation {
       if (car.path.length === 1 && car.exit && car.x >= car.exit.x) {
         car.distance -= car.x - car.exit.x
         link.exits++
+        this.roadMix.record(edge.id, car)
         this.finish(car)
         this.cars.delete(car.id)
         lane.splice(i--, 1)
@@ -281,6 +284,7 @@ export class Simulation {
         lane.splice(i--, 1)
       } else if (car.x >= edge.length && !leader) {
         link.exits++
+        this.roadMix.record(edge.id, car)
         if (car.parkRide) {
           const rider = this.transit.state.driving[car.parkRide]
           if (rider) (rider.driven ??= []).push(edge.id)
@@ -401,6 +405,7 @@ export class Simulation {
     if (this.tick % perMinute === 0) {
       this.history.sample(this.time, this.pending.length, this.traffic)
       this.districtTrips.sample(this.time)
+      this.roadMix.sample()
     }
   }
 
@@ -419,9 +424,11 @@ export class Simulation {
     this.demand.calendar.attendance = attendance
     this.demand.events = events.filter((event) => this.demand.gates.has(event.zone))
     this.init()
-    for (const [id, t] of this.traffic) {
-      const old = previous.get(id)
-      if (old) {
+    for (const [id, old] of previous) {
+      const t = this.traffic.get(id)
+      if (!t || old.edge.from.id !== t.edge.from.id || old.edge.to.id !== t.edge.to.id) {
+        this.roadMix.forget(id)
+      } else {
         t.edge.delay = old.edge.delay
         t.flow = old.flow
         t.exits = old.exits
@@ -474,6 +481,7 @@ export class Simulation {
       attendance: this.demand.calendar.attendance,
       history: this.history,
       districtTrips: this.districtTrips.save(),
+      roadMix: this.roadMix.save(),
       walk: this.walk.state,
       transit: this.transit.state,
       busy: this.junctions.snapshot(),
@@ -526,6 +534,7 @@ export class Simulation {
       t.edge.delay = delay
       Object.assign(t, { flow, exits, count, speed, queue })
     }
+    this.roadMix.restore(state.roadMix, this.traffic)
     this.graph.refresh()
   }
 }
