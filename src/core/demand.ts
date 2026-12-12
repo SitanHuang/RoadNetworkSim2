@@ -1,0 +1,175 @@
+import { center, distance, inside, project } from './geometry.ts'
+import type { City, Use, Zone } from './model.ts'
+import type { Graph } from './routes.ts'
+
+export class Random {
+  state: number
+  constructor(seed: number) { this.state = seed >>> 0 }
+  draw() {
+    this.state = (this.state + 0x6D2B79F5) >>> 0
+    let t = this.state
+    t = Math.imul(t ^ (t >>> 15), t | 1)
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
+}
+
+export interface Trip {
+  origin: number
+  target: number
+  source: number
+  destination: number
+  purpose: string
+  start: number
+}
+export interface Surge {
+  zone: number
+  start: number
+  duration: number
+  volume: number
+  outbound: boolean
+}
+
+// Each bell integrates to one over the day, including the tails across midnight.
+function peak(hour: number, mean: number, width: number) {
+  const d = ((hour-mean+36)%24-12)/width
+  return Math.exp(-d*d/2)/(width*Math.sqrt(2*Math.PI))
+}
+
+type Activity = Exclude<Use,'housing'>
+export function profile(use: Activity, hour: number): [number,number] {
+  const p = (mean: number, width: number) => peak(hour,mean,width)
+  switch (use) {
+    case 'office': return [p(8.2,1.05),p(17.6,1.25)]
+    case 'school': return [p(7.8,.43),p(15.3,.72)]
+    case 'industry': return [.7*p(6.8,1)+.3*p(14.5,.8),.7*p(15.6,1)+.3*p(23,1)]
+    case 'retail': return [.42*p(11,2)+.58*p(17,2.5),.42*p(12,2)+.58*p(18,2.5)]
+    case 'leisure': return [.4*p(11,2)+.6*p(18.5,1.5),.4*p(15,2)+.6*p(21.5,1.5)]
+    case 'stadium': return [p(18.6,.52),p(21.2,.28)]
+    case 'airport': return [.3*p(6,1)+.4*p(12,2)+.3*p(18,1),.3*p(9,1)+.4*p(15,2)+.3*p(21,1)]
+    case 'hospital': return [.5/24+.5*p(9,2),.5/24+.5*p(16,2)]
+  }
+}
+
+const activities: Record<Activity,[string,number]> = {
+  office:['Work',.4], school:['School',.12], industry:['Shift',.12],
+  retail:['Shopping',.27], leisure:['Leisure',.12], stadium:['Match',.055],
+  airport:['Flight',.06], hospital:['Hospital',.045]
+}
+
+function access(zone: Zone, graph: Graph) {
+  const p = zone.polygon, boundary = [...p,p[0]], middle = center(p)
+  const choices: [number,number][] = []
+  for (const [id,node] of graph.nodes) {
+    const links = [...graph.outgoing.get(id)!,...graph.incoming.get(id)!]
+    if (!links.some(e => e.road.kind === 'street' || e.road.kind === 'avenue')) continue
+    if (zone.frontage && !links.some(e => e.road.id === zone.frontage)) continue
+    const gap = inside(p,node) ? 0 : project(boundary,node).distance
+    if (gap <= 320 || zone.frontage) choices.push([id,gap + .15*distance(node,middle)])
+  }
+  return choices.sort((a,b) => a[1]-b[1]).slice(0,4).map(([id]) => id)
+}
+
+type Pair = { home: Zone, site: Zone, weight: number }
+type Stream = { pair: Pair, rate: number, outbound: boolean, purpose: string }
+export class Demand {
+  gates = new Map<number,number[]>()
+  events: Surge[] = []
+  private pairs: Pair[] = []
+  private streams: Stream[] = []
+  private total = 0
+  private period = -1
+  private graph: Graph
+
+  constructor(city: City, graph: Graph) {
+    this.graph = graph
+    const homes = city.zones.filter(z => z.use === 'housing')
+    for (const z of city.zones) this.gates.set(z.id,access(z,graph))
+    const sites = city.zones.filter(z => z.use !== 'housing')
+    for (const home of homes) {
+      const origin = center(home.polygon)
+      for (const site of sites) {
+        const d = distance(origin,center(site.polygon))
+        const range = site.use === 'school' ? 1800 : site.use === 'retail' ? 3000 : 7000
+        this.pairs.push({home,site,weight:Math.exp(-d/range)})
+      }
+    }
+  }
+
+  // Normalize by opportunities of the same type. Small destinations can draw
+  // only a fraction of a city's potential trips.
+  private update(time: number) {
+    this.total = 0
+    this.streams = []
+    const weights = new Map<Zone,Map<Use,number>>()
+    const population = new Set<Zone>()
+    for (const {home,site,weight} of this.pairs) {
+      population.add(home)
+      if (!weights.has(home)) weights.set(home,new Map())
+      const row = weights.get(home)!
+      row.set(site.use,(row.get(site.use) ?? 0)+weight*site.occupied)
+    }
+    let residents = 0
+    for (const home of population) residents += home.occupied
+    const hour = time/3600%24
+    for (const pair of this.pairs) {
+      const {home,site,weight} = pair
+      const use = site.use as Activity
+      const [purpose,share] = activities[use]
+      const sum = weights.get(home)!.get(use)!
+      const flow = home.occupied*share*site.occupied*weight/Math.max(1,sum,residents*share*.45)
+      const rates = profile(use,hour)
+      for (let i=0; i<2; i++) {
+        this.total += flow*rates[i]/3600
+        this.streams.push({pair,rate:this.total,outbound:!!i,purpose})
+      }
+    }
+    this.period = Math.floor(time/60)
+  }
+
+  private trip(pair: Pair, outbound: boolean, purpose: string, start: number, rng: Random): Trip {
+    const source = outbound ? pair.site.id : pair.home.id
+    const destination = outbound ? pair.home.id : pair.site.id
+    const gate = (id: number, exclude: number, departure: boolean) => {
+      const nodes = this.gates.get(id)!.filter(n => n !== exclude &&
+        (departure ? this.graph.outgoing : this.graph.incoming).get(n)!.length)
+      return nodes[Math.floor(rng.draw()*nodes.length)] ?? -1
+    }
+    const origin = gate(source,-1,true)
+    const target = gate(destination,origin,false)
+    return {source,destination,origin,target,purpose,start}
+  }
+
+  generate(time: number, dt: number, scale: number, rng: Random) {
+    if (this.period !== Math.floor(time/60)) this.update(time)
+    const trips: Trip[] = []
+    const count = (rate: number) => {
+      let n = 0
+      for (let t = -Math.log(1-rng.draw()); t < rate*dt; t -= Math.log(1-rng.draw())) n++
+      return n
+    }
+    for (let n = count(this.total*scale); n>0; n--) {
+      const value = rng.draw()*this.total
+      let lo = 0, hi = this.streams.length-1
+      while (lo < hi) {
+        const mid = (lo+hi)>>1
+        if (value < this.streams[mid].rate) hi = mid
+        else lo = mid+1
+      }
+      const {pair,outbound,purpose} = this.streams[lo]
+      trips.push(this.trip(pair,outbound,purpose,time,rng))
+    }
+    for (const event of this.events) {
+      const t = (time-event.start)/event.duration
+      if (t<0 || t>=1) continue
+      const pairs = this.pairs.filter(p => p.site.id === event.zone)
+      if (!pairs.length) continue
+      const rate = event.volume/event.duration*6*t*(1-t)
+      for (let n=count(rate); n>0; n--) {
+        const pair = pairs[Math.floor(rng.draw()*pairs.length)]
+        trips.push(this.trip(pair,event.outbound,'Event',time,rng))
+      }
+    }
+    return trips
+  }
+}
