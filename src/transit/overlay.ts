@@ -3,6 +3,7 @@ import type { View } from '../ui/view.ts'
 import type { Point } from '../core/model.ts'
 import { center } from '../core/geometry.ts'
 import type { Intent, Rider } from './model.ts'
+import { trackAxis } from './rail.ts'
 import { walkingPath } from './walking.ts'
 
 function trace(ctx:CanvasRenderingContext2D,points:Point[]) {
@@ -32,15 +33,19 @@ export function drawJourney(ctx:CanvasRenderingContext2D,game:Game,v:View,rider:
     const p=network.patterns.get(leg.line*leg.direction)
     if(!p) continue
     const start=p.stops.indexOf(leg.from), end=p.stops.indexOf(leg.to)
-    if(start<0||end<=start) continue
+    if(start<0||end<0) continue
+    const count=p.stops.length-1
+    const legs=end-start+(p.line.loop&&end<start?count:0)
+    if(legs<=0) continue
     const a=network.stops.get(leg.from)!, b=network.stops.get(leg.to)!
     const path=walkingPath(network,rider,index)
     if(path) route(path,true)
     markers.push(a,b)
-    for(let i=start;i<end;i++) {
+    for(let offset=0;offset<legs;offset++) {
+      const i=(start+offset)%count
       if(p.line.mode==='bus') {
         for(const edge of p.paths[i]) route(game.sim.graph.edges.get(edge)!.road.points)
-      } else route(p.tracks[i])
+      } else route(z>=.85?trackAxis(p.tracks[i]).right:p.tracks[i])
     }
   }
   const exit=walkingPath(network,rider,rider.legs.length)

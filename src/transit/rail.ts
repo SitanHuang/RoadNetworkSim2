@@ -3,7 +3,7 @@ import type { City, Point } from '../core/model.ts'
 import type { Mode, RunFrame, Stop } from './model.ts'
 import type { Pattern } from './network.ts'
 
-import { alignment, offset, platform } from './alignment.ts'
+import { offset, platform } from './alignment.ts'
 import { acceleration, bogie, limit, stock, timing } from './running.ts'
 export { alignment, platform } from './alignment.ts'
 export { timing, trackAxis } from './running.ts'
@@ -24,15 +24,19 @@ export function progress(mode: Mode, metres: number, elapsed: number) {
   return elapsed < duration/2 ? d : 1-d
 }
 
-export function track(a:Stop,b:Stop) {
-  return alignment([a,b],a.platform??b.platform??'metro')[0]
-}
-
 export const tightRadius=(mode:Mode)=>mode==='rail'?150:120
 
-export function platformHit(s:Stop,p:Point) {
+export function stopAngle(s:Stop,patterns:Pattern[]=[]){
+  if(s.angle!==undefined)return s.angle
+  const pattern=patterns.find(p=>p.line.mode!=='bus')
+  if(!pattern)return 0
+  const path=pattern.tracks[pattern.stops.indexOf(s.id)]
+  return Math.atan2(path[1].y-s.y,path[1].x-s.x)*180/Math.PI
+}
+
+export function platformHit(s:Stop,p:Point,patterns?:Pattern[]) {
   if(!s.platform)return false
-  const a=(s.angle??0)*Math.PI/180, dx=p.x-s.x, dy=p.y-s.y
+  const a=stopAngle(s,patterns)*Math.PI/180, dx=p.x-s.x, dy=p.y-s.y
   const size=platform(s)
   return Math.abs(dx*Math.cos(a)+dy*Math.sin(a))<size.length/2 &&
     Math.abs(dy*Math.cos(a)-dx*Math.sin(a))<size.width/2

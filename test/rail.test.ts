@@ -90,3 +90,41 @@ test('cars straddle legs on a loop and stay in the same place during the dwell',
     assert.ok(Math.abs(car.angle-mid[i].angle)>.01)
   }
 })
+
+test('an unrotated platform follows its connected railway for drawing and hit testing',async()=>{
+  const {platformHit,stopAngle}=await import('../src/transit/rail.ts')
+  const stops=stations([[0,0],[0,800]])
+  stops[0].platform='metro'
+  const tracks=alignment(stops,'metro')
+  const line=service(5,'Vertical','metro',[1,2])
+  const pattern:Pattern={line,tracks,stops:[1,2],duration:[],direction:1,paths:[],offsets:[]}
+  near(stopAngle(stops[0],[pattern]),90)
+  assert.ok(platformHit(stops[0],{x:0,y:50},[pattern]))
+  assert.ok(!platformHit(stops[0],{x:50,y:0},[pattern]))
+})
+
+test('the journey overlay follows the two track sections across the loop origin',async()=>{
+  const {drawJourney}=await import('../src/transit/overlay.ts')
+  const {Game}=await import('../src/city/game.ts')
+  const {emptyCity}=await import('../src/core/model.ts')
+  const {View}=await import('../src/ui/view.ts')
+  const city=emptyCity('Square'), line=service(5,'Circular','metro',[1,2,3,4])
+  line.loop=true
+  city.transit={stops:square,lines:[line]}
+  const game=new Game(city), v=new View()
+  v.zoom=.2
+  const paths:Point[][]=[]
+  const ctx=new Proxy({
+    moveTo(x:number,y:number){paths.push([{x,y}])},
+    lineTo(x:number,y:number){paths.at(-1)!.push({x,y})}
+  },{get(target,key){return Reflect.get(target,key)??(()=>{})}}) as unknown as CanvasRenderingContext2D
+  const rider={source:0,destination:0,legs:[{from:4,to:2,line:5,direction:1,walk:0}]} as import('../src/transit/model.ts').Rider
+  drawJourney(ctx,game,v,rider)
+  assert.equal(paths.length,2)
+  const tracks=game.sim.transit.network.patterns.get(5)!.tracks
+  for(const [i,path] of paths.entries()) {
+    const track=tracks[i===0?3:0]
+    assert.equal(path.length,track.length)
+    for(const [j,p] of path.entries()) near(distance(p,track[j]),0)
+  }
+})
