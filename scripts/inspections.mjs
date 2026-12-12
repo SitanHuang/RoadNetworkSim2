@@ -60,6 +60,13 @@ try {
   await shot('long-history')
   await click('roadstats/demand')
   const place = panel.locator('[data-action^="zone-id/"]').first()
+  // The last ten-second sample can still rank a road after its queue clears.
+  // Advance until a trip with a district endpoint reaches that road.
+  if (!(await place.count())) {
+    await click('rate/5')
+    await place.waitFor({ timeout: 30000 })
+    await click('pause')
+  }
   await place.hover()
   await shot('hover')
   const before = await page.locator('#map').screenshot()
