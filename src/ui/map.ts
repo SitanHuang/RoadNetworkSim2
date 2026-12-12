@@ -1,3 +1,4 @@
+import { Vehicles, baseWidth } from './vehicles.ts'
 import type { Game } from '../city/game.ts'
 import type { Point, Road, Use } from '../core/model.ts'
 import { uses } from '../core/model.ts'
@@ -43,8 +44,7 @@ export function roadMetrics(game:Game,road:Road) {
 }
 function width(road:Road,z:number,lanesVisible=false) {
   const lanes=road.lanes*(road.oneWay?1:2)
-  const base=road.kind==='highway'?3.8:road.kind==='avenue'?2.2:road.kind==='street'?1:1.25
-  const w=base+lanes*(road.kind==='street'?.33:.46)
+  const w=baseWidth(road.kind,lanes)
   const metric=(lanes*3.5+1.2)*z
   const overview=w*Math.min(1.45,Math.pow(z/.3,.42))
   if(lanesVisible) return Math.max(metric,w*1.85)
@@ -54,6 +54,13 @@ function width(road:Road,z:number,lanesVisible=false) {
 
 export class MapRenderer {
   canvas=el('map') as HTMLCanvasElement
+  traffic=el('traffic') as HTMLCanvasElement
+  gpu?:Vehicles
+  private cached?:{x:number,y:number,zoom:number}
+  private moving=0
+  private lastX=0
+  private lastY=0
+  private lastZoom=0
   ctx=this.canvas.getContext('2d')!
   background=document.createElement('canvas')
   base=this.background.getContext('2d')!
@@ -64,6 +71,10 @@ export class MapRenderer {
   view:View
   constructor(view:View) {
     this.view=view
+    const gl=this.traffic.getContext('webgl2',{antialias:false,depth:false})
+    if(gl) this.gpu=new Vehicles(gl)
+    this.traffic.addEventListener('webglcontextlost',e=>{e.preventDefault(); this.gpu=undefined})
+    this.traffic.addEventListener('webglcontextrestored',()=>{this.gpu=new Vehicles(gl!)})
     this.image.onload=()=>view.dirty=true
     this.image.onerror=()=>{throw new Error('The reference image could not be decoded.')}
     this.resize()
@@ -74,8 +85,11 @@ export class MapRenderer {
     this.ratio=devicePixelRatio
     v.width=this.canvas.clientWidth
     v.height=this.canvas.clientHeight
-    this.canvas.width=this.background.width=v.width*this.ratio
-    this.canvas.height=this.background.height=v.height*this.ratio
+    this.traffic.width=this.canvas.width=v.width*this.ratio
+    this.traffic.height=this.canvas.height=v.height*this.ratio
+    this.background.width=this.canvas.width*1.4
+    this.background.height=this.canvas.height*1.4
+    this.cached=undefined
     v.dirty=true
   }
 
@@ -91,6 +105,8 @@ export class MapRenderer {
     ctx.resetTransform()
     ctx.clearRect(0,0,this.background.width,this.background.height)
     this.transform(ctx)
+    ctx.translate(v.width*.2/z,v.height*.2/z)
+    this.cached={x:v.x,y:v.y,zoom:z}
     const bg=game.underlay
     if(bg) {
       if(bg.src!==this.source) {this.source=bg.src;this.image.src=bg.src}
@@ -276,7 +292,16 @@ export class MapRenderer {
       zoning ? Object.entries(uses).map(([k,l])=>[colors[k as Use],l]):[]
     el('legend').innerHTML=legend.map(([color,title])=>`<span><i class="dot" style="background:${color}"></i>${title}</span>`).join('')
     el('extent').textContent=(v.width/z/1000).toFixed(2)+' × '+(v.height/z/1000).toFixed(2)+' km'
+    v.dirty=false
+  }
+
+  private rulers(ctx:Context) {
+    const v=this.view,z=v.zoom
+    const step=10**Math.floor(Math.log10(110/z))
+    const d=[5,2,1].find(n=>n*step*z<=110)!*step
     ctx.setTransform(this.ratio,0,0,this.ratio,0,0)
+    ctx.textAlign='center'
+    ctx.textBaseline='middle'
     ctx.fillStyle='#f1f3f5'
     ctx.fillRect(0,0,v.width,17)
     ctx.fillRect(0,0,20,v.height)
@@ -311,7 +336,6 @@ export class MapRenderer {
       ctx.restore()
     }
     ctx.fillText('m',9,7)
-    v.dirty=false
   }
 
   draw(game:Game,fraction:number) {
@@ -322,15 +346,39 @@ export class MapRenderer {
       if(car) v.center(v.locate(game,car,fraction))
     }
     const period=Math.floor(sim.time/10)
-    if(v.dirty || period!==this.period && (v.layer!=='network'||period%30===0)) this.renderBase(game)
+    const now=performance.now()
+    if(this.lastX!==v.x || this.lastY!==v.y || this.lastZoom!==z) this.moving=now
+    this.lastX=v.x
+    this.lastY=v.y
+    this.lastZoom=z
+    const base=this.cached
+    const moving=now-this.moving<90 && base && z/base.zoom<1.65 && z/base.zoom>.76 &&
+      Math.abs(base.x-v.x)*z<v.width*.15 && Math.abs(base.y-v.y)*z<v.height*.15
+    if(!base || v.dirty&&!moving || period!==this.period && (v.layer!=='network'||period%30===0)) this.renderBase(game)
     this.period=period
     ctx.resetTransform()
     ctx.clearRect(0,0,this.canvas.width,this.canvas.height)
-    ctx.drawImage(this.background,0,0)
+    const saved=this.cached!, scale=z/saved.zoom
+    ctx.drawImage(this.background,Math.round(this.canvas.width*(.5-.7*scale)+(saved.x-v.x)*z*this.ratio),
+      Math.round(this.canvas.height*(.5-.7*scale)+(saved.y-v.y)*z*this.ratio),
+      this.background.width*scale,this.background.height*scale)
+    this.rulers(ctx)
     this.transform(ctx)
     const x0=v.x-v.width/2/z-20, y0=v.y-v.height/2/z-20
     const x1=v.x+v.width/2/z+20, y1=v.y+v.height/2/z+20
-    if(v.vehicles) for(const car of sim.cars.values()) {
+    const useGpu=this.gpu && v.vehicles && (z<1.25||sim.cars.size>5000)
+    this.traffic.hidden=!useGpu
+    if(useGpu) {
+      this.gpu!.draw(sim,v,fraction,this.ratio)
+      if(selected?.type==='car') {
+        const car=sim.cars.get(selected.id)
+        if(car) {
+          const p=v.locate(game,car,fraction)
+          dot(ctx,p,8/z,accent)
+          dot(ctx,p,5/z,'white')
+        }
+      }
+    } else if(v.vehicles) for(const car of sim.cars.values()) {
       const edge=sim.graph.edges.get(car.path[0])!
       const road=edge.road
       const p=v.locate(game,car,fraction)
@@ -363,8 +411,9 @@ export class MapRenderer {
         ctx.stroke()
       }
     }
-    for(const edge of sim.graph.edges.values()) {
-      if(z<.75 && !(selected?.type==='node'&&selected.id===edge.to.id)) continue
+    const signals=z<.75?(selected?.type==='node'?sim.graph.incoming.get(selected.id)!:[]):sim.graph.edges.values()
+    for(const edge of signals) {
+      if(edge.to.x<x0||edge.to.x>x1||edge.to.y<y0||edge.to.y>y1)continue
       if(edge.control==='signal') {
         const back=(6+width(edge.road,z,v.lanesVisible)/2)/z
         const p=at(edge.road.points,edge.id>0?edge.length-back:back)

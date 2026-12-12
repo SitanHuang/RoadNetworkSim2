@@ -230,3 +230,6 @@ tr[data-road]:hover td,tr[data-road]:hover button { cursor:pointer; background:#
   #zoom { flex-direction:row }
 }
 
+
+#traffic { position:absolute; inset:0; pointer-events:none; clip-path:inset(17px 0 0 20px) }
+#traffic[hidden] { display:none }
