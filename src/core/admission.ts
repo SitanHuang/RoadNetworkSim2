@@ -11,6 +11,29 @@ interface AdmissionState extends TrafficState {
 
 type EntryPlan={path:number[],curb:boolean,reconsider:number}
 
+const maxEntryWait = 15 * 60
+
+function assignDriver(trip:Trip, rng:Random) {
+  const draw=rng.draw()
+  return {
+    profile:trip.trial?.profile??(draw<.25?1:draw<.5?2:0),
+    style:trip.trial?.style??rng.draw(),
+    perception:trip.busRun?0:1+(trip.trial?trip.trial.id%32:Math.floor(rng.draw()*32))
+  }
+}
+
+// Front positions decrease along the queue. A vehicle entering mid-block
+// needs room ahead and enough time for the approaching driver to brake.
+function insertionSlot(queue:Car[],front:number,length:number) {
+  let slot=queue.length
+  while(slot && queue[slot-1].x<front) slot--
+  const leader=queue[slot-1]
+  const follower=queue[slot]
+  if(leader && leader.x-front<size(leader.vehicle)+4)return
+  if(follower && front-follower.x<length+3+follower.speed*1.5)return
+  return slot
+}
+
 export class Admission {
   private plans = new Map<Trip,EntryPlan>()
 
@@ -64,16 +87,10 @@ export class Admission {
     const {target,start} = trip
     const vehicle=trip.vehicle??=vehicleFor(trip.purpose,rng.draw())
     const heavy=vehicle==='truck'||vehicle==='bus'
-    if(!trip.driver) {
-      const draw=rng.draw()
-      trip.driver={profile:trip.trial?.profile??(draw<.25?1:draw<.5?2:0),
-        style:trip.trial?.style??rng.draw(),
-        perception:trip.busRun?0:1+(trip.trial?trip.trial.id%32:Math.floor(rng.draw()*32))}
-    }
-    const {profile,style}=trip.driver
-    let plan=this.plans.get(trip)
-    if(!plan || plan.reconsider<=time)plan=this.entryPlan(state,trip)
-    if(!plan || time-start>900) {
+    const {profile,style}=trip.driver??=assignDriver(trip,rng)
+    const waiting=this.plans.get(trip)
+    const plan=waiting&&waiting.reconsider>time?waiting:this.entryPlan(state,trip)
+    if(!plan || time-start>maxEntryWait) {
       this.plans.delete(trip)
       const missing=!trip.entry&&trip.origin<0||!trip.exit&&trip.target<0
       return plan?'entry':missing?'access':'route'
@@ -83,10 +100,8 @@ export class Admission {
     const link=traffic.get(path[0])!
     const lane=chooseLane(link,graph.edges.get(path[1]))
     const x=entry?.x??0, line=link.lanes[lane]
-    let slot=line.length
-    while(slot && line[slot-1].x<x) slot--
-    const follower=line[slot]
-    if(slot && line[slot-1].x-x<size(line[slot-1].vehicle)+4 || follower && x-follower.x<size(vehicle)+3+follower.speed*1.5) {
+    const slot=insertionSlot(line,x,size(vehicle))
+    if(slot===undefined) {
       this.plans.set(trip,plan)
       return 'waiting'
     }
