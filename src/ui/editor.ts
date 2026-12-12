@@ -1,3 +1,4 @@
+import { growthHint } from './development-overview.ts'
 import { controls, Flick, wheelFactor } from './navigation.ts'
 import { roadHint } from './map/network.ts'
 import { walkerHit } from '../walk/inspect.ts'
@@ -472,6 +473,9 @@ export class Editor {
         const road = this.game.city.roads.find((r) => r.id === v.hover!.id)!
         tip.textContent = roadHint(this.game, road, v)
       } else if (v.hover?.type === 'car') tip.textContent = 'Vehicle ' + v.hover.id
+      else if (v.hover?.type === 'zone' && v.layer === 'growth')
+        tip.textContent = growthHint(this.game, v.hover.id, v.growthMetric)
+      else tip.textContent = ''
       if (v.tool === 'inspect' && v.zoom >= 0.2 && v.vehicles) {
         const walker = walkerHit(this.game, v, p)
         const rider = transitWalkerHit(this.game, v, p)

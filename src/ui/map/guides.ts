@@ -1,3 +1,4 @@
+import { growthColours } from '../development-overview.ts'
 import { uses, type Use } from '../../core/model.ts'
 import type { Game } from '../../city/game.ts'
 import { btn, el, metres } from '../html.ts'
@@ -12,9 +13,10 @@ function scaleInterval(z: number) {
 }
 
 function legend(
-  layer: View['layer'],
+  { layer, growthMetric }: View,
   { aggregate, zoning }: Overlays,
 ): readonly (readonly [string, string])[] {
+  if (layer === 'growth') return growthColours[growthMetric]
   if (layer === 'speed') return speeds
   if (layer === 'flow') return flows
   if (aggregate)
@@ -96,6 +98,7 @@ export function updateGuides(game: Game, v: View, layers: Overlays) {
   const samples = layers.thematic && v.mapMinutes ? recordedMinutes(game, v.mapMinutes) : 0
   const version = [
     v.layer,
+    v.growthMetric,
     layers.aggregate,
     layers.zoning,
     v.mapMinutes,
@@ -107,7 +110,7 @@ export function updateGuides(game: Game, v: View, layers: Overlays) {
   key.dataset.version = version
   key.classList.toggle('thematic', layers.thematic)
   key.replaceChildren(
-    ...legend(v.layer, layers).map(([color, title]) => {
+    ...legend(v, layers).map(([color, title]) => {
       const entry = document.createElement('span')
       const dot = document.createElement('i')
       dot.className = 'dot'

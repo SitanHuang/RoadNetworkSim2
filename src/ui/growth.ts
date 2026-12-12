@@ -3,7 +3,7 @@ import type { Game } from '../city/game.ts'
 import type { Zone } from '../core/model.ts'
 import { num, row } from './html.ts'
 
-function signed(n: number) {
+export function signed(n: number) {
   if (Math.abs(n) < 0.01) return '0'
   return (n > 0 ? '+' : '−') + (Math.abs(n) < 0.5 ? '&lt;1' : num(Math.abs(n)))
 }
@@ -46,7 +46,7 @@ export function growthPanel(game: Game, zone: Zone) {
     '<h3 class="journey">Development</h3>' +
     row('Occupancy target', num(plan.target) + ' / ' + num(zone.capacity)) +
     row(
-      'Change in 1 h',
+      'Next hour',
       `<span title="Projected with current access, employment and budget">${signed(change)}</span>`,
     ) +
     (limits ? row('Constraints', limits) : '') +

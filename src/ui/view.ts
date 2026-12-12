@@ -23,7 +23,13 @@ export const tools = {
   trace: 'Reference image',
   search: 'Find',
 }
-export const layers = { network: 'Network', speed: 'Traffic', flow: 'Volume', zones: 'Land use' }
+export const layers = {
+  network: 'Network',
+  speed: 'Traffic',
+  flow: 'Volume',
+  zones: 'Land use',
+  growth: 'Growth',
+}
 export type Tool = keyof typeof tools
 export type Selection = { type: 'node' | 'road' | 'zone' | 'car' | 'walker'; id: number }
 
@@ -35,6 +41,7 @@ export class View {
   y = 0
   dirty = true
   layer: keyof typeof layers = 'network'
+  growthMetric: import('../city/growth-report.ts').GrowthMetric = 'forecast'
   districtMinutes = 0
   mapMinutes = 0
   roadMinutes = 60
@@ -279,6 +286,10 @@ export class View {
 
   pick(game: Game, p: Point, cars = true): Selection | undefined {
     const { city, sim } = game
+    if (this.tool === 'inspect' && (this.layer === 'growth' || this.layer === 'zones')) {
+      const district = city.zones.findLast((zone) => inside(zone.polygon, p))
+      if (district) return { type: 'zone', id: district.id }
+    }
     let hit: Selection | undefined
     let best = 10 / this.zoom
     const nearby = this.nearby(city, p, Math.max(24, (this.tool === 'zone' ? 45 : 20) / this.zoom))

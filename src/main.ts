@@ -1,3 +1,4 @@
+import { developmentOverview } from './ui/development-overview.ts'
 import { bindPreviews } from './ui/preview.ts'
 import { districtId } from './ui/district-modes.ts'
 import { displayClock, demandClock } from './ui/demand-clock.ts'
@@ -93,7 +94,17 @@ function render() {
 function update() {
   displayClock(game)
   const home = v.tool === 'inspect' && !v.selection
-  if (home) updateOverview(el('panel'), game, trend)
+  if (home && v.layer === 'growth') {
+    const root = el('panel')
+    const stamp = game.development.at(-1)!.time
+    if (
+      !root.firstElementChild ||
+      (root.dataset.sample !== String(stamp) && !root.querySelector('button:hover, svg:hover'))
+    ) {
+      root.innerHTML = developmentOverview(game, v.growthMetric)
+      root.dataset.sample = String(stamp)
+    }
+  } else if (home) updateOverview(el('panel'), game, trend)
   el('summary').innerHTML = home ? '' : strip(game)
   if (
     v.selection &&
@@ -182,6 +193,7 @@ async function save(id = String(Date.now())) {
 
 function layer(key: typeof v.layer) {
   v.layer = key
+  if (key === 'growth' && v.tool === 'inspect' && v.selection) return editor.tool('inspect')
   v.dirty = true
   render()
 }
@@ -233,6 +245,11 @@ async function action(command: string) {
       break
     case 'inspect':
       editor.tool('inspect')
+      break
+    case 'growth-metric':
+      v.growthMetric = arg as typeof v.growthMetric
+      v.dirty = true
+      render()
       break
     case 'layer':
       layer(arg as typeof v.layer)
@@ -571,6 +588,7 @@ async function change(target: HTMLInputElement) {
     }
     if (modal !== 'city') return
     applySetting(game, v, key, value)
+    if (v.layer === 'growth') v.dirty = true
     if (key === 'mode' || key === 'holdDemand') await action('city')
     if (key === 'holdDemand' || key === 'demandTime') displayClock(game)
     return

@@ -235,6 +235,8 @@ const actions: Record<string, string> = {
   'layer/network': 'Show the road hierarchy, moving vehicles and queue lengths.',
   'layer/speed': 'Compare current speed with the speed limit on each road.',
   'layer/flow': 'Colour roads by vehicles crossing the end of each section per minute.',
+  'layer/growth':
+    'Compare district growth, construction, access to jobs and occupied places per hectare.',
   'layer/zones': 'Colour districts by use to examine trip origins and destinations.',
 
   'block/Crash': 'Create a simulated crash at the selected lane and position.',

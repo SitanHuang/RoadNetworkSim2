@@ -2,6 +2,7 @@ import type { Game } from '../../city/game.ts'
 import type { City, Road, Point, Zone } from '../../core/model.ts'
 import { classes } from '../../core/model.ts'
 import type { View } from '../view.ts'
+import { growthPaint } from '../development-overview.ts'
 import { mapPeriod } from './guides.ts'
 import { historicalRoad } from '../roads/history.ts'
 import { drawLandmark, drawLot } from '../landmarks.ts'
@@ -49,22 +50,23 @@ export function drawZones(
   { zoning, thematic, navigating }: Overlays,
 ) {
   const z = v.zoom
+  const growth = v.layer === 'growth' ? growthPaint(game, v.growthMetric) : undefined
   for (const zone of game.city.zones) {
     // Allow for setbacks and buildings on both sides of a boundary road.
     if (!visibleZone(zone.polygon, v, 128)) continue
     const selected = v.selection?.type === 'zone' && v.selection.id === zone.id
-    const color = colors[zone.use]
+    const color = growth?.get(zone.id) ?? (growth ? '#dadddf' : colors[zone.use])
     if (zoning || selected) {
       path(ctx, zone.polygon)
       ctx.closePath()
-      ctx.fillStyle = color + '45'
+      ctx.fillStyle = color + (growth ? 'a6' : '45')
       ctx.fill()
       ctx.lineWidth = 0.85 / z
       ctx.strokeStyle = color + 'ba'
       ctx.stroke()
     }
     if (!v.lots) continue
-    if (!thematic && drawLandmark(ctx, zone, z)) continue
+    if (!growth && !thematic && drawLandmark(ctx, zone, z)) continue
     if (navigating && z < 0.3 && !selected) {
       if (!zoning && zone.occupied) {
         path(ctx, zone.polygon)
@@ -151,7 +153,8 @@ export function drawRoads(
     }
     for (const r of roads) {
       if (bridge !== r.bridge) continue
-      const color = muted && !r.closed ? contextRoads[r.kind] : roadColor(game, r, v)
+      const color =
+        (muted || v.layer === 'growth') && !r.closed ? contextRoads[r.kind] : roadColor(game, r, v)
       const w = width(r, z, v.lanesVisible)
       if (r.closed) ctx.setLineDash([6 / z, 6 / z])
       stroke(ctx, pavement(game.sim.graph, r), w / z, color)

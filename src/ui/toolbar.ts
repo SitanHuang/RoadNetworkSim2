@@ -110,6 +110,7 @@ function helpTopic(editor: Editor) {
       return { node: 'junctions', road: 'traffic', car: 'vehicles', zone: 'town', walker: 'walk' }[
         selection.type
       ]
+    if (layer === 'growth') return 'growth'
     if (layer === 'zones') return 'town'
     if (layer !== 'network') return 'stats'
     return 'index'

@@ -35,7 +35,7 @@ export function overlays(v: View, navigating = false) {
     muted,
     navigating,
     thematic: v.layer === 'speed' || v.layer === 'flow',
-    zoning: v.layer === 'zones' || v.tool === 'zone',
+    zoning: v.layer === 'growth' || v.layer === 'zones' || v.tool === 'zone',
     aggregate: !muted && v.vehicles && !individual(v.zoom, v.detail) && v.layer === 'network',
     labels: v.labels && (v.tool !== 'transit' || v.zoom > 1.5),
   }

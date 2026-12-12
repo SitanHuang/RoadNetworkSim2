@@ -28,6 +28,7 @@ export { roadMetrics } from './map/network.ts'
 export function backgroundSettings(v: View, highlighted?: string) {
   return [
     v.layer,
+    v.growthMetric,
     v.mapMinutes,
     v.tool,
     v.muteRoads,

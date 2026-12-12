@@ -35,7 +35,7 @@ In a housing district with room for 1,000 residents, 90% access and a citywide r
 
 The time used for development is city time multiplied by **Development pace**. With a constant target, the fraction of the occupancy gap closed after `t` hours of development is `1 − exp(−t / 48)` for an increase and `1 − exp(−t / 192)` for a decrease. At the default pace of 8×, about 63% of an increase takes place in six city hours. Traffic, timetables, taxes and road maintenance follow the city clock. At zero pace, occupancy and construction are paused.
 
-**Change in 1 h** is the projected change in occupancy over the next twelve updates. The current access score, citywide labour balance and budget are held constant for this projection. A phase of construction due within the hour can raise the target before the end of the projection.
+**Next hour** is the projected change in occupancy over the next twelve updates. The current access score, citywide labour balance and budget are held constant for this projection. A phase of construction due within the hour can raise the target before the end of the projection.
 
 ## Construction and density
 
