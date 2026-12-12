@@ -289,11 +289,15 @@ export class WalkNetwork {
     return new OpenSet(this.nodes.length)
   }
 
-  approach(zone: Zone | Point, stop: Point, limit: number): WalkRoute | undefined {
-    if (!('polygon' in zone)) return this.route(zone, stop, limit)
+  approachPoint(zone: Zone | Point, stop: Point): Point {
+    if (!('polygon' in zone)) return zone
     const p = zone.polygon
     const end = inside(p, stop) ? stop : project([...p, p[0]], stop).point
-    return this.route(mix(center(p), end, 0.75), stop, limit)
+    return mix(center(p), end, 0.75)
+  }
+
+  approach(zone: Zone | Point, stop: Point, limit: number): WalkRoute | undefined {
+    return this.route(this.approachPoint(zone, stop), stop, limit)
   }
 
   route(a: Point, b: Point, limit: number): WalkRoute | undefined {

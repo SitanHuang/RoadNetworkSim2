@@ -246,18 +246,28 @@ export class TransitNetwork {
     if (!end) return cached
     const area = bounds('polygon' in end ? end.polygon : [end], 830)
     for (const stop of this.stationIndex.within(area)) {
-      const gate = stop.entrance ?? stop
-      const internal = distance(gate, stop)
-      const route = this.foot.approach(end, gate, 800 - internal)
-      if (!route) continue
-      const link = this.foot.sidewalk(route)
-      if (link.metres + internal <= 800)
-        cached.set(stop.id, {
-          points: [...link.points, stop],
-          metres: link.metres + internal,
-          seconds: link.seconds + walking(internal),
-        })
+      const route = platformWalk(this.foot, end, stop, radius('metro'))
+      if (route) cached.set(stop.id, route)
     }
     return cached
+  }
+}
+
+export function platformWalk(
+  foot: WalkNetwork,
+  end: Point | Zone,
+  stop: Stop,
+  limit: number,
+): WalkRoute | undefined {
+  const gate = stop.entrance ?? stop
+  const internal = distance(gate, stop)
+  const approach = foot.approach(end, gate, limit - internal)
+  if (!approach) return
+  const link = foot.sidewalk(approach)
+  if (link.metres + internal > limit) return
+  return {
+    points: [...link.points, stop],
+    metres: link.metres + internal,
+    seconds: link.seconds + walking(internal),
   }
 }
