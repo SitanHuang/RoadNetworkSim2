@@ -1,3 +1,5 @@
+import type { TransitPlan } from '../transit/model.ts'
+import type { TerrainData } from '../terrain/model.ts'
 export type VehicleKind = 'car' | 'truck' | 'bus' | 'service' | 'taxi'
 export interface PolicyRule { exclude:VehicleKind[], from:number, to:number }
 export type Point = { x: number, y: number }
@@ -58,6 +60,8 @@ export interface City {
   nodes: Junction[]
   roads: Road[]
   zones: Zone[]
+  transit?: TransitPlan
+  terrain?: TerrainData
   regional?: { pairs:number[], hourly:number }
 }
 export function emptyCity(name = 'New town'): City {

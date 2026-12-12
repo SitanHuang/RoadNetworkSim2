@@ -82,6 +82,7 @@ export function removeRoad(city: City, id: number): void {
     const node = city.nodes[j]
     node.banned = node.banned.filter(pair => !pair.includes(id))
     if (node.priority === id) delete node.priority
+    if (node.rules) delete node.rules[id]
   }
   for (const z of city.zones) if (z.frontage === id) delete z.frontage
 }
@@ -152,6 +153,10 @@ function split(city: City, road: Road, cuts: Cut[]) {
   const last = pieces[pieces.length - 1].id, far = node(city, b)
   far.banned = far.banned.map(([x, y]): [number, number] => [x === road.id ? last : x, y === road.id ? last : y])
   if (far.priority === road.id) far.priority = last
+  if(far.rules?.[road.id]) {
+    far.rules[last]=far.rules[road.id]
+    delete far.rules[road.id]
+  }
   for (const z of city.zones) if (z.frontage === road.id) {
     const c = center(z.polygon)
     z.frontage = pieces.reduce((best, r) => project(r.points, c).distance < project(best.points, c).distance ? r : best).id
