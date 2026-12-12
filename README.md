@@ -2,7 +2,7 @@
 
 Build a town, draw roads and run bus, metro and rail services. Follow individual trips through the network or compare two junction designs with the same morning departures.
 
-On the [index.html](index.html) page, click **Download raw file** and open the saved file in a desktop browser. The game, example cities and manual are included, so you can play offline.
+On the [index.html](index.html) page, click **Download raw file** and open the saved file in a desktop browser. The game, example cities and searchable wiki are included, so you can play offline. Press **F1** for help with the current tool.
 
 ![Morning traffic in Linton, with road speeds, queue lengths and travel times](docs/screenshots/linton.png)
 

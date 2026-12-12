@@ -12,7 +12,7 @@ Click the city name in the top left to open **City files**. A snapshot is saved 
 - Open **Northmoor** to follow a public transport trip. Press **U** to inspect a line or a train and check where its passengers will get off.
 - Choose **Beijing · original** for the imported road layout. The geographic presets for Chicago, Beijing, San Francisco and Las Vegas have separate starter networks and terrain-only versions. Press **I** to align a local reference image.
 
-Press **Space** to pause, **F** to fit the network and **V** to return to selection. Drag with the middle button to pan while drawing. Use the wheel or pinch to zoom at the pointer. Hold **Shift** to constrain an angle or **Alt** to release snapping. **Help** includes the construction tutorials, shortcuts and model notes.
+Press **Space** to pause, **F** to fit the network and **V** to return to selection. Drag with the middle button to pan while drawing. Use the wheel or pinch to zoom at the pointer. Hold **Shift** to constrain an angle or **Alt** to release snapping. Open **Help** to search the game wiki or press **F1** on the map for the current tool or selection. In Help, press **Ctrl+F** to search, use the arrow keys to select a result and press **Enter** to open it. **Esc** clears the search, then closes Help.
 
 ## Saves
 

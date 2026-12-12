@@ -2,7 +2,7 @@ import { distance, mix } from '../core/geometry.ts'
 import type { Point } from '../core/model.ts'
 import type { Direction, Mode, Stop } from './model.ts'
 
-export function platform(stop: Stop, mode?: Mode) {
+export function platform(stop: Pick<Stop, 'platform'>, mode?: Mode) {
   return (stop.platform ?? mode) === 'rail'
     ? { length: 154, width: 24 }
     : { length: 112, width: 18 }

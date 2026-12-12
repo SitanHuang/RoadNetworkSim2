@@ -263,7 +263,7 @@ export function controls(game: Game) {
     heading('New line'),
     buttons(btn('tx/new/bus', 'Bus'), btn('tx/new/metro', 'Metro'), btn('tx/new/rail', 'Rail')),
     paragraph(
-      'Choose a mode and click the map to place stops. Reuse a stop to make an interchange. Select a route on the map or in the list to change its service.',
+      'Click existing stops to serve them. Empty ground adds a stop marker. For platform buildings, place Metro or Rail stations under Stops first.',
     ),
   )
 }

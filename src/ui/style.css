@@ -1135,56 +1135,146 @@ input[type='color'] {
 
 .manual {
   display: grid;
-  grid-template-columns: 212px 1fr;
-  height: min(70vh, 600px);
+  grid-template-columns: clamp(225px, 26vw, 275px) minmax(0, 1fr);
+  height: min(79vh, 710px);
   user-select: text;
 }
-.manual nav {
-  flex-direction: column;
-  align-items: stretch;
-  margin: 0;
-  padding: 8px;
-  height: auto;
-  gap: 2px;
-  border: 0;
+.wiki-sidebar,
+.wiki-reader {
+  display: grid;
+  grid-template-rows: 42px minmax(0, 1fr);
+  min-height: 0;
+}
+.wiki-sidebar {
   background: var(--pale);
   border-right: 1px solid var(--rule);
+}
+.wiki-sidebar label,
+.wiki-toolbar {
+  display: flex;
+  gap: 4px;
+  padding: 6px 10px;
+  align-items: center;
+  border-bottom: 1px solid var(--line);
+}
+.wiki-sidebar label {
+  position: relative;
+}
+.wiki-sidebar label svg {
+  position: absolute;
+  left: 17px;
+  color: var(--mute);
+  pointer-events: none;
+}
+#wiki-query {
+  width: 100%;
+  padding: 6px 6px 6px 29px;
+  font-size: 13px;
+}
+.wiki-toolbar {
+  background: var(--surface);
+  color: var(--mute);
+}
+#wiki-back svg {
+  transform: rotate(180deg);
+}
+.manual nav {
+  display: block;
+  margin: 0;
+  padding: 0 7px 12px;
+  height: auto;
+  border: none;
   overflow: auto;
 }
+.manual nav strong,
+.wiki-related strong {
+  display: block;
+  color: var(--mute);
+  font-size: 10.5px;
+  letter-spacing: 0.065em;
+  text-transform: uppercase;
+}
+.manual nav strong {
+  margin: 15px 8px 4px;
+}
 .manual nav button {
-  justify-content: flex-start;
-  padding: 6px 10px;
-  background: none;
-  border-color: transparent;
+  display: block;
+  width: 100%;
+  height: auto;
+  padding: 5px 8px;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  white-space: normal;
+  font-size: 13px;
+}
+.manual nav small {
+  display: block;
+  margin-top: 3px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.manual nav p {
+  padding: 12px 8px;
 }
 .manual nav button:hover {
   background: var(--hover);
 }
-.manual nav button.on {
-  color: var(--paper);
-  background: var(--ink);
+.manual nav button[aria-current] {
+  color: var(--tool-text);
+  background: var(--tool-selection);
+  box-shadow: inset 2px 0 var(--accent);
 }
 .manual article {
+  position: relative;
   overflow: auto;
-  padding: 22px 32px 32px;
+  background: var(--paper);
+  padding: 20px 28px 28px;
   font:
-    14px/1.6 'Segoe UI',
+    14px/1.54 'Segoe UI',
     Arial,
     sans-serif;
-}
-.manual h2 {
-  font-size: 19px;
-}
-.manual h3 {
-  margin: 18px 0 5px;
-  font-size: 14px;
-}
-.manual p {
-  font: inherit;
   color: var(--label);
 }
+.manual h2 {
+  font-size: 20px;
+  color: var(--ink);
+}
+.manual h3 {
+  margin: 20px 0 5px;
+  font-size: 15px;
+  color: var(--ink);
+}
+.manual p,
+.manual td,
+.manual th {
+  font: inherit;
+  color: inherit;
+}
+.manual td,
+.manual th {
+  white-space: normal;
+  line-height: 1.4;
+  font-size: 13px;
+  text-align: left;
+  vertical-align: top;
+  padding: 6px 9px;
+}
+.manual th {
+  font-weight: 600;
+}
+.manual td:first-child {
+  min-width: 110px;
+}
+.manual table {
+  border: 1px solid var(--line);
+}
+.manual ol,
+.manual ul {
+  padding-left: 22px;
+}
 .manual li + li {
-  margin-top: 8px;
+  margin-top: 7px;
 }
 .manual math {
   margin: 16px 0;
@@ -1193,4 +1283,43 @@ input[type='color'] {
 .manual .row {
   border-bottom: 1px solid var(--faint);
   padding-block: 2px;
+}
+.manual mark {
+  background: color-mix(in srgb, var(--alert) 21%, var(--paper));
+  color: inherit;
+}
+.manual .wiki-link {
+  display: inline;
+  padding: 0;
+  border: 0;
+  min-height: 0;
+  font: inherit;
+  white-space: normal;
+  color: var(--accent);
+  background: transparent;
+  text-align: left;
+}
+.manual .wiki-link:hover {
+  text-decoration: underline;
+}
+.wiki-jumps,
+.wiki-related {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 17px;
+  font-size: 12.5px;
+}
+.wiki-jumps {
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--line);
+}
+.wiki-related {
+  padding-top: 12px;
+  margin-top: 22px;
+  border-top: 1px solid var(--line);
+}
+.manual article:focus-visible {
+  outline: 1px solid var(--rule);
+  outline-offset: -1px;
 }

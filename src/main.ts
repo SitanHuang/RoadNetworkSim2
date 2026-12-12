@@ -27,7 +27,7 @@ import { recordRoadStats } from './ui/roads/history.ts'
 import { setRoadStats } from './ui/roads/inspection.ts'
 import { analytics, updateOverview, strip, track } from './ui/stats.ts'
 import type { Series } from './ui/stats.ts'
-import { manual } from './ui/manual.ts'
+import { manual, ManualReader } from './ui/manual.ts'
 import { citySettings, files, events } from './ui/dialogs.ts'
 import { btn, clock, el, notify, report } from './ui/html.ts'
 import {
@@ -50,6 +50,7 @@ const playback = new Playback()
 let trend = 30,
   series: Series = 'speed',
   windowSize = 60
+let reader: ManualReader | undefined
 let modal = '',
   lastSave = 0,
   frames = 0,
@@ -376,7 +377,11 @@ async function action(command: string) {
       update()
       break
     case 'help':
-      show(key, manual(arg))
+      if (reader && dialog.open && modal === 'help') reader.open(arg)
+      else {
+        show(key, manual())
+        reader = new ManualReader(arg)
+      }
       break
     case 'city':
       show(key, citySettings(game, v))
@@ -560,6 +565,7 @@ function bind() {
     if (target.id === 'query') el('results').innerHTML = search(game.city, target.value)
   })
   dialog.addEventListener('close', () => {
+    reader = undefined
     modal = ''
     render()
   })

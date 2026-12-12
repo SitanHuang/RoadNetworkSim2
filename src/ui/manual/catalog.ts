@@ -1,0 +1,100 @@
+import { btn } from '../html.ts'
+import { city } from './city.ts'
+import { maps } from './maps.ts'
+import { passengers } from './passengers.ts'
+import { reference } from './reference.ts'
+import { streets } from './streets.ts'
+import { transit } from './transit.ts'
+import type { Pages } from './search.ts'
+
+const examples: Pages = {
+  examples: [
+    'Example cities and scenarios',
+    `<p>Click the city name at top left for <b>City files</b>. Your current city is saved before switching. The geographic examples use simplified networks and simulated demand. Each can also be opened with terrain alone.</p>
+    <h3>Chicago · Friday</h3>
+    <p>The three checkpoints come from the same run. Choose <b>12:00 · Lunch</b>, <b>18:30 · Rush hour</b> or <b>20:45 · Match end</b>. Traffic, waiting passengers and prior statistics are included. Close Help and press Ctrl+F to find Soldier Field. The outbound wave starts at 21:05. Follow a requested exit to Museum Campus Drive and compare vehicles waiting for access with vehicles already on the street.</p>
+    <h3>Chicago Loop stations</h3>
+    <p>Six lines cover parts of the Chicago ‘L’. Loop Local is an additional two-way service in the game. To build a similar interchange, use ${link('stations', 'Metro buildings')} at each stop. Two lines that run together can share one stop. For a crossing like Clark/Lake, use separate buildings with a ${link('transfers', 'walking transfer')}. Draw each service under Lines. For a circular route, ${link('lines', 'close the loop')} and check the curve back to the first station.</p>
+    <h3>Other maps</h3>
+    <ul><li><b>Linton</b> has morning queues. <b>Millbrook</b> has room for growth. <b>Northmoor</b> has an airport train, a metro and a bus meeting at Exchange.</li>
+    <li><b>Beijing · original</b> is an earlier hand-built layout. The <b>Beijing · terrain</b> starter includes terrain and ring roads. <b>San Francisco</b> has steep climbs and bay crossings. <b>Las Vegas</b> has airport and convention traffic near the resort corridor.</li></ul>`,
+  ],
+}
+
+function link(id: string, text: string) {
+  return btn('help/' + id, text, 'wiki-link')
+}
+
+const home: Pages = {
+  index: [
+    'Game reference',
+    `<p>Search for a control, a warning or a term such as <b>platform</b>, <b>exit full</b> or <b>headway</b>. Press <kbd>F1</kbd> on the map for help with the current tool. The simulation continues while Help is open unless you pause first.</p>
+    <h3>Common tasks</h3>
+    <table>
+      <tr><td>Give a town room to grow</td><td>${link('roads', 'Road classes')} · ${link('town', 'Frontage')} · ${link('growth', 'Access and jobs')}</td></tr>
+      <tr><td>Trace a traffic jam</td><td>${link('traffic', 'Queue causes')} · ${link('junctions', 'Signals')} · ${link('comparison', 'Compare plans')}</td></tr>
+      <tr><td>Build a Chicago-style station</td><td>${link('stations', 'Platforms')} · ${link('transit', 'Metro vs rail')} · ${link('transfers', 'Transfers')}</td></tr>
+      <tr><td>Investigate an empty line</td><td>${link('riders', 'Ridership')} · ${link('walk', 'Walking access')} · ${link('schedule', 'Timetables')}</td></tr>
+      <tr><td>Recreate a real city</td><td>${link('world', 'Terrain import')} · ${link('trace', 'Image scale')} · ${link('gateways', 'Gateways')}</td></tr>
+    </table>
+    <h3>First session</h3>
+    <p>${link('start', 'First morning')} follows a queue in Linton from the first signal to a controlled road test. See ${link('examples', 'example cities')} for other starting points or ${link('keys', 'keyboard shortcuts')} for a list of controls.</p>
+    <h3>Offline play</h3>
+    <p>Only a new World download requires internet access. Use ${link('files', 'City files → Export JSON')} to move a saved game between computers or browser profiles.</p>`,
+  ],
+}
+
+export const pages: Pages = {
+  ...home,
+  ...reference,
+  ...examples,
+  ...streets,
+  ...city,
+  ...transit,
+  ...passengers,
+  ...maps,
+}
+
+export const groups: Record<string, string[]> = {
+  Overview: ['index', 'start', 'examples', 'keys', 'controls', 'files'],
+  'Streets and traffic': Object.keys(streets),
+  'Public transport': [...Object.keys(transit), ...Object.keys(passengers)],
+  'City development': ['town', 'growth', 'gateways', 'events'],
+  Maps: ['maps', 'world', 'trace'],
+  Analysis: ['stats', 'comparison', 'demand', 'vehicles', 'models'],
+}
+
+export const related: Record<string, string[]> = {
+  start: ['traffic', 'junctions', 'comparison'],
+  examples: ['stations', 'events', 'traffic'],
+  controls: ['keys', 'files', 'stats'],
+  keys: ['controls', 'roads', 'lines'],
+  files: ['examples', 'trace', 'world'],
+  roads: ['interchanges', 'junctions', 'town'],
+  interchanges: ['roads', 'junctions', 'maps'],
+  junctions: ['traffic', 'restrictions', 'comparison'],
+  restrictions: ['route', 'events', 'schedule'],
+  traffic: ['junctions', 'route', 'stats'],
+  route: ['traffic', 'vehicles', 'walk'],
+  town: ['growth', 'demand', 'gateways', 'parking'],
+  growth: ['town', 'stats', 'models'],
+  gateways: ['town', 'events', 'interchanges'],
+  events: ['gateways', 'restrictions', 'examples'],
+  transit: ['stations', 'lines', 'schedule'],
+  stations: ['transit', 'lines', 'rail', 'transfers'],
+  lines: ['stations', 'rail', 'schedule'],
+  rail: ['stations', 'lines', 'transit'],
+  schedule: ['riders', 'lines', 'restrictions'],
+  transfers: ['stations', 'walk', 'riders'],
+  riders: ['schedule', 'transfers', 'models'],
+  walk: ['transfers', 'parking', 'maps'],
+  parking: ['stations', 'walk', 'models'],
+  maps: ['world', 'trace', 'interchanges'],
+  world: ['maps', 'trace', 'files'],
+  trace: ['world', 'maps', 'roads'],
+  stats: ['traffic', 'comparison', 'riders'],
+  comparison: ['stats', 'junctions', 'start'],
+  demand: ['town', 'events', 'models'],
+  vehicles: ['restrictions', 'route', 'models'],
+  models: ['route', 'riders', 'parking'],
+}

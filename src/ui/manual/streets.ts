@@ -1,0 +1,107 @@
+export const streets: Record<string, [string, string]> = {
+  roads: [
+    'Road classes and alignment',
+    `
+    <p>A section runs from one junction or road end to the next. A single name can cover many sections. Press <kbd>R</kbd> to draw a chain of sections. Each endpoint commits the section and starts the next. Right-click to end the chain.</p>
+    <h3>Road class defaults</h3>
+    <table><thead><tr><th>Class</th><th>Lanes per way</th><th>Limit</th><th>Use</th></tr></thead><tbody>
+      <tr><td>Street</td><td>1</td><td>40 km/h</td><td>Local access and housing</td></tr>
+      <tr><td>Avenue</td><td>2</td><td>60 km/h</td><td>Through traffic with shops and offices</td></tr>
+      <tr><td>Expressway</td><td>3</td><td>100 km/h</td><td>Long trips and regional connections</td></tr>
+      <tr><td>Ramp</td><td>1, one-way</td><td>50 km/h</td><td>Expressway entrances and exits</td></tr>
+    </tbody></table>
+    <p>Changing class resets lane count, speed and direction settings. Set these afterwards. Only surface streets and avenues qualify for <b>Automatic frontage</b>. For a limited-access highway, choose <b>Expressway</b> and add ramps at the exits. For a bus corridor with shops, keep the avenue class even if you add a third lane.</p>
+    <h3>Geometry and snapping</h3>
+    <ul>
+      <li><b>Straight</b> joins successive clicks. For a measured section, click the start, enter metres and degrees and choose <b>Add by length and angle</b>. East is 0°, south 90° and north −90°.</li>
+      <li><b>Bézier</b> uses a start, a control point and an end. Place the control point where the desired entry and exit tangents meet.</li>
+      <li><b>Tangent arc</b> continues the previous heading. Without an incoming heading the first section is straight. Press <kbd>C</kbd> to cycle shapes.</li>
+    </ul>
+    <p>Watch the pointer label for a junction, road, midpoint or tangent. Hold Shift for the selected angle increment or Alt for free placement. Surface crossings still form junctions. Keep consecutive junctions at least 6 m apart.</p>
+    <h3>Existing roads</h3>
+    <p>Press <kbd>V</kbd> to drag a junction or inspect a section. <b>Use name on … sections</b> follows the straightest continuation of the same class. <kbd>Ctrl+Z</kbd> restores the layout while the clock and trips continue.</p>`,
+  ],
+  interchanges: [
+    'Ramps, bridges and roundabouts',
+    `
+    <h3>Surface crossings and overpasses</h3>
+    <p>Two surface roads form a junction where they cross, even if one is an expressway. In Road, press <kbd>B</kbd> before drawing a span to connect only at its ends. Press it again to resume surface construction. Changing an existing section to <b>Overpass</b> leaves its junctions in place. To separate an existing crossing, redraw one road across it with endpoints clear of the junction.</p>
+    <p>Where a surface road crosses mapped water, a deck is added over the wet part automatically. Use <b>Overpass</b> for the entire section if it must also clear a road on the bank.</p>
+    <h3>Diamond interchange</h3>
+    <p>An avenue crosses an expressway on a bridge. On each side of the bridge, connect the avenue to the near carriageway with two ramps. Draw the exit from the expressway to the avenue and the entrance from the avenue to the expressway. <b>Reverse direction</b> corrects a one-way section drawn backwards.</p>
+    <p>Use shallow angles at the expressway. A ramp that would send traffic back against the direction of travel is excluded from that movement. On a two-way expressway ramps use the outside lane. Separate one-way carriageways also allow median ramps. Test each movement with <b>Route</b>.</p>
+    <h3>Roundabout conversion</h3>
+    <p><b>Design roundabout</b> is available at a junction with at least three open arms. The permitted outer diameter is 27–55 m for one circulating lane or 46–91 m for two. The dashed circle marks the ends of the splitter islands. Reduce the diameter for short approaches or increase it to separate entries. Bridge endpoints, external connections, nearby roads and water can prevent construction.</p>
+    <p><b>Build roundabout</b> replaces the centre with editable one-way links. Existing turn bans require confirmation before removal. Entering drivers yield to circulating traffic in both lanes of a two-lane ring. A second lane can carry more traffic but may leave fewer gaps for a busy entry.</p>`,
+  ],
+  junctions: [
+    'Junctions and signals',
+    `
+    <h3>Approaches and exits</h3>
+    <p>Select an intersection on the map or open either end of a road. Letters run clockwise from north. An <b>Approach</b> is the road a driver arrives on. Select its arm in the diagram or its queue in the table. Click the road name to inspect the road instead.</p>
+    <p>Blue paths lead to <b>Permitted exits</b>. Clear a box to ban the movement from this approach alone. For a right turn only, leave the right exit checked and clear the others. Check the approach arrow on the map, especially where two arms share a name.</p>
+    <h3>Control and traffic lights</h3>
+    <table><thead><tr><th>Setting</th><th>Entry rule</th></tr></thead><tbody>
+      <tr><td>Uncontrolled</td><td>No mandatory stop or priority wait. Conflicting paths and full exits can still hold traffic.</td></tr>
+      <tr><td>Priority</td><td>Main approaches have priority. Others yield. For a stop sign, set <b>Right of way</b> to <b>Stop and yield</b> on the individual approach.</td></tr>
+      <tr><td>All-way stop</td><td>Every approach must stop.</td></tr>
+      <tr><td>Signal</td><td>Main and cross approaches alternate. A green still requires space to leave the junction.</td></tr>
+    </tbody></table>
+    <p><b>Automatic</b> uses uncontrolled entry below three arms, priority at three arms or where the main road is an expressway, and signals elsewhere. By default the road with the largest product of lane count and speed limit sets the <b>Main axis</b>.</p>
+    <h3>Signal timing</h3>
+    <p>At a four-arm signal, the main arm and its opposite in clockwise order share green. Check the Main and Cross rows at skew junctions. A 60 s <b>Cycle</b> with 60% <b>Main share</b> gives 33 s of main green and 21 s of cross green. Each group gives up 3 s for clearance.</p>
+    <p>The vertical mark indicates the current phase. Increasing <b>Offset</b> advances green. If vehicles arrive five seconds before green at the second of two signals with equal cycles, try increasing the second offset by five seconds. Check the reverse direction too.</p>`,
+  ],
+  restrictions: [
+    'Vehicle access and incidents',
+    `
+    <h3>Scope of a restriction</h3>
+    <table><thead><tr><th>Control</th><th>Effect</th></tr></thead><tbody>
+      <tr><td>Permitted exits</td><td>Limits turns from one approach at a junction.</td></tr>
+      <tr><td>Vehicle access on a road</td><td>Excludes the unchecked vehicle classes in both directions on this section.</td></tr>
+      <tr><td>Vehicle access in a district</td><td>Covers entire surface sections that enter or cross the district and any assigned frontage. A bridge passing overhead is exempt.</td></tr>
+      <tr><td>Close to traffic</td><td>Removes the section from road routes until reopened. Its shape and settings remain.</td></tr>
+    </tbody></table>
+    <p>Road and district restrictions apply together. Clearing the first vehicle class reveals the hours. For a night truck ban, clear <b>Truck</b>, set <b>Restrict from</b> to 22 and <b>Until</b> to 6. At 06:00 trucks may enter again. Equal hours apply all day. The same window covers every unchecked class on that road or district.</p>
+    <p>When a restriction takes effect, drivers already on a section can finish it. If a later section is forbidden, a detour is sought. A trip can fail if no legal alternative remains. Check overlapping districts before reopening a road.</p>
+    <h3>Lane closures</h3>
+    <p>Select an open road and expand <b>Block a lane</b>. Direction is given by the downstream junction. Lane 1 is on the left in the direction of travel. At 80%, the obstruction lies four fifths of the way from entry to exit. Duration is 1–240 simulated minutes. Only one lane per direction can be blocked at a time.</p>
+    <p>With <b>Roadworks</b>, only the selected lane is blocked. With <b>Simulate crash</b>, opposing traffic nearby also slows down. Use <b>Events → Lane closures → Clear</b> to reopen early. Queues take time to disperse.</p>
+    <p>Under <b>City</b>, <b>Weather</b> and <b>Crash exposure</b> affect random incidents. Tight bends, hard braking and short following gaps increase risk. Automatic crashes last 5–25 minutes. The exposure multipliers are intended for stress tests.</p>`,
+  ],
+  traffic: [
+    'Road queues and demand',
+    `
+    <p>Press <kbd>T</kbd> and click a road name under <b>Queues by approach</b>. A direction such as <b>E → 43</b> means eastbound towards junction 43. Click it to inspect that junction. Press Backspace to return.</p>
+    <h3>Road measurements</h3>
+    <table><thead><tr><th>Reading</th><th>Definition</th></tr></thead><tbody>
+      <tr><td>Veh / Queue</td><td>Vehicles on the section and the subset travelling below 1.4 m/s (about 5 km/h). Vehicles waiting to enter from a district are counted separately there.</td></tr>
+      <tr><td>km/h</td><td>Mean speed of the vehicles present. A dash indicates an empty section.</td></tr>
+      <tr><td>Exits/min</td><td>Departures during the last complete minute, including trips that ended here.</td></tr>
+      <tr><td>+ s</td><td>Smoothed delay used in routing. It is updated every ten simulated seconds and can remain high after a queue clears.</td></tr>
+    </tbody></table>
+    <h3>Traffic jams and queue causes</h3>
+    <p>Under <b>Queues</b>, each lane runs from entry on the left to exit on the right. Click <b>First in queue</b> for the leading slow vehicle in that lane or the <b>Longest stop</b> time for the longest uninterrupted stop on that approach.</p>
+    <ul>
+      <li><b>Following</b> can persist after green until the vehicle ahead accelerates.</li>
+      <li><b>Path occupied</b> means another movement conflicts with this one.</li>
+      <li><b>Exit full</b> means the receiving lane lacks room. Follow the exit link downstream before adding green time here.</li>
+    </ul>
+    <h3>Movements and trends</h3>
+    <p><b>Turns</b> groups vehicles by their next move. <b>Ahead</b> is the receiving queue at the last ten-second sample. <b>End</b> includes trips finishing at a driveway. <b>Demand</b> lists purposes and the top four origins and destinations per direction. Scheduled buses occupy lanes but are excluded from Demand.</p>
+    <p><b>History</b> retains up to 30 minutes since opening the city. A speed gap means no vehicles or no reading. Splitting the road starts a new series for the shorter sections. Signal edits preserve the series.</p>`,
+  ],
+  route: [
+    'Route and Measure',
+    `
+    <h3>Private car routes</h3>
+    <p>Press <kbd>P</kbd> and click two distinct junctions. The highlighted route assumes a private car with a preference for travel time. <b>Reverse</b> swaps the endpoints. <b>Recalculate</b> uses current delays and access rules. Click any listed section to inspect it.</p>
+    <p><b>Length</b> follows the road curves. <b>Free flow</b> allows for bends and climbs. <b>Current delay</b> adds up the smoothed section delays. The route choice also accounts for turns, junction controls and lane closures, so the two time readings alone cannot predict arrival time.</p>
+    <p>To test a banned turn, start one junction upstream and end beyond the exit. Starting at the junction itself omits the incoming approach. For <b>No drivable route</b>, check one-way arrows, turn bans, bridge connections and vehicle access at the current hour. Use <b>Walk → Route test</b> for pedestrians.</p>
+    <h3>Actual journeys</h3>
+    <p>Click a vehicle in Select to see its preference and remaining route. Drivers differ in their perception of delays and preference for main roads. A driver committed to a familiar route may stay on it even when a detour looks faster.</p>
+    <p>On a road, <b>Travel patterns → On road</b> covers trips using the section now. <b>Planned use</b> also includes active trips due to pass through it. Thicker lines indicate more shared journeys. Click a destination to locate it.</p>
+    <h3>Distance and area</h3>
+    <p>Press <kbd>M</kbd> and click successive points. Length follows straight segments between clicks, so place extra points around bends. For area in hectares, the last point is joined to the first automatically. Click the first point again to include that side in the length. Backspace removes one point. Right-click clears the measurement.</p>`,
+  ],
+}

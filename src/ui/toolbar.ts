@@ -1,3 +1,4 @@
+import { editing } from '../transit/editor.ts'
 import { btn, el, icon } from './html.ts'
 import { tools, layers } from './view.ts'
 import type { Tool } from './view.ts'
@@ -38,7 +39,14 @@ export function initBar() {
     stats: 'Statistics',
     help: 'Help',
   })
-    .map(([key, title]) => btn(key, `<i>${icon(key)}</i>${title}`, '', title))
+    .map(([key, title]) =>
+      btn(
+        key,
+        `<i>${icon(key)}</i>${title}`,
+        '',
+        key === 'help' ? 'Search the wiki · F1 for the current tool' : title,
+      ),
+    )
     .join('')
   el('edit').innerHTML =
     btn('undo', icon('undo', 16), '', 'Undo (Ctrl+Z)') +
@@ -82,6 +90,43 @@ export function initBar() {
     btn('in', icon('plus'), '', 'Zoom in')
 }
 
+function helpTopic(editor: Editor) {
+  const { tool, selection, layer } = editor.v
+  if (tool === 'transit') {
+    const tx = editing(editor.game)
+    if (tx.draft)
+      return tx.draft.guide !== undefined ||
+        (tx.draft.mode !== 'bus' && tx.draft.stops.length >= 2 && tx.warning)
+        ? 'rail'
+        : 'lines'
+    if (tx.stop || tx.placing || tx.page === 'stops') return 'stations'
+    if (tx.page === 'matrix') return 'transfers'
+    if (tx.section === 'edit') return 'schedule'
+    if (tx.line || tx.run || tx.page === 'journeys') return 'riders'
+    return 'transit'
+  }
+  if (tool === 'inspect') {
+    if (selection)
+      return { node: 'junctions', road: 'traffic', car: 'vehicles', zone: 'town', walker: 'walk' }[
+        selection.type
+      ]
+    if (layer === 'zones') return 'town'
+    if (layer !== 'network') return 'stats'
+    return 'index'
+  }
+  return {
+    road: 'roads',
+    zone: 'town',
+    erase: 'roads',
+    route: 'route',
+    measure: 'route',
+    walk: 'walk',
+    terrain: 'maps',
+    trace: 'trace',
+    search: 'controls',
+  }[tool]
+}
+
 export function bindShortcuts(
   editor: Editor,
   dialog: HTMLDialogElement,
@@ -90,7 +135,13 @@ export function bindShortcuts(
 ) {
   const v = editor.v
   window.addEventListener('keydown', (e) => {
+    if (e.defaultPrevented) return
     const key = e.key.toLowerCase()
+    if (key === 'f1' && !dialog.open) {
+      e.preventDefault()
+      execute('help/' + helpTopic(editor))
+      return
+    }
     if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) {
       if (key === 'enter' || key === 'escape') e.target.blur()
       return

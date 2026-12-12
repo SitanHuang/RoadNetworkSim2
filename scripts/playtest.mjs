@@ -53,7 +53,7 @@ try {
   await click('close')
   await shot('dark')
   await click('help')
-  assert.equal(await page.locator('.manual h2').innerText(), 'First morning')
+  assert.equal(await page.locator('.manual h2').innerText(), 'Game reference')
   await click('help/models')
   assert.equal(await page.locator('.manual math').count(), 2)
   await shot('manual')
