@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { roadTime } from '../src/core/travel-time.ts'
 import { Graph, turn, green } from '../src/core/routes.ts'
 import { emptyCity } from '../src/core/model.ts'
 import { Simulation } from '../src/core/simulation.ts'
@@ -123,7 +124,7 @@ test('landmark bounds agree with reference Dijkstra after delay changes', async 
     const best = new Map()
     const queue = []
     function relax(e, cost) {
-      cost += e.length / e.limit + e.delay
+      cost += e.seconds + Math.max(0, e.delay - e.controlWait)
       if (cost < (best.get(e.id) ?? Infinity)) {
         best.set(e.id, cost)
         queue.push(e)
@@ -142,11 +143,7 @@ test('landmark bounds agree with reference Dijkstra after delay changes', async 
     const expected = ref(a, b)
     if (expected === Infinity) assert.equal(result, undefined)
     else {
-      const cost = result.reduce((sum, id, i) => {
-        const e = g.edges.get(id),
-          prev = g.edges.get(result[i - 1])
-        return sum + e.length / e.limit + e.delay + (prev ? prev.penalty[prev.next.indexOf(e)] : 0)
-      }, 0)
+      const cost = roadTime(g, result)
       assert.ok(Math.abs(expected - cost) < 1e-7)
     }
   }
@@ -156,12 +153,7 @@ test('driver routes stay within the perception budget', async () => {
   const { beijing } = await import('../src/city/beijing.ts')
   const c = beijing(),
     g = new Graph(c)
-  const cost = (path: number[]) =>
-    path.reduce((sum, id, i) => {
-      const e = g.edges.get(id)!,
-        prev = g.edges.get(path[i - 1])
-      return sum + e.seconds + e.delay + (prev ? prev.penalty[prev.next.indexOf(e)] : 0)
-    }, 0)
+  const cost = (path: number[]) => roadTime(g, path)
   for (let n = 1; n <= 120; n++) {
     const a = c.nodes[(n * 41) % c.nodes.length].id,
       b = c.nodes[(n * 107) % c.nodes.length].id
@@ -172,4 +164,93 @@ test('driver routes stay within the perception budget', async () => {
     if (!best) assert.equal(choice, undefined)
     else assert.ok(cost(choice!) <= cost(best) * 1.14 + 1e-6)
   }
+})
+
+test('expected red wait includes clearance on both approaches and stops at the destination', async () => {
+  const city = crossroads()
+  Object.assign(city.nodes[1], { control: 'signal', priority: 1, offset: 30 })
+  const graph = new Graph(city)
+  const { roadTime: busTime } = await import('../src/transit/network.ts')
+  assert.equal(roadTime(graph, [1]), 9)
+  assert.equal(roadTime(graph, [1, 2]), 18 + 35 ** 2 / 160)
+  assert.equal(roadTime(graph, [5, 2]), 18 + 51 ** 2 / 160 + 5)
+  assert.equal(roadTime(graph, [1, 3]), 18 + 35 ** 2 / 160 + 2)
+  graph.edges.get(1)!.delay = 20
+  graph.edges.get(2)!.delay = 4
+  graph.edges.get(2)!.disruption = 10
+  assert.equal(roadTime(graph, [1, 2]), 52)
+  assert.equal(busTime(graph, [1, 2], 5), 74)
+  assert.equal(
+    roadTime(graph, [2], { approach: graph.edges.get(1), exit: { edge: 2, x: 50 } }),
+    35 ** 2 / 160 + 11.5,
+  )
+})
+
+test('a driver avoids a long signal but does not pay twice for a measured red queue', () => {
+  const city = crossroads()
+  Object.assign(city.nodes[1], { control: 'signal', priority: 1 })
+  const via = { ...city.nodes[0], id: 6, x: 100, y: 50 }
+  city.nodes.push(via)
+  for (const [a, b] of [
+    [city.nodes[0], via],
+    [via, city.nodes[2]],
+  ]) {
+    city.roads.push({ ...city.roads[0], id: city.next++, a: a.id, b: b.id, points: [a, b] })
+  }
+  const graph = new Graph(city)
+  assert.deepEqual(graph.route(0, 2), [6, 7])
+  graph.edges.get(1)!.delay = 8
+  graph.edges.get(6)!.delay = 1
+  graph.refresh()
+  assert.deepEqual(graph.route(0, 2), [1, 2])
+})
+
+test('a reroute must justify both the first turn and controls along the detour', () => {
+  const city = crossroads()
+  city.nodes[3].control = 'stop'
+  const sim = new Simulation(city, 0, 1)
+  sim.request({
+    purpose: 'Work',
+    vehicle: 'car',
+    origin: 0,
+    target: 2,
+    source: -1,
+    destination: -2,
+    start: 0,
+    driver: { profile: 0, style: 0.5, perception: 0 },
+  })
+  sim.step(0, true)
+  const car = [...sim.cars.values()][0]
+  const retry = (seconds: number) => {
+    car.lastCheck = -300
+    sim.graph.edges.get(2)!.delay = seconds
+    sim.graph.refresh()
+    sim.step(0, true)
+    return car.path
+  }
+  assert.deepEqual(retry(45), [1, 2])
+  assert.deepEqual(retry(46), [1, 3, 4])
+})
+
+test('route planner includes junction decisions and incident time in the selected path', async () => {
+  const { Game } = await import('../src/city/game.ts')
+  const { View } = await import('../src/ui/view.ts')
+  const { panel } = await import('../src/ui/panels.ts')
+  const city = crossroads()
+  Object.assign(city.nodes[1], { control: 'signal', priority: 1 })
+  const game = new Game(city)
+  game.sim.graph.edges.get(5)!.delay = 20
+  game.sim.graph.edges.get(2)!.disruption = 10
+  const view = new View()
+  view.tool = 'route'
+  view.routeStart = 4
+  view.routeEnd = 2
+  view.path = [5, 2]
+  const html = panel(game, view)
+  assert.match(html, /Estimated time/)
+  assert.match(html, /53 s/)
+  assert.match(html, /Signals/)
+  assert.match(html, /Turns/)
+  assert.match(html, /Incidents/)
+  assert.match(html, /node-id\/1/)
 })

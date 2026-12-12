@@ -2,7 +2,7 @@ import { reverseRamp } from './ramps.ts'
 import { alignment } from './alignment.ts'
 import { profile } from '../terrain/model.ts'
 import type { RoadProfile } from '../terrain/model.ts'
-import { applyRules } from '../junctions/control.ts'
+import { applyRules, clearance } from '../junctions/control.ts'
 import { bits, restricted, rules } from './vehicles.ts'
 import type { VehicleKind, PolicyRule } from './model.ts'
 import { Search } from './search.ts'
@@ -28,6 +28,7 @@ export interface Edge {
   start: number
   end: number
   control: Exclude<Junction['control'], 'auto'>
+  controlWait: number
   primary: boolean
   delay: number
   next: Edge[]
@@ -51,7 +52,9 @@ export function green(edge: Edge, time: number) {
   if (edge.control !== 'signal') return true
   const { cycle, split, offset } = edge.to
   const phase = (time + offset) % cycle
-  return edge.primary ? phase < cycle * split - 3 : phase >= cycle * split && phase < cycle - 3
+  return edge.primary
+    ? phase < cycle * split - clearance
+    : phase >= cycle * split && phase < cycle - clearance
 }
 
 function setback(edge: Edge, arms: Road[]) {
@@ -67,16 +70,20 @@ function setback(edge: Edge, arms: Road[]) {
   return depth ? Math.min(depth + 4, edge.length * 0.45) : 2
 }
 
+function controlWait(edge: Edge) {
+  if (edge.control === 'stop') return 5
+  if (edge.control === 'priority' && !edge.primary) return 3
+  if (edge.control !== 'signal') return 0
+  const { cycle, split } = edge.to
+  // With uniformly distributed arrivals, R / C of drivers see red and
+  // those drivers have R / 2 seconds left to wait on average.
+  const red = cycle * (edge.primary ? 1 - split : split) + clearance
+  return (red * red) / (2 * cycle)
+}
+
 function penalty(a: Edge, b: Edge) {
   const movement = turn(a, b)
-  const control = a.control
-  const stop = control === 'stop' ? 5 : control === 'priority' && !a.primary ? 3 : 0
-  const red = a.primary ? 1 - a.to.split : a.to.split
-  return (
-    stop +
-    (control === 'signal' ? (a.to.cycle * red * red) / 2 : 0) +
-    (movement === 'straight' ? 0 : movement === 'left' ? 5 : 2)
-  )
+  return a.controlWait + (movement === 'straight' ? 0 : movement === 'left' ? 5 : 2)
 }
 
 // Each arrival direction is a separate state since a turn may be prohibited
@@ -135,6 +142,7 @@ export class Graph {
           start: angle(road, reverse),
           end: angle(road, !reverse) + Math.PI,
           control: 'free',
+          controlWait: 0,
           primary: true,
           delay: 0,
           next: [],
@@ -176,6 +184,7 @@ export class Graph {
           : Math.abs(Math.cos(edge.end - axis)) > Math.SQRT1_2
         edge.setback = setback(edge, roads)
         applyRules(edge)
+        edge.controlWait = controlWait(edge)
         for (const exit of this.outgoing.get(id)!) {
           if (
             edge.road === exit.road ||

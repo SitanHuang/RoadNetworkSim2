@@ -1,3 +1,4 @@
+import { congestion } from './travel-time.ts'
 import type { Edge, Graph } from './routes.ts'
 
 // Each approach occupies a row of legal turns. A trip without an approach
@@ -53,9 +54,10 @@ export class RouteTable {
       const k = edge.index
       this.forbidden[k] = edge.forbidden
       this.disruptions[k] = edge.disruption
-      normal[k] = edge.seconds + edge.delay
-      avoidStreets[k] = edge.seconds * (edge.road.kind === 'street' ? 1.35 : 1) + edge.delay * 1.3
-      lowDelayWeight[k] = edge.seconds + edge.delay * 0.4
+      const delay = congestion(edge)
+      normal[k] = edge.seconds + delay
+      avoidStreets[k] = edge.seconds * (edge.road.kind === 'street' ? 1.35 : 1) + delay * 1.3
+      lowDelayWeight[k] = edge.seconds + delay * 0.4
     }
   }
 }

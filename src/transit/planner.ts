@@ -1,8 +1,9 @@
+import { roadTime } from '../core/travel-time.ts'
 import type { Random, Trip } from '../core/demand.ts'
 import { bits } from '../core/vehicles.ts'
 import { center, distance } from '../core/geometry.ts'
 import type { Journey, Leg, TransitState } from './model.ts'
-import { nextDeparture, radius, roadTime, walking } from './network.ts'
+import { nextDeparture, radius, walking } from './network.ts'
 import type { Pattern, TransitNetwork } from './network.ts'
 
 type Label = {
@@ -47,8 +48,7 @@ function drivingTime(network: TransitNetwork, trip: Trip) {
     )
     if (path) {
       const skipped = a && entry ? (roadTime(graph, [a.id]) * entry.x) / a.length : 0
-      const remaining = b && exit ? roadTime(graph, [b.id]) * (1 - exit.x / b.length) : 0
-      return roadTime(graph, a ? [a.id, ...path] : path) - skipped - remaining
+      return roadTime(graph, a ? [a.id, ...path] : path, { exit: b ? exit : undefined }) - skipped
     }
   }
   const path = graph.route(origin, target, 0, 0, 0, vehicle)

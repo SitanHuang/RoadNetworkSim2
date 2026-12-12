@@ -1,3 +1,4 @@
+import { congestion, roadTime } from './travel-time.ts'
 import { RoadMix } from './road-mix.ts'
 import { Walking } from '../walk/system.ts'
 import { RightOfWay } from '../junctions/priority.ts'
@@ -187,7 +188,7 @@ export class Simulation {
     let delay = 0
     for (let i = 1; i < car.path.length; i++) {
       const e = this.graph.edges.get(car.path[i])!
-      delay += e.delay + e.disruption
+      delay += congestion(e) + e.disruption
     }
     if (delay < 45) return
     const route = this.graph.route(
@@ -200,11 +201,7 @@ export class Simulation {
       car.driver?.perception,
     )
     if (!route?.length || route[0] === car.path[1]) return
-    const cost = (path: number[]) =>
-      path.reduce((sum, id) => {
-        const e = this.graph.edges.get(id)!
-        return sum + e.delay + e.seconds + e.disruption
-      }, 0)
+    const cost = (path: number[]) => roadTime(this.graph, path, { approach: edge, exit: car.exit })
     if (cost(route) + 15 < cost(car.path.slice(1)) * 0.9) {
       car.path = [edge.id, ...route]
       car.changed++

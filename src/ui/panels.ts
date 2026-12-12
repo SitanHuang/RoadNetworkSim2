@@ -1,3 +1,4 @@
+import { routePanel } from './route-panel.ts'
 import { districtModesPanel } from './district-modes.ts'
 import { walkerDetail } from '../walk/inspect.ts'
 import { walkPanel } from '../walk/ui.ts'
@@ -116,23 +117,7 @@ export function panel(game: Game, v: View) {
   }
   if (v.tool === 'search')
     return `${head('Find')}<section><input id="query" class="wide" placeholder="Road or district" aria-label="Find a road or district"><div id="results">${search(city, '')}</div></section>`
-  if (v.tool === 'route') {
-    const edges = v.path.map((id) => sim.graph.edges.get(id)!)
-    const total = edges.reduce((s, e) => s + e.length, 0)
-    const free = edges.reduce((s, e) => s + e.seconds, 0)
-    const delay = edges.reduce((s, e) => s + e.delay, 0)
-    return `${head('Route planner')}<section><p>Choose the start and end junctions. The route accounts for turn rules and current delays.</p>
-      ${row('From', v.routeStart ? nodeLink(v.routeStart) : '—')}${row('To', v.routeEnd ? nodeLink(v.routeEnd) : '—')}
-      <div class="buttons">${btn('swap', 'Reverse')}${btn('replan', 'Recalculate')}</div>
-      </section>${
-        v.routeEnd
-          ? edges.length
-            ? `<section>${row('Length', metres(total))}${row('Free flow', num(free) + ' s')}${row('Current delay', num(delay) + ' s')}</section>
-      <section>${edges.map((e) => btn('focus/' + e.road.id, esc(name(e.road)) + ' · ' + metres(e.length), 'flat')).join('')}</section>`
-            : '<section>No drivable route.</section>'
-          : ''
-      }`
-  }
+  if (v.tool === 'route') return routePanel(game, v)
   const hit = v.selection
   if (!hit) return ''
   if (hit.type === 'road') {

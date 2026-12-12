@@ -1,3 +1,4 @@
+import { congestion } from '../core/travel-time.ts'
 import type { City, Zone } from '../core/model.ts'
 import type { Simulation } from '../core/simulation.ts'
 import type { Edge } from '../core/routes.ts'
@@ -17,7 +18,7 @@ function travelTimes(sim: Simulation, targets: Set<number>, edges: Edge[], open:
   open.reset()
   function relax(edge: Edge, after: number) {
     if (edge.forbidden & bits.car) return
-    const cost = edge.seconds + edge.delay + edge.disruption + after
+    const cost = edge.seconds + congestion(edge) + edge.disruption + after
     if (cost >= open.cost[edge.index]) return
     minimum(times, edge.from.id, cost)
     open.offer(edge.index, cost, 0, -1)

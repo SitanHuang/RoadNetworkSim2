@@ -11,18 +11,20 @@ export function applyRules(edge: Edge) {
   }
 }
 
+export const clearance = 3
+
 export function signalState(node: Junction, time: number) {
   const { cycle, offset, split } = node
   const phase = (time + offset) % cycle
   const boundary = cycle * split
   const change = phase < boundary ? boundary : cycle
-  const clearing = phase >= change - 3
+  const clearing = phase >= change - clearance
   const active: 'clear' | 'main' | 'cross' = clearing
     ? 'clear'
     : phase < boundary
       ? 'main'
       : 'cross'
-  return { phase, boundary, active, remaining: change - phase - (clearing ? 0 : 3) }
+  return { phase, boundary, active, remaining: change - phase - (clearing ? 0 : clearance) }
 }
 
 // A vehicle may be several short arcs away while still within the critical

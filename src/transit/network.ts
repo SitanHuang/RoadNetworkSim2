@@ -1,3 +1,4 @@
+import { roadTime as pathTime } from '../core/travel-time.ts'
 import { distance } from '../core/geometry.ts'
 import type { Driveway } from '../core/frontage.ts'
 import type { WalkRoute } from '../walk/model.ts'
@@ -19,16 +20,7 @@ export function nextDeparture(line: Line, time: number) {
 }
 
 export function roadTime(graph: Graph, path: number[], cap = Infinity) {
-  let duration = 0
-  for (let i = 0; i < path.length; i++) {
-    const edge = graph.edges.get(path[i])!
-    duration += Math.max(edge.seconds, edge.length / cap) + edge.delay + edge.disruption
-    if (i + 1 < path.length) {
-      const next = graph.edges.get(path[i + 1])!
-      duration += edge.penalty[edge.next.indexOf(next)]
-    }
-  }
-  return duration
+  return pathTime(graph, path, { cap })
 }
 
 export type Pattern = {
