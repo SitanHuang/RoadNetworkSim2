@@ -214,3 +214,17 @@ test('a timetable is saved mid-run and excluded from display frames', () => {
   assert.equal(state.runs.length, 2)
   for (const run of restored.sim.transit.frame().runs) assert.equal('timetable' in run, false)
 })
+
+test('office return diagnostics separate claims by outward mode from completed trips', () => {
+  const game = new Game(corridor(), 0)
+  const { counts } = game.sim.commutes
+  counts.available = 45
+  counts.matched.park = 16
+  counts.matched.walk = 4
+  counts.unmatched = 5
+  const report = transitStats(game)
+  assert.match(report, /Office returns/)
+  assert.match(report, /80\.0%/)
+  assert.match(report, /Park and ride<\/td><td[^>]*>16/)
+  assert.match(report, /45 arrivals remain/)
+})

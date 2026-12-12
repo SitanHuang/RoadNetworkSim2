@@ -89,6 +89,36 @@ function reliability(game: Game, windowSize: number) {
     </section>`
 }
 
+function officeReturns(game: Game) {
+  const { matched, unmatched, available } = game.sim.commutes.counts
+  const claims = Object.values(matched).reduce((sum, count) => sum + count, 0)
+  const requests = claims + unmatched
+  if (!requests && !available) return ''
+  const rate = requests ? ((100 * claims) / requests).toFixed(1) + '%' : '—'
+  const held = game.policy.demandMinute !== undefined
+  return `<section><h3>Office returns · since tracking began</h3>
+    <div class="grid"><div>
+      ${table(
+        ['Mode to work', 'Matched returns'],
+        [
+          ['Private car', num(matched.car)],
+          ['Taxi', num(matched.taxi)],
+          ['Walk', num(matched.walk)],
+          ['Transit with walk access', num(matched.transit)],
+          ['Park and ride', num(matched.park)],
+        ],
+      )}
+    </div><div>
+      ${row('Requests to go home', num(requests))}
+      ${row('Matched', num(claims))}
+      ${row('Unmatched', num(unmatched))}
+      ${row('Match rate', rate)}
+      <p>${num(available)} ${available === 1 ? 'arrival remains' : 'arrivals remain'} available today. ${held ? 'Matching is paused while demand is held.' : ''}</p>
+    </div></div>
+    <p>Each return request can be matched to one earlier arrival from the same home district at the same office district today. The counts refer to requests, including trips that later failed. Unmatched travellers choose their mode independently.</p>
+    </section>`
+}
+
 export function transitStats(game: Game, windowSize = 60) {
   const { network } = game.sim.transit
   const walk = game.sim.walk.totals
@@ -107,12 +137,12 @@ export function transitStats(game: Game, windowSize = 60) {
       <h3>Journey starts</h3>
       ${row('Direct car or taxi', num(all.started - t.chosen - walk.chosen))}
       ${row('Entirely on foot', num(walk.chosen))}
-      ${row('Walk to transit', num(t.chosen - t.drive))}
+      ${row('Transit with walk access', num(t.chosen - t.drive))}
       ${row('Park and ride', num(t.drive))}
       ${row('Transfers made', num(t.transfers))}
       ${row('Direct road time', minutes(t.roadElapsed, t.roadCompleted))}
     </div><div><h3>Completed transit journeys · mean time</h3>
-      ${row('Driving to station', minutes(t.drivingTime, t.completed))}
+      ${row('Driving to or from station', minutes(t.drivingTime, t.completed))}
       ${row('Walking and parking', minutes(t.walkingTime, t.completed))}
       ${row('Platform waits', minutes(t.platformTime, t.completed))}
       ${row('On board', minutes(ride, t.completed))}
@@ -120,5 +150,5 @@ export function transitStats(game: Game, windowSize = 60) {
     </div></div>`
         : ''
     }
-    </section>${reliability(game, windowSize)}`
+    </section>${reliability(game, windowSize)}${officeReturns(game)}`
 }

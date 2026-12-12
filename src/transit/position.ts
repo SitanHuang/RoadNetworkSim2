@@ -1,8 +1,17 @@
 import type { Game } from '../city/game.ts'
 import type { View } from '../ui/view.ts'
-import type { TransitFrame } from './model.ts'
+import type { Rider, TransitFrame } from './model.ts'
+import { at } from '../core/geometry.ts'
 import { trainCars } from './rail.ts'
 import { walkerPoint, walkingPath } from './walking.ts'
+
+export function homePosition(game: Game, rider: Rider) {
+  const { graph } = game.sim
+  const exit = rider.exit
+  const edge = exit && graph.edges.get(exit.edge)
+  if (edge && exit) return at(edge.road.points, edge.id > 0 ? exit.x : edge.length - exit.x)
+  if (rider.pickup) return graph.nodes.get(rider.pickup.target)
+}
 
 export function passengerPosition(game: Game, v: View, frame: TransitFrame) {
   const { watched } = frame
@@ -24,13 +33,16 @@ export function passengerPosition(game: Game, v: View, frame: TransitFrame) {
     const train = trainCars(pattern, run, game.sim.time + v.fraction)
     return train[Math.floor(train.length / 2)].point
   }
-  if (phase === 'driving') {
+  if (phase === 'driving' || phase === 'homebound') {
     for (const car of game.sim.cars.values())
       if (car.parkRide === rider.id) return v.locate(game, car)
+    if (rider.pickup) return network.graph.nodes.get(rider.pickup.node)
     return
   }
+  if (phase === 'pickup') return network.graph.nodes.get(rider.pickup!.node)
   if (phase === 'parking') return network.graph.nodes.get(rider.parkingNode!)
   if (phase === 'transfer') return network.stops.get(rider.legs[rider.leg - 1].to)
-  if (phase === 'arrived') return walkingPath(network, rider, rider.leg)?.at(-1)
+  if (phase === 'arrived')
+    return rider.pickup ? homePosition(game, rider) : walkingPath(network, rider, rider.leg)?.at(-1)
   return network.stops.get(rider.legs[rider.leg]?.from ?? rider.legs.at(-1)!.to)
 }

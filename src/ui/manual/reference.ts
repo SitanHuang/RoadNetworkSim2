@@ -94,7 +94,7 @@ export const reference: Pages = {
     <p>The desired gap includes 2 m at rest, a time headway and extra distance when closing on the leader. A red light acts like a stopped leader. A driver can brake because the next road lacks space even when the light is green. A small disturbance can propagate upstream after the original cause clears.</p>
     <h3>Route and mode choice</h3>
     <p>Trips are drawn between activity sites or gateways. Entrances are shared by groups of lots. A driver can use another nearby junction if a driveway is inaccessible. A route includes the incoming road at each turn. Drivers differ in their preference for main roads, response to delays and perception of link times.</p>
-    <p>For a transit journey with perceived cost T and a car trip with driving and parking or drop-off cost C, both in seconds, the probability of choosing transit is</p>
+    <p>When both modes are available, a traveller chooses between transit and driving. Matched office returns follow the mode rules under <b>Parking and park and ride</b>. For other trips with transit cost T and a car trip with driving and parking or drop-off cost C, both in seconds, the probability of choosing transit is</p>
     <math display="block"><mi>P</mi><mo>=</mo><mfrac><mn>1</mn><mrow><mn>1</mn><mo>+</mo><mi>exp</mi><mo>(</mo><mfrac><mrow><mi>T</mi><mo>−</mo><mi>C</mi></mrow><mn>270</mn></mfrac><mo>)</mo></mrow></mfrac></math>
     <h3>Perceived journey time</h3>
     <p>Relative to a minute on a train, a minute on foot counts as 1.5–2 minutes, a wait as 1.5–2.5 and a bus ride as 1–1.4. Each change adds a perceived penalty of 2–5 minutes in addition to the 45 s transfer allowance. Preferences vary between trips.</p>

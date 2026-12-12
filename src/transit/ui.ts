@@ -47,8 +47,9 @@ function overview(game: Game, frame: TransitFrame) {
         ['Vehicles', num(frame.runs.length)],
         ['On board', num(aboard)],
         ['Waiting', num(total(frame.queues))],
-        ['On foot or changing', num(frame.walking)],
-        ['Driving to stops', num(frame.driving)],
+        ['Walking or parking', num(frame.walking)],
+        ['Driving to stops', num(frame.driving - frame.drivingHome)],
+        ['Driving from stops', num(frame.drivingHome)],
         ['P+R incl. reserved', num(total(frame.parking))],
       ]),
     ) +
@@ -178,23 +179,28 @@ function journeys(game: Game, frame: TransitFrame) {
   const { network } = game.sim.transit
   const lines = frame.samples
     .map((r) => {
-      const chain = r.legs.map((l) => lineLink(network, l.line)).join(' → ')
+      const chain = [
+        r.parkingNode ? 'Drive and park' : 'Walk',
+        ...r.legs.map((l) => lineLink(network, l.line)),
+        r.pickup ? 'Walk to car → Drive home' : 'Walk',
+      ]
       return section(
         journeyTitle(game, r),
         row(esc(r.purpose) + ' · ' + clock(r.start), minutes(r.ready - r.start)),
-        '<p>' + (r.parkingNode ? 'Drive and park' : 'Walk') + ' → ' + chain + ' → Walk</p>',
+        '<p>' + chain.join(' → ') + '</p>',
       )
     })
     .join('')
   const current = section(
-    row('Driving to stops', num(frame.driving)),
+    row('Driving to stops', num(frame.driving - frame.drivingHome)),
+    row('Driving from stops', num(frame.drivingHome)),
     row('Walking, parking or changing', num(frame.walking)),
     row('Waiting at platforms', num(total(frame.queues))),
     row('On board', num(frame.runs.reduce((sum, r) => sum + r.load, 0))),
   )
   const summary = section(
     row('Started', num(totals.chosen)),
-    row('With car access', num(totals.drive)),
+    row('With a car leg', num(totals.drive)),
     row('Transfers made', num(totals.transfers)),
     row('Completed', num(totals.completed)),
     row('Mean door to door', totals.completed ? minutes(totals.elapsed / totals.completed) : '—'),

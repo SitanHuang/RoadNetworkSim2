@@ -116,6 +116,7 @@ export class FrameWriter {
       growth,
       history,
       districtTrips,
+      commuteCounts: sim.commutes.counts,
       activeJourneys: district === undefined ? undefined : activeJourneys(sim, district),
       roadMix: history ? sim.roadMix.last : undefined,
       reset,
@@ -154,6 +155,7 @@ export function applyFrame(game: Game, frame: Frame) {
   sim.failed = frame.failed
   sim.losses = frame.losses
   sim.pending = frame.pending
+  sim.commutes.counts = frame.commuteCounts
   if (frame.reset) sim.cars.clear()
   for (const id of frame.removed) sim.cars.delete(id)
   for (const car of frame.changed) sim.cars.set(car.id, car)

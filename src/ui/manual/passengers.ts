@@ -30,7 +30,7 @@ export const passengers: Pages = {
     <h3>Empty lines and low ridership</h3>
     <p>Under <b>Demand</b>, compare the successive counts over the same period as on Route. Mean costs use requests for which both driving and transit were available. Timed reports include the current minute and can span edits. Choose <b>All</b> to study decisions since the last network edit. Service totals since opening include earlier layouts.</p>
     <table><tr><th>Small count</th><th>Checks</th></tr>
-    <tr><td>Eligible requests</td><td>Check activity and the time of day. Walking-only trips and service vehicles are excluded.</td></tr>
+    <tr><td>Eligible requests</td><td>Check activity and the time of day. Walking-only trips, service vehicles and matched returns by car or taxi are excluded.</td></tr>
     <tr><td>Boarding considered</td><td>Check hours, station access, transfers and the walk from the last stop to the destination.</td></tr>
     <tr><td>Best transit route uses line</td><td>Look for a competing service under Other best routes. Compare headways and travel times.</td></tr>
     <tr><td>Chose that route</td><td>Compare weighted transit time with driving and parking. Shorter walks and waits can outweigh faster trains.</td></tr></table>
@@ -57,8 +57,12 @@ export const passengers: Pages = {
     <p>In <b>Transit → Stops</b>, select the station and set <b>P+R spaces</b> above zero. Check <b>Street access</b>. The entrance needs a street or avenue junction within 180 m and a walking route from that junction within 240 m. A station without a road connection can still serve pedestrians.</p>
     <p>Lots within 7.5 km of the origin are considered when the traveller cannot walk directly to that station. The driving leg needs a legal route. A space is reserved when the trip is chosen, so occupancy includes cars still approaching. On arrival the driver spends 90 s parking and walks to the platform. A failed drive releases the space.</p>
     <h3>Parking duration</h3>
-    <p>Airport trips occupy a space for 12 hours, work 9, shifts 8, school 7, events 3 and other trips 2. Return trips are generated separately. A space becoming free does not schedule a car trip home.</p>
+    <p>For a local office commute the space is held until pickup or midnight. Other stays are 12 hours for airport trips, 9 for work outside the city, 8 for shifts, 7 for school, 3 for events and 2 for other trips. Expiry alone never sends a car onto the road.</p>
+    <h3>Office returns</h3>
+    <p>Each trip home can be matched to one completed arrival that day from the same housing district at the same office district. Open <b>Statistics → Office returns</b> to check how many were matched by mode. These are requests for trips home, so a traveller delayed on the way home has already been counted. With demand held at a fixed time, matching is paused.</p>
+    <p>A driver who parked at work drives home. A passenger who left a car at a station takes transit back to that station, walks to the lot and spends 90 s collecting the car before driving home. The whole trip counts once under <b>Mixed</b> at arrival. Check <b>Driving from stops</b> under <b>Journeys</b> to see how many are on the last leg.</p>
+    <p>Walkers try to walk home and can switch to transit. Transit riders can change lines. If no suitable service is available when a return is planned, a taxi is requested. This also applies if the lot has closed. An interruption after departure can still leave the trip unserved.</p>
     <h3>Destination parking cost</h3>
-    <p>The district allowance is expressed in equivalent driving seconds. It can include searching, walking and a fee converted to time. It affects the choice between driving and transit without adding time to recorded arrivals. Defaults are 210 s at ordinary destinations and 420 s at airports. Trips to an external gateway use 90 s and taxis use 60 s.</p>`,
+    <p>The district allowance is expressed in equivalent driving seconds. It can include searching, walking and a fee converted to time. It affects the choice between driving and transit without adding time to recorded arrivals. Defaults are 210 s at ordinary destinations and 420 s at airports. Trips to an external gateway use 90 s and taxis use 60 s. For an unmatched office return, the parking allowance at work is used again in the choice between car and transit.</p>`,
   ],
 }

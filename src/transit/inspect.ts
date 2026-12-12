@@ -14,7 +14,7 @@ import { platformHit, trainCars } from './rail.ts'
 import { busCars } from './render.ts'
 import type { Intent, Line, PassengerPhase, Rider, RunFrame, TransitFrame } from './model.ts'
 import { drawIntent, drawJourney } from './overlay.ts'
-import { walkerPoint, walkingPath } from './walking.ts'
+import { parkingSeconds, walkEnd, walkerPoint, walkingPath } from './walking.ts'
 import { stock } from './running.ts'
 import { speed } from '../walk/network.ts'
 
@@ -137,6 +137,8 @@ export function transitInspect(game: Game, v: View, p: Point) {
 const minutes = (s: number) => (s < 60 ? num(s) + ' s' : (s / 60).toFixed(1) + ' min')
 const phases: Record<PassengerPhase, string> = {
   driving: 'Driving to station',
+  pickup: 'Collecting car',
+  homebound: 'Driving home',
   parking: 'Parking',
   access: 'Walking to station',
   waiting: 'Waiting to board',
@@ -165,20 +167,27 @@ export function passengerDetail(game: Game, frame: TransitFrame, id: number) {
   const elapsed = (phase === 'arrived' ? r.ready : time) - r.start
   const wait = r.wait + (phase === 'waiting' ? time - r.ready : 0)
   const run = frame.runs.find((run) => run.id === watched.run)
-  const details = [row('Status', phases[phase])]
+  const returning = phase === 'egress' && r.pickup
+  const details = [row('Status', returning ? 'Walking to car' : phases[phase])]
   if (phase !== 'lost')
     details.push(row('Elapsed', minutes(elapsed)), row('Platform waits', minutes(wait)))
   if (phase === 'access' || phase === 'transfer' || phase === 'egress') {
     const path = walkingPath(network, r, r.leg)
-    const remaining = Math.max(0, r.ready - time)
+    const remaining = Math.max(0, walkEnd(r) - time)
     if (path) {
       const total = length(path)
       details.push(
         row('Walked', metres(Math.max(0, total - remaining * speed)) + ' / ' + metres(total)),
       )
     }
-    details.push(row(phase === 'egress' ? 'To destination' : 'To platform', minutes(remaining)))
+    details.push(
+      row(
+        returning ? 'To car' : phase === 'egress' ? 'To destination' : 'To platform',
+        minutes(remaining),
+      ),
+    )
   }
+  if (phase === 'pickup') details.push(row('Pickup remaining', minutes(r.ready - time)))
   if (leg && phase !== 'lost') {
     const at = phase === 'onboard' ? leg.to : leg.from
     details.push(
@@ -236,9 +245,19 @@ export function itinerary(game: Game, r: Rider) {
       return path + via + row(lineLink(network, leg.line) + ' →', stop(leg.to))
     })
     .join('')
+  let final = row('Final walk', minutes(r.egress))
+  if (r.pickup) {
+    final =
+      row('Walk to car', minutes(Math.max(0, r.egress - parkingSeconds))) +
+      row('Collect car', stop(r.pickup.stop) + ' · ' + parkingSeconds + ' s') +
+      row('Drive home', placeLink(game, r.destination))
+    if (r.drive) final += row('Drive time', minutes(r.drive))
+    else if (r.leg < r.legs.length || !game.sim.transit.frame().access[r.id])
+      final += '<p>Dashed blue shows a possible drive from the station.</p>'
+  }
   return `<section>${journeyTitle(game, r)}
     ${row(esc(r.purpose) + ' · start', clock(r.start))}${legs}
-    ${row('Final walk', minutes(r.egress))}
+    ${final}
     </section>`
 }
 
@@ -406,7 +425,11 @@ export function transitItinerary(game: Game, car: Car) {
   const frame = game.sim.transit.frame()
   if (car.parkRide) {
     const rider = frame.access[car.parkRide]
-    return rider ? head('Park and ride', '') + itinerary(game, rider) + observe(rider.id) : ''
+    return rider
+      ? head(rider.pickup ? 'Park and ride · drive home' : 'Park and ride · drive to station', '') +
+          itinerary(game, rider) +
+          observe(rider.id)
+      : ''
   }
   const run = frame.runs.find((r) => r.id === car.busRun)
   if (!run) return ''

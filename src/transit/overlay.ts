@@ -1,7 +1,9 @@
 import type { Game } from '../city/game.ts'
 import type { View } from '../ui/view.ts'
 import type { Point } from '../core/model.ts'
-import { at, center, distance } from '../core/geometry.ts'
+import { center } from '../core/geometry.ts'
+import { slice } from '../core/network.ts'
+import { homePosition } from './position.ts'
 import type { Intent, Rider } from './model.ts'
 import { grouped, type Group } from './intent.ts'
 import type { LabelBox } from './labels.ts'
@@ -15,33 +17,42 @@ function trace(ctx: CanvasRenderingContext2D, points: Point[]) {
 }
 
 function drivePath(game: Game, rider: Rider) {
+  const { graph, cars } = game.sim
   const roads = [...(rider.driven ?? [])]
-  if (rider.leg === 0 && rider.drive === 0) {
-    for (const car of game.sim.cars.values())
+  const { pickup } = rider
+  let exit = rider.exit
+  let estimated = false
+  if (!rider.drive && (rider.driven?.length || game.sim.transit.frame().access[rider.id])) {
+    for (const car of cars.values())
       if (car.parkRide === rider.id) {
         roads.push(...car.path)
+        if (pickup) exit = car.exit
         break
       }
   }
-  const result: Point[][] = []
-  for (const [i, id] of roads.entries()) {
-    const edge = game.sim.graph.edges.get(id)
-    if (!edge) continue
-    let points = id > 0 ? edge.road.points : [...edge.road.points].reverse()
-    if (i === 0 && id === rider.entry?.edge) {
-      const d = rider.entry.x
-      let j = 1,
-        remaining = d
-      while (j < points.length) {
-        remaining -= distance(points[j - 1], points[j])
-        if (remaining < 0) break
-        j++
-      }
-      points = [at(points, d), ...points.slice(j)]
+
+  // Before the passenger reaches the lot, only a possible route is known.
+  // Once a car is on the road, follow its completed and remaining edges.
+  if (pickup && !roads.length && !rider.drive && graph.nodes.has(pickup.node)) {
+    const last = exit && graph.edges.get(exit.edge)
+    const curb = last && graph.route(pickup.node, last.to.id, 0, 0, last.id)
+    if (curb) roads.push(...curb)
+    else if (graph.nodes.has(pickup.target)) {
+      exit = undefined
+      roads.push(...(graph.route(pickup.node, pickup.target) ?? []))
     }
-    result.push(points)
+    estimated = true
   }
-  return result
+  const paths: Point[][] = []
+  for (const [i, id] of roads.entries()) {
+    const edge = graph.edges.get(id)
+    if (!edge) continue
+    const points = id > 0 ? edge.road.points : [...edge.road.points].reverse()
+    const start = !pickup && !i && id === rider.entry?.edge ? rider.entry.x : 0
+    const end = pickup && i === roads.length - 1 && id === exit?.edge ? exit.x : edge.length
+    paths.push(start || end < edge.length ? slice(points, start, end) : points)
+  }
+  return { paths, estimated }
 }
 
 export function drawJourney(
@@ -56,9 +67,9 @@ export function drawJourney(
   ctx.save()
   ctx.lineCap = 'round'
   ctx.lineJoin = 'round'
-  const route = (points: Point[], walk = false) => {
+  const route = (points: Point[], walk = false, estimated = false) => {
     trace(ctx, points)
-    ctx.setLineDash(walk ? [3 / z, 4 / z] : [])
+    ctx.setLineDash(walk ? [3 / z, 4 / z] : estimated ? [8 / z, 4 / z] : [])
     ctx.lineWidth = (walk ? 4 : 6) / z
     ctx.strokeStyle = 'white'
     ctx.stroke()
@@ -69,7 +80,7 @@ export function drawJourney(
   const markers: Point[] = []
   let origin: Point | undefined
   if (rider.parkingNode) {
-    const driving = drivePath(game, rider)
+    const { paths: driving } = drivePath(game, rider)
     origin = driving[0]?.[0]
     for (const path of driving) route(path)
   }
@@ -100,6 +111,12 @@ export function drawJourney(
     route(exit, true)
     markers.push(exit.at(-1)!)
   }
+  let destination = exit?.at(-1)
+  if (rider.pickup) {
+    const { paths, estimated } = drivePath(game, rider)
+    for (const path of paths) route(path, false, estimated)
+    destination = paths.at(-1)?.at(-1) ?? homePosition(game, rider)
+  }
   ctx.setLineDash([])
   for (const p of markers) {
     ctx.beginPath()
@@ -126,7 +143,7 @@ export function drawJourney(
       ctx.fillText(text, p.x, p.y)
     }
     if (origin) mark(origin, 'A')
-    if (exit) mark(exit.at(-1)!, 'B')
+    if (destination) mark(destination, 'B')
   }
   ctx.restore()
 }

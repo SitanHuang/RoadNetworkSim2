@@ -51,3 +51,15 @@ test('a growing fleet can reuse the previous buffer without displaying spare cap
   assert.equal(next.buffer, positions.buffer)
   assert.equal(next.length, positions.length + positions.length / (game.sim.cars.size - 1))
 })
+
+test('the display receives office return counts without the outstanding pairs', () => {
+  const game = new Game(linton(), 0)
+  const display = Game.load(structuredClone(game.save()))
+  const counts = game.sim.commutes.counts
+  counts.matched.transit = 74
+  counts.available = 91
+  const frame = structuredClone(new FrameWriter().write(game))
+  applyFrame(display, frame)
+  assert.deepEqual(display.sim.commutes.counts, counts)
+  assert.equal(display.sim.commutes.save().rows.length, 0)
+})
