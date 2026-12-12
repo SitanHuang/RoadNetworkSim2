@@ -59,6 +59,12 @@ test('search resolves player questions, control names and diagnostic messages in
     'journey origins': 'riders',
     boardings: 'riders',
     'rolling average': 'stats',
+    'queue ranking': 'stats',
+    'vehicle-minutes': 'stats',
+    'mean storage': 'stats',
+    'short gaps': 'stats',
+    'road trips': 'stats',
+    'pin baseline': 'stats',
     'platform length': 'stations',
   }))
     assert.equal(searchIndex(real, query)[0]?.id, page, query)

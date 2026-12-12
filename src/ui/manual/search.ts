@@ -42,7 +42,8 @@ export function buildIndex(pages: Pages) {
       const labels = Array.from(part.matchAll(/<b>(.*?)<\/b>|<tr><td>(.*?)<\/td>/g), (m) =>
         fold(plain(m[1] ?? m[2])),
       )
-      return { section, heading, text, labels, content: fold(text) }
+      const phrases = [heading, ...labels].map((value) => terms(value).join(' '))
+      return { section, heading, text, labels, phrases, content: fold(text) }
     })
     return { id, title: fold(title), sections }
   })
@@ -61,7 +62,7 @@ export function searchIndex(index: ReturnType<typeof buildIndex>, query: string)
     const rest = words.filter((w) => !title.includes(w))
     if (rest.some((w) => !sections.some((s) => s.content.includes(w)))) continue
     const score = (s: (typeof sections)[number]) => {
-      let total = words.length > 1 && s.heading.includes(words.join(' ')) ? 4 : 0
+      let total = words.length > 1 && s.phrases.some((p) => p.includes(words.join(' '))) ? 6 : 0
       for (const word of words) {
         if (s.heading.includes(word)) total += 4
         else if (s.labels.some((label) => label.includes(word))) total += 3
