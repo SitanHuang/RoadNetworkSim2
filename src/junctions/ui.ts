@@ -1,0 +1,220 @@
+import type { Game } from '../city/game.ts'
+import { value } from '../city/growth.ts'
+import type { Junction } from '../core/model.ts'
+import { green, turn } from '../core/routes.ts'
+import type { Edge } from '../core/routes.ts'
+import type { Selection, View } from '../ui/view.ts'
+import { btn, esc, head, input, num, row, select } from '../ui/html.ts'
+import { approaches, diagram, timing } from './diagram.ts'
+import type { Arm } from './diagram.ts'
+import { drawMovements, drawPlan } from './overlay.ts'
+import { convertRoundabout, DesignError, diameterLimits, planRoundabout } from './roundabout.ts'
+import type { Design, Roundabout } from './roundabout.ts'
+
+type Draft = {
+  selection:Selection, design:Design, camera:{ x:number,y:number,zoom:number },
+  plan?:Roundabout, error?:string, charge?:number
+}
+const drafts = new WeakMap<View,Draft>()
+function draftFor(v:View) {
+  const draft = drafts.get(v)
+  if (draft?.selection===v.selection) return draft
+}
+const numberField = (key:string,label:string,n:number,min:number,max:number) =>
+  input(key,label,n,`min="${min}" max="${max}" step="1"`)
+
+function refresh(draft:Draft,game:Game) {
+  const city = game.city, id = draft.selection.id
+  draft.plan = undefined
+  draft.error = undefined
+  try {
+    const plan = planRoundabout(city,id,draft.design)
+    draft.plan = plan
+    if (game.policy.mode==='budget') {
+      const old = city.roads.filter(r=>r.a===id||r.b===id)
+      const after = value({...city,roads:plan.arms.concat(plan.roads),nodes:plan.nodes})
+      const before = value({...city,roads:old,nodes:[game.sim.graph.nodes.get(id)!]})
+      draft.charge = Math.max(0,after-before)
+    }
+  } catch (error) {
+    if (!(error instanceof DesignError)) throw error
+    draft.error = error.message
+  }
+}
+
+function previewPanel(node:Junction,draft:Draft) {
+  const {design,plan,charge} = draft
+  const [min,max] = diameterLimits[design.lanes]
+  return `${head('Roundabout · Junction '+node.id,'junction/cancel')}<section>
+    ${input('junction/name','Ring name',design.name,'maxlength="80"')}
+    ${select('junction/lanes','Circulating lanes',design.lanes,{1:'1 lane',2:'2 lanes'})}
+    ${numberField('junction/diameter','Outer Ø (m)',design.diameter,min,max)}
+    ${row('Diameter range',min+'–'+max+' m')}
+    ${node.banned.length?input('junction/resetTurns','Remove existing turn restrictions',!!design.resetTurns):''}
+    </section><section>${plan?`
+      ${row('Approaches',plan.arms.length)}
+      ${row('Centreline radius',plan.radius.toFixed(1)+' m')}
+      ${row('Splitter radius',plan.forks.toFixed(1)+' m')}
+      ${row('Circulating speed',plan.speed+' km/h')}
+      ${charge!==undefined?row('Construction',num(charge)):''}
+      <p>Entries yield to circulating traffic. Each link can be edited after construction.</p>`
+      :`<p class="bad">${esc(draft.error)}</p>`}
+    <div class="buttons">${btn('junction/cancel','Cancel')}
+      ${plan?btn('junction/build','Build roundabout','solid'):'<button disabled>Build roundabout</button>'}</div>
+    </section>`
+}
+
+function gateway(node:Junction) {
+  const g = node.gateway
+  return `<section>${input('external','External connection',!!g)}
+    ${g?input('gateway/name','Name',g.name)+
+      numberField('gateway/inbound','Inbound (veh/h)',g.inbound,0,12000)+
+      numberField('gateway/outbound','Outbound (veh/h)',g.outbound,0,12000)+
+      numberField('gateway/through','Through (veh/h)',g.through,0,12000)+
+      '<p>Morning peak flows reverse in the evening. Through traffic needs a second connection.</p>':''}</section>`
+}
+
+function selected(ins:Edge[],v:View) {
+  return ins.find(e=>e.id===v.approach)??ins[0]
+}
+
+function turns(node:Junction,arms:Arm[],from:Edge,priority:boolean) {
+  const incoming = arms.filter(a=>a.arrival)
+  const exits = arms.filter(a=>a.exit && a.road!==from.road)
+  const options = Object.fromEntries(incoming.map(a=>[a.arrival!.id,a.key+' · '+a.label]))
+  const rules = { auto:'By axis', priority:'Priority', yield:'Yield', stop:'Stop and yield' }
+  return `<section>
+    ${select('approach','Approach',from.id,options)}
+    ${priority?select('junction/rule','Right of way',node.rules?.[from.road.id]??'auto',rules):''}
+    <div style="display:grid;grid-template-columns:48% 1fr;gap:10px;align-items:center;margin-top:6px">
+      ${diagram(arms,from)}
+      <div><h3>Permitted exits</h3>
+        ${exits.map(({key,exit,road,label})=>input('turn/'+from.road.id+'/'+road.id,
+          `<span title="${esc(label)}">${key} · ${turn(from,exit!)}</span>`,from.next.includes(exit!))).join('')||'<small>No exit</small>'}
+        <div class="buttons" style="margin-top:7px">${btn('focus/'+from.road.id,'Inspect road')}</div>
+      </div>
+    </div></section>`
+}
+
+function effective(node:Junction,ins:Edge[]) {
+  if (node.control!=='auto') return node.control
+  const control = ins[0]?.control ?? 'free'
+  return control==='stop' ? 'priority' : control
+}
+
+export function junctionPanel(game:Game,v:View) {
+  const graph = game.sim.graph, id = v.selection!.id
+  const node = graph.nodes.get(id)!
+  const draft = draftFor(v)
+  if (draft) return previewPanel(node,draft)
+  const ins = graph.incoming.get(id)!
+  const arms = approaches(ins,graph.outgoing.get(id)!)
+  const from = selected(ins,v)
+  const control = effective(node,ins)
+  const axis = Object.fromEntries(arms.map(a=>[a.road.id,a.key+' · '+a.label]))
+  const options = { signal:'Signal',priority:'Priority',stop:'All-way stop',free:'Uncontrolled' }
+  const auto = node.control==='auto'?'Auto · '+options[control]:'Automatic'
+  const ring = arms.find(a=>a.road.roundabout)?.road.roundabout
+  return `${head('Junction '+id)}<section>
+    ${input('name','Name',node.name??'','maxlength="80"')}
+    ${select('control','Control',node.control,{auto,...options})}
+    ${control==='signal'||control==='priority'?select('priority','Main axis',node.priority??0,{0:'Automatic',...axis}):''}
+    ${control==='signal'?numberField('cycle','Cycle (s)',node.cycle,30,240)+
+      numberField('split','Main share (%)',Math.round(node.split*100),20,80)+
+      numberField('offset','Offset (s)',node.offset,0,240):''}
+    ${ring?row('Roundabout',ring):arms.length>=3?`<div class="buttons">${btn('junction/preview','Design roundabout…')}</div>`:''}
+    </section>
+    ${from?turns(node,arms,from,control==='priority'):''}
+    ${from?`<section id="detail">${junctionDetail(game,v)}</section>`:''}
+    ${gateway(node)}`
+}
+
+export function junctionDetail(game:Game,v:View) {
+  const {graph,time,traffic} = game.sim, id = v.selection!.id
+  const node = graph.nodes.get(id)!
+  const ins = graph.incoming.get(id)!, from = selected(ins,v)
+  const arms = approaches(ins,graph.outgoing.get(id)!)
+  const signal = effective(node,ins)==='signal'
+  return `${signal?timing(node,time):''}
+    <table><thead><tr><th>From</th><th>Rule</th><th>km/h</th><th>Queue</th></tr></thead>
+    <tbody>${arms.map(({arrival:e,label,key})=>{
+      if (!e) return ''
+      const t = traffic.get(e.id)!
+      const rule = signal ? (e.primary?'Main':'Cross') :
+        e.control==='priority' ? (e.primary?'Priority':'Yield') : e.control==='stop'?'Stop':'Free'
+      const dot = signal?`<i class="dot" style="background:${green(e,time)?'#2b7468':'#bf4736'}"></i>`:''
+      return `<tr data-action="junction/from-${e.id}" style="cursor:pointer">
+        <td style="${e===from?'background:#d9e9f5':''}"><div title="${esc(label)}" class="ell" style="max-width:90px">${key} · ${esc(label)}</div></td>
+        <td>${dot}${rule}</td><td>${t.count?Math.round(t.speed*3.6):'—'}</td><td>${t.queue}</td></tr>`
+    }).join('')}</tbody></table>`
+}
+
+export function junctionAction(arg:string,game:Game,v:View,render:()=>void) {
+  const selection = v.selection!
+  if (arg.startsWith('from-')) v.approach = Number(arg.slice(5))
+  if (arg==='preview') {
+    const node = game.sim.graph.nodes.get(selection.id)!
+    const draft:Draft = { selection, design:{lanes:1,diameter:40,name:node.name??''},
+      camera:{x:v.x,y:v.y,zoom:v.zoom} }
+    refresh(draft,game)
+    drafts.set(v,draft)
+    v.center(node)
+    v.scale(Math.min(v.width,v.height)/(125*v.zoom))
+  }
+  if (arg==='cancel') {
+    Object.assign(v,draftFor(v)!.camera)
+    drafts.delete(v)
+  }
+  if (arg==='build') {
+    const draft = draftFor(v)!
+    game.edit(c=>convertRoundabout(c,selection.id,draft.design))
+    drafts.delete(v)
+    v.reset()
+    v.selection = selection
+  }
+  v.dirty = true
+  render()
+}
+
+export function junctionChange(key:string,value:string|number|boolean,game:Game,v:View,render:()=>void) {
+  const id = v.selection!.id
+  if (key==='rule') {
+    const from = selected(game.sim.graph.incoming.get(id)!,v)
+    game.edit(c=>{
+      const node = c.nodes.find(n=>n.id===id)!
+      const rules:NonNullable<Junction['rules']> = node.rules ??= {}
+      if (value==='auto') delete rules[from.road.id]
+      else rules[from.road.id] = value as 'stop'|'yield'|'priority'
+    })
+  } else {
+    const draft = draftFor(v)!
+    const design = draft.design
+    if (key==='lanes') {
+      design.lanes = Number(value) as 1|2
+      const [min,max] = diameterLimits[design.lanes]
+      if (design.diameter<min || design.diameter>max) design.diameter = design.lanes===2?58:40
+    }
+    if (key==='name') design.name = String(value)
+    if (key==='diameter') design.diameter = Number(value)
+    if (key==='resetTurns') design.resetTurns = Boolean(value)
+    refresh(draft,game)
+    const fit = Math.min(v.width,v.height)/(2*design.diameter)
+    if (v.zoom>fit) v.scale(fit/v.zoom)
+  }
+  v.dirty = true
+  render()
+}
+
+export function drawJunction(ctx:CanvasRenderingContext2D,game:Game,v:View) {
+  if (v.selection?.type!=='node') return
+  const draft = draftFor(v)
+  const id = v.selection.id, graph = game.sim.graph
+  const node = graph.nodes.get(id)!
+  ctx.save()
+  if (draft) drawPlan(ctx,v.zoom,node,draft.design,draft.plan)
+  else {
+    const from = selected(graph.incoming.get(id)!,v)
+    if (from) drawMovements(ctx,v.zoom,from,graph.outgoing.get(id)!)
+  }
+  ctx.restore()
+}
