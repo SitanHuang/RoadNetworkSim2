@@ -1,3 +1,4 @@
+import { VehicleLookup } from './vehicle-lookup.ts'
 import { vehiclePose } from './trajectory.ts'
 import { pavement } from './roadways.ts'
 import { width } from './vehicles.ts'
@@ -77,6 +78,7 @@ export class View {
   private indexed?: City
   private roads = new SpatialIndex<Road>(180)
   private junctions = new SpatialIndex<Junction>(180)
+  readonly vehiclesByRoad = new VehicleLookup()
   private decks = new Map<Road, Road[]>()
 
   stopMotion() {
@@ -287,9 +289,9 @@ export class View {
     if (this.tool === 'route' || (this.tool === 'road' && hit)) return hit
     if (cars && this.vehicles && individual(this.zoom, this.detail) && this.tool === 'inspect') {
       let gap = Math.min(best, Math.max(4 / this.zoom, 2.25))
-      for (const car of sim.cars.values()) {
-        if (sim.cars.size > 200 && !nearby.roads.has(sim.graph.edges.get(car.path[0])!.road))
-          continue
+      const candidates =
+        sim.cars.size > 200 ? this.vehiclesByRoad.on(sim, nearby.roads) : sim.cars.values()
+      for (const car of candidates) {
         const pos = this.locate(game, car)
         const d = distance(pos, p)
         if (d < gap && !this.underDeck(game, sim.graph.edges.get(car.path[0])!.road, pos)) {

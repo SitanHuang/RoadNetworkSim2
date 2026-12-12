@@ -27,8 +27,7 @@ export function drawTraffic(ctx: Context, game: Game, v: View, mode: 'gpu' | 'ca
       }
     }
   } else if (mode === 'canvas')
-    for (const car of sim.cars.values()) {
-      if (visible && !visible.has(sim.graph.edges.get(car.path[0])!.road)) continue
+    for (const car of visible ? v.vehiclesByRoad.on(sim, visible) : sim.cars.values()) {
       const pt = v.pose(game, car, fraction)
       if (pt.x < x0 || pt.y < y0 || pt.x > x1 || pt.y > y1) continue
       if (v.underDeck(game, sim.graph.edges.get(car.path[0])!.road, pt)) continue
