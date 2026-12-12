@@ -50,7 +50,7 @@ export function transitFrame(
     }
   }
   return {
-    runs: runs.map(({ riders, ...r }) => ({
+    runs: runs.map(({ riders, timetable, ...r }) => ({
       ...r,
       load: riders.length,
       intent: intents(riders, now),

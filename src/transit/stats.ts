@@ -1,7 +1,11 @@
 import type { Game } from '../city/game.ts'
 import type { Trip } from '../core/demand.ts'
 import { esc, metric, num, row } from '../ui/html.ts'
+import type { Period } from './activity.ts'
+import { table } from './components.ts'
 import { counts } from './model.ts'
+import { duration } from './service-report.ts'
+import { periodTiming } from './survey.ts'
 
 function passenger(trip: Trip) {
   return (
@@ -35,29 +39,70 @@ export function journeySummary(game: Game) {
 }
 
 const minutes = (seconds: number, n: number) => (n ? (seconds / 60 / n).toFixed(1) + ' min' : '—')
+const seconds = (value: number) => (value < 10 ? value.toFixed(1) : num(value)) + ' s'
 
-export function transitStats(game: Game) {
+function reliability(game: Game, windowSize: number) {
+  const { network, state } = game.sim.transit
+  const lines = [...network.lines.values()]
+  if (!lines.length) return ''
+  const frame = game.sim.transit.frame()
+  const timing = periodTiming(state, frame.time, windowSize)
+  const period = lines.map(({ id, name }) => {
+    const sample = frame.activity[id]?.[windowSize as Period]
+    const observed = sample && (sample.seconds || sample.boarded || sample.denied)
+    const t = timing[id]
+    const gaps = t?.gaps
+      ? `<span title="${num(t.short)} short gaps out of ${num(t.gaps)}">${((100 * t.short) / t.gaps).toFixed(1)}%</span>`
+      : '—'
+    return [
+      esc(name),
+      observed ? esc(duration(sample.seconds)) : '—',
+      observed ? num(sample.boarded) : '—',
+      observed ? num(sample.denied) : '—',
+      observed ? minutes(sample.wait, sample.boarded) : '—',
+      t?.calls ? num(t.calls) : '—',
+      t?.calls ? seconds(t.error / t.calls) : '—',
+      gaps,
+    ]
+  })
+  const aboard = new Map<number, number>()
+  for (const run of frame.runs) aboard.set(run.line, (aboard.get(run.line) ?? 0) + run.load)
+  const lifetime = lines.map(({ id, name, capacity, mode }) => {
+    const c = frame.counts[id] ?? counts()
+    return [
+      esc(name),
+      num(frame.waiting[id] ?? 0),
+      num(aboard.get(id) ?? 0),
+      num(c.departures),
+      num(c.peak) + ' / ' + num(capacity),
+      mode === 'bus' ? num(c.held) + ' s' : '—',
+    ]
+  })
+  return `<section><h3>Service reliability · ${duration(windowSize * 60)} · both directions</h3>
+    ${table(['Line', 'Recorded', 'Boardings', 'Denied', 'Mean wait', 'Timed calls', 'Mean error', 'Short gaps'], period)}
+    <p>Boardings include transfers. Each missed boarding at a full vehicle counts as one denial. Mean wait covers those who boarded. Recorded is the observation time for boardings and denials.</p>
+    <p>Timed calls count intermediate departures. Mean error is the average number of seconds early or late against the timetable at dispatch. Short gaps are less than half the scheduled interval at the same stop in the same direction. Gaps over four intervals are excluded.</p>
+    </section>
+    <section><h3>Line totals · since opening</h3>
+    ${table(['Line', 'Waiting now', 'Aboard now', 'Departures', 'Peak / capacity', 'Holding'], lifetime)}
+    <p>Waiting and aboard are current counts. Departures count starts at terminals or stop 1 on a loop. Peak is the largest load on one vehicle beside its current capacity. Holding is the total time buses were held to maintain spacing.</p>
+    </section>`
+}
+
+export function transitStats(game: Game, windowSize = 60) {
   const { network } = game.sim.transit
   const walk = game.sim.walk.totals
-  const { counts: services, totals: t, waiting } = game.sim.transit.frame()
+  const { totals: t } = game.sim.transit.frame()
   const all = journeySummary(game)
   const ride = t.elapsed - t.drivingTime - t.platformTime - t.walkingTime
-  const lines = [...network.lines.values()]
-    .map((line) => {
-      const c = services[line.id] ?? counts()
-      return `<tr><td>${esc(line.name)}</td><td>${num(c.boarded)}</td><td>${num(waiting[line.id] ?? 0)}</td>
-      <td>${minutes(c.wait, c.boarded)}</td><td>${num(c.denied)}</td><td>${num(c.peak)} / ${num(line.capacity)}</td>
-      <td>${c.gaps ? ((100 * c.short) / c.gaps).toFixed(1) + '%' : '—'}</td><td>${num(c.held)} s</td></tr>`
-    })
-    .join('')
   return `<section><h3>Passenger journeys · all time</h3>
     <div class="stats">${metric('Started', num(all.started))}${metric('Underway', num(all.active))}
     ${metric('Arrived', num(all.completed))}${metric('Unserved', num(all.lost))}
     ${metric('Mean trip', minutes(all.mean, all.completed ? 1 : 0))}
     ${metric('Transit share', all.transitShare.toFixed(1) + '%')}</div>
-    <p>One traveller per direct car or taxi trip. Each transit journey is counted once across transfers and car access. Freight, services and bus movements are excluded.</p>
+    <p>Transit share is the percentage of passenger journeys started with a transit leg in the plan. Park and ride counts once. Mean trip covers arrivals. Each direct car or taxi trip counts as one traveller. Freight, service vehicles and bus movements are excluded.</p>
     ${
-      lines || t.chosen || walk.chosen
+      network.lines.size || t.chosen || walk.chosen
         ? `<div class="grid"><div>
       <h3>Journey starts</h3>
       ${row('Direct car or taxi', num(all.started - t.chosen - walk.chosen))}
@@ -75,14 +120,5 @@ export function transitStats(game: Game) {
     </div></div>`
         : ''
     }
-    ${
-      lines
-        ? `<h3 style="margin-top:12px">Service reliability · both directions since opening</h3>
-    <table><thead><tr><th>Line</th><th>Boardings</th><th>Waiting now</th><th>Mean wait</th><th>Denied</th><th>Peak / capacity</th><th>Short gaps</th><th>Holding</th></tr></thead>
-      <tbody>${lines}</tbody></table>
-    <p>Boardings include transfers. Waiting now counts people on platforms. Mean wait covers those who boarded. Each missed boarding at a full vehicle counts as one denial. Peak is the largest number on board one vehicle, beside its current capacity.</p>
-    <p>Short gaps are the share of departures less than half a scheduled headway apart at the same intermediate stop in the same direction. Gaps over four headways are excluded. Holding is the total time buses were held to maintain spacing.</p>`
-        : ''
-    }
-    </section>`
+    </section>${reliability(game, windowSize)}`
 }

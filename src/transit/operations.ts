@@ -3,7 +3,7 @@ import type { Trip } from '../core/demand.ts'
 import type { Direction, Line, Rider, ServiceRun, TransitState } from './model.ts'
 import type { Pattern, TransitNetwork } from './network.ts'
 import { circuit, nextDeparture } from './network.ts'
-import { observeDeparture } from './survey.ts'
+import { observeDeparture, observeTiming } from './survey.ts'
 import { holdApproach, holdDeparture, platformFree } from './signals.ts'
 import { beginWalk } from './walking.ts'
 
@@ -66,6 +66,7 @@ export class ServiceOperations {
         run.retiring = true
       } else {
         run.slot = slot
+        run.timetable = p.offsets.map((offset) => slot + offset)
         run.until = Math.max(run.until, slot)
       }
     } else if (run.slot !== undefined && !run.retiring)
@@ -94,6 +95,7 @@ export class ServiceOperations {
     const calls = (this.state.lastCall[serviceId(run)] ??= [])
     const last = calls[run.index]
     const stats = this.state.counts[line.id]
+    let short: boolean | undefined
     if (last !== undefined && run.index > 0) {
       const gap = time - last
       const hold = Math.min(last + 0.8 * line.headway, run.since + line.dwell + 120) - time
@@ -103,13 +105,16 @@ export class ServiceOperations {
         return true
       }
       if (gap <= 4 * line.headway) {
-        if (gap < 0.5 * line.headway) stats.short++
+        short = gap < 0.5 * line.headway
+        if (short) stats.short++
         stats.gaps++
         const relative = gap / line.headway
         stats.gapSum += relative
         stats.gapSquares += relative * relative
       }
     }
+    if (run.index > 0 && !run.retiring)
+      observeTiming(this.state, line.id, run.timetable?.[run.index], short)
     calls[run.index] = time
     return false
   }
@@ -196,22 +201,17 @@ export class ServiceOperations {
     if (departure > time) return false
     state.departures[line.id] = nextDeparture(line, time + 0.01)
     for (const direction of [1, -1] as Direction[]) {
-      if (line.loop) {
-        const pattern = this.network.patterns.get(line.id * direction)!
-        if (this.fleet(pattern) >= circuit(pattern).fleet) continue
-      }
+      const pattern = this.network.patterns.get(line.id * direction)!
+      if (line.loop && this.fleet(pattern) >= circuit(pattern).fleet) continue
       // A blocked platform can hold one train. Drop further slots until it clears.
-      if (
-        line.mode !== 'bus' &&
-        !platformFree(this.network.patterns.get(line.id * direction)!, state.runs, time)
-      )
-        continue
+      if (line.mode !== 'bus' && !platformFree(pattern, state.runs, time)) continue
       state.runs.push({
         id: state.next++,
         line: line.id,
         direction,
         status: 'boarding',
         index: 0,
+        timetable: pattern.offsets.map((offset) => departure + offset),
         ...(line.loop ? { slot: departure } : {}),
         since: time - line.dwell,
         until: time,

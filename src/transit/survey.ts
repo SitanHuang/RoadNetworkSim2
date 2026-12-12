@@ -20,6 +20,50 @@ export interface Survey {
   start: number
   requests: number
   lines: Record<number, LineSample>
+  timing?: Record<number, Timing>
+}
+
+type Timing = { calls: number; error: number; gaps: number; short: number }
+
+const timing = (): Timing => ({ calls: 0, error: 0, gaps: 0, short: 0 })
+
+// The first visit can have a timetable but no preceding departure. A run
+// loaded from an older save can have a preceding departure but no timetable.
+export function observeTiming(
+  state: TransitState,
+  line: number,
+  scheduled?: number,
+  short?: boolean,
+) {
+  const readings = (minuteSurvey(state, state.now).timing ??= {})
+  const reading = (readings[line] ??= timing())
+  if (scheduled !== undefined) {
+    reading.calls++
+    reading.error += Math.abs(state.now - scheduled)
+  }
+  if (short !== undefined) {
+    reading.gaps++
+    if (short) reading.short++
+  }
+}
+
+export function periodTiming(state: TransitState, time: number, minutes: number) {
+  const first = (Math.floor(time / 60) - minutes + 1) * 60
+  const history = state.observations ?? []
+  const totals: Record<number, Timing> = {}
+  for (let i = history.length - 1; i >= 0; i--) {
+    const observation = history[i]
+    if (observation.start < first) break
+    if (!observation.timing) continue
+    for (const [id, reading] of Object.entries(observation.timing)) {
+      const total = (totals[+id] ??= timing())
+      total.calls += reading.calls
+      total.error += reading.error
+      total.gaps += reading.gaps
+      total.short += reading.short
+    }
+  }
+  return totals
 }
 
 export function beginSurvey(start: number): Survey {

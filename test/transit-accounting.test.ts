@@ -109,3 +109,108 @@ test('holding at an intermediate stop limits short departure gaps after a delaye
   assert.deepEqual(headway(false), { gap: 10, short: 1, held: 0 })
   assert.deepEqual(headway(true), { gap: 48, short: 0, held: 38 })
 })
+
+test('Statistics uses the selected interval for service totals and keeps cumulative figures separate', () => {
+  const game = town()
+  const sim = game.sim.transit
+  const id = game.city.transit!.lines[0].id
+  sim.step(0, [])
+  sim.state.now = 1200
+  sim.state.activity[id].samples = [
+    [60, 0, 0, 0],
+    [300, 18, 5, 360],
+    [301, 20, 8, 420],
+  ]
+  Object.assign(sim.state.counts[id], {
+    boarded: 24,
+    denied: 10,
+    wait: 900,
+    peak: 42,
+    departures: 38,
+  })
+  sim.display(structuredClone(sim.frame()))
+  const recent = transitStats(game, 15)
+  assert.match(recent, /Service reliability · 15m/)
+  assert.match(recent, /<td>4<\/td><td>2<\/td><td>2.0 min<\/td>/)
+  assert.match(recent, /Passenger journeys · all time/)
+  assert.match(recent, /since opening/i)
+  assert.match(recent, /42 \/ 70/)
+  assert.match(recent, /<td>38<\/td>/)
+  const full = transitStats(game, 60)
+  assert.match(full, /Service reliability · 1h/)
+  assert.match(full, /<td>24<\/td><td>10<\/td><td>0.6 min<\/td>/)
+  assert.match(full, /20m/)
+})
+
+test('an older save has no service window until observations begin', () => {
+  const game = town()
+  const id = game.city.transit!.lines[0].id
+  game.sim.transit.state.counts[id].boarded = 184
+  const save = JSON.parse(JSON.stringify(game.save()))
+  delete save.simulation.transit.activity
+  delete save.simulation.transit.observations
+  const loaded = Game.load(save)
+  const old = transitStats(loaded, 60)
+  assert.match(old, /<td>—<\/td><td>—<\/td><td>—<\/td>/)
+  assert.doesNotMatch(old, /<td>184<\/td>/)
+  loaded.sim.transit.step(10, [])
+  loaded.sim.transit.step(40, [])
+  assert.match(transitStats(loaded, 60), /<td>0<\/td><td>0<\/td><td>—<\/td>/)
+})
+
+test('late buses retain the dispatch timetable across edits to running estimates, saves and worker frames', async () => {
+  const { FrameWriter, applyFrame } = await import('../src/runtime/frames.ts')
+  const game = town()
+  const display = Game.load(structuredClone(game.save()))
+  const sim = game.sim.transit
+  const id = game.city.transit!.lines[0].id
+  const pending: Trip[] = []
+  for (let i = 0; i < 100; i++) sim.step(i, pending)
+  const [a, b] = pending.filter((t) => t.origin === 1)
+  const offset = sim.network.patterns.get(id)!.offsets[1]
+  sim.finish(a, 100, true)
+  sim.finish(b, 110, true)
+  sim.network.patterns.get(id)!.offsets[1] = 2000
+  for (let i = 111; i <= 200; i++) sim.step(i, pending)
+  const mean = Math.round((Math.abs(115 - offset) + Math.abs(125 - 60 - offset)) / 2)
+  const markup = transitStats(game, 15)
+  assert.match(markup, /Short gaps/)
+  assert.ok(markup.includes('<td>' + mean + ' s</td>'))
+  assert.match(markup, /100.0%/)
+  const loaded = Game.load(structuredClone(game.save()))
+  assert.equal(transitStats(loaded, 15), markup)
+  applyFrame(display, structuredClone(new FrameWriter().write(game)))
+  assert.equal(transitStats(display, 15), markup)
+  sim.step(1200, pending)
+  assert.ok(!transitStats(game, 15).includes('<td>' + mean + ' s</td>'))
+  assert.ok(transitStats(game, 60).includes('<td>' + mean + ' s</td>'))
+})
+
+test('timing reports average absolute errors over timed departures and tolerate untimed older runs', async () => {
+  const { observeTiming, periodTiming } = await import('../src/transit/survey.ts')
+  const game = town()
+  const state = game.sim.transit.state
+  const line = game.city.transit!.lines[0].id
+  state.now = 60
+  observeTiming(state, line, 90)
+  observeTiming(state, line, 30, false)
+  state.now = 120
+  observeTiming(state, line, 30, true)
+  observeTiming(state, line, undefined, false)
+  assert.deepEqual(periodTiming(state, 120, 15)[line], { calls: 3, error: 150, gaps: 3, short: 1 })
+  assert.deepEqual(periodTiming(state, 960, 15)[line], { calls: 1, error: 90, gaps: 2, short: 1 })
+  assert.equal(periodTiming(state, 1020, 15)[line], undefined)
+})
+
+test('a timetable is saved mid-run and excluded from display frames', () => {
+  const game = town()
+  game.sim.transit.step(0, [])
+  const restored = Game.load(JSON.parse(JSON.stringify(game.save())))
+  const { state, network } = restored.sim.transit
+  for (const run of state.runs) {
+    const pattern = network.patterns.get(run.line * run.direction)!
+    assert.deepEqual(run.timetable, pattern.offsets)
+  }
+  assert.equal(state.runs.length, 2)
+  for (const run of restored.sim.transit.frame().runs) assert.equal('timetable' in run, false)
+})

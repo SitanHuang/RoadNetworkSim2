@@ -51,6 +51,22 @@ On **Riders** and at a stop, timed reports group actual boardings by origin, des
 
 Low boarding counts can have different causes. If few searches reach a line, check the hours and pedestrian approaches. When many searches reach it but few use it, compare the alternative services. When the line is often on the best transit route but driving is usually chosen, compare the cost and access rows. The averages describe different travellers and cannot predict a particular choice.
 
+## Service reliability
+
+In **Statistics**, change the time window to compare lines over the last 15 minutes to 24 hours. Both directions are included. **Recorded** gives the available boarding history for that line. A zero means the period was observed and no event occurred. A dash means there were no observations from which to calculate the value.
+
+**Boardings** and **Denied** cover departures in the selected interval through the present time. A passenger who waited for 12 minutes and boarded a minute ago contributes all 12 minutes to **Mean wait**. People still waiting are counted separately under **Waiting now**.
+
+The timing columns use the current minute and the preceding whole minutes. For example, at 08:40:30 a 15-minute timing window begins at 08:26:00. An intermediate departure contributes to the minute when it occurred, even if the previous departure was outside the window.
+
+- **Timed calls** counts intermediate departures with a recorded timetable. The planned times are taken at dispatch and renewed at the start of each circuit on a loop. Later changes in road speeds leave the plan for that run intact. Skipped departures and stops served only to let people off are excluded.
+- **Mean error** is the sum of absolute differences from the planned departure times divided by the number of timed calls. A bus that leaves 30 seconds early at one stop and 90 seconds late at the next has a mean error of 60 seconds.
+- **Short gaps** is the share of observed intervals below half the scheduled headway at the same stop in the same direction. Intervals over four headways are excluded. Hover over the percentage for the two counts. A high mean error with few short gaps can indicate a delayed line whose vehicles are still evenly spaced.
+
+An older save may contain boarding counts without timing records. A vehicle already in service at load time can contribute to observed gaps even when its original timetable is unavailable. Only departures with a known timetable contribute to mean error.
+
+**Line totals** include departures, peak load and bus holding time since the line opened. Departures count starts at each terminal or at stop 1 on a loop. The capacity beside the peak is the current one, so reducing it can put the old peak above capacity. Waiting and onboard counts are live. **Passenger journeys** covers all time and uses journey starts for the transit share. For a timed comparison of arrivals, use [Completed journeys by mode](journeys.md).
+
 ## Trip choice
 
 Each trip has an origin and a destination. A driveway is used for the pedestrian endpoint when one was sampled from street frontage. Otherwise the endpoint lies between the district centre and its boundary near the station, or at an external gateway. The same [pedestrian network](walking.md) is used for station access, interchange and egress. The station catchments are 400 m on foot for buses and 800 m for rail, based on the conventional service areas in the [Transit Capacity and Quality of Service Manual, part E](https://www.trb.org/publications/tcrp/tcrp_webdoc_6-e.pdf#page=9). The circles on the map are upper bounds. Water, expressways and detours reduce coverage.

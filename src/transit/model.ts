@@ -101,6 +101,8 @@ export interface ServiceRun {
   until: number
   /** Scheduled departure from the first station of this circuit. */
   slot?: number
+  /** Stop departure times as planned when this run or circuit was dispatched. */
+  timetable?: number[]
   /** After the last circuit only alighting is allowed. */
   retiring?: boolean
   alighted: number
@@ -214,7 +216,7 @@ export type Intent = {
   transfer: number
   examples: Record<number, Rider>
 }
-export type RunFrame = Omit<ServiceRun, 'riders'> & { load: number; intent: Intent }
+export type RunFrame = Omit<ServiceRun, 'riders' | 'timetable'> & { load: number; intent: Intent }
 export type PassengerPhase =
   | 'driving'
   | 'parking'
