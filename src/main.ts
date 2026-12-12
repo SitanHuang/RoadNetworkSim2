@@ -30,7 +30,7 @@ import { Corridor } from './ui/roads/corridor.ts'
 import { recordRoadStats } from './ui/roads/history.ts'
 import { setRoadStats } from './ui/roads/inspection.ts'
 import { analytics, updateOverview, strip, track } from './ui/stats.ts'
-import type { Series, JourneyMode } from './ui/stats.ts'
+import type { Series, JourneyMode, JourneyScope } from './ui/stats.ts'
 import { manual, ManualReader } from './ui/manual.ts'
 import { citySettings, files, events } from './ui/dialogs.ts'
 import { btn, clock, el, esc, notify, report } from './ui/html.ts'
@@ -53,6 +53,7 @@ let game: Game, editor: Editor, runtime: Clock
 const playback = new Playback()
 let trend = 30,
   series: Series = 'speed',
+  journeyScope: JourneyScope = 'all',
   journeyMode: JourneyMode = 'all',
   windowSize = 60
 let corridor: Corridor | undefined
@@ -121,7 +122,7 @@ function update() {
   if (modal === 'events' && dialog.open) updateCalendar(game)
   if (modal === 'corridor-view' && dialog.open) corridor?.refresh(el('modal'))
   if (modal === 'stats' && dialog.open && !dialog.querySelector('.plots:hover,tr[data-road]:hover'))
-    el('modal').innerHTML = analytics(game, windowSize, series, journeyMode)
+    el('modal').innerHTML = analytics(game, windowSize, series, journeyMode, journeyScope)
 }
 
 function show(key: string, html: string) {
@@ -268,6 +269,10 @@ async function action(command: string) {
       playback.shift(id, game.sim.time)
       break
 
+    case 'journey-scope':
+      journeyScope = arg as JourneyScope
+      update()
+      break
     case 'journey-mode':
       journeyMode = arg as JourneyMode
       update()
@@ -474,7 +479,7 @@ async function action(command: string) {
       else render()
       break
     case 'stats':
-      show(key, analytics(game, windowSize, series, journeyMode))
+      show(key, analytics(game, windowSize, series, journeyMode, journeyScope))
       break
     case 'cal':
       calendarAction(game, command)

@@ -45,3 +45,38 @@ test('a full day uses 24 complete intervals even when no one arrives', () => {
   assert.equal(chart.match(/data-counts=/g)?.length, 24)
   assert.doesNotMatch(chart, /NaN|Infinity|first interval/i)
 })
+
+test('traffic filters also limit the legend and share denominator while preserving the chosen mode', () => {
+  const trips = new DistrictTrips(0)
+  trips.record(trip, 'mixed')
+  trips.record(trip, 'walk')
+  trips.record({ source: -1, destination: -2 }, 'car')
+  trips.sample(60)
+  const plot = journeyPlot(trips, 15, 'mixed', 'inbound')
+  for (const scope of ['all', 'internal', 'inbound', 'outbound', 'through'])
+    assert.ok(plot.includes('data-action="journey-scope/' + scope + '"'))
+  assert.match(plot, /journey-scope\/inbound" class="on"/)
+  assert.match(plot, /Mixed · 1 min bars/)
+  assert.match(plot, /50\.0%/)
+  assert.match(plot, /data-counts="0 0 0 0 0 1 0 0 0 1"/)
+  assert.equal(plot.match(/class="journey-segment"/g)?.length, 1)
+  assert.doesNotMatch(journeyPlot(trips, 15, 'share', 'outbound'), /NaN|Infinity|journey-segment/)
+})
+
+test('older histories explain a missing split and leave the All filter available', () => {
+  const trips = DistrictTrips.restore(60, {
+    since: 0,
+    until: 60,
+    samples: [{ time: 60, entries: [-64, 1, -31, 1, 96, 1, 97, 1] }],
+    pending: [],
+  })
+  const old = journeyPlot(trips, 15, 'all', 'through')
+  assert.match(old, /journey-scope\/all/)
+  assert.match(old, /earlier|older/i)
+  assert.doesNotMatch(old, /data-counts/)
+  trips.sample(120)
+  const split = journeyPlot(trips, 15, 'all', 'through')
+  assert.match(split, /1 of 15 min recorded/)
+  assert.match(split, /earlier|older/i)
+  assert.match(journeyPlot(trips, 15, 'all'), /2 of 15 min recorded/)
+})

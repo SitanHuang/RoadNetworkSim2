@@ -1,10 +1,30 @@
-import { districtModes, type DistrictMode, type DistrictTrips } from '../core/district-trips.ts'
+import {
+  districtModes,
+  type DistrictMode,
+  type DistrictTrips,
+  type JourneyScope,
+} from '../core/district-trips.ts'
 import { clock, esc, num, tabs } from './html.ts'
 import { modeLabels } from './mode-table.ts'
 
 export type JourneyMode = DistrictMode | 'all' | 'share'
 type Series = ReturnType<DistrictTrips['citywide']>
 type Counts = Series['totals']
+
+const scopes: Record<JourneyScope, string> = {
+  all: 'All',
+  internal: 'Internal',
+  inbound: 'Inbound',
+  outbound: 'Outbound',
+  through: 'Through',
+}
+const endpoints: Record<JourneyScope, string> = {
+  all: 'All district and gateway pairs',
+  internal: 'District → district',
+  inbound: 'Gateway → district',
+  outbound: 'District → gateway',
+  through: 'Gateway → gateway',
+}
 
 const inks: Record<DistrictMode, string> = {
   car: '#54789a',
@@ -113,13 +133,24 @@ export function trackJourney(plot: SVGSVGElement) {
   fields.forEach((field, i) => (field.textContent = values[i]))
 }
 
-export function journeyPlot(trips: DistrictTrips, minutes: number, selected: JourneyMode) {
+export function journeyPlot(
+  trips: DistrictTrips,
+  minutes: number,
+  selected: JourneyMode,
+  scope: JourneyScope = 'all',
+) {
   const heading = '<h3>Completed journeys by mode</h3>'
-  const duration = Math.min(minutes, trips.recordedMinutes)
+  const duration = Math.min(minutes, trips.minutesFor(scope))
+  const filter = `<div class="row journey-scope">${tabs('journey-scope', scopes, scope)}
+    <span>${endpoints[scope]}</span></div>`
+  const missing =
+    duration < Math.min(minutes, trips.recordedMinutes)
+      ? '<p>Earlier gateway counts in this save lack paired endpoints. Select All to include those minutes.</p>'
+      : ''
   if (!duration)
-    return `<section>${heading}<p>Journey counts start at the next full minute.</p></section>`
+    return `<section class="journey-panel"><div class="row">${heading}</div>${filter}${missing || '<p>Journey counts start at the next full minute.</p>'}</section>`
   const interval = duration <= 60 ? 1 : duration <= 180 ? 5 : duration <= 720 ? 15 : 60
-  const series = trips.citywide(minutes, interval)
+  const series = trips.citywide(minutes, interval, scope)
   const { since, until, bins, totals } = series
   const first = bins[0].until - since
   const measured = duration < 1 ? '&lt;1' : +duration.toFixed(1)
@@ -129,11 +160,12 @@ export function journeyPlot(trips: DistrictTrips, minutes: number, selected: Jou
     selected === 'all' ? 'All modes' : selected === 'share' ? 'Mode share' : modeLabels[selected]
   return `<section class="journey-panel">
     <div class="row">${heading}<span class="mono">${clock(since)}–${clock(until)} · ${coverage}</span></div>
+    ${filter}${missing}
     <div class="journey-layout"><div>
       <div class="row">${tabs('journey-mode', { all: 'All modes', share: 'Share' }, selected)}
         <span>${title} · ${interval} min bars${partial}</span></div>
       <div class="plots">${bars(series, selected)}</div>
     </div>${legend(totals, selected)}</div>
-    <p>Select a mode to plot it alone. Hover over a bar for that interval’s totals. Journeys count once on arrival, including through traffic. Mixed includes park and ride and transfers between modes.</p>
+    <p>Select a mode to plot it alone. Hover over a bar for that interval’s totals. Each journey counts once on arrival. Mixed includes park and ride and transfers between modes.</p>
   </section>`
 }

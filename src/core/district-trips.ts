@@ -13,10 +13,11 @@ export const districtModes = [
   'mixed',
 ] as const
 export type DistrictMode = (typeof districtModes)[number]
+export type JourneyScope = 'all' | 'internal' | 'inbound' | 'outbound' | 'through'
 type Counts = Record<DistrictMode, number>
 type Endpoints = { source: number; destination: number; purpose?: string }
 type Minute = { time: number; entries: number[] }
-type Window = { since: number; until: number; samples: Minute[] }
+type Window = { since: number; until: number; scopeSince?: number; samples: Minute[] }
 type Snapshot = Window & { pending: [number, number][] }
 
 export function districtCounts() {
@@ -24,24 +25,44 @@ export function districtCounts() {
 }
 
 // Reserve two slots per mode in each district, even for arrivals and odd
-// for departures. Negative district ids identify external gateways.
+// for departures. Negative district ids identify external gateways. The
+// departure slots for the unused id 0 hold through counts by mode.
 const stride = 32
 const day = 24 * 3600
 
 // A sampled minute never changes. Cache its totals outside the save and
 // worker frame so a redraw only scans newly received district entries.
-const arrivals = new WeakMap<Minute, Counts>()
+const arrivals = new WeakMap<Minute, Record<JourneyScope, Counts>>()
 
 function cityArrivals(minute: Minute) {
   const cached = arrivals.get(minute)
   if (cached) return cached
-  const counts = districtCounts()
+  const all = districtCounts()
+  const internal = districtCounts()
+  const inbound = districtCounts()
+  const outbound = districtCounts()
+  const through = districtCounts()
   const { entries } = minute
   for (let i = 0; i < entries.length; i += 2) {
     // Masking preserves the slot for negative gateway keys too.
-    const slot = entries[i] & (stride - 1)
-    if (slot % 2 === 0) counts[districtModes[slot >>> 1]] += entries[i + 1]
+    const key = entries[i]
+    const slot = key & (stride - 1)
+    const mode = districtModes[slot >>> 1]
+    const n = entries[i + 1]
+    if (slot % 2 === 0) {
+      all[mode] += n
+      if (key < 0) outbound[mode] += n
+    } else if (key < 0) inbound[mode] += n
+    else if (key < stride) through[mode] += n
   }
+  // A through journey appears both as a departure from a gateway and
+  // as an arrival at another. Subtract it from both one-way counts.
+  for (const mode of districtModes) {
+    inbound[mode] -= through[mode]
+    outbound[mode] -= through[mode]
+    internal[mode] = all[mode] - inbound[mode] - outbound[mode] - through[mode]
+  }
+  const counts = { all, internal, inbound, outbound, through }
   arrivals.set(minute, counts)
   return counts
 }
@@ -60,11 +81,12 @@ function firstEntry(entries: number[], key: number) {
 export class DistrictTrips {
   private since: number
   private until: number
+  private scopeSince: number
   private samples: Minute[] = []
   private pending = new Map<number, number>()
 
   constructor(time: number) {
-    this.since = this.until = time
+    this.since = this.until = this.scopeSince = time
   }
 
   record({ source, destination, purpose }: Endpoints, mode: DistrictMode) {
@@ -73,6 +95,7 @@ export class DistrictTrips {
     const slot = 2 * districtModes.indexOf(mode)
     if (source) this.increment(source * stride + slot + 1)
     if (destination) this.increment(destination * stride + slot)
+    if (source < 0 && destination < 0) this.increment(slot + 1)
   }
 
   private increment(key: number) {
@@ -95,6 +118,7 @@ export class DistrictTrips {
   }
 
   private expire() {
+    this.scopeSince = Math.max(this.scopeSince, this.since)
     while (this.samples.length && this.samples[0].time <= this.since) this.samples.shift()
   }
 
@@ -102,9 +126,14 @@ export class DistrictTrips {
     return (this.until - this.since) / 60
   }
 
-  citywide(minutes: number, intervalMinutes: number) {
+  minutesFor(scope: JourneyScope) {
+    return scope === 'all' ? this.recordedMinutes : Math.max(0, this.until - this.scopeSince) / 60
+  }
+
+  citywide(minutes: number, intervalMinutes: number, scope: JourneyScope = 'all') {
     const until = this.until
-    const since = Math.max(this.since, until - minutes * 60)
+    const start = scope === 'all' ? this.since : Math.min(until, this.scopeSince)
+    const since = Math.max(start, until - minutes * 60)
     const interval = intervalMinutes * 60
     const totals = districtCounts()
     const length = Math.ceil((until - since) / interval)
@@ -116,7 +145,7 @@ export class DistrictTrips {
       const sample = this.samples[i]
       if (sample.time <= since) break
       const bin = bins[length - 1 - Math.floor((until - sample.time) / interval)]
-      const counts = cityArrivals(sample)
+      const counts = cityArrivals(sample)[scope]
       for (const mode of districtModes) {
         bin.counts[mode] += counts[mode]
         totals[mode] += counts[mode]
@@ -129,6 +158,7 @@ export class DistrictTrips {
     const inbound = districtCounts(),
       outbound = districtCounts()
     const since = Math.max(this.since, this.until - minutes * 60)
+    if (id === 0) return { inbound, outbound, since, until: this.until }
     const base = id * stride
     for (let i = this.samples.length - 1; i >= 0; i--) {
       const { time, entries } = this.samples[i]
@@ -146,12 +176,21 @@ export class DistrictTrips {
   frame(after: number): Window {
     let start = this.samples.length
     while (start && this.samples[start - 1].time > after) start--
-    return { since: this.since, until: this.until, samples: this.samples.slice(start) }
+    return {
+      since: this.since,
+      until: this.until,
+      scopeSince: this.scopeSince,
+      samples: this.samples.slice(start),
+    }
   }
 
   display(data: Window, reset: boolean) {
     this.since = data.since
     this.until = data.until
+    // Earlier saves kept the two endpoint totals separately. Use the
+    // continuous history after the last minute with an unpaired gateway.
+    this.scopeSince =
+      data.scopeSince ?? data.samples.findLast((m) => m.entries[0] < 0)?.time ?? data.since
     if (reset) this.samples = []
     this.samples.push(...data.samples)
     this.expire()
@@ -162,6 +201,7 @@ export class DistrictTrips {
     return {
       since: this.since,
       until: this.until,
+      scopeSince: this.scopeSince,
       samples: this.samples,
       pending: [...this.pending],
     }
@@ -172,6 +212,8 @@ export class DistrictTrips {
     if (data) {
       trips.display(data, true)
       trips.pending = new Map(data.pending)
+      if (data.scopeSince === undefined && data.pending.some(([key]) => key < 0))
+        trips.scopeSince = (Math.floor(time / 60) + 1) * 60
     }
     return trips
   }
