@@ -43,3 +43,18 @@ test('minutes without arrivals leave gaps in delay and travel time plots', () =>
   }
   assert.equal(chart(rows, 'arrivals', 318, 100).match(/width="2.6"/g)?.length, 20)
 })
+
+test('pinned delay and P90 compare the same periods after saving and loading', () => {
+  const game = sampleCity()
+  game.pinBaseline(60)
+  const restored = Game.load(JSON.parse(JSON.stringify(game.save())))
+  const h = restored.sim.history
+  h.finish(
+    { start: 1200, delay: 15, distance: 100, purpose: 'Work', source: 8, destination: 9 },
+    1260,
+  )
+  h.sample(1260, 0, new Map())
+  const report = analytics(restored, 15, 'p90')
+  assert.match(report, /P90 trip<\/span><b>60<\/b><small>s<\/small><em class="bad">\+40\.0</)
+  assert.equal(restored.baselineTrips?.[60].p90, 20)
+})

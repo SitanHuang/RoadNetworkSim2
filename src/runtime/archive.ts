@@ -5,7 +5,7 @@ type State = ReturnType<Game['save']>
 type Camera = { x: number; y: number; zoom: number }
 export type Save = { state: State; camera: Camera }
 
-type Archive = Pick<State, 'underlay' | 'baseline' | 'roadHistory'> & {
+type Archive = Pick<State, 'underlay' | 'baseline' | 'baselineTrips' | 'roadHistory'> & {
   payload: Blob
   name: string
   time: number
@@ -20,6 +20,7 @@ export function archive(state: State): Archive {
     roadHistory: state.roadHistory,
     underlay: state.underlay,
     baseline: state.baseline,
+    baselineTrips: state.baselineTrips,
     name: state.city.name,
     time: state.simulation.tick * dt,
     payload: new Blob(
@@ -28,6 +29,7 @@ export function archive(state: State): Archive {
           ...state,
           underlay: undefined,
           baseline: undefined,
+          baselineTrips: undefined,
           roadHistory: undefined,
         }),
       ],
@@ -44,5 +46,6 @@ export async function unpack({ state, camera }: StoredSave): Promise<Save> {
   restored.roadHistory = state.roadHistory
   restored.underlay = state.underlay
   restored.baseline = state.baseline
+  restored.baselineTrips = state.baselineTrips
   return { state: restored, camera }
 }

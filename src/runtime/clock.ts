@@ -133,11 +133,12 @@ export class Clock {
       this.pending.set(id, { resolve, reject }),
     )
     this.send({ type: 'snapshot', id })
-    const { underlay, baseline } = this.game
+    const { underlay, baseline, baselineTrips } = this.game
     return promise.then((state) => ({
       ...state,
       underlay,
       baseline,
+      baselineTrips,
       roadHistory: exportRoadHistory(this.game),
     }))
   }

@@ -54,3 +54,25 @@ test('road observations cover preparation and survive compressed and portable sa
     assert.equal(recordedMinutes(resumed, 60), 15)
   }
 })
+
+test('new, replaced and cleared comparisons supersede worker state in both snapshot formats', async () => {
+  const game = new Game(linton(), 28800)
+  for (let i = 0; i < 450; i++) game.step()
+  const worker = game.save()
+  const camera = { x: 0, y: 0, zoom: 1 }
+  for (const duration of [60, 15, 0]) {
+    if (duration) game.pinBaseline(duration)
+    else {
+      game.baseline = undefined
+      game.baselineTrips = undefined
+    }
+    for (const snapshot of [worker, archive(worker)]) {
+      const state = { ...snapshot, baseline: game.baseline, baselineTrips: game.baselineTrips }
+      const loaded = await unpack({ state, camera })
+      assert.deepEqual(loaded.state.baselineTrips, game.baselineTrips)
+      assert.deepEqual(loaded.state.baseline, game.baseline)
+    }
+    Object.assign(worker, { baseline: game.baseline, baselineTrips: game.baselineTrips })
+    for (let i = 0; i < 150; i++) game.step()
+  }
+})
