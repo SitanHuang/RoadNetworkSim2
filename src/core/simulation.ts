@@ -16,7 +16,8 @@ import type { Car, Traffic } from './driving.ts'
 import { lossLog, recordLoss } from './losses.ts'
 import type { Reason } from './losses.ts'
 import { History } from './history.ts'
-import { DistrictTrips } from './district-trips.ts'
+import { Commutes } from './commutes.ts'
+import { DistrictTrips, type JourneyLog } from './district-trips.ts'
 import type { City } from './model.ts'
 import { Graph } from './routes.ts'
 import type { Edge } from './routes.ts'
@@ -42,6 +43,14 @@ export class Simulation {
   history: History
   roadMix = new RoadMix()
   districtTrips: DistrictTrips
+  commutes: Commutes
+  private heldDemand = false
+  private journeys: JourneyLog = {
+    record: (trip, mode, parking, time = this.time) => {
+      this.districtTrips.record(trip, mode)
+      if (!this.heldDemand) this.commutes.arrive(trip, mode, time, parking)
+    },
+  }
   tick: number
   next = 1
   completed = 0
@@ -50,6 +59,7 @@ export class Simulation {
   private junctions = new RightOfWay()
 
   constructor(city: City, start = 7 * 3600, seed = Math.random() * 2 ** 32) {
+    this.commutes = new Commutes(city)
     this.graph = new Graph(city)
     this.demand = new Demand(city, this.graph)
     this.transit = new TransitSystem(city, this.graph)
@@ -158,11 +168,11 @@ export class Simulation {
 
   private finish(car: Car) {
     this.observeTrip?.(car, this.time + dt)
-    this.transit.finish(car, this.time + dt, true)
+    this.transit.finish(car, this.time + dt, true, this.journeys)
     if (car.busRun !== undefined || car.parkRide !== undefined) return
     this.completed++
     this.history.finish(car, this.time + dt)
-    if (!car.trial) this.districtTrips.record(car, car.vehicle ?? 'car')
+    if (!car.trial) this.journeys.record(car, car.vehicle ?? 'car', undefined, this.time + dt)
   }
 
   private fail(trip: Trip, reason: Reason) {
@@ -272,6 +282,10 @@ export class Simulation {
       }
       if (car.path.length === 1 && car.exit && car.x >= car.exit.x) {
         car.distance -= car.x - car.exit.x
+        if (car.parkRide) {
+          const rider = this.transit.state.driving[car.parkRide]
+          if (rider) (rider.driven ??= []).push(edge.id)
+        }
         observeExit(link, car)
         this.roadMix.record(edge.id, car)
         this.finish(car)
@@ -359,12 +373,19 @@ export class Simulation {
     }
     if (this.tick % 9000 === 0) this.refreshPolicies()
     if (!controlled) {
-      this.walk.step(this.time, this.districtTrips)
-      this.transit.step(this.time, this.pending, this.districtTrips)
+      this.heldDemand = demandMinute !== undefined
+      if (this.tick % perMinute === 0) this.commutes.advance(this.time)
+      this.walk.step(this.time, this.journeys)
+      this.transit.step(this.time, this.pending, this.journeys)
     }
     if (this.tick % 5 === 0) {
       if (!controlled) {
         const fresh = this.demand.generate(this.time, dt * 5, scale, this.rng, demandMinute)
+        if (!this.heldDemand)
+          for (const trip of fresh) {
+            const match = this.commutes.take(trip, this.rng)
+            if (match) trip.commute = match
+          }
         this.pending.push(...this.transit.assign(this.walk.assign(fresh, this.rng), this.rng))
       }
       if (this.pending.length) this.pending = this.pending.filter((trip) => !this.spawn(trip))
@@ -399,6 +420,7 @@ export class Simulation {
     this.traffic = new Map()
     this.graph = new Graph(city)
     this.graph.setHour(Math.floor(this.time / 3600) % 24)
+    this.commutes.replace(city)
     this.transit.replace(city, this.graph)
     this.walk.replace(city, this.transit.network.foot)
     const events = this.demand.events
@@ -465,6 +487,7 @@ export class Simulation {
       events: this.demand.events,
       attendance: this.demand.calendar.attendance,
       history: this.history.save(),
+      commutes: this.commutes.save(),
       districtTrips: this.districtTrips.save(),
       roadMix: this.roadMix.save(),
       walk: this.walk.state,
@@ -494,6 +517,7 @@ export class Simulation {
     this.losses = state.losses ?? lossLog()
     this.losses.entryByOrigin ??= {}
     this.history = History.restore(this.time, state.history)
+    this.commutes.restore(state.commutes)
     this.districtTrips = DistrictTrips.restore(this.time, state.districtTrips)
     this.transit.restore(state.transit)
     this.walk.restore(state.walk)

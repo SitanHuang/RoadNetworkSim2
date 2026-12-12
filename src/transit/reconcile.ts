@@ -65,5 +65,7 @@ export function reconcile(state: TransitState, previous: TransitNetwork, next: T
       delete queues[+id]
     } else queues[+id] = queue.filter(keep)
   }
-  for (const stop of Object.keys(parked)) if (!next.stops.has(+stop)) delete parked[+stop]
+  for (const stop of Object.keys(parked))
+    if (!next.parkingAccess.has(+stop) || previous.nodes.get(+stop) !== next.nodes.get(+stop))
+      delete parked[+stop]
 }

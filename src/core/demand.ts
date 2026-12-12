@@ -23,6 +23,7 @@ export class Random {
 }
 
 export interface Trip {
+  commute?: import('./commutes.ts').CommuteMatch
   driver?: { profile: number; style: number; perception: number }
   trial?: { id: number; profile: number; style: number }
   vehicle?: VehicleKind

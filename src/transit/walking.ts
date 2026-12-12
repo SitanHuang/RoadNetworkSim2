@@ -3,10 +3,18 @@ import { speed } from '../walk/network.ts'
 import type { PassengerView, Rider, TransitFrame, TransitState } from './model.ts'
 import type { TransitNetwork } from './network.ts'
 
+export const parkingSeconds = 90
+
 export function walkingPath(network: TransitNetwork, rider: Rider, index: number) {
   if (index === rider.leg && rider.footpath) return rider.footpath
   const { legs, source, destination, entry, exit } = rider
   if (index === legs.length) {
+    if (rider.pickup) {
+      const { stop, node } = rider.pickup
+      const parking = network.parkingAccess.get(stop)
+      if (!parking || network.nodes.get(stop) !== node) return
+      return [network.stops.get(stop)!, ...parking.points.slice().reverse()]
+    }
     const egress = network.walkRoutes(destination, exit).get(legs.at(-1)!.to)
     if (egress) return [...egress.points].reverse()
     return
@@ -29,17 +37,24 @@ export function beginWalk(network: TransitNetwork, rider: Rider, time: number) {
   rider.footpath = path.map(({ x, y }) => ({ x, y }))
   const seconds = length(path) / speed
   if (rider.leg === rider.legs.length) {
-    rider.egress = seconds
-    rider.ready = time + seconds
+    rider.egress = seconds + (rider.pickup ? parkingSeconds : 0)
+    rider.ready = time + rider.egress
   } else {
-    const allowance = rider.leg ? 45 : rider.parkingNode ? 90 : 0
+    const allowance = rider.leg ? 45 : rider.parkingNode ? parkingSeconds : 0
     rider.legs[rider.leg].walk = seconds + allowance
     rider.ready = time + seconds + allowance
   }
   return true
 }
 
-// The platform change and parking allowances precede the mapped walk.
+// Returning drivers collect the car after reaching the lot. On the way
+// out, parking and platform changes precede the mapped walk.
+export function walkEnd(rider: Rider) {
+  return rider.pickup && rider.leg === rider.legs.length
+    ? rider.ready - parkingSeconds
+    : rider.ready
+}
+
 // Pack position and velocity together for smooth rendering between updates.
 export function pedestrian(
   network: TransitNetwork,
@@ -51,8 +66,8 @@ export function pedestrian(
   const path = walkingPath(network, rider, rider.leg)
   if (!path) return
   const metres = length(path)
-  const travelled = metres - (rider.ready - now) * speed
-  if (travelled < 0 || travelled >= metres) return
+  const travelled = metres - (walkEnd(rider) - now) * speed
+  if (travelled < -1e-6 || travelled >= metres) return
   const p = at(path, travelled),
     q = at(path, travelled + speed * 1.6)
   output.push(p.x, p.y, (q.x - p.x) / 1.6, (q.y - p.y) / 1.6)
@@ -72,7 +87,8 @@ export function walkerPoint(frame: TransitFrame, index: number, time: number) {
 // Retain the record after arrival even as newer arrivals leave the sample.
 export function passenger(state: TransitState, id: number, last?: Rider): PassengerView {
   const { now } = state
-  if (state.driving[id]) return { id, rider: state.driving[id], phase: 'driving' }
+  const driver = state.driving[id]
+  if (driver) return { id, rider: driver, phase: driver.pickup ? 'homebound' : 'driving' }
   const match = (r: Rider) => r.id === id
   for (const run of state.runs) {
     const rider = run.riders.find(match)
@@ -84,7 +100,7 @@ export function passenger(state: TransitState, id: number, last?: Rider): Passen
     const rider = queue[index],
       leg = rider.legs[rider.leg]
     if (rider.ready > now) {
-      const parking = rider.parkingNode && now < rider.start + rider.drive + 90
+      const parking = rider.parkingNode && now < rider.start + rider.drive + parkingSeconds
       return { id, rider, phase: rider.leg ? 'transfer' : parking ? 'parking' : 'access' }
     }
     let ahead = 0
@@ -95,9 +111,16 @@ export function passenger(state: TransitState, id: number, last?: Rider): Passen
     return { id, rider, phase: 'waiting', ahead }
   }
   const walking = state.walking.find(match)
-  if (walking) return { id, rider: walking, phase: 'egress' }
+  if (walking) {
+    const collecting = walking.pickup && now >= walkEnd(walking)
+    return { id, rider: walking, phase: collecting ? 'pickup' : 'egress' }
+  }
   const completed = state.recent.find(match)
   const arrived =
-    completed || (last?.footpath && last.leg === last.legs.length && last.ready <= now)
+    completed ||
+    (last &&
+      last.leg === last.legs.length &&
+      last.ready <= now &&
+      (last.pickup ? last.drive > 0 : last.footpath))
   return { id, rider: completed ?? last, phase: arrived ? 'arrived' : 'lost' }
 }

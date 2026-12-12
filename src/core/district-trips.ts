@@ -15,7 +15,16 @@ export const districtModes = [
 export type DistrictMode = (typeof districtModes)[number]
 export type JourneyScope = 'all' | 'internal' | 'inbound' | 'outbound' | 'through'
 type Counts = Record<DistrictMode, number>
-type Endpoints = { source: number; destination: number; purpose?: string }
+export type Endpoints = { source: number; destination: number; purpose?: string }
+export interface JourneyLog {
+  record(
+    trip: Endpoints,
+    mode: DistrictMode,
+    parking?: { stop: number; until: number },
+    time?: number,
+  ): void
+}
+
 type Minute = { time: number; entries: number[] }
 type Window = { since: number; until: number; scopeSince?: number; samples: Minute[] }
 type Snapshot = Window & { pending: [number, number][] }

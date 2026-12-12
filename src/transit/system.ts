@@ -2,7 +2,7 @@ import { expireBoardings } from './boarding.ts'
 import { expireActivity } from './activity.ts'
 import type { City } from '../core/model.ts'
 import type { Trip, Random } from '../core/demand.ts'
-import type { DistrictTrips } from '../core/district-trips.ts'
+import type { JourneyLog } from '../core/district-trips.ts'
 import type { Graph } from '../core/routes.ts'
 import { counts, initialState } from './model.ts'
 import type { TransitState, TransitFrame, Rider } from './model.ts'
@@ -30,7 +30,7 @@ export function riderMode(
   network: TransitNetwork,
 ): NonNullable<Rider['districtMode']> {
   if (rider.districtMode) return rider.districtMode
-  if (rider.parkingNode) return 'mixed'
+  if (rider.parkingNode || rider.pickup) return 'mixed'
   const mode = network.lines.get(rider.legs[0].line)?.mode
   if (!mode || rider.legs.some((leg) => network.lines.get(leg.line)?.mode !== mode)) return 'mixed'
   return mode === 'bus' ? 'scheduledBus' : mode
@@ -63,7 +63,7 @@ export class TransitSystem {
     this.occupied = {}
     for (const [stop, times] of Object.entries(this.state.parked))
       this.occupied[+stop] = times.length
-    for (const rider of Object.values(this.state.driving)) this.reserve(rider, 1)
+    for (const rider of Object.values(this.state.driving)) if (!rider.pickup) this.reserve(rider, 1)
     for (const line of this.network.lines.values()) this.state.counts[line.id] ??= counts()
   }
 
@@ -87,7 +87,8 @@ export class TransitSystem {
   }
 
   assign(trips: Trip[], rng: Random) {
-    if (!trips.length || !this.network.patterns.size) return trips
+    if (!trips.length || (!this.network.patterns.size && !trips.some((t) => t.commute)))
+      return trips
     const { state, network } = this
     this.cached = undefined
     const road: Trip[] = []
@@ -101,11 +102,21 @@ export class TransitSystem {
         road.push(trip)
         continue
       }
+      const { commute } = trip
+      if (commute?.mode === 'car' || commute?.mode === 'taxi') {
+        road.push({ ...trip, vehicle: commute.mode })
+        continue
+      }
+      const fallback: Trip = commute ? { ...trip, vehicle: 'taxi' } : trip
+      if (!network.patterns.size) {
+        road.push(fallback)
+        continue
+      }
       network.refresh(trip.start)
       examined.clear()
       const itinerary = planJourney(network, state, this.occupied, trip, rng, examined)
-      const choice = itinerary && modeChoice(network, trip, itinerary)
-      const chosen = choice !== undefined && rng.draw() < choice.probability
+      const choice = itinerary && !commute ? modeChoice(network, trip, itinerary) : undefined
+      const chosen = commute ? !!itinerary : choice !== undefined && rng.draw() < choice.probability
       const survey = (state.survey ??= beginSurvey(trip.start))
       if (!survey.requests) survey.start = trip.start
       observeChoice(survey, examined, itinerary, choice?.driving ?? Infinity, chosen)
@@ -117,7 +128,7 @@ export class TransitSystem {
         chosen,
       )
       if (!itinerary || !chosen) {
-        road.push(trip)
+        road.push(fallback)
         continue
       }
       const { source, destination, purpose, start } = trip
@@ -137,8 +148,8 @@ export class TransitSystem {
       if (trip.entry) r.entry = trip.entry
       if (trip.exit) r.exit = trip.exit
       state.totals.chosen++
+      if (r.parkingNode || r.pickup) state.totals.drive++
       if (r.parkingNode) {
-        state.totals.drive++
         state.driving[r.id] = r
         this.reserve(r, 1)
         road.push({
@@ -154,7 +165,7 @@ export class TransitSystem {
   }
 
   // A bus can enter its next stop only after the corresponding road agent arrives.
-  finish(trip: Trip, time: number, success: boolean) {
+  finish(trip: Trip, time: number, success: boolean, trips?: JourneyLog) {
     if (!trip.busRun && !trip.parkRide) {
       if (trip.trial || (trip.vehicle !== 'car' && trip.vehicle !== 'taxi')) return
       if (success) {
@@ -169,10 +180,30 @@ export class TransitSystem {
       const rider = state.driving[trip.parkRide]
       if (!rider) return
       delete state.driving[trip.parkRide]
-      if (success) {
+      if (rider.pickup) {
+        if (!success) {
+          state.totals.lost++
+          return
+        }
+        rider.drive = time - rider.ready
+        rider.ready = time
+        rider.exit = trip.exit
+        this.complete(rider, trips)
+        return
+      }
+      const stop = rider.legs[0].from
+      if (
+        success &&
+        this.network.parkingAccess.has(stop) &&
+        this.network.nodes.get(stop) === rider.parkingNode
+      ) {
         rider.drive = time - rider.start
-        const parking = (state.parked[rider.legs[0].from] ??= [])
-        parking.push(time + 3600 * (stayHours[rider.purpose] ?? 2))
+        const parking = (state.parked[stop] ??= [])
+        rider.parkedUntil =
+          rider.purpose === 'Work' && rider.source > 0 && rider.destination > 0
+            ? (Math.floor(time / 86400) + 1) * 86400
+            : time + 3600 * (stayHours[rider.purpose] ?? 2)
+        parking.push(rider.parkedUntil)
         this.operations.approach(rider, time)
       } else {
         this.reserve(rider, -1)
@@ -206,7 +237,7 @@ export class TransitSystem {
     }
   }
 
-  step(time: number, pending: Trip[], trips?: DistrictTrips) {
+  step(time: number, pending: Trip[], trips?: JourneyLog) {
     if (!this.network.lines.size && !this.state.walking.length && !this.network.lots.length) return
     const { state } = this
     const hour = Math.floor(time / 3600)
@@ -242,16 +273,56 @@ export class TransitSystem {
       const rider = state.walking[i]
       if (rider.ready > time) continue
       state.walking.splice(i, 1)
-      state.totals.completed++
-      trips?.record(rider, riderMode(rider, this.network))
-      state.totals.elapsed += rider.ready - rider.start
-      state.totals.platformTime += rider.wait
-      state.totals.drivingTime += rider.drive
-      state.totals.walkingTime += rider.egress + rider.legs.reduce((sum, l) => sum + l.walk, 0)
-      state.recent.unshift(rider)
-      if (state.recent.length > 5) state.recent.pop()
-      this.cached = undefined
+      if (rider.pickup) this.pickUp(rider, pending, time)
+      else this.complete(rider, trips)
     }
+  }
+
+  private pickUp(rider: Rider, pending: Trip[], time: number) {
+    const { stop, node, target, until } = rider.pickup!
+    const spaces = this.state.parked[stop]
+    const index = spaces?.indexOf(until) ?? -1
+    this.cached = undefined
+    if (
+      index < 0 ||
+      time >= until ||
+      this.network.nodes.get(stop) !== node ||
+      !this.network.parkingAccess.has(stop)
+    ) {
+      this.state.totals.lost++
+      return
+    }
+    spaces.splice(index, 1)
+    this.occupied[stop]--
+    this.state.driving[rider.id] = rider
+    const { id, source, destination, purpose, exit } = rider
+    pending.push({
+      parkRide: id,
+      vehicle: 'car',
+      source,
+      destination,
+      purpose,
+      exit,
+      start: time,
+      origin: node,
+      target,
+    })
+  }
+
+  private complete(rider: Rider, trips?: JourneyLog) {
+    const { state } = this
+    state.totals.completed++
+    const parking = rider.parkedUntil
+      ? { stop: rider.legs[0].from, until: rider.parkedUntil }
+      : undefined
+    trips?.record(rider, riderMode(rider, this.network), parking)
+    state.totals.elapsed += rider.ready - rider.start
+    state.totals.platformTime += rider.wait
+    state.totals.drivingTime += rider.drive
+    state.totals.walkingTime += rider.egress + rider.legs.reduce((sum, l) => sum + l.walk, 0)
+    state.recent.unshift(rider)
+    if (state.recent.length > 5) state.recent.pop()
+    this.cached = undefined
   }
 
   display(frame: TransitFrame) {

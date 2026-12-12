@@ -91,7 +91,9 @@ The parking cost at a district can be changed in equivalent seconds of driving. 
 
 ## Passenger and vehicle movement
 
-Park-and-ride lots are considered within 7.5 km of the origin. A space is reserved when a trip is chosen. After the car arrives, allow 90 s for parking and add the walk to the platform. A failed car leg releases the space. Work, shift, school, event and airport stays last 9, 8, 7, 3 and 12 hours respectively. Other stays last 2 hours. The stay lengths are game assumptions and no return car is generated from the reservation.
+Park-and-ride lots are considered within 7.5 km of the origin. A space is reserved when a trip is chosen. After the car arrives, allow 90 s for parking and add the walk to the platform. A failed car leg releases the space. For [local office commutes](commutes.md) the space is held until pickup or midnight. Other work, shift, school, event and airport stays last 9, 8, 7, 3 and 12 hours respectively. Other stays last 2 hours. These durations are scenario assumptions.
+
+A matched passenger returns by transit to the same station, walks to the car and spends 90 s collecting it. The space is released when the final drive is requested. The journey counts as mixed on arrival at home. If the lot has closed or there is no feasible itinerary at departure, a taxi is requested instead. A missed pickup after departure counts as a lost journey.
 
 An active walk keeps its route across edits and saves. Moving the boarding platform strands anyone waiting there or walking towards it. Transfers and final walks are checked when passengers alight. If an edit has cut the connection, the journey is counted as lost.
 

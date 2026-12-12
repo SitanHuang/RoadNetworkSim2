@@ -70,10 +70,12 @@ export interface Journey {
   legs: Leg[]
   egress: number
   parkingNode?: number
+  pickup?: { stop: number; until: number; node: number; target: number }
   cost: number
 }
 
 export interface Rider extends Journey {
+  parkedUntil?: number
   districtMode?: 'scheduledBus' | 'metro' | 'rail' | 'mixed'
   entry?: Driveway
   exit?: Driveway
@@ -219,6 +221,8 @@ export type Intent = {
 export type RunFrame = Omit<ServiceRun, 'riders' | 'timetable'> & { load: number; intent: Intent }
 export type PassengerPhase =
   | 'driving'
+  | 'pickup'
+  | 'homebound'
   | 'parking'
   | 'access'
   | 'transfer'
@@ -255,4 +259,5 @@ export interface TransitFrame {
   history: Sample[]
   walking: number
   driving: number
+  drivingHome: number
 }

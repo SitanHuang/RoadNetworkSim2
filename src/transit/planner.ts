@@ -1,3 +1,4 @@
+import { parkingSeconds } from './walking.ts'
 import { roadTime } from '../core/travel-time.ts'
 import type { Random, Trip } from '../core/demand.ts'
 import type { Zone } from '../core/model.ts'
@@ -35,7 +36,7 @@ function drivingTime(network: TransitNetwork, trip: Trip) {
     { graph } = network
   const a = entry && graph.edges.get(entry.edge),
     b = exit && graph.edges.get(exit.edge)
-  if (!graph.nodes.has(origin) || !graph.nodes.has(target)) return Infinity
+  if ((!a && !graph.nodes.has(origin)) || (!b && !graph.nodes.has(target))) return Infinity
   if ((a || b) && !(((a?.forbidden ?? 0) | (b?.forbidden ?? 0)) & bits[vehicle])) {
     if (a === b && a && entry && exit && entry.x + 6 < exit.x)
       return (roadTime(graph, [a.id]) * (exit.x - entry.x)) / a.length
@@ -52,6 +53,7 @@ function drivingTime(network: TransitNetwork, trip: Trip) {
       return roadTime(graph, a ? [a.id, ...path] : path, { exit: b ? exit : undefined }) - skipped
     }
   }
+  if (!graph.nodes.has(origin) || !graph.nodes.has(target)) return Infinity
   const path = graph.route(origin, target, 0, 0, 0, vehicle)
   return path ? roadTime(graph, path) : Infinity
 }
@@ -65,6 +67,10 @@ function parkingCost(network: TransitNetwork, trip: Trip) {
   if (trip.destination < 0) return 90
   const end = network.endpoint(trip.destination)
   if (!end || !('use' in end)) return 210
+  if (trip.purpose === 'Work' && end.use === 'housing') {
+    const origin = network.endpoint(trip.source)
+    if (origin && 'use' in origin && origin.use === 'office') return districtParking(origin)
+  }
   return districtParking(end)
 }
 
@@ -89,7 +95,15 @@ function access(
     const walk = link.seconds
     improve(first, id, { cost: pref.walk * walk, arrival: trip.start + walk, walk, legs: [] })
   }
-  if (!network.lots.length || trip.vehicle === 'taxi') return first
+  if (!network.lots.length || trip.vehicle === 'taxi' || trip.commute) return first
+  const destination = network.endpoint(trip.destination)
+  if (
+    trip.purpose === 'Work' &&
+    destination &&
+    'use' in destination &&
+    destination.use === 'housing'
+  )
+    return first
   const origin = network.endpoint(trip.source)
   if (!origin) return first
   const start = 'polygon' in origin ? center(origin.polygon) : origin
@@ -100,7 +114,9 @@ function access(
     if (distance(start, lot) > 7500) continue
     const drive = drivingTime(network, { ...trip, target: node, exit: undefined })
     const walk =
-      90 + network.parkingAccess.get(lot.id)!.seconds + walking(distance(lot.entrance ?? lot, lot))
+      parkingSeconds +
+      network.parkingAccess.get(lot.id)!.seconds +
+      walking(distance(lot.entrance ?? lot, lot))
     improve(first, lot.id, {
       cost: drive + pref.walk * walk,
       arrival: trip.start + drive + walk,
@@ -142,6 +158,24 @@ function boarding(p: Pattern, index: number, label: Label, state: TransitState, 
   }
 }
 
+// Resolve a return to the station where this commuter left the car.
+// A missing lot, expired stay or impassable final drive rules it out.
+function retrieve(network: TransitNetwork, state: TransitState, trip: Trip) {
+  const match = trip.commute
+  if (match?.mode !== 'park') return
+  const { stop, until } = match
+  if (until <= trip.start || !state.parked[stop]?.includes(until)) return
+  const node = network.nodes.get(stop)
+  const link = network.parkingAccess.get(stop)
+  if (node === undefined || !link) return
+  const platform = network.stops.get(stop)!
+  const drive = drivingTime(network, { ...trip, origin: node, entry: undefined })
+  if (!Number.isFinite(drive) || drive <= 0) return
+  const walk =
+    parkingSeconds + link.seconds + walking(distance(platform.entrance ?? platform, platform))
+  return { pickup: { stop, until, node, target: trip.target }, walk, drive }
+}
+
 // One scan per direction per round. A label can board once per round.
 // Keeping the lowest generalised cost at each stop bounds the search.
 export function planJourney(
@@ -152,8 +186,10 @@ export function planJourney(
   rng?: Random,
   examined?: Set<number>,
 ): Journey | undefined {
-  const exits = network.walkRoutes(trip.destination, trip.exit)
-  if (!exits.size) return
+  const returnCar = retrieve(network, state, trip)
+  if (trip.commute?.mode === 'park' && !returnCar) return
+  const exits = returnCar ? undefined : network.walkRoutes(trip.destination, trip.exit)
+  if (exits && !exits.size) return
   const approaches = network.walkRoutes(trip.source, trip.entry)
   const pref = preferences(rng)
   let marked = access(network, trip, occupied, pref)
@@ -178,14 +214,22 @@ export function planJourney(
           const run = p.duration[section]
           onboard.arrival += run
           onboard.cost += run * (line.mode === 'bus' ? pref.bus : 1)
-          const gap = exits.get(id)
-          const egress = gap && gap.metres <= radius(line.mode) ? gap.seconds : Infinity
-          if (onboard.cost + egress * pref.walk < (best?.cost ?? Infinity)) {
+          const gap = exits?.get(id)
+          const egress =
+            returnCar?.pickup.stop === id &&
+            onboard.arrival + returnCar.walk < returnCar.pickup.until
+              ? returnCar.walk
+              : gap && gap.metres <= radius(line.mode)
+                ? gap.seconds
+                : Infinity
+          const cost = onboard.cost + egress * pref.walk + (returnCar?.drive ?? 0)
+          if (cost < (best?.cost ?? Infinity)) {
             best = {
               legs: onboard.legs.map((l) => ({ ...l })),
               egress,
-              cost: onboard.cost + egress * pref.walk,
+              cost,
             }
+            if (returnCar) best.pickup = returnCar.pickup
             if (onboard.parkingNode) best.parkingNode = onboard.parkingNode
           }
           if (round < 2 && onboard.cost < (best?.cost ?? Infinity)) {

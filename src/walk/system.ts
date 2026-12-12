@@ -1,5 +1,5 @@
 import type { Random, Trip } from '../core/demand.ts'
-import type { DistrictTrips } from '../core/district-trips.ts'
+import type { JourneyLog } from '../core/district-trips.ts'
 import { at, center, distance } from '../core/geometry.ts'
 import type { City, Point } from '../core/model.ts'
 import type { Walker, WalkFrame, WalkRoute, WalkState } from './model.ts'
@@ -79,6 +79,7 @@ export class Walking {
       if (
         !this.centres.has(source) ||
         !this.centres.has(destination) ||
+        (trip.commute && trip.commute.mode !== 'walk') ||
         trip.trial ||
         trip.busRun ||
         trip.parkRide ||
@@ -94,7 +95,7 @@ export class Walking {
         remaining.push(trip)
         continue
       }
-      const draw = rng.draw()
+      const draw = trip.commute?.mode === 'walk' ? 0 : rng.draw()
       // Euclidean distance bounds a possible walk from below. Most long
       // journeys can be rejected before a path search.
       if (draw >= share(gap) * multiplier) {
@@ -125,7 +126,7 @@ export class Walking {
     return remaining
   }
 
-  step(time: number, trips?: DistrictTrips) {
+  step(time: number, trips?: JourneyLog) {
     this.frameView = undefined
     this.state.time = time
     const { totals, walkers } = this.state

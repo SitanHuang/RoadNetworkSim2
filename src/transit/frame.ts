@@ -26,7 +26,12 @@ export function transitFrame(
       else counts.transfer++
     }
   }
-  for (const rider of Object.values(driving)) beforeBoarding(rider, 'driving')
+  const drivers = Object.values(driving)
+  let drivingHome = 0
+  for (const rider of drivers) {
+    if (rider.pickup) drivingHome++
+    else beforeBoarding(rider, 'driving')
+  }
   for (const run of runs) for (const rider of run.riders) beforeBoarding(rider)
   let walking = state.walking.length
   const positions: number[] = [],
@@ -73,6 +78,7 @@ export function transitFrame(
     history: state.history,
     activity: activityFrame(state),
     walking,
-    driving: Object.keys(driving).length,
+    driving: drivers.length,
+    drivingHome,
   }
 }
