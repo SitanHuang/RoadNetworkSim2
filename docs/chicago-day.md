@@ -202,3 +202,24 @@ At revision `8e3811d` there were 10,752 occupied section readings. Of the 2,274 
 At revision `359d8b9`, of 12,143 occupied section readings, 2,618 had a mean speed below 20% of the posted limit. A single vehicle accounted for 1,880 of those readings. Only 50 readings across all the sections had estimated queues above 40% of directional storage. Three ramps had low speeds for at least half of the ten minutes. The West 18th Street exit had up to 29 queued vehicles. These are repeated samples of a synthetic Friday, so one long wait may contribute to several readings.
 
 To compare delay estimation on the same starting traffic, export the previous checkpoint with `git show 013c192:src/presets/chicago-rush.json.gz > /tmp/friday.gz` and pass the filename to the script. In that earlier run, 2,544 of 3,179 single-vehicle slow readings coincided with a delay estimate above 45 seconds in at least one direction. At revision `359d8b9`, 32 of 2,646 did. Subsequent trips diverge as the city develops and drivers choose different routes.
+
+## Queues remaining after green
+
+The Friday starts include the [missed green counts](junctions.md#missed-greens) for each signal approach. During the hour before 18:30 on W Roosevelt Rd towards junction 3275, the queue remained after 22 of 32 greens that began with a queue. In the opposite approach to that junction the count was 13 of 41. Both arms use the same green. A change in the split affects the cross street too.
+
+| Scenario | Period | Misses on all approaches | Misses on single-lane approaches | Single-lane approaches with at least two misses |
+| --- | --- | ---: | ---: | ---: |
+| Chicago Friday | 11:45–12:00 | 0 of 1,409 | 0 of 245 | 0 |
+| Chicago Friday | 18:15–18:30 | 15 of 7,717 | 4 of 1,635 | 1 |
+| Chicago Friday | 17:30–18:30 | 46 of 26,973 | 5 of 5,587 | 1 |
+| Chicago Urban | 07:15–08:15 | 312 of 39,192 | 80 of 9,452 | 11 |
+| Beijing Urban | 07:15–08:15 | 150 of 5,670 | 116 of 3,268 | 7 |
+
+Each denominator counts completed greens that began with a queue, separately for each incoming direction. The single-lane column includes ramps. The two urban runs use seed 7331 with new crashes disabled. The table describes the simulated networks. No field counts were used to calibrate the signal timings.
+
+```sh
+node --experimental-strip-types scripts/green-study.mjs src/presets/chicago-noon.json.gz
+node --experimental-strip-types scripts/green-study.mjs src/presets/chicago-rush.json.gz
+node --experimental-strip-types scripts/green-study.mjs chicago-urban
+node --experimental-strip-types scripts/green-study.mjs beijing-urban
+```
