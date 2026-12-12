@@ -10,6 +10,16 @@ Press **T** and click a road name under **Queues by approach**. The direction in
 
 For a rolling period, the queue count is averaged over recorded minutes in each direction before the two directions are compared. The current length and lane count are used even when the layout has changed. Quiet minutes count towards the average and missing samples are omitted.
 
+## Downstream queues
+
+Open **Queues** on a road where a vehicle is waiting for space at the next junction. Hover over **Follow queue** to highlight the route to the last linked driver. The trace and its timestamp are held while the pointer rests on the link. The table lists the receiving roads in order, the lane used on each one and the constraint at the front. Right-click to centre the map at the last vehicle, or click to inspect its road. **Circular wait** indicates that the trace returned to a vehicle it had already visited.
+
+For example, in the [Beijing test](../scripts/queue-trace.mjs), two vehicles were queued on Street 841 with about 8% of its lane space occupied. The first was waiting for room on Road 842. Nine linked drivers on that road led to another ten on Road 1399, where the first was stopped at a red signal. Widening Street 841 would add storage upstream of that signal.
+
+A link to the vehicle ahead is [recorded at each step](../src/core/motion.ts) for drivers below 1.4 m/s. On the same lane, the gap must be within the two-metre standstill gap plus the driver’s time headway at 1.4 m/s, adjusted for rain. At a full exit, the link points to the tail of the chosen receiving lane. An obstruction may leave no vehicle to follow. A driver who has room to enter is no longer classified as waiting for storage solely because a vehicle farther ahead is stopped.
+
+The [trace](../src/ui/roads/queue-trace.ts) ends when a link is missing, the leader reaches 1.4 m/s or the reported positions no longer agree with the link. It describes a live dependency and can change at the next step. Earlier saves have no links until the simulation advances, and historical counts retain their original classifications.
+
 ## Queue frequency
 
 **Traffic → Frequency** gives the proportion of ten-second readings with a queue. At least one vehicle below 1.4 m/s is sufficient. For a two-way road, the direction queued more frequently determines the colour. The legend covers the whole network. Hover over a road to see the sample count for that direction.

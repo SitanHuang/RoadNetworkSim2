@@ -81,6 +81,7 @@ export const streets: Record<string, [string, string]> = {
     'Road queues and demand',
     `
     <p>Press <kbd>T</kbd> and click a road name under <b>Queues by approach</b>. A direction such as <b>E → 43</b> means eastbound towards junction 43. Click it to inspect that junction. Press Backspace to return.</p>
+    <p>Press Ctrl+F and type <b>Road 841</b> or <b>Junction 8</b> to find a number from a report. A road name may cover several sections. Enter the full name or expand the group, then hover over each section to see it on the map.</p>
     <h3>Road measurements</h3>
     <table><thead><tr><th>Reading</th><th>Definition</th></tr></thead><tbody>
       <tr><td>Veh / Queue</td><td>Vehicles on the section and the subset travelling below 1.4 m/s (about 5 km/h). Vehicles waiting to enter from a district are counted separately there.</td></tr>
@@ -94,7 +95,8 @@ export const streets: Record<string, [string, string]> = {
     <ul>
       <li><b>Following</b> can persist after green until the vehicle ahead accelerates.</li>
       <li><b>Path occupied</b> means another movement conflicts with this one.</li>
-      <li><b>Exit full</b> means the receiving lane lacks room. Follow the exit link downstream before adding green time here.</li>
+      <li><b>Exit full</b> means the receiving lane lacks room. If the queue continues into that lane, hover over <b>Follow queue</b> to trace it through the next junctions. Right-click to centre the map on the last linked driver or click to inspect that road. Select a cause in the table to inspect the vehicle.</li>
+      <li><b>Circular wait</b> means the same vehicle appears twice as the queue is traced. Pause to examine the turns around the loop. A loop can break when a lane opens.</li>
     </ul>
     <h3>Queue frequency and constraints</h3>
     <p>Choose a period under <b>Queues</b>. Each ten-second reading with at least one vehicle below 5 km/h counts towards frequency. The bars give more weight to a long queue. For example, four vehicles behind a red light count four times as much as one vehicle waiting to merge.</p>

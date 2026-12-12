@@ -455,3 +455,15 @@
   background: var(--faint);
   font-weight: 600;
 }
+.road-stats .queue-trace {
+  table-layout: fixed;
+}
+.road-stats .queue-trace th:nth-child(2) {
+  width: 25%;
+}
+.road-stats .queue-trace th:nth-child(3) {
+  width: 13%;
+}
+.road-stats .queue-trace th:last-child {
+  width: 34%;
+}

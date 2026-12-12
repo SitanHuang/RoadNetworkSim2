@@ -1,3 +1,4 @@
+import { downstreamQueue } from './queue-trace.ts'
 import { signalSummary } from './signals.ts'
 import { speedSummary } from './speed.ts'
 import { entryBreakdown } from './entry-report.ts'
@@ -120,6 +121,7 @@ function queueTable(game: Game, d: Direction) {
       )
     : '—'
   const exits = new Set<Edge>()
+  const traces: string[] = []
   const rows = d.lanes.map((lane, i) => {
     const car = lane.firstStop
     const reason = car && waitReason(car)
@@ -135,7 +137,9 @@ function queueTable(game: Game, d: Direction) {
         : '—'
     if (car?.hold === 'storage') {
       const exit = game.sim.graph.edges.get(car.path[1])
-      if (exit) exits.add(exit)
+      const trace = downstreamQueue(game.sim, car)
+      if (trace) traces.push(trace)
+      else if (exit) exits.add(exit)
     }
     return `<tr><td>${i + 1}</td><td>${laneStrip(d, i)}</td><td>${lane.queued}</td><td>${hold}</td></tr>`
   })
@@ -150,7 +154,7 @@ function queueTable(game: Game, d: Direction) {
     ${d.queued ? `<div class="road-line" title="Queued vehicles at 7 m each divided by the combined length of lanes in this direction"><span>Queue storage used · now</span><span>≈${(storageShare(edge, d.queued) * 100).toFixed(1)}%</span></div>` : ''}
     <table class="road-lanes"><thead><tr>
     <th>Lane</th><th>Entry → exit</th><th>Queue</th><th>First in queue</th>
-    </tr></thead><tbody>${rows.join('')}</tbody></table>${incident}${mainTurn(game, d)}${downstream.join('')}`
+    </tr></thead><tbody>${rows.join('')}</tbody></table>${incident}${mainTurn(game, d)}${downstream.join('')}${traces.join('')}`
 }
 
 function turnTable(game: Game, d: Direction) {

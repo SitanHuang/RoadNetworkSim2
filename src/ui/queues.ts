@@ -58,7 +58,7 @@ function segment(edge: Edge, color: string, lo: number, hi: number): QueueSpan {
 
 // Preserve the vertices between the first and last vehicle so a queue on
 // a winding road follows its centreline. The offset separates opposing queues.
-export function sliceQueue({ edge, start, end }: QueueSpan, offset: number) {
+export function sliceQueue({ edge, start, end }: Omit<QueueSpan, 'color'>, offset: number) {
   const path: Point[] = [],
     points = edge.road.points
   let d = 0

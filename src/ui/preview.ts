@@ -1,10 +1,11 @@
+import { sliceQueue } from './queues.ts'
 import type { Game } from '../city/game.ts'
 import { at, center, distance, length } from '../core/geometry.ts'
 import type { Point } from '../core/model.ts'
 import { editing } from '../transit/editor.ts'
 import { trainCars } from '../transit/rail.ts'
 import { busCars } from '../transit/render.ts'
-import { metres } from './html.ts'
+import { clock, metres } from './html.ts'
 import { accent, path } from './map/drawing.ts'
 import { pavement } from './roadways.ts'
 import type { View } from './view.ts'
@@ -73,6 +74,27 @@ export function previewPlace(game: Game, v: View, command: string): Place | unde
       return {
         name: 'Driveway · ' + metres(x) + ' from junction ' + edge.from.id,
         point: at(edge.road.points, id > 0 ? x : edge.length - x),
+      }
+    }
+    case 'spill': {
+      const [, , ids, from, to, time] = command.split('/')
+      const edges = ids.split(',').map((id) => graph.edges.get(Number(id))!)
+      const last = edges.at(-1)!
+      const paths = edges
+        .map((edge, i) => {
+          const a = i === 0 ? Number(from) : 0
+          const b = i === edges.length - 1 ? Number(to) : edge.length
+          const start = edge.id > 0 ? a : edge.length - b
+          const end = edge.id > 0 ? b : edge.length - a
+          return sliceQueue({ edge, start, end }, 0)
+        })
+        .filter((path) => path.length > 1)
+      const seconds = String(Math.floor(Number(time)) % 60).padStart(2, '0')
+      return {
+        name:
+          'Queue at ' + clock(Number(time)) + ':' + seconds + ' · ' + edges.length + ' sections',
+        point: at(last.road.points, last.id > 0 ? Number(to) : last.length - Number(to)),
+        paths,
       }
     }
     case 'focus': {
