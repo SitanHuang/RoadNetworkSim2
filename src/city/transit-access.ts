@@ -3,24 +3,44 @@ import type { Simulation } from '../core/simulation.ts'
 import type { Pattern } from '../transit/network.ts'
 import { radius } from '../transit/network.ts'
 
-type Option = { cost: number; earliest: number; latest: number }
-type StopOptions = Map<number, Option[]>
-
-function dominates(a: Option, b: Option) {
-  return a.cost <= b.cost && a.earliest <= b.earliest && a.latest >= b.latest
+export type ReachPlan = {
+  legs: { line: number; from: number; to: number; direction: 1 | -1 }[]
+  walk: number
+  wait: number
+  ride: number
+  transfers: number
 }
 
-function retain(options: Option[], candidate: Option) {
+type Option = { cost: number; earliest: number; latest: number; plan?: ReachPlan; to?: number }
+type Ride = Option & { to: number }
+type StopOptions = Map<number, Option[]>
+
+function dominates(a: Option, b: Option, compareLegs: boolean) {
+  if (a.cost > b.cost || a.earliest > b.earliest || a.latest < b.latest) return false
+  if (!compareLegs || !a.plan || !b.plan) return true
+  // The next feeder may need a line already used by the cheaper trip.
+  // Keep alternatives with different lines or final platforms until boarding.
+  const x = a.plan.legs,
+    y = b.plan.legs
+  return (
+    a.to === b.to &&
+    x.at(-1)?.to === y.at(-1)?.to &&
+    x.length === y.length &&
+    x.every((leg, i) => leg.line === y[i].line)
+  )
+}
+
+function retain<T extends Option>(options: T[], candidate: T, compareLegs: boolean) {
   // A slower service may still be available after the faster one closes.
-  if (options.some((o) => dominates(o, candidate))) return
+  if (options.some((o) => dominates(o, candidate, compareLegs))) return
   for (let i = options.length - 1; i >= 0; i--)
-    if (dominates(candidate, options[i])) options.splice(i, 1)
+    if (dominates(candidate, options[i], compareLegs)) options.splice(i, 1)
   options.push(candidate)
 }
 
-function atStop(labels: StopOptions, id: number, candidate: Option) {
+function atStop(labels: StopOptions, id: number, candidate: Option, compareLegs = false) {
   const options = labels.get(id)
-  if (options) retain(options, candidate)
+  if (options) retain(options, candidate, compareLegs)
   else labels.set(id, [candidate])
 }
 
@@ -36,6 +56,11 @@ function departures({ line, offsets }: Pattern, now: number) {
   return end + offsets.at(-2)! < now ? { start: start + day, end: end + day } : { start, end }
 }
 
+function rideTime(ride: Ride, seconds: number) {
+  ride.cost += seconds
+  if (ride.plan) ride.plan.ride += seconds
+}
+
 // During a ride the time window refers to dispatch from the first stop.
 // At a platform it refers to the time a passenger can be ready to board.
 function scan(
@@ -47,30 +72,44 @@ function scan(
   const { line, stops, offsets, duration } = pattern
   const { start, end } = departures(pattern, now)
   const sections = duration.length
-  const rides: Option[] = []
+  const rides: Ride[] = []
   for (let step = line.loop ? 2 * sections : sections; step > 0; step--) {
     // On a circuit the second lap supplies exits beyond the first stop.
     const i = step > sections ? step - sections : step
     const offset = offsets[i - 1] + (step > sections ? offsets[sections] : 0)
     const run = duration[i - 1]
     const dwell = offsets[i] - offsets[i - 1] - run
-    for (const ride of rides) ride.cost += dwell
+    for (const ride of rides) rideTime(ride, dwell)
     for (const exit of exits.get(stops[i]) ?? []) {
+      if (exit.plan?.legs.some((leg) => leg.line === line.id)) continue
       const firstArrival = start + offset + run
       const first = Math.ceil((exit.earliest - firstArrival) / line.headway)
       const last = Math.floor((exit.latest - firstArrival) / line.headway)
       const earliest = start + Math.max(first, 0) * line.headway
       const latest = Math.min(end, start + last * line.headway)
-      if (earliest <= latest && latest + offset >= now)
-        retain(rides, { cost: exit.cost, earliest, latest })
+      if (earliest <= latest && latest + offset >= now) {
+        const ride: Ride = { cost: exit.cost, earliest, latest, to: stops[i] }
+        // The scan adds running time in place. Keep the onward trip and
+        // previously visited boarding stops independent of that accumulator.
+        if (exit.plan) ride.plan = { ...exit.plan }
+        retain(rides, ride, true)
+      }
     }
     for (const ride of rides) {
-      ride.cost += run * (line.mode === 'bus' ? 1.15 : 1)
+      rideTime(ride, run * (line.mode === 'bus' ? 1.15 : 1))
       if (step > sections) continue
       const latest = ride.latest + offset
       if (latest < now) continue
       const earliest = Math.max(now, ride.earliest + offset - line.headway)
-      visit(stops[i - 1], { cost: ride.cost + 0.9 * line.headway, earliest, latest })
+      const from = stops[i - 1]
+      if (ride.plan && (from === ride.to || from === ride.plan.legs.at(-1)?.to)) continue
+      const wait = 0.9 * line.headway
+      const board: Option = { cost: ride.cost + wait, earliest, latest }
+      if (ride.plan) {
+        const leg = { line: line.id, from, to: ride.to, direction: pattern.direction }
+        board.plan = { ...ride.plan, wait: ride.plan.wait + wait, legs: [leg, ...ride.plan.legs] }
+      }
+      visit(from, board)
     }
   }
 }
@@ -82,6 +121,7 @@ export function transitTimes(
   penalties: Map<number, number>,
   origins: Zone[],
   patterns: Pattern[],
+  plans?: Map<number, ReachPlan>,
 ) {
   const network = sim.transit.network
   const result = new Map<number, number>()
@@ -90,7 +130,9 @@ export function transitTimes(
     busExits: StopOptions = new Map()
   for (const [id, penalty] of penalties) {
     for (const [stop, walk] of network.walkRoutes(id)) {
-      const exit = { cost: penalty + 1.7 * walk.seconds, earliest: sim.time, latest: Infinity }
+      const seconds = 1.7 * walk.seconds
+      const exit: Option = { cost: penalty + seconds, earliest: sim.time, latest: Infinity }
+      if (plans) exit.plan = { legs: [], walk: seconds, wait: 0, ride: 0, transfers: 0 }
       atStop(railExits, stop, exit)
       if (walk.metres <= radius('bus')) atStop(busExits, stop, exit)
     }
@@ -106,14 +148,23 @@ export function transitTimes(
       const exits = round ? transfers : local ? busExits : railExits
       scan(pattern, sim.time, exits, (id, ride) => {
         atStop(local ? bus : rail, id, ride)
-        if (round < 2)
-          for (const [stop, t] of network.connections.get(id)!)
-            if (ride.latest - t >= sim.time)
-              atStop(next, stop, {
-                cost: ride.cost + 120 + 1.7 * t,
-                earliest: Math.max(sim.time, ride.earliest - t),
-                latest: ride.latest - t,
-              })
+        if (round === 2) return
+        for (const [stop, t] of network.connections.get(id)!) {
+          if (ride.latest - t < sim.time) continue
+          const walk = 1.7 * t
+          const transfer: Option = {
+            cost: ride.cost + 120 + walk,
+            earliest: Math.max(sim.time, ride.earliest - t),
+            latest: ride.latest - t,
+          }
+          if (ride.plan)
+            transfer.plan = {
+              ...ride.plan,
+              walk: ride.plan.walk + walk,
+              transfers: ride.plan.transfers + 120,
+            }
+          atStop(next, stop, transfer, true)
+        }
       })
     }
     if (!next.size) break
@@ -121,16 +172,21 @@ export function transitTimes(
   }
   for (const origin of origins) {
     let best = Infinity
-    for (const [stop, walk] of network.walkRoutes(origin.id)) {
-      const ready = sim.time + walk.seconds
-      for (const ride of rail.get(stop) ?? [])
-        if (ride.earliest <= ready && ready <= ride.latest)
-          best = Math.min(best, ride.cost + 1.7 * walk.seconds)
-      if (walk.metres <= radius('bus'))
-        for (const ride of bus.get(stop) ?? [])
-          if (ride.earliest <= ready && ready <= ride.latest)
-            best = Math.min(best, ride.cost + 1.7 * walk.seconds)
+    let plan: ReachPlan | undefined
+    function consider(ride: Option, walk: number) {
+      const ready = sim.time + walk
+      if (ride.earliest > ready || ready > ride.latest) return
+      const access = 1.7 * walk
+      if (ride.cost + access >= best) return
+      best = ride.cost + access
+      if (ride.plan) plan = { ...ride.plan, walk: ride.plan.walk + access }
     }
+    for (const [stop, walk] of network.walkRoutes(origin.id)) {
+      for (const ride of rail.get(stop) ?? []) consider(ride, walk.seconds)
+      if (walk.metres <= radius('bus'))
+        for (const ride of bus.get(stop) ?? []) consider(ride, walk.seconds)
+    }
+    if (plans && plan) plans.set(origin.id, plan)
     if (Number.isFinite(best)) result.set(origin.id, best)
   }
   return result

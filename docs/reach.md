@@ -18,6 +18,23 @@ Costs are expressed in equivalent seconds of driving. For example, ten minutes o
 
 [Transit costs](../src/city/transit-access.ts) include scheduled running time and intermediate dwell. A bus ride has a weight of 1.15 and a rail ride has a weight of 1. Walking time has a weight of 1.7 and each transfer adds 120 seconds. Waiting is estimated at half a headway with a weight of 1.8, even for infrequent services. The timetable check uses unweighted clock times. For example, a trip may become unavailable before dispatch closes because the approach walk takes longer than the time left before the last departure.
 
+## Transit breakdown
+
+For each origin with a feasible transit trip, `transitPlan.legs` lists the rides in travel order. Each leg records the line identifier, the boarding and alighting stop identifiers, and the direction along the stored stop list. Direction 1 follows the list and −1 reverses it. Staying on a loop through its first stop counts as one ride.
+
+The four components below are in weighted seconds. Their sum is the reported transit cost.
+
+| Component | Included time |
+| --- | --- |
+| `walk` | Access, egress and walks between platforms. The 45 seconds allowed at each interchange are included even when both lines use the same stop. All of this time has a weight of 1.7. |
+| `wait` | Each boarding adds 0.9 times the line's headway. |
+| `ride` | Running time with the applicable mode weight, plus intermediate dwell at a weight of 1. |
+| `transfers` | The additional penalty of 120 seconds per change, up to two changes. |
+
+For example, changing lines at a shared stop adds 76.5 weighted seconds of walking and a separate 120-second transfer penalty. The wait for the next service is added under `wait`.
+
+The catchment search excludes journeys that board a line twice or return to the initial platform. Until a feeder has been chosen, alternative connections are retained when their lines or final platforms differ. Otherwise a cheaper connection could hide the only onward trip that avoids reusing the feeder line. The [growth estimate](growth.md) keeps costs and boarding windows without tracking individual legs. It can therefore credit a trip out and back where two districts share a station.
+
 ## Scope and updates
 
 The catchment uses the current road restrictions and delays. Bus routes and running times are re-estimated on the display copy of the city because the road rules may have changed since it was loaded. The estimated path can differ from that of a bus already in service. The query may populate route caches but leaves the operating timetable, simulation state and random streams unchanged.

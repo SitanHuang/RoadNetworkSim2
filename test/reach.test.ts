@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { Game } from '../src/city/game.ts'
-import { reach } from '../src/city/reach.ts'
+import { reach, type Reach } from '../src/city/reach.ts'
 import { center } from '../src/core/geometry.ts'
 import { Simulation } from '../src/core/simulation.ts'
 import { applyFrame, FrameWriter } from '../src/runtime/frames.ts'
@@ -74,7 +74,11 @@ test('the walk and the train are reported even when driving is faster', () => {
   assert.ok(Math.abs(costs.walk! - 1.7 * path.seconds) < 1e-8)
   assert.ok(Math.abs(costs.transit! - journey.cost) < 1e-8)
   city.walk.enabled = false
-  assert.deepEqual(reach(city, sim, work).get(home.id), { car: costs.car, transit: costs.transit })
+  assert.deepEqual(reach(city, sim, work).get(home.id), {
+    car: costs.car,
+    transit: costs.transit,
+    transitPlan: costs.transitPlan,
+  })
   city.walk.enabled = true
   city.walk.share = 0
   assert.equal(reach(city, sim, work).get(home.id)?.walk, undefined)
@@ -156,4 +160,125 @@ test('a street edit can sever walking access to a district while leaving the car
     c.roads.push({ ...c.roads[0], kind: 'highway', id: c.next++, a: a.id, b: b.id, points: [a, b] })
   })
   assert.deepEqual(costs(), { car: before.car })
+})
+
+function breakdown(costs: Reach) {
+  const plan = costs.transitPlan
+  assert.ok(plan)
+  assert.equal(plan.walk + plan.wait + plan.ride + plan.transfers, costs.transit)
+  return plan
+}
+
+test('the chosen bus and train legs account for all walking, waiting, riding and changing', () => {
+  const city = corridor()
+  const [home, work] = city.zones
+  for (const p of work.polygon) p.x += 3000
+  const stops = [40, 400, 1200, 1300, 4150].map((x, i) => ({
+    id: 20 + i,
+    x,
+    y: 30,
+    parking: 0,
+    name: String(i),
+  }))
+  const local = service(25, 'Westbound', 'bus', [22, 21, 20])
+  const express = service(26, 'Express', 'metro', [23, 24])
+  city.transit = { stops, lines: [local, express] }
+  const sim = new Simulation(city)
+  const network = sim.transit.network
+  const patterns = network.inspectionPatterns()
+  const bus = patterns.find((p) => p.line.id === local.id && p.direction === -1)!
+  const metro = patterns.find((p) => p.line.id === express.id && p.direction === 1)!
+  const result = reach(city, sim, work, patterns).get(home.id)!
+  const plan = breakdown(result)
+  assert.deepEqual(plan.legs, [
+    { line: 25, from: 20, to: 22, direction: -1 },
+    { line: 26, from: 23, to: 24, direction: 1 },
+  ])
+  const access = network.walkRoutes(home.id).get(20)!.seconds
+  const egress = network.walkRoutes(work.id).get(24)!.seconds
+  const transfer = network.connections.get(22)!.get(23)!
+  assert.ok(access > 0 && transfer > 45 && egress > 0)
+  assert.ok(Math.abs(plan.walk - 1.7 * (access + transfer + egress)) < 1e-8)
+  assert.equal(plan.wait, 0.9 * (local.headway + express.headway))
+  assert.equal(plan.transfers, 120)
+  const ride = 1.15 * (bus.duration[0] + bus.duration[1]) + local.dwell + metro.duration[0]
+  assert.ok(Math.abs(plan.ride - ride) < 1e-8)
+})
+
+test('two transfers at shared stations add two 45-second walks and two change penalties', () => {
+  const city = corridor()
+  const [home, work] = city.zones
+  for (const p of work.polygon) p.x += 4800
+  const stops = [0, 2000, 4000, 6000].map((x, i) => ({
+    id: 20 + i,
+    x,
+    y: 30,
+    parking: 0,
+    name: String(i),
+  }))
+  const lines = [0, 1, 2].map((i) => service(30 + i, String(i), 'metro', [20 + i, 21 + i]))
+  city.transit = { stops, lines }
+  const sim = new Simulation(city)
+  const plan = breakdown(reach(city, sim, work).get(home.id)!)
+  assert.deepEqual(
+    plan.legs.map((l) => l.line),
+    [30, 31, 32],
+  )
+  assert.equal(plan.walk, 2 * 45 * 1.7)
+  assert.equal(plan.transfers, 240)
+  assert.equal(plan.wait, 3 * 0.9 * lines[0].headway)
+})
+
+test('riding through the first stop of a loop counts dwell without another boarding', () => {
+  const city = corridor()
+  const [home, work] = city.zones
+  for (const p of home.polygon) p.y += 1200
+  const stops = [
+    [0, 30],
+    [1200, 30],
+    [3600, 1500],
+    [0, 1230],
+  ].map(([x, y], i) => ({ id: 20 + i, x, y, parking: 0, name: String(i) }))
+  const loop = service(30, 'Loop', 'metro', [20, 21, 22, 23])
+  loop.loop = true
+  city.transit = { stops, lines: [loop] }
+  const sim = new Simulation(city)
+  const { offsets, duration } = sim.transit.network.patterns.get(loop.id)!
+  const plan = breakdown(reach(city, sim, work).get(home.id)!)
+  assert.deepEqual(plan.legs, [{ line: 30, from: 23, to: 21, direction: 1 }])
+  assert.equal(plan.transfers, 0)
+  assert.equal(plan.wait, 0.9 * loop.headway)
+  assert.ok(Math.abs(plan.ride - (offsets[4] - offsets[3] + duration[0])) < 1e-8)
+})
+
+test('two districts beside the same station do not get a round trip as transit access', () => {
+  const city = route('metro')
+  const [home, work] = city.zones
+  for (const p of work.polygon) p.x -= 1100
+  const costs = reach(city, new Simulation(city), work).get(home.id)!
+  assert.equal(costs.transit, undefined)
+  assert.equal(costs.transitPlan, undefined)
+})
+
+test('a slower connection survives when the cheaper one would reuse the approach line', () => {
+  const city = corridor()
+  city.roads = []
+  const [home, work] = city.zones
+  const stops = [650, 3000, 1700].map((x, i) => ({
+    id: 20 + i,
+    x,
+    y: 30,
+    parking: 0,
+    name: String(i),
+  }))
+  const approach = service(25, 'Approach', 'metro', [20, 21])
+  const second = service(26, 'Connector', 'metro', [21, 22])
+  second.headway = 480
+  city.transit = { stops, lines: [approach, second] }
+  const sim = new Simulation(city)
+  const plan = breakdown(reach(city, sim, work).get(home.id)!)
+  assert.deepEqual(plan.legs, [
+    { line: 25, from: 20, to: 21, direction: 1 },
+    { line: 26, from: 21, to: 22, direction: 1 },
+  ])
 })
