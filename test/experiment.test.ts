@@ -1,3 +1,5 @@
+import { Game } from '../src/city/game.ts'
+import { results } from '../src/experiment/results.ts'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { emptyCity } from '../src/core/model.ts'
@@ -188,4 +190,85 @@ test('completed means, paired change and capped means differ when access changes
   assert.equal(result.pairedDelta, 6)
   assert.equal(result.matched, 1)
   assert.equal(result.origins[0].id, 4)
+})
+
+function crossroads() {
+  const city = emptyCity()
+  const [east, south, west, north] = [p(350), p(0, 350), p(-350), p(0, -350)].map(
+    (end) => addRoad(city, [p(0), end], 'street')[0],
+  )
+  const node = city.nodes.find((n) => n.id === east.a)!
+  Object.assign(node, { control: 'signal', cycle: 60, split: 0.25, offset: 0, priority: east.id })
+  city.regional = {
+    pairs: [east.b, west.b, west.b, east.b, north.b, south.b, south.b, north.b],
+    hourly: 2400,
+  }
+  const after = structuredClone(city)
+  after.nodes.find((n) => n.id === node.id)!.split = 0.75
+  const spec = {
+    before: city,
+    after,
+    start: 8 * 3600,
+    minutes: 10,
+    seed: 119,
+    scale: 1,
+    warmup: 5,
+    limit: 5,
+  }
+  return { spec, id: node.id, east, south }
+}
+
+test('a signal split changes queue time on both axes within the comparison window', () => {
+  const { spec, id, east, south } = crossroads()
+  const result = compare(spec)
+  const first = result.junctions[0]
+  assert.equal(first.id, id)
+  assert.equal(first.edited, true)
+  assert.equal(first.arms.length, 4)
+  const main = first.arms.find((r) => r.edge === -east.id)!
+  const cross = first.arms.find((r) => r.edge === -south.id)!
+  assert.ok(main.before!.missed > main.after!.missed)
+  assert.ok(main.before!.queue > main.after!.queue)
+  assert.ok(cross.before!.queue < cross.after!.queue)
+  for (const arm of first.arms) {
+    for (const data of [arm.before!, arm.after!]) {
+      assert.ok(data.greens > 0 && data.greens <= spec.minutes)
+      assert.ok(data.missed <= data.greens)
+    }
+  }
+  const longer = compare({ ...spec, limit: 10 })
+  assert.deepEqual(longer.junctions, result.junctions)
+  const equal = compare({ ...spec, after: spec.before })
+  for (const junction of equal.junctions) {
+    assert.equal(junction.edited, false)
+    for (const arm of junction.arms) assert.deepEqual(arm.before, arm.after)
+  }
+})
+
+test('a removed arm remains separate from a road rebuilt with the old ID and new endpoints', () => {
+  const { spec, east, id } = crossroads()
+  const road = spec.after.roads.find((r) => r.id === east.id)!
+  const node = spec.after.nodes.find((n) => n.id === road.b)!
+  const fresh = { ...node, id: spec.after.next++ }
+  spec.after.nodes.push(fresh)
+  road.b = fresh.id
+  const intersection = compare(spec).junctions.find((j) => j.id === id)!
+  const arms = intersection.arms.filter((r) => r.edge === -east.id)
+  assert.equal(arms.length, 2)
+  assert.ok(arms.some((r) => r.before && !r.after))
+  assert.ok(arms.some((r) => r.after && !r.before))
+})
+
+test('a quiet departure window still reports the queue left by warm-up traffic', () => {
+  const { spec, east } = crossroads()
+  const west = spec.before.roads[2]
+  spec.before.regional = { pairs: [east.b, west.b], hourly: 65 }
+  const result = compare({ ...spec, minutes: 1, seed: 2, limit: 2 })
+  assert.equal(result.trips, 0)
+  const arm = result.junctions[0].arms.find((row) => row.edge === -east.id)!
+  assert.equal(arm.before!.greens, 1)
+  assert.ok(arm.before!.queue > 0)
+  const html = results(new Game(spec.after), result, false)
+  assert.match(html, /No trips/)
+  assert.match(html, /Signal approaches/)
 })

@@ -1,3 +1,4 @@
+import type { JunctionComparison } from './approaches.ts'
 import type { City } from '../core/model.ts'
 
 // A measured request can arrive in time, fail outright (null) or still be
@@ -23,6 +24,7 @@ export type Comparison = {
   gained: number
   lost: number
   origins: Origin[]
+  junctions: JunctionComparison[]
 }
 
 function summarize(samples: Sample[], scenario: 'before' | 'after', deadline: number): Outcome {
@@ -95,5 +97,6 @@ export function report(city: City, samples: Sample[], limit: number): Comparison
     lost,
     pairedDelta: matched ? change / matched : null,
     origins,
+    junctions: [],
   }
 }

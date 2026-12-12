@@ -16,7 +16,12 @@ import { referenceImage } from './ui/reference-image.ts'
 import { calendarAction, calendarChange, updateCalendar } from './events/ui.ts'
 import { installTips } from './ui/tips.ts'
 import { walkAction, updateWalk } from './walk/ui.ts'
-import { disposeExperiment, experimentPanel, experimentAction } from './experiment/ui.ts'
+import {
+  selectTrialJunction,
+  disposeExperiment,
+  experimentPanel,
+  experimentAction,
+} from './experiment/ui.ts'
 import { incidentList } from './ui/incidents.ts'
 import { intentDetail } from './ui/intent.ts'
 import { terrainAction } from './terrain/ui.ts'
@@ -679,6 +684,7 @@ async function change(target: HTMLInputElement) {
     return
   }
   if (dialog.open) {
+    if (key === 'trial-junction') return selectTrialJunction(game, Number(value))
     if (key.startsWith('cal/')) {
       if (calendarChange(game, key, value)) await action('events')
       return

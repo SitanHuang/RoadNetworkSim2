@@ -1,3 +1,4 @@
+import { Approaches } from './approaches.ts'
 import type { City } from '../core/model.ts'
 import { Random } from '../core/demand.ts'
 import type { Surge, Trip } from '../core/demand.ts'
@@ -37,6 +38,7 @@ export function compare(spec: TrialSpec, progress?: (fraction: number) => void):
     deadline = limit * 60
   const before = new Simulation({ ...spec.before, transit: undefined }, begin, seed)
   const after = new Simulation({ ...spec.after, transit: undefined }, begin, seed)
+  const approaches = new Approaches(before, after)
   before.demand.events = spec.events ?? []
   const adapt = matchAccess(before, after)
   const demand = new Random(seed),
@@ -78,6 +80,10 @@ export function compare(spec: TrialSpec, progress?: (fraction: number) => void):
     }
     before.step(0, true)
     after.step(0, true)
+    if (before.time > start && before.time <= end && before.tick % (60 / dt) === 0) {
+      approaches.record('before', before.roadSamples.last)
+      approaches.record('after', after.roadSamples.last)
+    }
     const done = Math.floor(((before.time - begin) / duration) * 99)
     if (done > percent) {
       progress?.(done / 100)
@@ -85,6 +91,7 @@ export function compare(spec: TrialSpec, progress?: (fraction: number) => void):
     }
   }
   const result = report(spec.before, samples, limit)
+  result.junctions = approaches.report()
   progress?.(1)
   return result
 }

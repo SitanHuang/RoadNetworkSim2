@@ -438,3 +438,20 @@
   height: 100%;
   background: var(--alert);
 }
+.trial-signals .row > select {
+  width: 62%;
+}
+.trial-signals td:first-child .ref {
+  max-width: 175px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.trial-signals th:last-child {
+  width: 134px;
+  text-align: center;
+}
+.trial-signals tfoot {
+  background: var(--faint);
+  font-weight: 600;
+}

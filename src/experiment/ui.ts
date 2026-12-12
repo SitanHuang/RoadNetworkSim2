@@ -1,3 +1,4 @@
+import { junctionRows } from './junction-results.ts'
 import type { Game } from '../city/game.ts'
 import type { Surge } from '../core/demand.ts'
 import type { City } from '../core/model.ts'
@@ -9,7 +10,7 @@ import { results } from './results.ts'
 import { startWorker } from '../runtime/launch.ts'
 
 type Settings = Required<Pick<TrialSpec, 'start' | 'minutes' | 'warmup' | 'limit' | 'seed'>>
-type Run = { settings: Settings; revision: number; result: Comparison }
+type Run = { settings: Settings; revision: number; result: Comparison; junction?: number }
 type State = {
   reference: City
   events: Surge[]
@@ -122,7 +123,15 @@ function startTrial(game: Game, state: State, settings: Settings, render: () => 
 
 function summary(settings: Settings) {
   const { start, minutes, seed, warmup, limit } = settings
-  return `Day ${day(start)} · ${clock(start)}–${clock(start + minutes * 60)} · ${warmup} min warm-up · ${limit} min limit · Seed ${seed}`
+  return `Day ${day(start)} · ${clock(start)}–${clock(start + minutes * 60)} · ${Math.min(start / 60, warmup)} min warm-up · ${limit} min limit · Seed ${seed}`
+}
+
+export function selectTrialJunction(game: Game, id: number) {
+  const run = sessions.get(game)?.previous
+  const junction = run?.result.junctions.find((j) => j.id === id)
+  if (!run || !junction) return
+  run.junction = id
+  el('trial-junction-results').innerHTML = junctionRows(game, junction)
 }
 
 export function experimentPanel(game: Game) {
@@ -162,7 +171,7 @@ export function experimentPanel(game: Game) {
       ${previous ? `<p>Last result · Revision ${previous.revision} · ${summary(previous.settings)}</p>` : ''}
       ${previous && previous.revision !== game.revision ? '<p class="bad">The plan has changed since this run. Run again to include the edits.</p>' : ''}
     </section>
-    ${previous ? results(game, previous.result, state.improvements) : ''}`
+    ${previous ? results(game, previous.result, state.improvements, previous.junction) : ''}`
 }
 
 export function experimentAction(command: string, game: Game, render: () => void) {
