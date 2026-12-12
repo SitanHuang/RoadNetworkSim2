@@ -61,6 +61,9 @@ test('the Chicago starter connects named expressway exits, stations and neighbou
     assert.ok(game.sim.demand.gates.get(zone.id)!.length, zone.name + ' has no road')
     assert.ok(game.access.get(zone.id)! > 0, zone.name + ' has no access')
   }
+  assert.equal(city.zones.find((z) => z.name === 'LaSalle Street')?.parkingSeconds, 2100)
+  assert.equal(city.zones.find((z) => z.name === 'Soldier Field')?.parkingSeconds, 1500)
+  assert.equal(city.zones.find((z) => z.name === 'River North')?.parkingSeconds, 1260)
   const saved = Game.load(JSON.parse(JSON.stringify(game.save())))
   assert.equal(saved.city.roads.length, city.roads.length)
   assert.equal(saved.city.transit!.lines.length, city.transit!.lines.length)

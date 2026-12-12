@@ -124,7 +124,11 @@ export function chicagoDistricts(city: City) {
       x: Math.round(c.x + (u * width * cos - v * depth * sin) / 2),
       y: Math.round(c.y + (u * width * sin + v * depth * cos) / 2),
     }))
+    const core = lat >= 41.877 && lat <= 41.887 && lon >= -87.637 && lon <= -87.618
+    const downtown = lat >= 41.85 && lat <= 41.904 && lon >= -87.655
+    const parkingSeconds = use === 'stadium' ? 1500 : core ? 2100 : downtown ? 1260 : undefined
     city.zones.push({
+      ...(parkingSeconds ? { parkingSeconds } : {}),
       name,
       use,
       occupied,
