@@ -59,8 +59,18 @@ function build(plan: Plan, specs: Spec[]): City {
     city.roads.push({ id: city.next++, name, a: a.id, b: b.id, points, kind, lanes, oneWay, speed, bridge, closed: false })
   }
 
-  const marks = rows.map(r => new Map<number, number>(r.from === undefined ? [] : [[r.from, r.from], [r.to!, r.to!]]))
-  for (const c of plan.cross) for (const [r, u] of c.stops) marks[r].set(Math.round(wrap(r, u)), wrap(r, u))
+  const marks = rows.map(() => new Map<number, number>())
+  const mark = (r: number, u: number) => {
+    const w = wrap(r, u)
+    marks[r].set(Math.round(w), w)
+  }
+  rows.forEach((row, r) => {
+    if (row.from !== undefined) {
+      mark(r, row.from)
+      mark(r, row.to!)
+    }
+  })
+  for (const c of plan.cross) for (const [r, u] of c.stops) mark(r, u)
   rows.forEach((row, r) => {
     if (!row.name) return
     const us = [...marks[r].values()].sort((a, b) => a - b)

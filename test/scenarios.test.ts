@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { City, Point, Road, Zone } from '../src/core/model.ts'
 import { starter, metropolis } from '../src/city/scenarios.ts'
-import { area, distance, inside, project } from '../src/core/geometry.ts'
+import { area, distance, inside, length, project } from '../src/core/geometry.ts'
 
 function uniqueIds(city: City) {
   const all = [...city.nodes, ...city.roads, ...city.zones].map(o => o.id)
@@ -68,6 +68,8 @@ function checkGeometry(city: City, w: number, h: number) {
   for (const r of city.roads) {
     assert.ok(r.name.length > 0)
     assert.ok(r.points.length >= 2)
+    assert.notEqual(r.a,r.b,`${r.name} has the same junction at both ends`)
+    assert.ok(length(r.points)>0,`${r.name} has zero length`)
     assert.ok(distance(r.points[0], byId.get(r.a)!) < 1e-6, `${r.name} start`)
     assert.ok(distance(r.points.at(-1)!, byId.get(r.b)!) < 1e-6, `${r.name} end`)
     assert.ok(sharpest(r) < 15, `${r.name} has a sharp bend`)
