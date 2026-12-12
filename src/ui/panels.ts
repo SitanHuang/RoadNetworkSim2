@@ -54,18 +54,46 @@ function roadFields(r: Pick<Road, 'kind' | 'speed' | 'lanes' | 'oneWay' | 'bridg
 }
 
 export function search(city: City, q: string) {
-  const match = (s: string) => s.toLowerCase().includes(q.trim().toLowerCase())
-  const zones = city.zones
-    .filter((z) => match(z.name))
+  const query = q.trim().toLowerCase()
+  const id = Number(query.replace(/^#/, ''))
+  const match = (s: string) => s.toLowerCase().includes(query)
+  const rows = city.zones
+    .filter((z) => z.id === id || match(z.name))
     .map((z) => btn('zone-id/' + z.id, icon('zone') + esc(z.name), 'flat'))
-  const roads = new Map<string, Road>()
-  for (const r of city.roads) if (match(name(r))) roads.set(name(r), r)
-  return (
-    [
-      ...zones,
-      ...[...roads.values()].map((r) => btn('focus/' + r.id, icon('road') + esc(name(r)), 'flat')),
-    ].join('') || '<p>No matches</p>'
-  )
+  if (query) {
+    for (const node of city.nodes) {
+      const label = node.name || node.gateway?.name || ''
+      if (node.id !== id && query !== 'junction ' + node.id && !match(label)) continue
+      rows.push(
+        btn(
+          'node-id/' + node.id,
+          esc(label ? label + ' · Junction ' + node.id : 'Junction ' + node.id),
+          'flat',
+        ),
+      )
+    }
+  }
+  const groups = new Map<string, Road[]>()
+  for (const road of city.roads) {
+    const label = name(road)
+    if (road.id !== id && query !== 'road ' + road.id && !match(label)) continue
+    const group = groups.get(label)
+    if (group) group.push(road)
+    else groups.set(label, [road])
+  }
+  for (const [label, roads] of groups) {
+    const list = roads.map((road) => {
+      const suffix = roads.length > 1 ? ' · #' + road.id : ''
+      const tip = 'Road ' + road.id + ' · ' + road.a + (road.oneWay ? ' → ' : ' ↔ ') + road.b
+      return btn('focus/' + road.id, icon('road') + esc(label + suffix), 'flat', tip)
+    })
+    if (roads.length > 1 && query !== label.toLowerCase()) {
+      rows.push(
+        `<details><summary>${esc(label)} · ${roads.length} sections</summary>${list.join('')}</details>`,
+      )
+    } else rows.push(...list)
+  }
+  return rows.join('') || '<p>No matches</p>'
 }
 
 export function panel(game: Game, v: View) {
@@ -121,7 +149,7 @@ export function panel(game: Game, v: View) {
       }`
   }
   if (v.tool === 'search')
-    return `${head('Find')}<section><input id="query" class="wide" placeholder="Road or district" aria-label="Find a road or district"><div id="results">${search(city, '')}</div></section>`
+    return `${head('Find')}<section><input id="query" class="wide" placeholder="Name, Road 42 or Junction 15" aria-label="Find a road, junction or district"><div id="results">${search(city, '')}</div></section>`
   if (v.tool === 'route') return routePanel(game, v)
   const hit = v.selection
   if (!hit) return ''

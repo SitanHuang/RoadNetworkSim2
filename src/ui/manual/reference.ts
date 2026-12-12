@@ -25,7 +25,7 @@ const shortcuts = [
   ['Centre a linked place', 'Right-click its name in the inspector'],
   ['Previous selection', 'Backspace'],
   ['Fit map', 'F'],
-  ['Find a name', 'Ctrl + F'],
+  ['Find a name or ID', 'Ctrl + F'],
   ['Toggle traffic', 'T'],
   ['Pause / resume', 'Space'],
   ['Change speed', '[ / ]'],
