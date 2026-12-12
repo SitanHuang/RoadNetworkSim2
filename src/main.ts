@@ -327,6 +327,14 @@ async function action(command: string) {
         true,
       )
       break
+    case 'queue-history':
+      corridor = new Corridor(game, Math.abs(id), windowSize)
+      corridor.select('corridor-mode', 'queue')
+      corridor.select('corridor-direction', id < 0 ? 'reverse' : 'forward')
+      show('corridor-view', corridor.html())
+      dialog.scrollTop = 0
+      corridor.center(el('modal'))
+      break
     case 'corridor-view':
       corridor = new Corridor(game, id, v.roadMinutes)
       show(key, corridor.html())
@@ -501,6 +509,7 @@ async function action(command: string) {
       else render()
       break
     case 'stats':
+      if (arg === 'trend') windowSize = trend
       show(key, analytics(game, windowSize, series, journeyMode, journeyScope))
       break
     case 'cal':

@@ -1,3 +1,4 @@
+import { queueReport } from './roads/queue-report.ts'
 import { transitStats } from '../transit/stats.ts'
 import { reasons } from '../core/losses.ts'
 import type { Reason } from '../core/losses.ts'
@@ -259,7 +260,7 @@ function overview(game: Game, minutes: number, includeHistory = true) {
       ${sim.incidents.active.length ? btn('events', sim.incidents.active.length + ' lane closures', 'danger') : ''}
       ${game.policy.mode === 'budget' ? row('Balance', num(game.policy.balance)) : ''}
     </div></div>
-    <div class="dock">${group('Time series', select('trend', '', minutes, { 15: '15 min', 30: '30 min', 60: '1 h', 180: '3 h', 360: '6 h', 720: '12 h', 1440: '24 h' }) + btn('stats', icon('expand', 14), 'clear', 'Expand statistics'))}
+    <div class="dock">${group('Time series', select('trend', '', minutes, { 15: '15 min', 30: '30 min', 60: '1 h', 180: '3 h', 360: '6 h', 720: '12 h', 1440: '24 h' }) + btn('stats/trend', icon('expand', 14), 'clear', 'Expand statistics'))}
       ${includeHistory ? `<div class="plots" data-live="history">${h.length ? plot('active') + plot('speed') + plot('stopped', true) : '<p>Sampling every minute</p>'}</div>` : ''}
     </div>
     <div class="dock" data-live="queues">${group('Queues by approach', '<span class="mono">every 10 s</span>')}${bottlenecks(game)}</div>
@@ -359,6 +360,7 @@ export function analytics(
     <div class="stats">${(Object.keys(series) as Series[]).map(comparison).join('')}</div>
   </section>
   <section>${tabs('series', series, key)}<div class="plots"><div class="row"><span>${series[key]} (${units[key] || 'veh'})</span><b class="readout" data-readout="${key}"></b></div>${chart(samples, key, 910, 180, base)}</div></section>
+  ${queueReport(game, windowSize)}
   ${journeyPlot(game.sim.districtTrips, windowSize, mode, scope)}
   <section><div class="grid">
     <div><h3>Road arrivals by purpose · ${coverage(trips)}</h3>${

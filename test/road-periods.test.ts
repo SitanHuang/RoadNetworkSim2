@@ -1,3 +1,4 @@
+import { queueRanking } from '../src/ui/roads/history.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Game } from '../src/city/game.ts'
@@ -289,15 +290,15 @@ test('the queue map follows the busier direction and includes quiet minutes in i
   v.trafficMetric = 'queue'
   assert.match(mapWindowButtons(v), /traffic-metric\/queue/)
   sample(1, 0, 1, 0)
-  assert.match(roadHint(game, road, v), /1 queued.*2% of storage/)
+  assert.match(roadHint(game, road, v), /1 queued.*1\.8% of storage/)
   Object.assign(game.sim.traffic.get(-6)!, { queue: 30, count: 30, speed: 0 })
   sample(2, 0, 10, 0)
-  assert.match(roadHint(game, road, v), /30 queued.*53% of storage/)
+  assert.match(roadHint(game, road, v), /30 queued.*52\.5% of storage/)
   Object.assign(game.sim.traffic.get(-6)!, { queue: 0, count: 0 })
   sample(3, 0, 0)
   for (const minutes of [15, 180, 360, 1440]) {
     v.mapMinutes = minutes
-    assert.match(roadHint(game, road, v), /10.0 queued.*18% of storage/)
+    assert.match(roadHint(game, road, v), /10.0 queued.*17\.5% of storage/)
   }
 })
 
@@ -315,4 +316,27 @@ test('a stopped car on a long street is shown as a light speed sample, not a ful
   sample(2, 0, 10, 0)
   drawRoads(ctx, game, v, [road], overlays(v))
   assert.equal(ctx.strokeStyle, speeds[0][0])
+})
+
+test('queue rankings accumulate vehicle-minutes by direction across sparse and grouped readings', () => {
+  const { game, sample } = scene()
+  for (const minute of [1, 2, 4, 16]) {
+    const queue = minute === 1 ? 6 : 0
+    Object.assign(game.sim.traffic.get(-6)!, { count: queue, queue, flow: 2 })
+    sample(minute, 1, 2)
+  }
+  const ranking = queueRanking(game, 1440)
+  assert.deepEqual(
+    ranking.map((r) => r.edge.id),
+    [6, -6],
+  )
+  assert.equal(ranking[0].queue, 8)
+  assert.equal(ranking[0].samples, 4)
+  assert.equal(ranking[1].exits, 8)
+  assert.deepEqual(
+    queueRanking(game, 15).map((r) => r.edge.id),
+    [6],
+  )
+  sample(17, 1, 12)
+  assert.equal(queueRanking(game, 15)[0].queue, 16)
 })

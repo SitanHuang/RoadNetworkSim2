@@ -47,7 +47,13 @@ try {
     await trend.focus()
     await trend.selectOption(String(period))
     assert.equal(await plot.getAttribute('data-size'), String(available))
-    assert.equal(await plot.getAttribute('data-window'), String(period))
+    assert.equal(await plot.getAttribute('data-window'), String(available))
+    if (period === 1440) {
+      await click('stats/trend')
+      assert.equal(await page.locator('dialog [data-action="window/1440"].on').count(), 1)
+      await click('close')
+      await trend.focus()
+    }
     assert.equal(await trend.evaluate((select) => document.activeElement === select), true)
   }
   await shot('home')

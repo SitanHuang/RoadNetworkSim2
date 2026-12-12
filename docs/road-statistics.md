@@ -18,6 +18,12 @@ Click a reason under **First in queue** to inspect the queued vehicle nearest th
 
 When an exit is full, click its road name and check the next junction. Extra green time at the first light may have little effect until traffic can leave the second one.
 
+## Queue ranking
+
+In **Statistics**, approaches are ranked by the sum of the minute queue samples during the selected period. One slow vehicle in one sample contributes one vehicle-minute. This is a sampled estimate of time spent below 1.4 m/s, so short queues between readings can be missed. The ranking includes both directions independently. Ten cars waiting for three minutes have the same weight as three waiting for ten.
+
+Each row links to the road, its downstream junction and the corridor chart for that direction. The traces have a common vertical scale in vehicles. The highest bar represents the largest sample or, for periods over three hours, the largest quarter-hour mean. Missing readings have a shaded background. The current quarter can be incomplete.
+
 ## Turns and demand
 
 **Turns** groups vehicles on the section by their next planned move. **Queue** counts the slow vehicles making that move. **Ahead** counts the queue in the direction they plan to join, sampled every ten seconds. **End** includes trips that finish at a driveway or at the end of the section.

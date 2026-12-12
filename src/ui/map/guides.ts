@@ -67,7 +67,7 @@ export function mapWindowButtons(v: View) {
           'traffic-metric/queue',
           'Queues',
           pressure ? 'on' : '',
-          'Estimated share of lane length occupied by queues in the busier direction, at 7 m per vehicle',
+          'Higher of the two directional estimates. Each vehicle below 5 km/h counts as 7 m of lane space.',
         )
       : ''
   const live = pressure

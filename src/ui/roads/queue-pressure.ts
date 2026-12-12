@@ -23,7 +23,7 @@ export function queuePressure(game: Game, road: Road, minutes: number) {
 }
 
 export const pressureBands = [
-  ['#b5c1c6', '<4%'],
+  ['#98abb3', '<4%'],
   ['#d9a540', '4–18%'],
   ['#da7027', '18–40%'],
   ['#bd3a20', '>40% of storage'],

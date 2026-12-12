@@ -1,3 +1,4 @@
+import type { Edge, Graph } from '../../core/routes.ts'
 import { classifyExits, roadCounts } from '../../core/road-mix.ts'
 import type { Game } from '../../city/game.ts'
 import type { Road } from '../../core/model.ts'
@@ -198,4 +199,33 @@ export function historicalRoad(game: Game, road: Road, minutes: number) {
   const result = { count, flow, ratio: count ? ratio / (10 * count) : 0 }
   log.map.set(road.id, result)
   return result
+}
+
+type RankedApproach = Pick<WindowTotals, 'queue' | 'exits' | 'samples'> & { edge: Edge }
+const rankings = new WeakMap<
+  Log,
+  { graph: Graph; minute: number; minutes: number; rows: RankedApproach[] }
+>()
+
+// Each recorded minute carries the same weight. Keep the busiest eight
+// directions and only build their detailed traces once the ranking is known.
+export function queueRanking(game: Game, minutes: number) {
+  const log = history(game)
+  const { graph, minute } = log
+  const last = rankings.get(log)
+  if (last?.minute === minute && last.minutes === minutes && last.graph === graph) return last.rows
+  const first = firstRoadMinute(game, minutes)
+  const rows: RankedApproach[] = []
+  for (const [id, slot] of log.directions) {
+    if (!slot.data) continue
+    const { queue, exits, samples } = mapTotals(log, slot, minutes, first)
+    if (!queue || (rows.length === 8 && queue <= rows[7].queue)) continue
+    const edge = graph.edges.get(id)!
+    let rank = rows.length
+    while (rank && queue > rows[rank - 1].queue) rank--
+    rows.splice(rank, 0, { edge, queue, exits, samples })
+    if (rows.length > 8) rows.pop()
+  }
+  rankings.set(log, { graph, minute, minutes, rows })
+  return rows
 }

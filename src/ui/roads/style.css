@@ -252,3 +252,17 @@
     border-left: 0;
   }
 }
+.queue-report td:first-child button {
+  max-width: 188px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.queue-report td:last-child button {
+  display: block;
+  color: var(--label);
+  padding: 0;
+}
+.queue-report td:last-child button:hover {
+  color: var(--accent);
+}

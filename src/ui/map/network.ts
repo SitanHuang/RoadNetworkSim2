@@ -46,7 +46,7 @@ export function roadHint(game: Game, road: Road, v: View) {
       ' · ' +
       queued.toFixed(v.mapMinutes ? 1 : 0) +
       ' queued · ≈' +
-      Math.round(100 * share) +
+      (100 * share).toFixed(1) +
       '% of storage'
     )
   }
@@ -131,7 +131,7 @@ function roadColor(game: Game, r: Road, v: View) {
   if (r.closed) return '#b94a33'
   if (v.layer === 'speed' && v.trafficMetric === 'queue') {
     const data = queuePressure(game, r, v.mapMinutes)
-    if (!data) return '#c5cbcd'
+    if (!data) return '#d4d9dd'
     const { share } = data
     return pressureBands[share > 0.4 ? 3 : share > 0.18 ? 2 : share >= 0.04 ? 1 : 0][0]
   }
