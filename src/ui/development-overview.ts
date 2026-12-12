@@ -1,3 +1,4 @@
+import { marketName } from './market.ts'
 import { developmentReport, growthBand, type GrowthMetric } from '../city/growth-report.ts'
 import type { Game, DevelopmentSample } from '../city/game.ts'
 import { uses } from '../core/model.ts'
@@ -45,10 +46,16 @@ type Report = ReturnType<typeof developmentReport>
 const reports = new WeakMap<Game, { key: string; report: Report; byId: Map<number, District> }>()
 
 function current(game: Game) {
-  const { mode, pace, densify, balance } = game.policy
-  const key = [game.revision, game.development.at(-1)!.time, mode, pace, densify, balance < 0].join(
-    '/',
-  )
+  const { mode, market, pace, densify, balance } = game.policy
+  const key = [
+    game.revision,
+    game.development.at(-1)!.time,
+    mode,
+    market,
+    pace,
+    densify,
+    balance < 0,
+  ].join('/')
   let saved = reports.get(game)
   if (saved?.key !== key) {
     const report = developmentReport(game)
@@ -69,7 +76,7 @@ const details = {
   construction:
     'Progress towards adding floor space. Select a district to see its current constraints and density limit.',
   access:
-    'Homes are scored by access to jobs and services, and workplaces by access to residents. The least accessible districts are listed first.',
+    'Homes are scored by access to jobs and services, and workplaces by access to residents. Select a district to compare travel costs. Construction requires 80% access.',
   density:
     'Residents in housing districts or occupied jobs in workplaces per hectare. Special destinations are excluded.',
 }
@@ -187,7 +194,7 @@ export function developmentOverview(game: Game, metric: GrowthMetric) {
       : '<section>The first change is recorded at the next five-minute update.</section>'
   return `<div class="growth-overview">${header}
   <table><thead><tr><th>City</th><th>Now</th><th>Capacity</th><th>Next hour</th></tr></thead><tbody>${rows.join('')}</tbody></table>
-  <section>${row('Jobs minus resident workers', signed(balance))}${row('Under construction', num(building) + ' / ' + num(districts.length))}
+  <section>${row('Development market', marketName(game))}${row('Jobs minus resident workers', signed(balance))}${row('Under construction', num(building) + ' / ' + num(districts.length))}
   ${game.policy.mode === 'fixed' || !game.policy.pace ? '<p>Occupancy and construction are held.</p>' : ''}</section>
   <div class="head"><h1>Recorded change</h1><span class="mono">5 min · up to 24 h</span></div>
   ${trend}

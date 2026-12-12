@@ -41,12 +41,21 @@ export const city: Record<string, [string, string]> = {
       <li><b>Hold occupancy</b> keeps current counts while demand varies by time of day. <b>Development pace</b> sets the number of development hours per city hour when growth is enabled. <b>Trip multiplier</b> changes the rate of new trips.</li>
       <li><b>Access with budget</b> adds construction costs, upkeep and taxes to Access and jobs.</li>
     </ul>
+    <h3>Development market</h3>
+    <p>Open <b>City</b> and choose <b>Access and jobs</b> or <b>Access with budget</b>. A wider market allows districts with longer trips to grow. Compare current occupancy, the target at current capacity and the change expected over the next hour. The setting takes effect as soon as you choose it. Existing residents and jobs move gradually.</p>
+    <p>If every activity has the travel cost listed below, access is about 80%. This is the minimum for construction. A shorter trip to one activity can offset a longer trip to another. These times place no limit on individual journeys.</p>
+    <table><thead><tr><th>Market</th><th>Cost</th><th>Use</th></tr></thead><tbody>
+    <tr><td>Local</td><td>4.5 min</td><td>Short trips in a compact town. Also used for saves without a market setting.</td></tr>
+    <tr><td>City</td><td>10 min</td><td>Commuting across town. The two Urban maps open with this setting and projects already under construction.</td></tr>
+    <tr><td>Regional</td><td>15 min</td><td>Longer journeys between towns or to distant jobs.</td></tr></tbody></table>
     <h3>Construction</h3>
     <p>Enable <b>Allow denser development</b> under Access and jobs or Access with budget. In a new city, the default pace is 8×. Older saves keep their previous pace and begin with expansion off. A manual capacity change checks <b>Lock capacity</b>. Clear it to allow construction again.</p>
     <p>Inspect a district under <b>Development</b>. Every five minutes, some of the gap between current occupancy and the target is closed. The one-hour estimate assumes access, jobs per worker and the budget stay unchanged. For example, if homes cannot fill because of a shortage of jobs, try adding offices on a connecting street.</p>
     <p>Construction requires at least 80% access and both occupancy and its target must reach 80% of capacity. Progress pauses if these conditions lapse or the city goes into debt. After 24 development hours (three city hours at 8×), up to 20% more space becomes available. New occupants move in gradually. Better access can raise the density limit at 90% and 96%.</p>
     <h3>Access score</h3>
-    <p>Access is recalculated after layout edits and every five simulated minutes. For each activity the best combination of destination size and travel cost is used. For a full-weight site, a 20-minute cost scores about 37%. Housing scores combine work, shopping and other activities.</p>
+    <p>Access is recalculated after layout edits and every five simulated minutes. For each activity the best combination of destination size and travel cost is used. Before the market adjustment, a 20-minute cost scores about 37%. Housing scores combine work, shopping and other activities.</p>
+    <p>Select a district and scroll to <b>Access to destinations</b>. Each row gives the site and mode with the lowest weighted cost for one activity. Hover over the minutes to separate travel cost from the penalty for a small site. Hover over the name to locate the site, right-click to centre the map or click to inspect it. Individual travellers can choose other sites. Their recorded trips appear under Journeys.</p>
+    <p><b>No route</b> means this activity contributes zero. If there are no occupied sites or gateways for an activity anywhere on the map, it is left out of the average. A wider market cannot restore a missing connection.</p>
     <p>Occupied sites are compared with the largest of their type, up to 2,000 occupants. Gateway flows are compared with 900 vehicles per peak hour in the relevant direction. Through traffic is excluded. Below the reference size, a site with half the occupants or flow receives about 90% of the weight.</p>
     <p>Road access includes turns, signals, congestion, local travel to the entrance and any parking penalty above 210 s. Walking routes up to 4 km count when walking is enabled with a positive share. Up to two transfers are allowed by public transport if the connecting services are running. Seat availability, competition for jobs and park and ride are omitted from this estimate.</p>
     <h3>Road costs</h3>

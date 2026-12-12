@@ -31,6 +31,7 @@ export function applySetting(game: Game, v: View, key: string, value: string | n
     game.policy.mode = value as typeof game.policy.mode
   }
   if (key === 'rain' || key === 'frequency') game.sim.conditions[key] = Number(value)
+  if (key === 'market') game.policy.market = value as typeof game.policy.market
   if (key === 'densify') game.policy.densify = !!value
   if (key === 'pace') game.policy.pace = Number(value)
   if (key === 'scale') game.scale = Number(value)

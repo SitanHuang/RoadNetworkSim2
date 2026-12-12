@@ -1,3 +1,4 @@
+import { marketSettings } from './market.ts'
 import type { Game } from '../city/game.ts'
 import { calendarPanel } from '../events/ui.ts'
 import { controls } from './navigation.ts'
@@ -52,6 +53,7 @@ export function citySettings(game: Game, v: View) {
     ${select('mode', 'Development', policy.mode, { access: 'Access and jobs', planned: 'Planned growth', fixed: 'Hold occupancy', budget: 'Access with budget' })}
     ${input('pace', 'Development pace', policy.pace, 'min="0" max="48" step=".1"')}
     ${input('densify', 'Allow denser development', !!policy.densify)}
+    ${marketSettings(game)}
     ${input('scale', 'Trip multiplier', game.scale, 'min="0" max="8" step=".1"')}
     ${input('holdDemand', 'Hold demand time', policy.demandMinute !== undefined)}
     ${

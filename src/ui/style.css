@@ -1532,3 +1532,34 @@ input[type='color'] {
   line-height: 1.5;
   margin-bottom: 4px;
 }
+.connections {
+  table-layout: fixed;
+}
+.connections th:first-child {
+  width: 65px;
+}
+.connections th:nth-child(3) {
+  width: 53px;
+}
+.connections th:last-child {
+  width: 48px;
+}
+.connections td,
+.connections th {
+  padding: 3px 4px;
+}
+.connections th:nth-child(2) {
+  text-align: left;
+}
+.connections td button.ref {
+  max-width: 100%;
+  justify-content: flex-start;
+  white-space: nowrap;
+}
+.connections td[title],
+.connections th[title] {
+  cursor: help;
+}
+#market-preview {
+  margin: 6px 0 10px;
+}

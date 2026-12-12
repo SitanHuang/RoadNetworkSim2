@@ -1,4 +1,5 @@
 import { catchmentPanel } from './catchment.ts'
+import { connectionsPanel } from './market.ts'
 import { growthPanel } from './growth.ts'
 import { develops } from '../city/development.ts'
 import { routePanel } from './route-panel.ts'
@@ -182,9 +183,9 @@ export function detail(game: Game, hit: Selection, v: View) {
           : 'Disconnected',
       ) +
       row('Street entrances', sim.demand.driveways.get(z.id)!.length) +
-      row('Access score', (Math.floor((game.access.get(z.id) ?? 0) * 1000) / 10).toFixed(1) + '%') +
       entryDetail(sim, z.id) +
       growthPanel(game, z) +
+      connectionsPanel(game, z.id) +
       districtModesPanel(game, z.id, v.districtMinutes)
     )
   }

@@ -5,6 +5,8 @@ const fields: Record<string, string> = {
   trend: 'Set the visible history for the three charts in the network panel.',
   cityName: 'This name appears on the map toolbar and in new snapshots.',
   mode: 'Choose whether occupancy follows access to jobs and services, grows at a set pace or stays fixed. Budget mode adds construction costs.',
+  market:
+    'Travel cost at which a full-size destination gives 80% access. A wider market supports longer commutes. Route costs stay the same.',
   pace: 'Development hours per city hour. At 8×, an eligible project takes three hours. Zero pauses occupancy and construction.',
   densify:
     'Allow occupied housing and workplaces to expand where access and demand are sufficient. Requires access or budget mode.',

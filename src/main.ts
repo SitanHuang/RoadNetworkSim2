@@ -1,3 +1,4 @@
+import { marketPreview } from './ui/market.ts'
 import { developmentOverview } from './ui/development-overview.ts'
 import { accessAction } from './ui/catchment.ts'
 import { bindPreviews } from './ui/preview.ts'
@@ -630,6 +631,9 @@ async function change(target: HTMLInputElement) {
     if (modal !== 'city') return
     applySetting(game, v, key, value)
     if (v.layer === 'growth') v.dirty = true
+    const preview = document.getElementById('market-preview')
+    if (preview && ['market', 'pace', 'densify', 'boundary'].includes(key))
+      preview.innerHTML = marketPreview(game)
     if (key === 'mode' || key === 'holdDemand') await action('city')
     if (key === 'holdDemand' || key === 'demandTime') displayClock(game)
     return
