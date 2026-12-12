@@ -1,104 +1,17 @@
 import type { Point } from '../core/model.ts'
-import { radius, raster } from './model.ts'
-import type { TerrainData } from './model.ts'
+import { raster } from './grid.ts'
+import type { TerrainData } from './grid.ts'
+import { sideLimit, tileSize } from './projection.ts'
+import type { Region, Tile } from './projection.ts'
+import { assemble } from './tiles.ts'
+import type { Layer, Progress } from './tiles.ts'
 
-const sideLimit=1024
-const tileSize=256
+export { assemble } from './tiles.ts'
+export { region } from './projection.ts'
+
 const sources={
   height:'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/',
   water:'https://storage.googleapis.com/water-world/tiles2024/occurrence/'
-}
-type Layer=keyof typeof sources
-type Tile={x:number,y:number,left:number,top:number}
-type ReadTile=(layer:Layer,tile:Tile)=>Promise<Uint8ClampedArray>
-type Progress=(done:number,total:number)=>void
-
-// Local distances in a Web Mercator crop use the scale at its centre.
-// Snap the crop boundary to source pixels so that no resampling is needed.
-export function region(point:{lat:number,lon:number},metres:number) {
-  const rad=Math.PI/180
-  const parallel=2*Math.PI*radius*Math.cos(point.lat*rad)
-  const zoom=Math.min(13,Math.floor(Math.log2(sideLimit*parallel/(metres*tileSize))))
-  const count=2**zoom,size=tileSize*count
-  const side=Math.round(metres*size/parallel)
-  const x0=Math.round(size*(point.lon+180)/360-side/2)
-  const y0=Math.round(size*(1-Math.asinh(Math.tan(point.lat*rad))/Math.PI)/2-side/2)
-  if(y0<0||y0+side>size) throw new Error('Move the centre away from the pole or choose a smaller area.')
-  const lat=Math.atan(Math.sinh(Math.PI*(1-2*(y0+side/2)/size)))/rad
-  const lon=((x0+side/2)/size*360+360)%360-180
-  const cell=parallel/size
-  const tiles:Tile[]=[]
-  for(let y=Math.floor(y0/tileSize);y*tileSize<y0+side;y++) {
-    for(let x=Math.floor(x0/tileSize);x*tileSize<x0+side;x++) {
-      tiles.push({x:(x+count)%count,y,left:x*tileSize-x0,top:y*tileSize-y0})
-    }
-  }
-  return {zoom,lat,lon,cell,side,tiles}
-}
-
-type Region=ReturnType<typeof region>
-
-// Elevated structures in a surface model can create fictitious short climbs.
-// Smooth online heights within each bank so that bathymetry stays out of roads.
-function filter(heights:Float32Array,water:Uint8Array,side:number,cell:number) {
-  const r=Math.min(side-1,Math.round(45/cell))
-  if(!r)return
-  const temp=new Float32Array(heights.length)
-  function pass(input:Float32Array,output:Float32Array,stride:number) {
-    for(let j=0;j<side;j++) {
-      let start=0
-      const base=stride===1?j*side:j
-      while(start<side) {
-        let end=start+1
-        while(end<side&&water[base+stride*start]===water[base+stride*end])end++
-        let sum=0,left=start,right=start
-        for(let i=start;i<end;i++) {
-          while(right<=i+r&&right<end)sum+=input[base+stride*right++]
-          while(left<i-r)sum-=input[base+stride*left++]
-          output[base+stride*i]=sum/(right-left)
-        }
-        start=end
-      }
-    }
-  }
-  for(let i=0;i<2;i++) {
-    pass(heights,temp,1)
-    pass(temp,heights,side)
-  }
-}
-
-export async function assemble(plan:Region,centre:Point,read:ReadTile,progress:Progress) {
-  const {zoom,lat,lon,side,cell,tiles}=plan
-  const water=new Uint8Array(side*side),heights=new Float32Array(water.length)
-  let next=0,done=0
-  const total=tiles.length*2
-  progress(done,total)
-  async function worker() {
-    while(next<total) {
-      const job=next++,layer=job%2?'water':'height'
-      const tile=tiles[job>>1]
-      const rgba=await read(layer,tile)
-      const {left,top}=tile
-      for(let j=Math.max(0,-top);j<Math.min(tileSize,side-top);j++) {
-        for(let i=Math.max(0,-left);i<Math.min(tileSize,side-left);i++) {
-          const k=4*(j*tileSize+i),index=(j+top)*side+i+left
-          if(layer==='height') {
-            heights[index]=rgba[k]*256+rgba[k+1]+rgba[k+2]/256-32768
-          } else {
-            // Keep the blue, high-opacity part of JRC's occurrence palette.
-            water[index]=Number(rgba[k+3]>=150&&rgba[k+2]>rgba[k])
-          }
-        }
-      }
-      progress(++done,total)
-    }
-  }
-  await Promise.all(Array.from({length:Math.min(4,total)},worker))
-  const half=cell*side/2
-  filter(heights,water,side,cell)
-  const terrain=raster({x:centre.x-half,y:centre.y-half,cols:side,rows:side,cell},heights,water)
-  terrain.location={zoom,lat,lon,sourceCell:cell}
-  return terrain
 }
 
 function pixels(bitmap:ImageBitmap,w:number,h:number) {

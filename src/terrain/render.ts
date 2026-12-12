@@ -75,12 +75,7 @@ function smooth(raw:Float32Array,w:number,h:number) {
   return out
 }
 
-const chunk=96
-
-function prepare(map:TerrainData) {
-  const {cols:w,rows:h,cell}=map
-  const {heights,water}=grid(map)
-  const land=smooth(heights,w,h)
+function hillshade(land:Float32Array,w:number,h:number,cell:number) {
   const shade=document.createElement('canvas')
   shade.width=w
   shade.height=h
@@ -97,6 +92,16 @@ function prepare(map:TerrainData) {
     pixels.data[4*i+3]=255
   }
   ctx.putImageData(pixels,0,0)
+  return shade
+}
+
+const chunk=96
+
+function prepare(map:TerrainData) {
+  const {cols:w,rows:h,cell}=map
+  const {heights,water}=grid(map)
+  const land=smooth(heights,w,h)
+  const shade=hillshade(land,w,h,cell)
   const coast=new Path2D(),lines=[]
   shoreline(coast,water,w,h)
   if(map.contour>0)for(let j=0;j<h;j+=chunk)for(let i=0;i<w;i+=chunk) {
