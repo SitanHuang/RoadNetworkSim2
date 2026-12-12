@@ -8,7 +8,7 @@ import type { Tool } from './ui/view.ts'
 import { MapRenderer } from './ui/map.ts'
 import { Editor, field } from './ui/editor.ts'
 import { detail, panel, search } from './ui/panels.ts'
-import { analytics, overview, strip } from './ui/stats.ts'
+import { analytics, overview, strip, track } from './ui/stats.ts'
 import type { Series } from './ui/stats.ts'
 import { citySettings, files, events, help } from './ui/dialogs.ts'
 import { btn, clock, el, icon, notify, report, select } from './ui/html.ts'
@@ -18,7 +18,7 @@ import type { Save } from './ui/storage.ts'
 const v=new View(), map=new MapRenderer(v)
 const dialog=document.querySelector('dialog')!
 let game:Game, editor:Editor
-let paused=false, speed=5, trend:Series='active', series:Series='speed', windowSize=60
+let paused=false, speed=5, trend=30, series:Series='speed', windowSize=60
 let modal='', lastSave=0, frames=0, accumulator=0, previous=0, lastUI=0, lastCount=0
 const speeds=[1,2,5,10,20,60,120,300]
 const hints:Record<Tool,string>={
@@ -35,12 +35,14 @@ const hotkeys:Record<string,Tool>={v:'inspect',r:'road',z:'zone',d:'erase',p:'ro
 
 function initBar() {
   for(const i of document.querySelectorAll<HTMLElement>('[data-icon]')) i.innerHTML=icon(i.dataset.icon!)
-  el('nav').innerHTML=Object.entries({stats:'Statistics',city:'City',events:'Events',help:'Guide'})
+  el('nav').innerHTML=Object.entries({city:'City',events:'Events',stats:'Statistics',help:'Help'})
     .map(([key,title])=>btn(key,`<i>${icon(key)}</i>${title}`,'',title)).join('')
+  el('edit').innerHTML=btn('undo',icon('undo',16),'','Undo (Ctrl+Z)')+btn('redo',icon('redo',16),'','Redo (Ctrl+Y)')
   el('tools').innerHTML=Object.entries(tools).map(([key,title],i)=>{
     const hot=Object.keys(hotkeys).find(k=>hotkeys[k]===key)?.toUpperCase()??'Ctrl+F'
-    return (i===4?'<div class="divider"></div>':'')+btn('tool/'+key,icon(key,20),'',title+' ('+hot+')')
-  }).join('')+'<div class="divider"></div>'+btn('undo',icon('undo',19),'','Undo (Ctrl+Z)')+btn('redo',icon('redo',19),'','Redo (Ctrl+Y)')
+    const short:Record<string,string>={inspect:'Select',road:'Road',zone:'Zone',erase:'Erase',route:'Route',measure:'Measure',trace:'Trace',search:'Find'}
+    return (i===4?'<div class="divider"></div>':'')+btn('tool/'+key,icon(key,17)+'<span>'+short[key]+'</span>','',title+' ('+hot+')')
+  }).join('')
   el('layers').innerHTML=Object.entries(layers).map(([k,l])=>btn('layer/'+k,l)).join('')
   el('zoom').innerHTML=btn('fit',icon('fit'),'','Fit map (F)')+btn('out',icon('minus'),'','Zoom out')+btn('in',icon('plus'),'','Zoom in')
 }
@@ -55,8 +57,9 @@ function render() {
   transport()
   document.title=game.city.name+' · Road Network Sim'
   el('name').textContent=game.city.name
+  el('mode').textContent=tools[v.tool]
   el('hint').textContent=hints[v.tool]
-  document.querySelectorAll<HTMLButtonElement>('#tools button,#layers button').forEach(b=>{
+  document.querySelectorAll<HTMLButtonElement>('#tools button,#layers button,#edit button').forEach(b=>{
     const action=b.dataset.action
     b.classList.toggle('on',action==='tool/'+v.tool||action==='layer/'+v.layer)
     if(action==='undo') b.disabled=!game.past.length
@@ -71,10 +74,10 @@ function update() {
   el('day').textContent='Day '+(1+Math.floor(sim.time/86400))
   el('clock').textContent=clock(sim.time)
   const home=v.tool==='inspect'&&!v.selection
-  if(home) el('panel').innerHTML=overview(game,trend)
+  if(home && !el('panel').querySelector('.plots:hover,tr[data-road]:hover,select:focus')) el('panel').innerHTML=overview(game,trend)
   el('summary').innerHTML=home?'':strip(game)
   if(v.selection&&el('detail')) el('detail').innerHTML=detail(game,v.selection)
-  if(modal==='stats'&&dialog.open) el('modal').innerHTML=analytics(game,windowSize,series)
+  if(modal==='stats'&&dialog.open&&!dialog.querySelector('.plots:hover,tr[data-road]:hover')) el('modal').innerHTML=analytics(game,windowSize,series)
 }
 
 function show(key:string,html:string) {
@@ -136,7 +139,7 @@ async function action(command:string) {
     case 'out':v.scale(1/1.4);break
     case 'pause':paused=!paused;transport();break
     case 'faster':setSpeed((speeds.indexOf(speed)+1)%speeds.length);break
-    case 'trend':trend=arg as Series;update();break
+
     case 'series':series=arg as Series;update();break
     case 'window':windowSize=id;update();break
     case 'undo':case 'redo':game.undo(key==='redo');editor.tool(v.tool);break
@@ -234,6 +237,7 @@ async function change(target:HTMLInputElement) {
   if(!key)return
   if(!target.reportValidity()||target.type==='number'&&!target.value) return
   const value=target.type==='checkbox'?target.checked:target.type==='number'?Number(target.value):target.value
+  if(key==='trend') {trend=Number(value);update();return}
   if(key==='rate') {speed=Number(value);paused=false;transport();return}
   if(key==='cityName') {game.city.name=String(value).trim()||'New town';render();return}
   if(key==='auto') {game.policy.auto=!!value;return}
@@ -250,6 +254,14 @@ async function change(target:HTMLInputElement) {
 
 function bind() {
   const execute=(s:string)=>action(s).catch(report)
+  document.addEventListener('pointermove',e=>{
+    const target=e.target as Element
+    const plot=target.closest<SVGSVGElement>('.plot')
+    if(plot) track(plot,e.clientX,game)
+    const row=target.closest<HTMLElement>('tr[data-road]')
+    if(row) v.hover={type:'road',id:Number(row.dataset.road)}
+    else if(target!==map.canvas) v.hover=undefined
+  })
   document.addEventListener('click',e=>{
     const b=(e.target as Element).closest<HTMLButtonElement>('[data-action]')
     if(b) execute(b.dataset.action!)

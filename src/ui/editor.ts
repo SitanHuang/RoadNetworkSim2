@@ -271,7 +271,7 @@ export class Editor {
     })
     map.addEventListener('pointermove',e=>{
       const q=point(e),p=v.world(q)
-      el('position').textContent=Math.round(p.x)+' , '+Math.round(p.y)+' m'
+      el('position').textContent='X '+p.x.toFixed(1)+'   Y '+p.y.toFixed(1)+' m'
       const tip=el('tip')
       tip.textContent=''
       if(down&&start&&(dragging||distance(q,down)>4)) {

@@ -1,7 +1,7 @@
 import type { Game } from '../city/game.ts'
 import type { Point, Road, Use } from '../core/model.ts'
 import { uses } from '../core/model.ts'
-import { at, area, center, distance, length } from '../core/geometry.ts'
+import { at, area, center, distance, length, project, inside } from '../core/geometry.ts'
 import { green } from '../core/routes.ts'
 import type { View } from './view.ts'
 import { el, metres } from './html.ts'
@@ -43,7 +43,9 @@ export function roadMetrics(game:Game,road:Road) {
 }
 function width(road:Road,z:number) {
   const lanes=road.lanes*(road.oneWay?1:2)
-  return Math.max((lanes*3.5+1.8)*z,(road.kind==='highway'?3.8:2.4)+lanes*1.28)
+  const base=road.kind==='highway'?6:road.kind==='avenue'?4:road.kind==='street'?2.1:2.6
+  const w=base+lanes*(road.kind==='street'?.85:1.1)
+  return Math.max((lanes*3.5+1.8)*z,Math.min(1,Math.pow(z/.28,.68))*w)
 }
 
 export class MapRenderer {
@@ -100,10 +102,10 @@ export class MapRenderer {
       path(ctx,zone.polygon)
       ctx.closePath()
       const color=colors[zone.use]
-      ctx.fillStyle=color+(zoning?'70':thematic?'08':'29')
+      ctx.fillStyle=zoning?color+'70':thematic?'#efefef26':'#838c9216'
       ctx.fill()
       ctx.lineWidth=.85/z
-      ctx.strokeStyle=color+(zoning?'de':thematic?'35':'5b')
+      ctx.strokeStyle=zoning?color+'de':thematic?'#d9dcde80':'#cbd0d2'
       ctx.stroke()
     }
     const chosen=v.selection, hover=v.hover
@@ -113,13 +115,13 @@ export class MapRenderer {
       for(const r of city.roads) {
         if (bridge!==r.bridge) continue
         const w=width(r,z)
-        if(bridge) stroke(ctx,r.points,(w+5)/z,'#fff')
+        if(bridge) stroke(ctx,r.points,(w+Math.min(5,w*.55))/z,'#fff')
         if(highlight.has(r.id)||chosen?.type==='road'&&chosen.id===r.id)
           stroke(ctx,r.points,(w+6)/z,accent)
       }
       for(const r of city.roads) {
         if (bridge!==r.bridge) continue
-        let color=ink
+        let color=r.kind==='street'?'#353a3f':'#171b20'
         const w=width(r,z)
         if (thematic) {
           const m=roadMetrics(game,r)
@@ -129,6 +131,24 @@ export class MapRenderer {
         if(r.closed) {ctx.setLineDash([6/z,6/z]);color='#b94a33'}
         stroke(ctx,r.points,w/z,color)
         if(r.closed) ctx.setLineDash([])
+        if(!r.oneWay && !r.closed && w>7 && !thematic) {
+          stroke(ctx,r.points,Math.min(1.1,.7/z),'#c8cfd388')
+        }
+        if(z>1.4 && r.lanes>1 && !r.closed) {
+          ctx.setLineDash([3,6])
+          const lanes=r.oneWay?r.lanes:2*r.lanes
+          for(let lane=1;lane<lanes;lane++) {
+            if(lane*2===lanes&&!r.oneWay)continue
+            const off=(lane-lanes/2)*3.5
+            const points=r.points.map((p,i)=>{
+              const a=r.points[Math.max(0,i-1)],b=r.points[Math.min(r.points.length-1,i+1)]
+              const d=distance(a,b)
+              return {x:p.x-off*(b.y-a.y)/d,y:p.y+off*(b.x-a.x)/d}
+            })
+            stroke(ctx,points,.22,'#bbc5cb')
+          }
+          ctx.setLineDash([])
+        }
       }
     }
     const tags:{x:number,y:number,w:number,h:number}[]=[]
@@ -153,17 +173,33 @@ export class MapRenderer {
       }
       const size=Math.sqrt(area(zone.polygon))*z
       if(!v.labels||size<42 || zone.automatic && size<130) continue
-      const text=zone.name
-      if(!room(p,text.length*7,26)) continue
-      ctx.font=`500 ${12/z}px Arial`
-      ctx.lineWidth=3/z
-      ctx.strokeStyle='#f8f9f9dc'
-      ctx.strokeText(text,p.x,p.y)
-      ctx.fillStyle='#454e52'
-      ctx.fillText(text,p.x,p.y)
+      const text=zone.name.toUpperCase()
+      const tw=text.length*6.65
+      const th=zoning?26:14
+      const xy=zone.polygon
+      const spanX=Math.max(...xy.map(q=>q.x))-Math.min(...xy.map(q=>q.x))
+      const spanY=Math.max(...xy.map(q=>q.y))-Math.min(...xy.map(q=>q.y))
+      const candidates=[[0,0],[0,-.24],[0,.24],[-.24,0],[.24,0],[.22,.22],[-.22,-.22],[.22,-.22],[-.22,.22]]
+      const label=candidates.map(([i,j])=>({x:p.x+spanX*i,y:p.y+spanY*j})).find(q=>{
+        if(!inside(xy,q))return false
+        for(const road of city.roads) {
+          const snap=project(road.points,q)
+          if(Math.abs(snap.point.x-q.x)*z<(tw+width(road,z))/2+2 && Math.abs(snap.point.y-q.y)*z<(th+width(road,z))/2+1) return false
+        }
+        return room(q,tw,th)
+      })
+      if(!label) continue
+      ctx.font=`500 ${10.5/z}px Arial`
+      ctx.letterSpacing=`${.55/z}px`
+      ctx.lineWidth=2.25/z
+      ctx.strokeStyle='#fbfbfaeb'
+      ctx.strokeText(text,label.x,label.y)
+      ctx.fillStyle='#3c454c'
+      ctx.fillText(text,label.x,label.y)
+      ctx.letterSpacing='0px'
       if(zoning && size>73) {
         ctx.font=`${10/z}px Arial`
-        ctx.fillText(uses[zone.use],p.x,p.y+14/z)
+        ctx.fillText(uses[zone.use],label.x,label.y+13/z)
       }
     }
     for(const road of city.roads) {
@@ -174,7 +210,7 @@ export class MapRenderer {
       ctx.save()
       ctx.translate(p.x,p.y)
       ctx.rotate(a)
-      if(road.oneWay) {
+      if(road.oneWay && w>3 && len*z>36) {
         stroke(ctx,[{x:-3/z,y:-2/z},{x:0,y:0},{x:-3/z,y:2/z}],1.3/z,'white')
       }
       const name=road.name
@@ -203,6 +239,42 @@ export class MapRenderer {
       v.layer==='flow'?flows.map((c,i)=>[c,['0–4','5–14','15–29','30+ veh/min'][i]]):
       zoning ? Object.entries(uses).map(([k,l])=>[colors[k as Use],l]):[]
     el('legend').innerHTML=legend.map(([color,title])=>`<span><i class="dot" style="background:${color}"></i>${title}</span>`).join('')
+    el('extent').textContent=(v.width/z/1000).toFixed(2)+' × '+(v.height/z/1000).toFixed(2)+' km'
+    ctx.setTransform(this.ratio,0,0,this.ratio,0,0)
+    ctx.fillStyle='#f1f3f5'
+    ctx.fillRect(0,0,v.width,17)
+    ctx.fillRect(0,0,20,v.height)
+    ctx.strokeStyle='#b8c1c6'
+    ctx.lineWidth=1
+    ctx.beginPath()
+    ctx.moveTo(20.5,v.height)
+    ctx.lineTo(20.5,16.5)
+    ctx.lineTo(v.width,16.5)
+    ctx.stroke()
+    ctx.font='10px monospace'
+    ctx.fillStyle='#606b71'
+    const start=v.world({x:0,y:0})
+    const tick=d*z<65?d*2:d
+    for(const vertical of [false,true]) {
+      const origin=vertical?start.y:start.x
+      const max=vertical?v.height:v.width
+      ctx.save()
+      for(let j=Math.floor(origin*5/tick);j*tick/5<origin+max/z;j++) {
+        const pos=Math.round((j*tick/5-origin)*z)
+        if(pos<24) continue
+        const major=j%5===0
+        if(vertical) ctx.fillRect(major?14:17,pos,major?6:3,1)
+        else ctx.fillRect(pos,major?11:14,1,major?5:2)
+        if(!major) continue
+        ctx.save()
+        if(vertical){ctx.translate(8,pos);ctx.rotate(-Math.PI/2)}
+        else ctx.translate(pos,6)
+        ctx.fillText(String(Math.round(j*tick/5)),0,0)
+        ctx.restore()
+      }
+      ctx.restore()
+    }
+    ctx.fillText('m',9,7)
     v.dirty=false
   }
 
@@ -236,7 +308,7 @@ export class MapRenderer {
       const l=distance(p,q)
       const a=l ? Math.atan2(p.y-q.y,p.x-q.x) : edge.start
       const pt={x:p.x-Math.sin(a)*offset,y:p.y+Math.cos(a)*offset}
-      const r=Math.max(1.05,Math.min(spacing*.41,1.35+z*.58))/z
+      const r=Math.min(w*.38,Math.max(1.08,Math.min(spacing*.55,1.45+z*.8)))/z
       const color=v.layer!=='network'?'#fff':car.purpose==='Event'?'#65cfea':car.speed<1.4?'#ff9c58':'#fcfcf9'
       if(z>1.25) {
         const dx=Math.cos(a)*1.25,dy=Math.sin(a)*1.25

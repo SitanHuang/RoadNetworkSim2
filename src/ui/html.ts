@@ -1,4 +1,5 @@
 const paths: Record<string,string> = {
+  files:'M2 6h8l2 2h10l-3 12H3zM3 9V4h6l2 2',expand:'M14 4h6v6M20 4l-7 7M4 14v6h6M4 20l7-7',
   down:'M6 9l6 6 6-6', close:'M6 6l12 12M6 18L18 6', plus:'M5 12h14M12 5v14', minus:'M5 12h14',
   inspect:'M5 3l15 9-7 1-3 7z', road:'M8 3L4 21M16 3l4 18M12 4v3m0 4v3m0 4v2',
   zone:'M3 7l10-4 8 5v10l-11 3-7-5zM3 7l7 5 11-4M10 12v9',

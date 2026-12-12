@@ -9,19 +9,25 @@
 </head>
 <body>
 <header>
-  <button id="menu" data-action="files" title="City files and snapshots (Ctrl+S to save)"><svg width="28" height="28" viewBox="0 0 28 28" fill="none" aria-hidden="true"><rect width="28" height="28" rx="5" fill="#202328"/><path d="M7 23V15A8 8 0 0 1 15 7H23M14 23V16A2 2 0 0 1 16 14H23" stroke="white" stroke-width="3"/><circle cx="21" cy="21" r="2.2" fill="#fff"/></svg><strong id="name"></strong><i data-icon="down"></i></button>
+  <button id="menu" data-action="files" title="City files and snapshots (Ctrl+S to save)"><i data-icon="files"></i><strong id="name"></strong><i data-icon="down"></i></button>
+  <button id="saved" data-action="save" title="Save a snapshot (Ctrl+S)"><i data-icon="save"></i></button>
+  <div id="edit"></div>
   <nav id="nav"></nav>
   <div class="space"></div>
-  <button id="saved" data-action="save" title="Save a snapshot (Ctrl+S)"><i data-icon="save"></i></button>
   <div id="time"><span id="day"></span><b id="clock"></b></div>
   <div id="transport"></div>
 </header>
+<div id="ribbon">
+  <div id="tools"></div>
+  <div class="space"></div>
+  <div id="layers"></div>
+</div>
 <main>
   <canvas id="map" aria-label="Editable road network"></canvas>
-  <div id="tools" class="box"></div>
+
   <div id="tip"></div>
   <div id="notice" role="status"></div>
-  <div id="layers" class="box"></div>
+
   <div id="zoom" class="box"></div>
   <div id="scale"></div>
   <div id="legend"></div>
@@ -30,7 +36,7 @@
   <div id="panel"></div>
   <div id="summary"></div>
 </aside>
-<footer><span id="hint"></span><span class="space"></span><span id="position"></span><span id="fps"></span></footer>
+<footer><b id="mode"></b><span id="hint"></span><span class="space"></span><span id="position"></span><span id="extent"></span><span id="fps"></span></footer>
 <dialog><div id="modal"></div></dialog>
 <input hidden id="open" type="file" accept=".json">
 <input hidden id="image" type="file" accept="image/png,image/jpeg,image/webp">

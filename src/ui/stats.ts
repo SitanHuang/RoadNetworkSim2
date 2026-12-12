@@ -1,33 +1,71 @@
 import type { Game } from '../city/game.ts'
 import type { Summary } from '../core/history.ts'
-import { btn,clock,esc,head,metric,num,row,tabs,icon } from './html.ts'
-import { roadMetrics } from './map.ts'
+import { btn,select,clock,esc,head,metric,num,row,tabs,icon } from './html.ts'
+
 
 export const series={active:'Vehicles',speed:'Mean speed',stopped:'Queued',arrivals:'Arrivals',delay:'Delay',p90:'P90 trip',failed:'Failed',pending:'Waiting'}
 export type Series = keyof typeof series
 const units:Record<Series,string>={active:'',speed:'km/h',stopped:'',arrivals:'/min',delay:'s',p90:'s',failed:'/min',pending:''}
 
-export function chart(samples:Summary[], key:Series, width:number, height:number, baseline?:Summary[]) {
+const inks:Record<Series,string>={active:'#215c88',speed:'#187467',stopped:'#b45321',arrivals:'#255984',delay:'#a6461b',failed:'#982e25',p90:'#5b5967',pending:'#505966'}
+function nice(n:number) {
+  const power=10**Math.floor(Math.log10(n))
+  return [1,2,2.5,5,10].find(k=>k*power>=n)!*power
+}
+
+export function chart(samples:Summary[], key:Series, width:number, height:number, baseline?:Summary[],labels=true) {
   if (!samples.length) return '<p>History begins at the next full minute.</p>'
-  const data=samples.map(s=>s[key])
-  const before=baseline?.slice(-data.length).map(s=>s[key])??[]
+  const data=samples.map(s=>s[key]), before=baseline?.slice(-data.length).map(s=>s[key])??[]
   const high=Math.max(...data,...before,1)
-  const factor=10**Math.floor(Math.log10(high))/2
-  const max=Math.ceil(high/factor)*factor
-  const x=(i:number)=>Math.round((width-34)*i/Math.max(data.length-1,1))
-  const y=(v:number)=>Math.round(8+(height-32)*(1-v/max))
-  const line=(d:number[])=>d.map((v,i)=>(i?'L':'M')+x(i)+' '+y(v)).join('')
-  const marks=[max,max/2,0].map(n=>`<path d="M0 ${y(n)}H${width-34}" stroke="#dfe4e4"/><text text-anchor="end" x="${width}" y="${y(n)+3}">${+n.toFixed(1)}</text>`).join('')
-  const label=[0,.5,1].map((t,i)=>{
-    const j=Math.round(t*(data.length-1))
-    return `<text text-anchor="${['start','middle','end'][i]}" x="${x(j)}" y="${height-6}">${clock(samples[j].time)}</text>`
-  }).join('')
-  return `<svg class="plot" viewBox="0 0 ${width} ${height}">${marks}
-    <path d="${line(data)}L${x(data.length-1)} ${y(0)}H0Z" fill="#457c7d17"/>
-    <path d="${line(before)}" fill="none" stroke="#a86c44" stroke-width="1.5" stroke-dasharray="5 3"/>
-    <path d="${line(data)}" fill="none" stroke="#236960" stroke-width="1.8" stroke-linejoin="round"/>
-    <circle cx="${x(data.length-1)}" cy="${y(data.at(-1)!)}" r="3" fill="#236960"/>
-    ${data.length>2?label:''}${samples.map((s,i)=>`<rect x="${x(i)-Math.max(.5,x(1)/2)}" y="0" width="${Math.max(1,x(1))}" height="${height-14}" fill="transparent"><title>${clock(s.time)}   ${series[key]}  ${+s[key].toFixed(1)} ${units[key]}</title></rect>`).join('')}</svg>`
+  const low=Math.min(...data,...before)
+  const step=nice(Math.max(high*.35,high-low,1)/(height>150?6:3))
+  const min=Math.max(0,Math.floor((low-.02*high)/step)*step)
+  const max=Math.ceil((high+.015*high)/step)*step
+  const l=36,r=width-19,t=9,b=height-(labels?20:9)
+  const size=Math.max(1,data.length-1)
+  const x=(i:number)=>l+(r-l)*i/size
+  const y=(v:number)=>b-(b-t)*(v-min)/(max-min)
+  const line=(d:number[])=>d.map((v,i)=>(i?'L':'M')+x(i).toFixed(1)+' '+y(v).toFixed(1)).join('')
+  let marks=''
+  for(let n=min;n<=max+step/10;n+=step) {
+    const label=n>=10000?+(n/1000).toFixed(1)+'k':+n.toFixed(2)
+    marks+=`<path d="M${l} ${y(n)}H${r}" stroke="#d7dee1"/><path d="M${l-4} ${y(n)}h4" stroke="#51575b"/><text text-anchor="end" x="${l-7}" y="${y(n)+3}">${label}</text>`
+  }
+  const interval=[1,2,5,10,15,30,60,120,240,360].find(v=>v>=size*51/(r-l))??360
+  for(let j=0;j<samples.length;j++) {
+    const minute=Math.round(samples[j].time/60)
+    const major=minute%interval===0
+    if(major){
+      marks+=`<path d="M${x(j)} ${t}V${b}" stroke="#d7dee1"/>`
+      if(labels) marks+=`<text text-anchor="middle" x="${x(j)}" y="${b+15}">${clock(samples[j].time)}</text>`
+    }
+    if(major || minute%(interval/5)===0) marks+=`<path d="M${x(j)} ${b}v${major?4:2}" stroke="#51575b"/>`
+  }
+  return `<svg class="plot" data-key="${key}" data-size="${samples.length}" viewBox="0 0 ${width} ${height}">
+    <g shape-rendering="crispEdges" stroke-width=".75">${marks}
+    <rect x="${l}" y="${t}" width="${r-l}" height="${b-t}" fill="none" stroke="#747e86"/></g>
+    <path d="${line(before)}" fill="none" stroke="#626c74" stroke-width="1.25" stroke-dasharray="4 3"/>
+    <path d="${line(data)}" fill="none" stroke="${inks[key]}" stroke-width="1.4" stroke-linejoin="round"/>
+    ${data.length<=60?data.map((v,j)=>`<rect x="${x(j)-1.3}" y="${y(v)-1.3}" width="2.6" height="2.6" fill="${inks[key]}"/>`).join(''):''}
+    <path class="cross" d="M0 ${t}V${b}"/></svg>`
+}
+
+export function track(plot:SVGSVGElement, clientX:number, game:Game) {
+  const rect=plot.getBoundingClientRect(), width=plot.viewBox.baseVal.width
+  const fraction=((clientX-rect.left)/rect.width*width-36)/(width-55)
+  const count=Number(plot.dataset.size)
+  const i=Math.max(0,Math.min(count-1,Math.round(fraction*(count-1))))
+  const sample=game.sim.history.samples.at(i-count)
+  if(!sample) return
+  const root=plot.closest('.plots')??plot.parentElement!
+  for(const svg of root.querySelectorAll<SVGSVGElement>('.plot')) {
+    const cursor=svg.querySelector<SVGPathElement>('.cross')!
+    cursor.style.display='block'
+    cursor.setAttribute('transform',`translate(${36+(width-55)*i/Math.max(count-1,1)},0)`)
+    const k=svg.dataset.key as Series
+    const field=root.querySelector<HTMLElement>('[data-readout="'+k+'"]')
+    if(field) field.textContent=clock(sample.time)+'   '+ +sample[k].toFixed(1)+' '+units[k]
+  }
 }
 
 export function snapshot(game:Game) {
@@ -46,36 +84,43 @@ export function strip(game:Game) {
   return `<div class="stats">${metric('On road',num(count))}${metric('Queued',num(queue))}${metric('Mean speed',speed.toFixed(1),'km/h')}</div>`
 }
 
-export function bottlenecks(game:Game,n=5) {
-  const busy=game.city.roads.map(r=>({r,...roadMetrics(game,r)})).filter(m=>m.queue)
-    .sort((a,b)=>b.queue-a.queue||a.ratio-b.ratio).slice(0,n)
-  return busy.map(({r,queue,ratio})=>btn('focus/'+r.id,
-    `<span class="ell">${esc(r.name||'Road '+r.id)}</span><span class="bar"><b style="width:${100*queue/busy[0].queue}%;background:${ratio<.35?'#b95c38':'#808c91'}"></b></span><span class="mono">${queue}</span>${icon('next',13)}`,'flat','Inspect this section')).join('')||'<p>No queues in the latest sample.</p>'
+export function bottlenecks(game:Game,n=6) {
+  const busy=[...game.sim.traffic.values()].filter(t=>t.queue)
+    .sort((a,b)=>b.queue-a.queue||b.edge.delay-a.edge.delay).slice(0,n)
+  if(!busy.length) return '<p style="padding:6px 10px">No vehicles queued at the last sample.</p>'
+  return `<table><thead><tr><th>Approach</th><th>To</th><th>Veh</th><th>km/h</th><th>+ s</th></tr></thead>
+    <tbody>${busy.map(({edge:e,queue,speed})=>`<tr data-road="${e.road.id}" data-action="focus/${e.road.id}" title="${esc(e.road.name)} · inspect road ${e.road.id}">
+      <td>${btn('focus/'+e.road.id,`<span class="ell">${esc(e.road.name||'Road '+e.road.id)}</span>`,'flat')}</td>
+      <td><button class="flat" data-action="node-id/${e.to.id}" title="Inspect downstream junction">${e.to.id}</button></td>
+      <td>${queue}</td><td>${(speed*3.6).toFixed(1)}</td>
+      <td class="${e.delay>30?'bad':''}">${Math.round(e.delay)}</td>
+      </tr>`).join('')}</tbody></table>`
 }
 
-export function overview(game:Game,key:Series) {
+export function overview(game:Game,minutes:number) {
   const {speed,count,queue,population}=snapshot(game)
-  const sim=game.sim, h=sim.history.samples
-  const last=h.at(-1)
+  const sim=game.sim, h=sim.history.samples.slice(-minutes), last=h.at(-1)
   const events=sim.demand.events.filter(e=>e.start<=sim.time&&e.start+e.duration>sim.time)
-  return `<div class="head"><h1>Network</h1>${btn('stats',icon('stats')+' Statistics','clear')}</div>
-  <section><div class="grid">
-    ${metric('Residents',num(population))}${metric('On road',num(count))}
-    ${metric('Mean speed',speed.toFixed(1),'km/h')}${metric('Queued',num(queue),'vehicles')}
-  </div></section>
-  ${events.length?`<section>${btn('events',events.length+' active event'+(events.length===1?'':'s')+icon('next'),'wide')}</section>`:''}
-  <section>
-    ${tabs('trend',{active:'Vehicles',speed:'Speed',stopped:'Queues'},key)}
-    ${chart(h.slice(-60),key,278,120)}
-    ${row('Arrivals',num(last?.arrivals??0)+' / min')}
-    ${row('Mean trip',((last?.mean??0)/60).toFixed(1)+' min')}
-    ${row('Mean delay',num(last?.delay??0)+' s')}
-    ${sim.pending.length?row('Waiting to enter',num(sim.pending.length)):''}
-    ${last?.failed?row('Failed trips',num(last.failed)+' / min'):''}
-  </section>
-  <section><div class="row"><h3>Longest queues</h3><h3>Veh</h3></div>${bottlenecks(game)}</section>
-  ${game.policy.mode==='budget'?`<section>${row('Balance',num(game.policy.balance)+' cr')}</section>`:''}
-  <section>${row('Completed trips',num(sim.completed))}${row('Failed trips',num(sim.failed))}</section>`
+  const group=(title:string,extra='')=>`<div class="head"><h1>${title}</h1>${extra}</div>`
+  const plot=(k:Series,labels=false)=>`<div class="row"><span style="color:${inks[k]}">${series[k]}${units[k]?' ('+units[k]+')':' (veh)'}</span>
+    <b class="readout" data-readout="${k}">${last?+last[k].toFixed(1):'—'}</b></div>
+    ${chart(h,k,318,labels?91:80,game.baseline,labels)}`
+  return `<div class="dock">${group('Network state',`<span class="mono">${game.city.roads.length} links</span>`)}
+    <div class="values">
+      ${row('On road',num(count))}${row('Queued',num(queue))}
+      ${row('Speed',speed.toFixed(1)+' km/h')}${row('Waiting',num(sim.pending.length))}
+      ${row('Residents',num(population))}${row('Active events',events.length)}
+      ${game.policy.mode==='budget'?row('Balance',num(game.policy.balance)) : ''}
+    </div></div>
+    <div class="dock">${group('Time series',select('trend','',minutes,{15:'15 min',30:'30 min',60:'1 h',180:'3 h'})+btn('stats',icon('expand',14),'clear','Expand statistics'))}
+      <div class="plots">${h.length?plot('active')+plot('speed')+plot('stopped',true):'<p>Sampling every minute</p>'}</div>
+    </div>
+    <div class="dock">${group('Queues by approach','<span class="mono">10 s</span>')}${bottlenecks(game)}</div>
+    <div class="dock">${group('Trip performance','<span class="mono">1 min</span>')}
+    <div class="values">${row('Arrivals',last?.arrivals??0)}${row('Delay',num(last?.delay??0)+' s')}
+      ${row('Mean trip',((last?.mean??0)/60).toFixed(1)+' min')}${row('90th pct.',((last?.p90??0)/60).toFixed(1)+' min')}
+      ${row('Completed',num(sim.completed))}${row('Failed',num(sim.failed))}
+    </div></div>`
 }
 
 export function analytics(game:Game,windowSize:number,key:Series) {
@@ -98,7 +143,7 @@ export function analytics(game:Game,windowSize:number,key:Series) {
     <p>Averages over ${samples.length} one-minute samples. ${base?.length?`Changes use the ${base.length} samples ending at ${clock(base.at(-1)!.time)}. The dashed line is the baseline.`:'Pin the current period to compare it with a later one.'}</p>
     <div class="stats">${(Object.keys(series) as Series[]).map(comparison).join('')}</div>
   </section>
-  <section>${tabs('series',series,key)}${chart(samples,key,910,180,base)}</section>
+  <section>${tabs('series',series,key)}<div class="plots"><div class="row"><span>${series[key]} (${units[key]||"veh"})</span><b class="readout" data-readout="${key}"></b></div>${chart(samples,key,910,180,base)}</div></section>
   <section><div class="grid">
     <div><h3>Completed trips by purpose · all time</h3>${top(h.purposes).map(([p,n])=>row(esc(p),num(n))).join('')}</div>
     <div><h3>Busiest district pairs · all time</h3>${top(h.pairs).map(([pair,n])=>{
