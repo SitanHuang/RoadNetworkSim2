@@ -201,6 +201,7 @@ export class Graph {
 
   refresh() {
     this.cache.clear()
+    this.prepared?.invalidate()
   }
 
   route(

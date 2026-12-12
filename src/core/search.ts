@@ -1,4 +1,5 @@
 import type { Edge, Graph } from './routes.ts'
+import { RouteTable } from './route-table.ts'
 
 // A single heap slot per directed link allows decrease-key without allocating
 // a new path prefix. Only touched entries are cleared after each query.
@@ -81,6 +82,8 @@ export class Search {
   graph: Graph
   private open: OpenSet
   private links: Edge[]
+  private table: RouteTable
+  private stale = true
   private times: Float64Array
   private goals: Float64Array
   readonly count: number
@@ -88,6 +91,7 @@ export class Search {
   constructor(graph: Graph) {
     this.graph = graph
     this.links = [...graph.edges.values()]
+    this.table = new RouteTable(this.links, graph.outgoing)
     this.open = new OpenSet(this.links.length)
     const corners = new Set<number>()
     if (this.links.length >= 750) {
@@ -111,6 +115,10 @@ export class Search {
     this.goals = new Float64Array(this.count)
     let i = 0
     for (const id of corners) this.landmark(id, i++)
+  }
+
+  invalidate() {
+    this.stale = true
   }
 
   private landmark(origin: number, column: number) {
@@ -158,32 +166,32 @@ export class Search {
       }
     }
     for (let j = 0; j < this.count; j++) if (!isFinite(this.goals[j])) this.goals[j] = 0
-    const delayWeight = profile === 2 ? 0.4 : profile === 1 ? 1.3 : 1
-    const incoming = this.graph.edges.get(approach)
-    const first = incoming ? incoming.next : this.graph.outgoing.get(origin)!
+    const table = this.table
+    if (this.stale) {
+      table.update(this.links)
+      this.stale = false
+    }
+    const weights = table.weights[profile] ?? table.weights[0]
+    let row = this.graph.edges.get(approach)?.index ?? table.origins.get(origin)!
     let parent = -1
     for (;;) {
-      const edge = parent === -1 ? incoming : this.links[parent]
-      const exits = parent === -1 ? first : edge!.next
       const base = parent === -1 ? 0 : q.cost[parent]
-      for (let j = 0; j < exits.length; j++) {
-        const next = exits[j],
-          k = next.index
-        if (next.forbidden & mask) continue
-        const time = next.seconds * (profile === 1 && next.road.kind === 'street' ? 1.35 : 1)
-        const weight = time + next.delay * delayWeight
+      for (let j = table.offsets[row]; j < table.offsets[row + 1]; j++) {
+        const k = table.exits[j]
+        if (table.forbidden[k] & mask) continue
+        const weight = weights[k]
         const cost =
           base +
-          (edge ? edge.penalty[j] : 0) +
-          (perception ? perceived(next.id, perception) * weight : weight) +
-          next.disruption
+          table.penalties[j] +
+          (perception ? perceived(table.ids[k], perception) * weight : weight) +
+          table.disruptions[k]
         if (cost < q.cost[k]) q.offer(k, cost, this.bound(k), parent)
       }
       if (!q.size) return
-      parent = q.pop()
-      if (last ? this.links[parent].id === last : this.links[parent].to.id === target) {
+      row = parent = q.pop()
+      if (last ? table.ids[parent] === last : table.destinations[parent] === target) {
         const path: number[] = []
-        for (let k = parent; k >= 0; k = q.parent[k]) path.push(this.links[k].id)
+        for (let k = parent; k >= 0; k = q.parent[k]) path.push(table.ids[k])
         return path.reverse()
       }
     }

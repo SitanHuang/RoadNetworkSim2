@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Graph, turn, green } from '../src/core/routes.ts'
 import { emptyCity } from '../src/core/model.ts'
+import { Simulation } from '../src/core/simulation.ts'
 
 function crossroads() {
   const city = emptyCity()
@@ -65,6 +66,44 @@ test('live delays change route choice and a mid-trip change respects approach ba
   c.nodes[1].banned.push([1, 3])
   assert.deepEqual(new Graph(c).route(1, 2, 0, 1), [2])
 })
+
+test('restored delays override routes calculated before a save was loaded', () => {
+  const sim = new Simulation(crossroads())
+  const snapshot = sim.save()
+  snapshot.traffic.find(([id]) => id === 2)![1] = 90
+  assert.deepEqual(sim.graph.route(0, 2), [1, 2])
+  sim.restore(snapshot)
+  assert.deepEqual(sim.graph.route(0, 2), [1, 3, 4])
+})
+
+test('cost updates preserve driver preferences and the requested final approach', () => {
+  const city = crossroads()
+  const graph = new Graph(city)
+  const direct = graph.edges.get(2)!
+  const alternative = graph.edges.get(3)!
+  direct.delay = 23
+  graph.refresh()
+  assert.deepEqual(graph.route(0, 2, 0), [1, 3, 4])
+  assert.deepEqual(graph.route(0, 2, 2), [1, 2])
+  assert.deepEqual(graph.route(1, 2, 0, 1, 2), [2])
+  alternative.disruption = 60
+  graph.refresh()
+  assert.deepEqual(graph.route(0, 2, 0), [1, 2])
+  assert.deepEqual(graph.route(1, 2, 1, 1, 4, 'car', 14), [3, 4])
+})
+
+test('large road and junction identifiers survive a route in either direction', () => {
+  const city = crossroads()
+  const road = city.roads[0]
+  road.id = 2 ** 33 + 1
+  road.oneWay = false
+  city.nodes[0].id = road.a = 2 ** 32 + 7
+  const graph = new Graph(city)
+  assert.deepEqual(graph.route(road.a, road.b), [road.id])
+  assert.deepEqual(graph.route(road.b, road.a), [-road.id])
+  assert.deepEqual(graph.route(road.b, road.a, 1, 0, -road.id), [-road.id])
+})
+
 test('opposing signal groups alternate and respect offsets', () => {
   const c = crossroads()
   Object.assign(c.nodes[1], { control: 'signal', priority: 1, offset: 10 })

@@ -100,7 +100,6 @@ export class Simulation {
     this.incidents.active.push(entry)
     this.admission.invalidate(edge)
     this.attach(entry)
-    this.graph.refresh()
     return entry
   }
 
@@ -108,6 +107,7 @@ export class Simulation {
     const t = this.traffic.get(entry.edge)!
     t.block = entry
     t.edge.disruption = t.lanes.length > 1 ? 35 : Math.min(600, entry.end - this.time)
+    this.graph.refresh()
     const reverse = this.traffic.get(-entry.edge)
     if (reverse && entry.kind === 'Crash') reverse.opposite = t.edge.length - entry.x
   }
@@ -428,6 +428,7 @@ export class Simulation {
       this.attach(entry)
       return true
     })
+    this.graph.refresh()
     for (const trip of this.pending) {
       if (trip.entry) trip.entry = relocate(trip.entry)
       if (trip.exit) trip.exit = relocate(trip.exit)
@@ -511,5 +512,6 @@ export class Simulation {
       t.edge.delay = delay
       Object.assign(t, { flow, exits, count, speed, queue })
     }
+    this.graph.refresh()
   }
 }
