@@ -55,7 +55,7 @@ function group(game: Game, v: View) {
 
 export function intentPanel(game: Game, v: View) {
   const road = v.selection?.type === 'road'
-  return `<section><h3>Travel patterns</h3>${
+  return `<section><h3>Road travel patterns</h3>${
     road
       ? tabs('intent', { off: 'Off', present: 'On road', through: 'Planned use' }, v.intent)
       : tabs('intent', { off: 'Off', arrivals: 'Inbound', departures: 'Outbound' }, v.intent)

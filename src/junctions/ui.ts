@@ -1,3 +1,4 @@
+import { districtModesPanel } from '../ui/district-modes.ts'
 import type { Game } from '../city/game.ts'
 import { value } from '../city/growth.ts'
 import type { Junction } from '../core/model.ts'
@@ -158,7 +159,7 @@ export function junctionPanel(game: Game, v: View) {
     ${ring ? row('Roundabout', ring) : arms.length >= 3 ? `<div class="buttons">${btn('junction/preview', 'Design roundabout…')}</div>` : ''}
     </section>
     ${from ? turns(node, arms, from, control === 'priority') : ''}
-    ${from ? `<section id="detail">${junctionDetail(game, v)}</section>` : ''}
+    ${from || node.gateway ? `<section id="detail">${junctionDetail(game, v)}</section>` : ''}
     ${gateway(node)}`
 }
 
@@ -169,9 +170,11 @@ export function junctionDetail(game: Game, v: View) {
   const ins = graph.incoming.get(id)!,
     from = selected(ins, v)
   const arms = approaches(ins, graph.outgoing.get(id)!)
+  const modes = node.gateway ? districtModesPanel(game, -id, v.districtMinutes) : ''
+  if (!from) return modes
   const signal = effective(node, ins) === 'signal'
   return `${signal ? timing(node, time) : ''}
-    <table><thead><tr><th>From</th><th>Rule</th><th>km/h</th><th>Queue</th></tr></thead>
+    <table><thead><tr><th>From</th><th>Rule</th><th title="Mean vehicle speed at the last 10-second sample">km/h</th><th title="Vehicles below 5 km/h at the last 10-second sample">Queue</th></tr></thead>
     <tbody>${arms
       .map(({ arrival: e, label, key }) => {
         if (!e) return ''
@@ -194,7 +197,7 @@ export function junctionDetail(game: Game, v: View) {
         <td class="${e === from ? 'approach' : ''}">${btn('focus/' + e.road.id, `<span class="ell">${key} · ${esc(label)}</span>`, 'ref', 'Inspect ' + label)}</td>
         <td>${dot}${rule}</td><td>${t.count ? Math.round(t.speed * 3.6) : '—'}</td><td>${t.queue}</td></tr>`
       })
-      .join('')}</tbody></table>${from ? approaching(game, from) : ''}`
+      .join('')}</tbody></table>${approaching(game, from)}${modes}`
 }
 
 export function junctionAction(arg: string, game: Game, v: View, render: () => void) {

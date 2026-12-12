@@ -249,7 +249,7 @@ const actions: Record<string, string> = {
   'tx/tab/matrix':
     'Compare transfer times between lines and inspect the stations at each interchange.',
   'tx/section/route': 'Inspect stations, connecting lines and departure loads in both directions.',
-  'tx/section/riders': 'See final destinations and transfers for everyone aboard this service.',
+  'tx/section/riders': 'Group current passengers by origin or destination and inspect transfers.',
   'tx/section/demand': 'Compare routes and the cost of driving for the same requests.',
   'tx/section/runs': 'Inspect a vehicle or check scheduled departures from each stop.',
   'tx/section/edit': 'Change stops, alignment, capacity, timetable and service colour.',
@@ -275,7 +275,13 @@ const actions: Record<string, string> = {
   'tx/edit': 'Insert, remove or append stops. Saving a changed sequence cancels affected journeys.',
   'tx/cancel': 'Discard the current transit draft.',
   'tx/delete': 'Remove this line or unused stop. Removing a line cancels its remaining trips.',
-  'tx/run': 'Inspect the passengers, destinations and transfers on this vehicle.',
+  'tx/run': 'Inspect origins, destinations and transfers for people aboard this vehicle.',
+  'tx/group/origins':
+    'See where each journey started, the current boarding stop and any previous line.',
+  'tx/group/destinations': 'See final destinations, alighting stops and onward lines.',
+  'tx/origin': 'Show a passenger itinerary from this origin. Right-click to centre the map.',
+  'district-window': 'Choose active journeys or totals for trips completed during this period.',
+  'roadstats/modes': 'Compare vehicles present now with exits during the selected period.',
   'tx/destination': 'Show a passenger itinerary to this destination. Select it again to clear.',
   'walk/path': 'Draw a pedestrian connection between local streets or paths.',
   'walk/bridge': 'Cross water or an expressway. Only the two ends connect to other paths.',

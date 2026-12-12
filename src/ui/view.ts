@@ -35,6 +35,9 @@ export class View {
   y = 0
   dirty = true
   layer: keyof typeof layers = 'network'
+  districtMinutes = 0
+  mapMinutes = 0
+  roadMinutes = 60
   tool: Tool = 'inspect'
   selection?: Selection
   hover?: Selection

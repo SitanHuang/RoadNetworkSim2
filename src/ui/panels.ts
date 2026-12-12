@@ -1,3 +1,4 @@
+import { districtModesPanel } from './district-modes.ts'
 import { walkerDetail } from '../walk/inspect.ts'
 import { walkPanel } from '../walk/ui.ts'
 import { incidentTools } from './incidents.ts'
@@ -41,8 +42,8 @@ const nodeLink = (id: number) => btn('node-id/' + id, 'Junction ' + id, 'ref')
 const remove = btn('remove', 'Remove', 'danger')
 function roadFields(r: Pick<Road, 'kind' | 'speed' | 'lanes' | 'oneWay' | 'bridge'>) {
   return `${select('kind', 'Road class', r.kind, kinds)}
-    ${numeric('lanes', 'Lanes per way', r.lanes, 1, 6)}
-    ${numeric('speed', 'Limit (km/h)', r.speed, 10, 160)}
+    ${numeric('lanes', 'Lanes per direction', r.lanes, 1, 6)}
+    ${numeric('speed', 'Speed limit (km/h)', r.speed, 10, 160)}
     ${input('oneWay', 'One-way', r.oneWay)}
     ${input('bridge', 'Overpass', r.bridge)}`
 }
@@ -71,7 +72,7 @@ export function panel(game: Game, v: View) {
     return `${head('Build roads')}
     <section>${tabs('shape', { line: 'Straight', curve: 'Bézier', arc: 'Tangent arc' }, v.shape)}
     <p>${v.shape === 'line' ? 'Click successive endpoints.' : v.shape === 'curve' ? 'Click the start, a control point and the endpoint.' : 'Draw a first segment or start on an existing road. Each arc continues the previous heading.'} Right-click ends the chain.</p>
-    ${select('angle', 'Shift angle', v.angle, { 5: '5°', 15: '15°', 30: '30°', 45: '45°', 90: '90°' })}
+    ${select('angle', 'Snap angle (Shift)', v.angle, { 5: '5°', 15: '15°', 30: '30°', 45: '45°', 90: '90°' })}
     ${numeric('length', 'Length (m)', 0, 0, 50000)}
     ${numeric('bearing', 'Angle (°)', 0, -360, 360)}
     <div class="buttons">${btn('extend', 'Add by length and angle')}</div>
@@ -179,12 +180,6 @@ export function detail(game: Game, hit: Selection, v: View) {
   if (hit.type === 'zone') {
     const z = city.zones.find((z) => z.id === hit.id)!
     const gates = sim.demand.gates.get(z.id)!
-    let arrivals = 0,
-      departures = 0
-    for (const c of sim.cars.values()) {
-      if (c.source === z.id) departures++
-      if (c.destination === z.id) arrivals++
-    }
     return (
       row('Area', (area(z.polygon) / 10000).toFixed(2) + ' ha') +
       row(
@@ -197,9 +192,8 @@ export function detail(game: Game, hit: Selection, v: View) {
       ) +
       row('Street entrances', sim.demand.driveways.get(z.id)!.length) +
       row('Access score', num((game.access.get(z.id) ?? 0) * 100) + '%') +
-      row('Inbound now', arrivals) +
-      row('Outbound now', departures) +
-      entryDetail(sim, z.id)
+      entryDetail(sim, z.id) +
+      districtModesPanel(game, z.id, v.districtMinutes)
     )
   }
   if (hit.type === 'car') {

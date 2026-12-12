@@ -22,6 +22,10 @@ test('panning can reuse a background until its layer, tool, detail or selection 
   assert.equal(backgroundSettings(v), settings)
   v.layer = 'flow'
   assert.notEqual(backgroundSettings(v), settings)
+  const liveVolume = backgroundSettings(v)
+  v.mapMinutes = 15
+  assert.notEqual(backgroundSettings(v), liveVolume)
+  v.mapMinutes = 0
   v.layer = 'network'
   v.tool = 'transit'
   const transit = backgroundSettings(v)

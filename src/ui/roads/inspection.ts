@@ -10,8 +10,15 @@ import { btn, esc, metres, num, tabs } from '../html.ts'
 import type { Selection, View } from '../view.ts'
 import { examine, movements, trips, type Direction } from './analysis.ts'
 import { historyCharts } from './charts.ts'
+import { roadModes } from './modes.ts'
 
-const pages = { queues: 'Queues', turns: 'Turns', demand: 'Demand', history: 'History' }
+const pages = {
+  queues: 'Queues',
+  turns: 'Turns',
+  demand: 'Demand',
+  modes: 'Modes',
+  history: 'History',
+}
 const active = new WeakMap<Selection, string>()
 
 export function setRoadStats(view: View, tab: string) {
@@ -49,9 +56,9 @@ function summary(rows: Direction[], metresLong: number) {
       : ''
   return `<div class="road-line"><b>${metres(metresLong)}</b><span>${num(count)} on road · ${num(queued)} queued</span></div>
     <table class="road-summary"><thead><tr>
-    <th>Direction</th><th>Veh</th><th title="Vehicles under 5 km/h">Queue</th>
+    <th>Direction</th><th title="Vehicles here now">Veh</th><th title="Vehicles currently under 5 km/h">Queue</th>
     <th title="Mean speed now">km/h</th><th title="Exits in the last completed minute">Exits/min</th>
-    <th title="Estimated delay in seconds, updated every ten seconds">+ s</th>
+    <th title="Estimated delay in seconds, updated every ten seconds">Delay s</th>
     </tr></thead><tbody>${body}${total}</tbody></table>`
 }
 
@@ -172,11 +179,13 @@ function demandTable(game: Game, d: Direction) {
    <div class="road-purposes">${groups.join('')}</div><div class="road-demand">${columns.join('')}</div>`
 }
 
-function page(game: Game, rows: Direction[], tab: string) {
+function page(game: Game, rows: Direction[], tab: string, minutes: number) {
+  if (tab === 'modes') return roadModes(game, rows, minutes)
   if (tab === 'history')
     return historyCharts(
       game,
       rows.map((d) => ({ id: d.edge.id, label: heading(d.edge) })),
+      minutes,
     )
   if (tab === 'turns')
     return (
@@ -204,5 +213,5 @@ export function roadDetail(game: Game, road: Road, v: View) {
   if (!rows.length)
     return `<div class="row"><span>${metres(distance)}</span><span>Closed to traffic</span></div>`
   const tab = (v.selection && active.get(v.selection)) ?? 'queues'
-  return `<div class="road-stats">${summary(rows, distance)}${tabs('roadstats', pages, tab)}${page(game, rows, tab)}</div>`
+  return `<div class="road-stats">${summary(rows, distance)}${tabs('roadstats', pages, tab)}${page(game, rows, tab, v.roadMinutes)}</div>`
 }

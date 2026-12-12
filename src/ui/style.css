@@ -1339,3 +1339,27 @@ input[type='color'] {
     max-width: 92px;
   }
 }
+
+.mode-table {
+  margin: 6px 0 10px;
+}
+.mode-table td:not(:first-child) {
+  background: linear-gradient(
+    to right,
+    var(--hover) var(--share, 0%),
+    transparent var(--share, 0%)
+  );
+  white-space: nowrap;
+}
+.mode-table td small {
+  display: inline-block;
+  color: var(--mute);
+  text-align: right;
+  width: 4ch;
+  margin-left: 4px;
+  font-size: 10px;
+}
+.mode-table tfoot td {
+  border-top: 1px solid var(--rule);
+  font-weight: 600;
+}

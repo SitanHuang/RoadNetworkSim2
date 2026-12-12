@@ -1,0 +1,179 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { Game } from '../src/city/game.ts'
+import { corridor } from './fixture.ts'
+import {
+  firstRoadMinute,
+  historicalTotals,
+  historicalRoad,
+  series,
+  recordRoadStats,
+} from '../src/ui/roads/history.ts'
+import { View } from '../src/ui/view.ts'
+import { drawRoads } from '../src/ui/map/network.ts'
+import { flows, overlays, speeds } from '../src/ui/map/drawing.ts'
+import { historyCharts } from '../src/ui/roads/charts.ts'
+import { roadDetail, setRoadStats } from '../src/ui/roads/inspection.ts'
+
+function scene(start = 0) {
+  const game = new Game(corridor(), start * 60)
+  recordRoadStats(game)
+  const sample = (minute: number, flow = minute, count = 1, speed = 10) => {
+    game.sim.tick = minute * 150
+    Object.assign(game.sim.traffic.get(6)!, { flow, count, queue: count, speed })
+    recordRoadStats(game)
+  }
+  return { game, sample }
+}
+
+test('the last three hours retain minute samples including skipped and empty readings', () => {
+  const { game, sample } = scene()
+  sample(1)
+  sample(2, 12, 0)
+  sample(181)
+  const rows = series(game, 6, 180)
+  assert.equal(rows.length, 180)
+  assert.equal(rows[0]?.exits, 12)
+  assert.equal(rows[0]?.kmh, undefined)
+  assert.equal(rows[1], undefined)
+  assert.equal(rows.at(-1)?.exits, 181)
+  assert.deepEqual(historicalTotals(game, 6, 180), { exits: 193, samples: 2 })
+  assert.deepEqual(historicalTotals(game, 6, 15), { exits: 181, samples: 1 })
+})
+
+test('quarter hours use recorded minutes for flows and vehicle observations for speed', () => {
+  const { game, sample } = scene(9)
+  sample(10, 1, 3, 0)
+  sample(12, 8, 1, 10)
+  sample(15, 3, 0)
+  sample(31, 2, 0)
+  const rows = series(game, 6, 360)
+  assert.equal(rows.length, 3)
+  assert.equal(rows[0]?.exits, 4)
+  assert.equal(rows[0]?.kmh, 9)
+  assert.equal(rows[1], undefined)
+  assert.equal(rows[2]?.kmh, undefined)
+  assert.equal(firstRoadMinute(game, 360), 10)
+  assert.deepEqual(historicalTotals(game, 6, 360), { exits: 14, samples: 4 })
+})
+
+test('daily history expires on quarter-hour boundaries without aliasing an earlier day', () => {
+  const { game, sample } = scene()
+  for (let t = 1; t <= 1440; t++) sample(t, 2)
+  assert.equal(series(game, 6, 1440).length, 96)
+  assert.equal(firstRoadMinute(game, 1440), 1)
+  sample(1441, 12)
+  assert.equal(firstRoadMinute(game, 1440), 16)
+  assert.deepEqual(historicalTotals(game, 6, 1440), { exits: 2862, samples: 1426 })
+  sample(2881, 4)
+  assert.deepEqual(historicalTotals(game, 6, 1440), { exits: 4, samples: 1 })
+  assert.equal(series(game, 6, 1440).filter(Boolean).length, 1)
+})
+
+test('historical maps weight speed by vehicles and average both directions of flow over recorded minutes', () => {
+  const { game, sample } = scene()
+  const road = game.city.roads[1]
+  assert.equal(historicalRoad(game, road, 15), undefined)
+  Object.assign(game.sim.traffic.get(-6)!, { flow: 3, count: 1, speed: 10 })
+  sample(1, 12, 3, 0)
+  const first = historicalRoad(game, road, 15)!
+  assert.equal(first.ratio, 0.225)
+  assert.equal(first.flow, 15)
+  assert.equal(historicalRoad(game, road, 15), first)
+  Object.assign(game.sim.traffic.get(-6)!, { flow: 0, count: 0 })
+  sample(4, 5, 0)
+  assert.equal(historicalRoad(game, road, 15)!.flow, 10)
+  sample(16, 7, 0)
+  assert.equal(historicalRoad(game, road, 15)!.flow, 6)
+  assert.equal(historicalRoad(game, road, 15)!.count, 0)
+  assert.equal(historicalRoad(game, road, 60)!.flow, 9)
+})
+
+test('speed is relative to the limit at sampling and changed endpoints invalidate both resolutions', () => {
+  const { game, sample } = scene()
+  sample(1, 15, 1, 10)
+  game.edit((city) => {
+    city.roads[1].speed = 80
+  })
+  sample(2, 5, 1, 10)
+  assert.equal(historicalRoad(game, game.city.roads[1], 15)?.ratio, 0.675)
+  game.edit((city) => {
+    city.roads[1].a = 1
+  })
+  assert.equal(historicalRoad(game, game.city.roads[1], 15), undefined)
+  sample(3, 1, 1, 5)
+  for (const window of [15, 1440])
+    assert.deepEqual(historicalTotals(game, 6, window), { exits: 1, samples: 1 })
+})
+
+test('history window controls and clock labels follow the selected period', () => {
+  const { game, sample } = scene()
+  sample(1)
+  sample(18)
+  const html = historyCharts(game, [{ id: 6, label: 'E' }], 1440)
+  assert.match(html, /data-action="road-window\/1440" class="on"/)
+  assert.match(html, /15 min/)
+  assert.match(html, /00:15/)
+  assert.match(html, /00:18/)
+  assert.doesNotMatch(html, /NaN|Infinity/)
+})
+
+test('the Traffic and Volume maps use the same window when switching layers', () => {
+  const { game, sample } = scene()
+  const road = game.city.roads[1]
+  const v = new View()
+  v.zoom = 0.3
+  const ctx = {
+    beginPath() {},
+    moveTo() {},
+    lineTo() {},
+    stroke() {},
+  } as CanvasRenderingContext2D
+  function colour(layer: View['layer']) {
+    v.layer = layer
+    drawRoads(ctx, game, v, [road], overlays(v))
+    return ctx.strokeStyle
+  }
+  sample(1, 40, 6, 0)
+  sample(2, 0, 1, 10)
+  assert.equal(colour('speed'), speeds[3][0])
+  assert.equal(colour('flow'), flows[0][0])
+  v.mapMinutes = 15
+  assert.equal(colour('speed'), speeds[0][0])
+  assert.equal(colour('flow'), flows[2][0])
+})
+
+test('the road inspector shares the selected period between History and Modes', () => {
+  const { game, sample } = scene()
+  sample(1, 12)
+  const road = game.city.roads[1]
+  const v = new View()
+  v.selection = { type: 'road', id: road.id }
+  v.roadMinutes = 720
+  for (const name of ['history', 'modes']) {
+    setRoadStats(v, name)
+    const html = roadDetail(game, road, v)
+    assert.match(html, new RegExp('data-action="roadstats/' + name + '" class="on"'))
+    assert.match(html, /data-action="road-window\/720" class="on"/)
+  }
+})
+
+test('rolling map values survive ring wrap, skipped samples and period changes', () => {
+  const { game, sample } = scene(1400)
+  const road = game.city.roads[1]
+  const values = new Map<number, number>()
+  for (let i = 1401; i <= 1811; i++) {
+    if (i % 113 === 0) continue
+    const n = i % 13
+    values.set(i, n)
+    sample(i, n, n, n)
+    const duration = i < 1620 ? 180 : i < 1700 ? 15 : 60
+    const subset = [...values].filter(([minute]) => minute > i - duration).map(([, value]) => value)
+    const count = subset.reduce((sum, n) => sum + n, 0)
+    const expected = subset.reduce((sum, n) => sum + (n * n * 3.6) / 40, 0) / count
+    const actual = historicalRoad(game, road, duration)!
+    assert.equal(actual.count, count)
+    assert.equal(actual.flow, count / subset.length)
+    assert.ok(Math.abs(actual.ratio - expected) < 1e-9)
+  }
+})

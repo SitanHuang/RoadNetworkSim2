@@ -28,8 +28,8 @@ export function entryDetail(sim: Simulation, origin: number) {
     waiting++
   }
   const summary =
-    row('Waiting for road access', num(waiting)) +
-    row('Road trips lost at entry', num(sim.losses.entryByOrigin[origin] ?? 0))
+    row('Awaiting road access now', num(waiting)) +
+    row('Lost at entry · all time', num(sim.losses.entryByOrigin[origin] ?? 0))
   if (!waiting) return summary
   const rows = [...queues.values()]
     .sort((a, b) => b.count - a.count)

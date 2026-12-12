@@ -1,6 +1,7 @@
 import type { Game } from '../../city/game.ts'
 import type { City, Road, Point, Zone } from '../../core/model.ts'
 import type { View } from '../view.ts'
+import { historicalRoad } from '../roads/history.ts'
 import { drawLandmark, drawLot } from '../landmarks.ts'
 import { visibleZone } from './zones.ts'
 import { joinRamp, markings } from '../markings.ts'
@@ -89,14 +90,14 @@ export function visibleRoads(city: City, v: View) {
   return city.roads.filter((r) => visible.has(r))
 }
 
-function roadColor(game: Game, r: Road, layer: View['layer']) {
+function roadColor(game: Game, r: Road, v: View) {
   if (r.closed) return '#b94a33'
-  if (layer === 'speed') {
-    const { count, ratio } = roadMetrics(game, r)
-    return count ? speeds[ratio < 0.2 ? 0 : ratio < 0.45 ? 1 : ratio < 0.7 ? 2 : 3][0] : '#c5cbcd'
-  }
-  if (layer === 'flow') {
-    const { flow } = roadMetrics(game, r)
+  if (v.layer === 'speed' || v.layer === 'flow') {
+    const metrics = v.mapMinutes ? historicalRoad(game, r, v.mapMinutes) : roadMetrics(game, r)
+    if (!metrics) return '#c5cbcd'
+    const { count, ratio, flow } = metrics
+    if (v.layer === 'speed')
+      return count ? speeds[ratio < 0.2 ? 0 : ratio < 0.45 ? 1 : ratio < 0.7 ? 2 : 3][0] : '#c5cbcd'
     return flows[flow < 5 ? 0 : flow < 15 ? 1 : flow < 30 ? 2 : 3][0]
   }
   return r.kind === 'street' ? '#353a3f' : '#171b20'
@@ -130,7 +131,7 @@ export function drawRoads(
     }
     for (const r of roads) {
       if (bridge !== r.bridge) continue
-      const color = muted && !r.closed ? contextRoads[r.kind] : roadColor(game, r, v.layer)
+      const color = muted && !r.closed ? contextRoads[r.kind] : roadColor(game, r, v)
       const w = width(r, z, v.lanesVisible)
       if (r.closed) ctx.setLineDash([6 / z, 6 / z])
       stroke(ctx, pavement(game.sim.graph, r), w / z, color)

@@ -1,5 +1,8 @@
 import { uses, type Use } from '../../core/model.ts'
-import { el, metres } from '../html.ts'
+import type { Game } from '../../city/game.ts'
+import { btn, el, metres } from '../html.ts'
+import { recordedMinutes } from '../roads/history.ts'
+import { individual } from '../scale.ts'
 import type { View } from '../view.ts'
 import { colors, flows, speeds, type Context, type Overlays } from './drawing.ts'
 
@@ -39,8 +42,59 @@ export function updateScale(v: View) {
     (v.width / z / 1000).toFixed(2) + ' × ' + (v.height / z / 1000).toFixed(2) + ' km'
 }
 
-export function updateGuides(v: View, layers: Overlays) {
-  el('legend').replaceChildren(
+const windows = new Map([
+  [0, 'Live'],
+  [15, '15m'],
+  [60, '1h'],
+  [180, '3h'],
+])
+
+function mapControls(v: View, samples: number) {
+  const controls = document.createElement('div')
+  controls.className = 'map-windows'
+  controls.setAttribute('role', 'group')
+  controls.setAttribute('aria-label', 'Map averaging period')
+  controls.innerHTML = Array.from(windows, ([duration, label]) =>
+    btn(
+      'map-window/' + duration,
+      label,
+      v.mapMinutes === duration ? 'on' : '',
+      duration
+        ? 'Average available road samples from the last ' + duration + ' minutes'
+        : v.layer === 'flow'
+          ? 'Vehicle exits in the last complete minute, both directions'
+          : 'Mean speed at the latest 10-second sample, relative to the speed limit',
+    ),
+  ).join('')
+  if (v.mapMinutes) {
+    const info = document.createElement('span')
+    info.textContent = samples ? samples + '/' + v.mapMinutes + ' min' : 'Waiting for first minute'
+    if (v.vehicles && individual(v.zoom, v.detail)) info.textContent += ' · Live vehicles'
+    info.title =
+      v.layer === 'speed'
+        ? 'Speed relative to the posted limit, weighted by vehicles observed each minute. Grey indicates no observed vehicles.'
+        : 'Mean combined exits per recorded minute across both directions.'
+    controls.append(info)
+  }
+  return controls
+}
+
+export function updateGuides(game: Game, v: View, layers: Overlays) {
+  const key = el('legend')
+  const samples = layers.thematic && v.mapMinutes ? recordedMinutes(game, v.mapMinutes) : 0
+  const version = [
+    v.layer,
+    layers.aggregate,
+    layers.zoning,
+    v.mapMinutes,
+    samples,
+    v.vehicles,
+    individual(v.zoom, v.detail),
+  ].join('/')
+  if (key.dataset.version === version) return
+  key.dataset.version = version
+  key.classList.toggle('thematic', layers.thematic)
+  key.replaceChildren(
     ...legend(v.layer, layers).map(([color, title]) => {
       const entry = document.createElement('span')
       const dot = document.createElement('i')
@@ -50,6 +104,7 @@ export function updateGuides(v: View, layers: Overlays) {
       return entry
     }),
   )
+  if (layers.thematic) key.append(mapControls(v, samples))
 }
 
 export function drawRulers(ctx: Context, v: View, ratio: number) {

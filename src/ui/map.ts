@@ -28,6 +28,7 @@ export { roadMetrics } from './map/network.ts'
 export function backgroundSettings(v: View, highlighted?: string) {
   return [
     v.layer,
+    v.mapMinutes,
     v.tool,
     v.muteRoads,
     v.labels,
@@ -153,7 +154,7 @@ export class MapRenderer {
     drawPaths(ctx, city, z)
     if (layers.aggregate) drawQueues(ctx, game, v)
     if (!navigating) drawLabels(ctx, game, v, roads, layers)
-    updateGuides(v, layers)
+    updateGuides(game, v, layers)
     v.dirty = navigating
     return density
   }
@@ -165,7 +166,8 @@ export class MapRenderer {
       v = this.view,
       z = v.zoom,
       sim = game.sim
-    const period = Math.floor(sim.time / (trafficLayer ? 10 : 300))
+    const averaging = v.mapMinutes && (v.layer === 'speed' || v.layer === 'flow')
+    const period = Math.floor(sim.time / (averaging ? 60 : trafficLayer ? 10 : 300))
     const settings = backgroundSettings(v, highlighted)
     const now = performance.now()
     if (this.lastX !== v.x || this.lastY !== v.y || this.lastZoom !== z) this.moving = now

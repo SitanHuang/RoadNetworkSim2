@@ -203,7 +203,8 @@ export function historicalTotals(game: Game, edgeId: number, minutes: number) {
 export function roadExits(game: Game, id: number, minutes: number) {
   const log = history(game)
   const counts = roadCounts()
-  const available = Math.min(minutes, log.minute - log.mixStart + 1)
+  const available =
+    log.mixStart === log.start + 1 ? minutes : Math.min(minutes, log.minute - log.mixStart + 1)
   const { exits, samples } = historicalTotals(game, id, available)
   counts.car = exits
   const first = Math.max(

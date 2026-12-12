@@ -1,4 +1,5 @@
 import { bindPreviews } from './ui/preview.ts'
+import { districtId } from './ui/district-modes.ts'
 import { displayClock, demandClock } from './ui/demand-clock.ts'
 import { example, scenario } from './city/examples.ts'
 import { checkpoint } from './city/checkpoint.ts'
@@ -73,6 +74,7 @@ function render() {
       if (action === 'undo') b.disabled = !game.past.length
       if (action === 'redo') b.disabled = !game.future.length
     })
+  runtime.watchDistrict(v.districtMinutes ? undefined : districtId(game, v.selection))
   el('panel').innerHTML = panel(game, v)
   if (v.selection && editor.trail.length)
     el('panel')
@@ -85,7 +87,6 @@ function render() {
 }
 
 function update() {
-  const sim = game.sim
   displayClock(game)
   const home = v.tool === 'inspect' && !v.selection
   if (home) updateOverview(el('panel'), game, trend)
@@ -93,7 +94,9 @@ function update() {
   if (
     v.selection &&
     el('detail') &&
-    !el('detail').querySelector('button:not([data-action^="roadstats/"]):hover, .road-chart:hover')
+    !el('detail').querySelector(
+      'button:not([data-action^="roadstats/"],[data-action^="road-window/"],[data-action^="district-window/"]):hover, .road-chart:hover',
+    )
   )
     el('detail').innerHTML = detail(game, v.selection, v)
   if (el('closures') && !el('closures').matches(':hover'))
@@ -134,6 +137,8 @@ function load(next: Game, camera?: Save['camera']) {
   else v.fit(game)
   accumulator = 0
   v.layer = 'network'
+  v.mapMinutes = 0
+  v.districtMinutes = 0
   editor.tool('inspect')
   dialog.close()
   lastSave = performance.now()
@@ -293,8 +298,19 @@ async function action(command: string) {
     case 'replan':
       editor.plan()
       break
+    case 'map-window':
+      v.mapMinutes = id
+      v.dirty = true
+      break
+    case 'district-window':
+      v.districtMinutes = id
+      runtime.watchDistrict(id ? undefined : districtId(game, v.selection))
+      el('detail').innerHTML = detail(game, v.selection!, v)
+      break
+    case 'road-window':
     case 'roadstats':
-      setRoadStats(v, arg)
+      if (key === 'road-window') v.roadMinutes = id
+      else setRoadStats(v, arg)
       el('detail').innerHTML = detail(game, v.selection!, v)
       break
     case 'intent':

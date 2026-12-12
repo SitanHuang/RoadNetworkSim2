@@ -52,3 +52,24 @@ test('sparse counts discard the part of a minute from a replaced road', () => {
   mix.sample()
   assert.equal(mix.last.length, 2)
 })
+
+test('class totals include the initial partial quarter after three hours', () => {
+  const game = new Game(corridor(), 8 * 60)
+  recordRoadStats(game)
+  game.sim.request({
+    origin: 1,
+    target: 4,
+    source: 8,
+    destination: 9,
+    start: game.sim.time,
+    purpose: 'Work',
+    vehicle: 'service',
+  })
+  for (let i = 1; i <= 181; i++) {
+    while (game.sim.time < (i + 8) * 60) game.sim.step(0)
+    recordRoadStats(game)
+  }
+  const totals = roadExits(game, 5, 360)
+  assert.equal(totals.samples, 181)
+  assert.equal(totals.counts.service, 1)
+})
