@@ -25,7 +25,7 @@ export function incidentTools(game:Game,r:Road) {
   return `<section><div id="closures">${incidentList(game,r.id)}</div>
     <details><summary>Block a lane</summary>
     ${select('edge','Direction',r.id,options)}
-    ${select('lane','Lane from left',0,Object.fromEntries(Array.from({length:r.lanes},(_,i)=>[i,i+1])))}
+    ${select('lane','Lane from left',0,Object.fromEntries(Array.from({length:r.lanes},(_,i)=>[i,String(i+1)])))}
     ${input('percent','Along road (%)',60,'min="1" max="99"')}
     ${input('clearance','Duration (min)',15,'min="1" max="240"')}
     <div class="buttons">${btn('block/Crash','Simulate crash')}${btn('block/Works','Roadworks')}</div></details></section>`

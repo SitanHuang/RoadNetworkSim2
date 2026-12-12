@@ -264,7 +264,7 @@ async function action(command:string) {
     case 'events':show(key,events(game,id));break
     case 'cancel':game.sim.demand.events.splice(id,1);await action('events');break
     case 'schedule':{
-      for(const input of dialog.querySelectorAll('input[data-field=volume],input[data-field=wait],input[data-field=duration],input[data-field=stay]')) if(!input.reportValidity()) return
+      for(const input of dialog.querySelectorAll<HTMLInputElement>('input[data-field=volume],input[data-field=wait],input[data-field=duration],input[data-field=stay]')) if(!input.reportValidity()) return
       const type=field('type').value
       const start=game.sim.time+60*Number(field('wait').value)
       const wave={zone:Number(field('venue').value),duration:60*Number(field('duration').value),volume:Number(field('volume').value)}

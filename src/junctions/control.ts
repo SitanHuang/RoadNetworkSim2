@@ -17,7 +17,7 @@ export function signalState(node: Junction, time: number) {
   const boundary = cycle * split
   const change = phase < boundary ? boundary : cycle
   const clearing = phase >= change - 3
-  const active = clearing ? 'clear' : phase < boundary ? 'main' : 'cross'
+  const active:'clear'|'main'|'cross' = clearing ? 'clear' : phase < boundary ? 'main' : 'cross'
   return { phase, boundary, active, remaining: change - phase - (clearing ? 0 : 3) }
 }
 
