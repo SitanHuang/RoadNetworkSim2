@@ -76,7 +76,17 @@ export class TransitSystem {
     }
     this.state.runs=this.state.runs.filter(run=>{
       run.riders=run.riders.filter(keep)
-      return !cancelled.has(run.line)
+      if(cancelled.has(run.line)) return false
+      const pattern=next.patterns.get(serviceId(run))!
+      if(run.status==='moving'&&pattern.line.mode!=='bus') {
+        const seconds=pattern.duration[run.index]
+        if(seconds!==previous.patterns.get(serviceId(run))!.duration[run.index]) {
+          const fraction=(this.state.now-run.since)/(run.until-run.since)
+          run.since=this.state.now-fraction*seconds
+          run.until=run.since+seconds
+        }
+      }
+      return true
     })
     for(const [id,r] of Object.entries(driving)) if(!keep(r)) delete driving[+id]
     for(const [id,queue] of Object.entries(queues)) queues[+id]=queue.filter(keep)

@@ -102,3 +102,29 @@ test('loop buses use routed sections, and the vehicle inspector resolves a closi
   assert.match(panel(),/Loop/)
 })
 
+
+test('reshaping an occupied section preserves its passengers and recomputes the remaining time',()=>{
+  const {game,action,click}=editor(new Game(corridor(),0))
+  action('new/metro')
+  click(0,0)
+  click(1200,0)
+  action('save')
+  const [line]=game.city.transit!.lines
+  const sim=game.sim.transit
+  const demand={source:-1,destination:-4,origin:1,target:4,purpose:'Work',start:line.first}
+  sim.assign([demand],{state:0,draw:()=>0})
+  sim.step(line.first,[])
+  sim.step(line.first+30,[])
+  const run=sim.state.runs.find(r=>r.riders.length)!
+  const fraction=(sim.state.now-run.since)/(run.until-run.since)
+  const before=run.until
+  action('edit/'+line.id)
+  action('guide/0')
+  click(600,1400)
+  action('save')
+  const after=sim.state.runs.find(r=>r.id===run.id)!
+  assert.ok(after.until>before)
+  assert.ok(Math.abs((sim.state.now-after.since)/(after.until-after.since)-fraction)<1e-9)
+  assert.equal(after.riders.length,1)
+  assert.equal(sim.state.totals.lost,0)
+})
