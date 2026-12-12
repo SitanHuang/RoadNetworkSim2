@@ -34,7 +34,7 @@ function table(headings:string[], rows:string[][]) {
 }
 
 function lineButton(line:Line) {
-  const swatch=`<i style="display:inline-block;width:10px;height:4px;background:${colour(line)}"></i>`
+  const swatch=`<i style="display:inline-block;width:10px;height:4px;filter:var(--drawing,none);background:${colour(line)}"></i>`
   return btn('tx/line/'+line.id,swatch+ell(line.name),'flat',modes[line.mode]+' · '+line.name)
 }
 
@@ -47,18 +47,20 @@ function chart({history}:TransitFrame) {
   const maximum=Math.max(10,...history.flatMap(b=>[b.boarded,b.waiting,b.denied]))
   const scale=Math.ceil(maximum/10)*10
   const y=(value:number)=>85-74*value/scale
-  const x=(i:number)=>36+(36-history.length+i)*7
+  const bins=history.length<=6?6:history.length<=12?12:history.length<=24?24:36
+  const step=252/bins, width=Math.min(20,step*.72)
+  const x=(i:number)=>33+(bins-history.length+i+.5)*step
   const grid=[0,.5,1].map(f=>`<path stroke="#d9dfe2" d="M33 ${y(scale*f)}H288"/>
     <text x="29" y="${y(scale*f)+3}" text-anchor="end">${scale*f}</text>`).join('')
   const bars=history.map((b,i)=>`<g><title>${clock(b.time)} · ${b.boarded} boardings · ${b.waiting} waiting · ${b.denied} left</title>
-    <rect x="${x(i)-2.5}" y="${y(b.boarded)}" width="5" height="${85-y(b.boarded)}" fill="#4a758b"/>
+    <rect x="${x(i)-width/2}" y="${y(b.boarded)}" width="${width}" height="${85-y(b.boarded)}" fill="#4a758b"/>
     ${b.denied?`<circle cx="${x(i)}" cy="${y(b.denied)}" r="1.9" fill="#b94c27"/>`:''}</g>`).join('')
   const line=history.map((b,i)=>x(i)+','+y(b.waiting)).join(' ')
-  const axis=[0,12,24,35].map(i=>`<text x="${36+i*7}" y="99" text-anchor="middle">${clock(history.at(-1)!.time+86400-(35-i)*300)}</text>`).join('')
+  const axis=[0,bins/3,2*bins/3,bins-1].map(i=>`<text x="${33+(i+.5)*step}" y="99" text-anchor="middle">${clock(history.at(-1)!.time+86400-(bins-1-i)*300)}</text>`).join('')
   return block('Platform counts · 5 min',`<div class="plots">
-    <svg class="tx-plot" style="font:10.5px var(--mono);fill:#3c4448;display:block" viewBox="0 0 302 104" width="100%" role="img" aria-label="Boardings, passengers waiting at the start of the interval and denied boardings">
+    <svg class="tx-plot" style="font:10.5px var(--mono);fill:#3c4448;display:block;filter:var(--drawing,none)" viewBox="0 0 302 104" width="100%" role="img" aria-label="Boardings, passengers waiting at the start of the interval and denied boardings">
       ${grid}${bars}<polyline points="${line}" fill="none" stroke="#15242c" stroke-width="1.3"/>${axis}
-    </svg><div class="row"><span>▮ Boardings</span><span>— Waiting</span><span class="bad">● Denied</span></div>
+    </svg><div class="line" style="font-size:11px;justify-content:space-around"><span>▮ Boardings</span><span>— Waiting</span><span class="bad">● Denied</span></div>
     </div>`)
 }
 

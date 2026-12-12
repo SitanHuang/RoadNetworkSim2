@@ -8,7 +8,7 @@ import { service } from '../src/transit/model.ts'
 import { transitAction, transitChange, transitClick, transitPanel } from '../src/transit/ui.ts'
 import { transitInspect, transitItinerary } from '../src/transit/inspect.ts'
 import { platform, trainCars } from '../src/transit/rail.ts'
-import { editing } from '../src/transit/editor.ts'
+import { editing, snapStop } from '../src/transit/editor.ts'
 
 const rng={state:1,draw:()=>0}
 
@@ -41,7 +41,10 @@ test('roadside stations follow the curb, expose a walk entrance and support manu
   transitChange(game,v,'tx/angle',35)
   assert.equal(game.city.transit!.stops[0].angle,35)
   transitAction(game,v,'tx/tab/stops')
-  assert.ok(transitInspect(game,v,{x:s.x,y:s.y}))
+  v.zoom=1
+  const northEnd={x:s.x+50,y:s.y+35}
+  assert.equal(snapStop(game,v,northEnd)?.existing?.id,s.id)
+  assert.ok(transitInspect(game,v,northEnd))
   assert.equal(editing(game).stop,s.id)
 })
 

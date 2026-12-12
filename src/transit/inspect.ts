@@ -6,7 +6,8 @@ import { distance } from '../core/geometry.ts'
 import { endpoint } from '../core/external.ts'
 import { btn, clock, esc, head, num, row } from '../ui/html.ts'
 import { editing } from './editor.ts'
-import { platform, trainCars } from './rail.ts'
+import { platformHit, trainCars } from './rail.ts'
+import { busCars } from './render.ts'
 import type { Intent, Rider, RunFrame } from './model.ts'
 import { drawIntent, drawJourney } from './overlay.ts'
 
@@ -19,21 +20,16 @@ export function transitInspect(game:Game,v:View,p:Point) {
   let best=(active?10:6)/v.zoom
   for(const s of network.stops.values()) {
     if(!active&&!s.platform&&!network.serves.get(s.id)?.some(pattern=>pattern.line.mode!=='bus')) continue
-    let gap=distance(p,s)
-    if(s.platform&&v.zoom>.24) {
-      const a=(s.angle??0)*Math.PI/180, dx=p.x-s.x, dy=p.y-s.y
-      const size=platform(s)
-      if(Math.abs(dx*Math.cos(a)+dy*Math.sin(a))<size.length/2 &&
-        Math.abs(dy*Math.cos(a)-dx*Math.sin(a))<size.width/2) gap=0
-    }
+    const gap=v.zoom>.24&&platformHit(s,p)?0:distance(p,s)
     if(gap<best) {stop=s.id; best=gap}
   }
+  const buses=v.vehicles&&active?busCars(game,frame.runs):undefined
   if(v.vehicles) for(const r of frame.runs) {
     const pattern=network.patterns.get(r.line*r.direction)
     if(!pattern) continue
     if(pattern.line.mode==='bus') {
       if(!active) continue
-      const car=[...game.sim.cars.values()].find(c=>c.busRun===r.id)
+      const car=buses?.get(r.id)
       const point=car?v.locate(game,car):network.stops.get(pattern.stops[r.index])!
       if(distance(p,point)<8/v.zoom) {run=r.id;break}
     } else {
@@ -87,9 +83,9 @@ export function manifest(game:Game,intent:Intent,selected?:number) {
       const id=Number(key)
       const name=(destination?endpoint(game.city,id):network.stops.get(id)?.name)??'Removed'
       const command=destination?'tx/destination/':'tx/locate/'
-      const label=`<span style="color:#1e303d" class="ell">${esc(name)}</span>`
+      const label=`<span style="color:var(--ink)" class="ell">${esc(name)}</span>`
       const colour=destination&&selected===id?'#0a3349':destination?'#30718c':'#59686e'
-      const bar=`<svg width="76" height="8" aria-hidden="true"><rect width="76" height="8" fill="#e6ebed"/>
+      const bar=`<svg style="filter:var(--drawing,none)" width="76" height="8" aria-hidden="true"><rect width="76" height="8" fill="#e6ebed"/>
         <rect width="${76*n/total}" height="8" fill="${colour}"/></svg>`
       return `<tr><td>${btn(command+key,label,'flat',name)}</td>
         <td>${bar}</td><td>${num(n)}</td><td>${Math.round(100*n/total)}%</td></tr>`

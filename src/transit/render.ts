@@ -17,7 +17,7 @@ const tones={
 export function colour(line:Pick<Line,'id'|'mode'>) { return tones[line.mode][line.id%3] }
 
 const buses=new WeakMap<Game,Map<number,Car>>()
-function busCars(game:Game,runs:RunFrame[]) {
+export function busCars(game:Game,runs:RunFrame[]) {
   const {cars,transit}=game.sim
   let current=buses.get(game)
   if(!current) buses.set(game,current=new Map())
@@ -137,12 +137,12 @@ export function drawTransit(ctx:CanvasRenderingContext2D,game:Game,v:View,fracti
   const chosen=active&&editor.stop?network.stops.get(editor.stop):undefined
   if(chosen&&editor.catchment) {
     const serves=network.serves.get(chosen.id)??[]
-    const dist=serves.some(p=>p.line.mode!=='bus')?800:400
+    const dist=chosen.platform||serves.some(p=>p.line.mode!=='bus')?800:400
     ctx.setLineDash([4,3])
     circle(chosen,dist*z,'rgba(10,85,110,.06)','#46788c',1)
     ctx.setLineDash([])
     for(const [id] of network.connections.get(chosen.id)!) {
-      if(id!==chosen.id) path([chosen,network.stops.get(id)!],'#2b454b',1.4,true)
+      if(id!==chosen.id) path(network.transfers.get(chosen.id)!.get(id)!,'#2b454b',1.4,true)
     }
   }
 

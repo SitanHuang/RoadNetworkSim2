@@ -4,7 +4,7 @@ import type { City, Point } from '../core/model.ts'
 import type { View } from '../ui/view.ts'
 import { notify } from '../ui/html.ts'
 import { service } from './model.ts'
-import { roadside } from './rail.ts'
+import { platformHit, roadside } from './rail.ts'
 import type { Line, Mode, Stop } from './model.ts'
 
 type Draft = { mode:Mode, existing?:number, stops:Stop[], at:number, next:number }
@@ -44,7 +44,7 @@ export function snapStop(game:Game,v:View,p:Point) {
   let best=Math.min(220,12/v.zoom), match:Stop|undefined
   for(const stop of game.sim.transit.network.stops.values()) {
     if(stop.id===editor.stop&&editor.placing==='move') continue
-    const gap=distance(p,stop)
+    const gap=v.zoom>.24&&platformHit(stop,p)?0:distance(p,stop)
     if(gap<best) {match=stop;best=gap}
   }
   if(match) return {existing:match,point:match}

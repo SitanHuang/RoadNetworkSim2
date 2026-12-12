@@ -27,6 +27,14 @@ export function platform(stop:Stop) {
   return {length:stop.platform==='rail'?154:112,width:stop.platform==='rail'?24:18}
 }
 
+export function platformHit(s:Stop,p:Point) {
+  if(!s.platform)return false
+  const a=(s.angle??0)*Math.PI/180, dx=p.x-s.x, dy=p.y-s.y
+  const size=platform(s)
+  return Math.abs(dx*Math.cos(a)+dy*Math.sin(a))<size.length/2 &&
+    Math.abs(dy*Math.cos(a)-dx*Math.sin(a))<size.width/2
+}
+
 function offset(p:Point,angle:number,d:number) {
   return {x:p.x+Math.cos(angle)*d,y:p.y+Math.sin(angle)*d}
 }

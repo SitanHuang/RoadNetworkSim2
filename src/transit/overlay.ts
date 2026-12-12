@@ -31,11 +31,12 @@ export function drawJourney(ctx:CanvasRenderingContext2D,game:Game,v:View,rider:
   for(const [index,leg] of rider.legs.entries()) {
     const p=network.patterns.get(leg.line*leg.direction)
     if(!p) continue
+    const start=p.stops.indexOf(leg.from), end=p.stops.indexOf(leg.to)
+    if(start<0||end<=start) continue
     const a=network.stops.get(leg.from)!, b=network.stops.get(leg.to)!
     const path=walkingPath(network,rider,index)
     if(path) route(path,true)
     markers.push(a,b)
-    const start=p.stops.indexOf(leg.from), end=p.stops.indexOf(leg.to)
     for(let i=start;i<end;i++) {
       if(p.line.mode==='bus') {
         for(const edge of p.paths[i]) route(game.sim.graph.edges.get(edge)!.road.points)
@@ -68,6 +69,7 @@ export function drawIntent(ctx:CanvasRenderingContext2D,game:Game,v:View,intent:
   const entries=Object.entries(intent.destinations).sort((a,b)=>b[1]-a[1])
   if(!entries.length) return
   const peak=entries[0][1]
+  if(selected&&intent.examples[selected]) drawJourney(ctx,game,v,intent.examples[selected])
   ctx.save()
   ctx.font=`bold ${11/z}px monospace`
   ctx.textAlign='center'
@@ -104,5 +106,4 @@ export function drawIntent(ctx:CanvasRenderingContext2D,game:Game,v:View,intent:
     if(stop) count({x:stop.x,y:stop.y+16/z},n,'#444e57')
   }
   ctx.restore()
-  if(selected&&intent.examples[selected]) drawJourney(ctx,game,v,intent.examples[selected])
 }
