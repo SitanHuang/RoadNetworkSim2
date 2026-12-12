@@ -54,7 +54,10 @@ export class Simulation {
 
   request(trip: Trip) { this.pending.push(trip) }
 
+  observeTrip?:(trip:Trip,arrival:number|undefined)=>void
+
   private finish(car:Car) {
+    this.observeTrip?.(car,this.time+dt)
     this.transit.finish(car,this.time+dt,true)
     if(car.busRun!==undefined||car.parkRide!==undefined)return
     this.completed++
@@ -62,6 +65,7 @@ export class Simulation {
   }
 
   private fail(trip:Trip) {
+    this.observeTrip?.(trip,undefined)
     this.transit.finish(trip,this.time,false)
     if(trip.busRun!==undefined||trip.parkRide!==undefined)return
     this.failed++
@@ -73,7 +77,7 @@ export class Simulation {
     const vehicle=trip.vehicle??=vehicleFor(trip.purpose,this.rng.draw())
     const heavy=vehicle==='truck'||vehicle==='bus'
     const draw = this.rng.draw()
-    const profile = draw < .25 ? 1 : draw < .5 ? 2 : 0
+    const profile = trip.trial?.profile ?? (draw < .25 ? 1 : draw < .5 ? 2 : 0)
     let entry=trip.entry, exit=trip.exit
     const first=entry && this.graph.edges.get(entry.edge)
     const last=exit && this.graph.edges.get(exit.edge)
@@ -100,8 +104,8 @@ export class Simulation {
     while(slot && line[slot-1].x<x) slot--
     const follower=line[slot]
     if(slot && line[slot-1].x-x<size(line[slot-1].vehicle)+4 || follower && x-follower.x<size(vehicle)+3+follower.speed*1.5) return false
-    const style = this.rng.draw()
-    const car: Car = { ...trip, entry, exit, target:exit?last!.to.id:target, path:[...path],lane,id:this.next++,speed:0,x,
+    const style = trip.trial?.style ?? this.rng.draw()
+    const car: Car = { ...trip, entry, exit, target:exit?last!.to.id:target, path:[...path],lane,id:trip.trial?.id??this.next++,speed:0,x,
       standstill:0,distance:0,delay:this.time-start,profile,gap:heavy?1.95-style*.45:1.8-style*.9,
       power:heavy?.8+.3*style:1.1+style, factor:heavy?.86+style*.12:.88+style*.23, changed:0,lastCheck:this.time }
     this.cars.set(car.id,car)
@@ -250,12 +254,14 @@ export class Simulation {
     }
   }
 
-  step(scale = 1) {
+  step(scale = 1, controlled=false) {
     if(this.tick%9000===0)this.refreshPolicies()
-    this.transit.step(this.time,this.pending)
+    if(!controlled)this.transit.step(this.time,this.pending)
     if (this.tick%5 === 0) {
-      const fresh=this.demand.generate(this.time,dt*5,scale,this.rng)
-      this.pending.push(...this.transit.assign(fresh,this.rng))
+      if(!controlled) {
+        const fresh=this.demand.generate(this.time,dt*5,scale,this.rng)
+        this.pending.push(...this.transit.assign(fresh,this.rng))
+      }
       if (this.pending.length) this.pending = this.pending.filter(trip => !this.spawn(trip))
     }
     // Stagger decisions over five ticks so a platoon does not switch at once.
