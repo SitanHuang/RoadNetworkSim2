@@ -36,6 +36,23 @@ The [World Bank review of gravity measures](https://thedocs.worldbank.org/en/doc
 
 The size weight is converted to a cost of `180 × max(0, ln(reference / s))` seconds. With this cost at the destinations, [one reverse road search](../src/city/access.ts) per category suffices for all origins. In the [reverse transit scans](../src/city/transit-access.ts), a slower service is retained if it offers an additional boarding window. For [walking](../src/city/walk-access.ts), straight-line distance provides a lower bound so only routes that could improve the score need to be searched. Up to 16,384 pedestrian route lengths or failed lookups are cached per pedestrian network. Changes to occupancy and congestion are applied on each evaluation.
 
+In the district inspector, **Access to destinations** lists the best site for each category. The cost in minutes includes the size penalty. In the road search, the index of the best site is carried back through each permitted approach. Transit options retain the final district across transfers. A walk replaces the current choice only if it costs less. Equal costs favour driving over transit. These details are sent with the five-minute growth update and reconstructed on load. Individual journeys are sampled separately and can have other destinations.
+
+## Development market
+
+Only the best destination in each category contributes to access. Under Local, a trip cost of about 4.46 minutes in each category gives 80% access. Choose City or Regional under **City → Development market** to allow longer trips at the same threshold.
+
+Let `B` be the raw weighted mean over activities and `A` the score used for occupancy, construction and the density limit. For **Local**, `A = B`. For **City** and **Regional**, the adjustment is
+
+```
+k = 0.25 / (exp(T / 20) − 1)
+A = B / (B + k (1 − B))
+```
+
+With `T = 10` minutes for City or `15` for Regional, a district with a cost of `T` for every activity receives 80% access. The adjustment preserves zero and full access and the ranking of districts. The times are game settings. They do not cap trip duration, change signal delay or change any route cost. The [r5r accessibility reference](https://ipea.github.io/r5r/reference/accessibility.html) describes the use of decay functions for travel cost. The market adjustment and construction thresholds were chosen for these scenarios.
+
+Both Urban maps use City. Other maps and saves without a market retain Local. The market is ignored when filling to planned capacity or holding occupancy. The access map remains available for comparison in those modes.
+
 ## Occupancy
 
 [District development](../src/city/development.ts) is calculated every five minutes of city time. Residential occupancy is measured in residents. Office, commercial and industrial occupancy is measured in jobs. School, hospital, attraction, airport and stadium capacities and occupancies are set separately and remain unchanged by growth.
@@ -60,6 +77,8 @@ The time used for development is city time multiplied by **Development pace**. W
 **Next hour** is the projected change in occupancy over the next twelve updates. The current access score, citywide labour balance and budget are held constant for this projection. A phase of construction due within the hour can raise the target before the end of the projection.
 
 ## Construction and density
+
+On the two Urban maps, construction at 07:15 is already in progress in eligible districts. An initial age between zero and 24 development hours is sampled for each district from a separate stream with seed 1211. Only eligible projects receive that age. The independent stream keeps traffic draws unchanged at the start of a comparison. New districts begin with zero progress, and saved projects retain their age.
 
 In new cities, **Allow denser development** is on by default. Older saves retain their saved pace and require the setting to be enabled. With **Access and jobs** or **Access with budget**, an unlocked district can expand when access, occupancy as a share of capacity, and target occupancy as a share of capacity all reach 80%. Progress is paused if any condition fails or the city goes into debt. An edit to capacity sets **Lock capacity** so subsequent changes in demand can only affect occupancy.
 
