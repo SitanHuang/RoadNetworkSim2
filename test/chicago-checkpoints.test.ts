@@ -20,6 +20,7 @@ test('Friday starts include earlier traffic history and resume from the same run
     assert.equal(sim.districtTrips.minutesFor('through'), minutes - 435)
     assert.equal(sim.history.samples.at(-1)?.active, sim.cars.size)
     assert.ok(sim.completed > previous)
+    assert.equal(sim.history.period(1440).arrivals, sim.completed)
     assert.ok(sim.transit.state.runs.length > 0)
     assert.equal(sim.transit.network.lines.size, 7)
     assert.ok(sim.transit.state.survey!.requests > sim.completed)

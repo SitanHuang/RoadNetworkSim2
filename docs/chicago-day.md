@@ -4,9 +4,9 @@ The [Chicago starter](presets.md#chicago-streets-and-water) was run for 24 hours
 
 ## Peak traffic and clearance
 
-The table below is retained for comparison with the earlier model. The three saves under **City files → Chicago · Friday** were regenerated with seed 7331 after changes to growth and signal delays. The revised saves include per-road measurements, completed journeys, passenger origins and development from 07:15. In this run 392 vehicles were on the road at noon, 2,617 at 18:30 and 559 at 20:45. The 20:45 save was continued from the 18:30 snapshot. **Starter network** generates a new morning with a different seed.
+The table below is retained for comparison with the earlier model. The three saves under **City files → Chicago · Friday** were regenerated with seed 7331 after changes to access, signal costs and link delay. The revised saves include per-road measurements, completed journeys, passenger origins, service timing, road trip durations and development from 07:15. In this run 375 vehicles were on the road at noon, 2,527 at 18:30 and 520 at 20:45. **Starter network** generates a new morning with a different seed.
 
-At 18:47 there were 2,535 vehicles on the roads. By 20:45 there were 491 and no vehicles waiting to enter. When the crowds left the stadiums, the entry queue grew to 571 vehicles at 21:32. The queue had cleared by 22:15, partly because requests expire after a 15-minute wait. The table separates these waiting vehicles from those stopped on a road. Hours continue past midnight, so 26:00 means 02:00 on Saturday.
+In the earlier run at revision `9567fbd`, there were 2,535 vehicles on the roads at 18:47. By 20:45 there were 491 and no vehicles waiting to enter. When the crowds left the stadiums, the entry queue grew to 571 vehicles at 21:32. The queue had cleared by 22:15, partly because requests expire after a 15-minute wait. The table separates these waiting vehicles from those stopped on a road. Hours continue past midnight, so 26:00 means 02:00 on Saturday.
 
 | Time  | Vehicles | Stopped | Awaiting entry | Mean km/h | Trains | Aboard | At platform | Walking only |
 | ----- | -------: | ------: | -------------: | --------: | -----: | -----: | ----------: | -----------: |
@@ -107,3 +107,11 @@ One JSON object is written per line. After the initial settings, an interval rec
 - **Vehicles.** `cars` counts vehicles on the road at the end of the interval, including those driving to a station. `stopped` counts vehicles moving at less than 1.4 m/s. The speed is the vehicle mean in km/h. `pending` counts vehicles still waiting to enter a road.
 - **Passengers.** `onboard` counts people on trains and `waiting` counts those at a platform. The wider `riders` count includes passengers driving to a station and walking to, from or between trains. `walking` counts people making their whole trip on foot.
 - **Sampling.** Peak road and passenger counts are taken from minute boundaries. Train loads by line are measured at each departure. For each road direction `mostExits` ranks vehicles leaving a section and `mostStopped` ranks the sum of minute samples of stopped vehicles. A single trip can pass through many sections.
+
+## Single-lane approaches
+
+Run `node --experimental-strip-types scripts/street-study.mjs` from the repository root to resume the 18:30 save for ten minutes. The 1,325 open sections with one lane per direction include one-way ramps. At each of 60 ten-second samples, both directions are combined for speed, and the higher directional share is used for queue storage.
+
+Of 12,143 occupied section readings, 2,618 had a mean speed below 20% of the posted limit. A single vehicle accounted for 1,880 of those readings. Only 50 readings across all the sections had estimated queues above 40% of directional storage. Three ramps had low speeds for at least half of the ten minutes. The West 18th Street exit had up to 29 queued vehicles. These are repeated samples of a synthetic Friday, so one long wait may contribute to several readings.
+
+To compare delay estimation on the same starting traffic, export the previous checkpoint with `git show 013c192:src/presets/chicago-rush.json.gz > /tmp/friday.gz` and pass the filename to the script. In that earlier run, 2,544 of 3,179 single-vehicle slow readings coincided with a delay estimate above 45 seconds in at least one direction. With the revised routing and access models, 32 of 2,646 did. Subsequent trips diverge as the city develops and drivers choose different routes.

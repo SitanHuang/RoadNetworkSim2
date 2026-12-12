@@ -73,6 +73,6 @@ Sizes are for uncompressed JSON and exclude vehicle and district frames.
 |                  80 |        90 |       0.8 ms |          1.6 MB |              1.4 kB |
 |                 700 |       500 |       9.9 ms |         16.2 MB |             10.1 kB |
 
-For comparison, in the first five minutes after loading Chicago at 18:30,
+For comparison, in the first five minutes after loading the 18:30 Chicago save from revision `013c192`,
 847 road trips ended. The history update took 3.6–4.4 kB per minute,
 compared with 219–220 kB for the previous full history.
