@@ -24,8 +24,17 @@ export function conflicts(
       const entryLane = through ? otherIncoming : incoming
       const merge = mergeLane(approach, exit)
       if (merge !== undefined) {
-        if (approach.road.kind === 'ramp') return to === out && lane === otherLane
-        if (entryLane === merge) return from === other && incoming === otherIncoming
+        // A connector to an inner lane also crosses the streams between
+        // that lane and the side where the ramp joins the carriageway.
+        if (approach.road.kind === 'ramp') {
+          if (to !== out) return false
+          const rampLane = through ? otherLane : lane
+          const mainLane = through ? lane : otherLane
+          return merge === 0 ? mainLane <= rampLane : mainLane >= rampLane
+        }
+        if (from !== other) return false
+        const mainLane = through ? incoming : otherIncoming
+        return merge === 0 ? mainLane <= entryLane : mainLane >= entryLane
       }
     }
   }

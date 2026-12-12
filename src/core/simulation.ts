@@ -1,5 +1,6 @@
 import { detectArrival } from '../junctions/arrivals.ts'
 import { SignalQueues } from '../junctions/signal-queues.ts'
+import { LaneStats } from '../junctions/lane-stats.ts'
 import { RoadDemand } from './road-demand.ts'
 import { ActuatedSignals } from '../junctions/actuated.ts'
 import { usableDriveway } from './frontage.ts'
@@ -18,6 +19,7 @@ import { bits } from './vehicles.ts'
 import { Demand, Random } from './demand.ts'
 import type { Trip } from './demand.ts'
 import { observeExit, measureTraffic } from './link-delay.ts'
+import { exitMargin, receivingMask } from '../junctions/lane-plan.ts'
 import { changeLane } from './driving.ts'
 import type { Car, Traffic } from './driving.ts'
 import { lossLog, recordLoss } from './losses.ts'
@@ -57,6 +59,7 @@ export class Simulation {
   roadDemand = new RoadDemand()
   roadSamples = new RoadSamples()
   signalQueues = new SignalQueues()
+  laneStats: LaneStats
   districtTrips: DistrictTrips
   entryHistory: EntryHistory
   commutes: Commutes
@@ -86,6 +89,7 @@ export class Simulation {
     this.hazards = new Random(seed ^ 0x1a5d328)
     this.incidents.exposure = -Math.log(1 - this.hazards.draw())
     this.tick = Math.round(start / dt)
+    this.laneStats = new LaneStats(this.tick % perMinute !== 0)
     this.signals = new ActuatedSignals(this.graph, this.time)
     this.history = new History(this.time)
     this.districtTrips = new DistrictTrips(this.time)
@@ -243,6 +247,29 @@ export class Simulation {
     }
   }
 
+  private missedTurn(car: Car, edge: Edge) {
+    const exit = this.graph.edges.get(car.path[1])!
+    if (receivingMask(edge, car.lane, exit, car.path, this.graph)) return
+    if (!edge.next.some((other) => edge.connections.get(other.id)![car.lane])) return
+    const path = this.graph.route(
+      edge.to.id,
+      car.target,
+      car.profile,
+      edge.id,
+      car.exit?.edge,
+      car.vehicle,
+      car.driver?.perception,
+      car.lane,
+    )
+    // Without a legal detour the driver has to wait for a late gap.
+    if (!path?.length) return
+    this.laneStats.miss(edge, car, exit)
+    car.path = [edge.id, ...path]
+    car.changed++
+    car.lastCheck = this.time
+    this.history.rerouted++
+  }
+
   private recordExit(link: Traffic, car: Car) {
     const id = link.edge.id
     observeExit(link, car)
@@ -274,6 +301,13 @@ export class Simulation {
         car.profile !== 2
       )
         this.reroute(car, edge)
+      if (
+        !leader &&
+        car.path.length > 1 &&
+        car.committed === undefined &&
+        remaining <= Math.max(exitMargin, edge.setback + velocity * dt + 2)
+      )
+        this.missedTurn(car, edge)
       const rain = controlled ? 0 : this.conditions.rain
       const { gap, speed, index, next } = moveVehicle(
         this,
@@ -330,6 +364,7 @@ export class Simulation {
         this.recordExit(link, car)
         lane.splice(i--, 1)
         if (next) {
+          this.laneStats.cross(edge, car.lane, next.edge, index)
           delete car.committed
           car.x -= edge.length
           car.approach = edge.id
@@ -359,6 +394,7 @@ export class Simulation {
     for (const link of this.traffic.values()) {
       measureTraffic(link, updateDelay)
       if (updateDelay && link.count) this.roadSamples.observe(link, this.cars)
+      if (updateDelay && link.queue) this.laneStats.observe(link, this.graph, this.time)
     }
     if (updateDelay) this.roadSamples.endSnapshot()
     this.graph.refresh()
@@ -370,7 +406,7 @@ export class Simulation {
       car.delay += elapsed
       car.standstill += elapsed
       const link = this.traffic.get(car.path[0])!
-      if (!rejoin(link, car)) {
+      if (!rejoin(link, car,this.graph)) {
         car.speed = 0
         if (car.standstill <= 600 || link.block) return true
         this.signalQueues.lost(car)
@@ -481,8 +517,14 @@ export class Simulation {
       for (const lane of t.lanes)
         for (let i = lane.length - 1; i >= 0; i--) {
           const car = lane[i]
-          if ((car.id + this.tick) % 5 === 0)
-            changeLane(t, car, i, this.time, this.graph.edges.get(car.path[1]))
+          if ((car.id + this.tick) % 5 === 0) {
+            const prior = car.lane
+            if (
+              changeLane(t, car, i, this.time, this.graph.edges.get(car.path[1]), this.graph) ===
+              'required'
+            )
+              this.laneStats.change(t.edge, prior)
+          }
         }
     }
     this.moved.clear()
@@ -500,6 +542,7 @@ export class Simulation {
       this.roadMix.sample()
       this.roadDemand.sample()
       this.roadSamples.sample()
+      this.laneStats.sample()
     }
   }
 
@@ -510,6 +553,7 @@ export class Simulation {
     this.traffic = new Map()
     const previousGraph = this.graph
     this.graph = new Graph(city)
+    this.laneStats.replace(previousGraph, this.graph, this.tick % perMinute !== 0)
     this.signals = new ActuatedSignals(this.graph, this.time, previousGraph)
     this.graph.setHour(Math.floor(this.time / 3600) % 24)
     this.commutes.replace(city)
@@ -627,6 +671,7 @@ export class Simulation {
       roadDemand: this.roadDemand.save(),
       roadSamples: this.roadSamples.save(),
       signalQueues: this.signalQueues.save(),
+      laneStats: this.laneStats.save(),
       walk: this.walk.state,
       transit: this.transit.state,
       phases: this.signals.snapshot(),
@@ -701,6 +746,7 @@ export class Simulation {
     this.roadMix.restore(state.roadMix, this.traffic)
     this.roadDemand.restore(state.roadDemand, this.tick % perMinute !== 0)
     this.roadSamples.restore(state.roadSamples)
+    this.laneStats = LaneStats.restore(state.laneStats, this.tick % perMinute !== 0)
     this.graph.refresh()
   }
 }

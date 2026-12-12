@@ -30,6 +30,8 @@ export interface Junction extends Point {
     outbound: number
     through: number
   }
+  /** Incoming road ID, then outgoing road ID, then receiving masks by approach lane. */
+  connectors?: Record<number, Record<number, number[]>>
   banned: [number, number][]
 }
 export const classes = {

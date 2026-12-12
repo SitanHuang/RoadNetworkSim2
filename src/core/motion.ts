@@ -4,7 +4,7 @@ import { size } from './vehicles.ts'
 import { green } from './routes.ts'
 import { speedAt, approachSpeed } from './alignment.ts'
 import { gradeAt } from '../terrain/model.ts'
-import { exitLane, laneDrop, mergingNeighbour } from '../junctions/lanes.ts'
+import { courtesyGap, exitLane, laneDrop, mergingNeighbour } from '../junctions/lanes.ts'
 import type { RightOfWay, TrafficState } from '../junctions/priority.ts'
 
 // A moving platoon makes space as it clears the junction. Estimate the
@@ -75,61 +75,72 @@ function constraints(
   if ((!leader || joining) && car.path.length > 1) {
     next = state.traffic.get(car.path[1])!
     index = exitLane(car, edge, next, state.graph)
-    const lane = next.lanes[index]
-    const tail = lane.at(-1)
-    const obstruction = next.block?.lane === index ? next.block.x : Infinity
-    const space = Math.min(tail ? tail.x - size(tail.vehicle) : Infinity, obstruction)
-    if (!leader && space < obstruction) blocker = tail
-    const claimed = leader ? claimedSpace(link, car, next, index) : 0
-    const need = claimed + Math.min(next.edge.length * 0.7, stopDistance + size(car.vehicle) / 2)
-    if (car.committed === undefined) car.hold = junctions.hold(state, car, edge, next.edge, index)
-    const clear = car.hold === 'clear'
-    const following =
-      tail !== undefined &&
-      tail.speed > 1 &&
-      tail.approach === edge.id &&
-      (tail.approachLane === car.lane ||
-        (tail.approachLane !== undefined &&
-          tail.approachLane >= index &&
-          car.lane >= index &&
-          laneDrop(edge, next.edge, index)))
-    admitted =
-      car.committed !== undefined ||
-      (clear &&
-        need <= next.edge.length &&
-        (space >= need ||
-          (following &&
-            clearingExit(lane, tail, obstruction, remaining + stopDistance, car.speed, need))))
-    // On approach, follow a moving queue at its measured speed. Recheck
-    // storage before the front of the vehicle crosses the stop line.
-    const clearing =
-      tail && space < obstruction && tail.speed > 1 && remaining - stopDistance > car.speed * dt + 1
-    if (!clear || (!admitted && !clearing)) {
-      gap = Math.max(0, Math.min(lineGap, gap))
-      speed = 0
-      if (clear) {
-        car.hold = 'storage'
-        blocker = space < obstruction ? tail : undefined
-      } else if (
-        (car.hold === 'conflict' || car.hold === 'yield') &&
-        remaining - stopDistance > car.speed * dt + 1 &&
-        laneDrop(edge, next.edge, index)
-      ) {
-        const merging = mergingNeighbour(link, car, next.edge, index)
-        if (merging?.committed === index && merging.speed > 1) {
-          // Approach behind a moving neighbour without crossing the stop
-          // line. The lane reservation is checked again on the next tick.
-          gap = Math.max(gap, merging.x - car.x - size(merging.vehicle))
-          speed = merging.speed
-        }
+    if (index < 0) {
+      car.hold = 'yield'
+      if (lineGap < gap) {
+        gap = Math.max(0, lineGap)
+        speed = 0
       }
-    } else if (leader) {
-      car.hold = 'leader'
-    } else if (space < Infinity) {
-      // A distant stopped vehicle still affects car following, but this
-      // driver has permission to proceed or is approaching a moving tail.
-      gap = Math.max(0, remaining + space)
-      speed = space < obstruction ? tail!.speed : 0
+    } else {
+      const lane = next.lanes[index]
+      const tail = lane.at(-1)
+      const obstruction = next.block?.lane === index ? next.block.x : Infinity
+      const space = Math.min(tail ? tail.x - size(tail.vehicle) : Infinity, obstruction)
+      if (!leader && space < obstruction) blocker = tail
+      const claimed = leader ? claimedSpace(link, car, next, index) : 0
+      const need = claimed + Math.min(next.edge.length * 0.7, stopDistance + size(car.vehicle) / 2)
+      if (car.committed === undefined) car.hold = junctions.hold(state, car, edge, next.edge, index)
+      const clear = car.hold === 'clear'
+      const following =
+        tail !== undefined &&
+        tail.speed > 1 &&
+        tail.approach === edge.id &&
+        (tail.approachLane === car.lane ||
+          (tail.approachLane !== undefined &&
+            tail.approachLane >= index &&
+            car.lane >= index &&
+            laneDrop(edge, next.edge, index)))
+      admitted =
+        car.committed !== undefined ||
+        (clear &&
+          need <= next.edge.length &&
+          (space >= need ||
+            (following &&
+              clearingExit(lane, tail, obstruction, remaining + stopDistance, car.speed, need))))
+      // On approach, follow a moving queue at its measured speed. Recheck
+      // storage before the front of the vehicle crosses the stop line.
+      const clearing =
+        tail &&
+        space < obstruction &&
+        tail.speed > 1 &&
+        remaining - stopDistance > car.speed * dt + 1
+      if (!clear || (!admitted && !clearing)) {
+        gap = Math.max(0, Math.min(lineGap, gap))
+        speed = 0
+        if (clear) {
+          car.hold = 'storage'
+          blocker = space < obstruction ? tail : undefined
+        } else if (
+          (car.hold === 'conflict' || car.hold === 'yield') &&
+          remaining - stopDistance > car.speed * dt + 1 &&
+          laneDrop(edge, next.edge, index)
+        ) {
+          const merging = mergingNeighbour(link, car, next.edge, index)
+          if (merging?.committed === index && merging.speed > 1) {
+            // Approach behind a moving neighbour without crossing the stop
+            // line. The lane reservation is checked again on the next tick.
+            gap = Math.max(gap, merging.x - car.x - size(merging.vehicle))
+            speed = merging.speed
+          }
+        }
+      } else if (leader) {
+        car.hold = 'leader'
+      } else if (space < Infinity) {
+        // A distant stopped vehicle still affects car following, but this
+        // driver has permission to proceed or is approaching a moving tail.
+        gap = Math.max(0, remaining + space)
+        speed = space < obstruction ? tail!.speed : 0
+      }
     }
   } else if (
     leader &&
@@ -143,6 +154,16 @@ function constraints(
     speed = 0
     blocker = undefined
     if (!green(edge, state.time)) car.hold = 'signal'
+  }
+  if (link.lanes.length > 1 && remaining < 100 && car.speed < 4) {
+    const room = courtesyGap(link, car)
+    if (room < gap) {
+      car.hold = 'yield'
+      speed = 0
+      gap = room
+      blocker = undefined
+      admitted = false
+    }
   }
   const courtesy = link.courtesy?.get(car.id)
   if (courtesy && courtesy.lane === car.lane && courtesy.at >= car.x && courtesy.at - car.x < gap) {

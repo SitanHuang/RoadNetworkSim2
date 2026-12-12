@@ -1,3 +1,5 @@
+import { allLanes } from '../junctions/connections.ts'
+import { hasLaneChangeSpace, plannedSources } from '../junctions/lane-plan.ts'
 import { at, distance, project } from './geometry.ts'
 import type { Driveway } from './frontage.ts'
 import type { Graph } from './routes.ts'
@@ -63,11 +65,20 @@ export function relocation(
     const old = previous.get(car.path[0])!.edge
     if (!valid || old.from.id !== t.edge.from.id || old.to.id !== t.edge.to.id) car.sectionLoss = 0
     let last = t.edge
+    let reachable = allLanes(last)
     for (let i = 1; valid && i < car.path.length; i++) {
       const next = graph.edges.get(car.path[i])
       if (!next || next.forbidden & bits[car.vehicle ?? 'car'] || !last.next.includes(next))
         valid = false
-      else last = next
+      else {
+        const rows = last.connections.get(next.id)!
+        let connected = 0
+        for (let lane=0;lane<rows.length;lane++)
+          if (reachable & (1<<lane)) connected |= rows[lane]
+        valid = connected !== 0
+        reachable = hasLaneChangeSpace(next) ? allLanes(next) : connected
+        last = next
+      }
     }
     if (!valid || last.to.id !== car.target || (car.exit && car.exit.edge !== last.id)) {
       const atExit = car.exit && car.exit.edge === t.edge.id && car.exit.x >= car.x
@@ -94,6 +105,17 @@ export function relocation(
         car.committed >= (traffic.get(car.path[1])?.lanes.length ?? 0))
     )
       delete car.committed
+    if (car.committed === undefined && !hasLaneChangeSpace(t.edge) &&
+        !(plannedSources(t.edge,car.path,0,graph) & (1<<car.lane))) {
+      const path = graph.route(t.edge.to.id, car.target, car.profile, t.edge.id, car.exit?.edge,
+        car.vehicle, car.driver?.perception, car.lane)
+      if(path) car.path=[t.edge.id,...path]
+      else {
+        delete car.previousLane
+        delete car.lastLaneChange
+        return 'displaced' as const
+      }
+    }
     if (car.lane >= t.lanes.length) {
       delete car.previousLane
       delete car.lastLaneChange
@@ -107,10 +129,11 @@ export function relocation(
 
 // A removed lane may already be occupied. Keep the original lane index
 // until a gap opens, so undo can restore a waiting driver to that lane.
-export function rejoin(link: Traffic, car: Car) {
+export function rejoin(link: Traffic, car: Car, graph: Graph) {
+  const allowed = hasLaneChangeSpace(link.edge) ? allLanes(link.edge) : plannedSources(link.edge,car.path,0,graph)
   const length = size(car.vehicle)
   for (let index = link.lanes.length - 1; index >= 0; index--) {
-    if (obstructed(link, index, car.x, length)) continue
+    if (!(allowed & (1<<index)) || obstructed(link, index, car.x, length)) continue
     const queue = link.lanes[index]
     const { slot, ahead, behind } = insertionGap(queue, car.x, length)
     if (ahead || behind) continue

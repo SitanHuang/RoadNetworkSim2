@@ -1,3 +1,4 @@
+import { compileConnections } from '../junctions/connections.ts'
 import { applyAdvanceGreen } from '../junctions/advance-green.ts'
 import { reverseRamp } from './ramps.ts'
 import { alignment } from './alignment.ts'
@@ -36,6 +37,8 @@ export interface Edge {
   controlWait: number
   primary: boolean
   delay: number
+  fork?: Edge
+  connections: Map<number, number[]>
   next: Edge[]
   penalty: number[]
 }
@@ -82,7 +85,8 @@ function setback(edge: Edge, arms: Road[]) {
   for (const road of arms) {
     if (road === edge.road) continue
     const sine = Math.abs(Math.sin(angle(road, road.b === edge.to.id) - edge.end))
-    if (sine < 0.3) continue
+    const terminal = edge.road.kind === 'ramp' && (road.kind === 'street' || road.kind === 'avenue')
+    if (sine < (terminal ? 0.1 : 0.3)) continue
     const halfWidth = road.lanes * (road.oneWay ? 1.75 : 3.5) + 0.6
     depth = Math.max(depth, halfWidth / sine)
   }
@@ -175,6 +179,7 @@ export class Graph {
           controlWait: 0,
           primary: true,
           delay: 0,
+          connections: new Map(),
           next: [],
           penalty: [],
         }
@@ -234,8 +239,9 @@ export class Graph {
           )
             continue
           edge.next.push(exit)
-          edge.penalty.push(penalty(edge, exit))
         }
+        compileConnections(edge)
+        for (const exit of edge.next) edge.penalty.push(penalty(edge, exit))
       }
     }
     this.policies = rules(city)
@@ -271,6 +277,7 @@ export class Graph {
     last = 0,
     vehicle: VehicleKind = 'car',
     perception = 0,
+    lane = -1,
   ): number[] | undefined {
     if (origin === target && !last) return []
     const key =
@@ -286,11 +293,13 @@ export class Graph {
       '/' +
       vehicle +
       '/' +
-      perception
+      perception +
+      '/' +
+      lane
     if (!this.cache.has(key))
       this.cache.set(
         key,
-        this.search.find(origin, target, profile, approach, last, bits[vehicle], perception),
+        this.search.find(origin, target, profile, approach, last, bits[vehicle], perception, lane),
       )
     return this.cache.get(key)
   }

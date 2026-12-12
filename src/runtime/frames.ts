@@ -126,6 +126,7 @@ export class FrameWriter {
       activeJourneys: district === undefined ? undefined : activeJourneys(sim, district),
       roadDemand: history ? sim.roadDemand.last : undefined,
       roadMix: history ? sim.roadMix.last : undefined,
+      laneStats: history ? sim.laneStats.last : undefined,
       roadSamples: history ? sim.roadSamples.last : undefined,
       spillSampleCount: history ? sim.roadSamples.lastSpillSamples : undefined,
       roadSampleCount: history ? sim.roadSamples.lastSamples : undefined,
@@ -188,6 +189,7 @@ export function applyFrame(game: Game, frame: Frame) {
   }
   if (history) sim.history.display(history)
   if (history) sim.roadDemand.last = frame.roadDemand
+  if (history) sim.laneStats.last = frame.laneStats
   if (frame.roadMix) sim.roadMix.last = frame.roadMix
   if (frame.roadSamples) {
     sim.roadSamples.last = frame.roadSamples

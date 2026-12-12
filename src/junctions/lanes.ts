@@ -1,13 +1,8 @@
+import { nearestLane, sources } from './connections.ts'
 import { size } from '../core/vehicles.ts'
-import {
-  hasLaneChangeSpace,
-  chooseLane,
-  laneChoiceLookahead,
-  turnLane,
-  stopLineDistance,
-} from '../core/driving.ts'
+import { chooseLane, laneChoiceLookahead, stopLineDistance } from '../core/driving.ts'
+import { plannedSources, receivingMask } from './lane-plan.ts'
 import type { Car, Traffic } from '../core/driving.ts'
-import { mergeLane } from '../core/ramps.ts'
 import { turn, type Edge, type Graph } from '../core/routes.ts'
 import type { TrafficState } from './priority.ts'
 
@@ -16,10 +11,6 @@ import type { TrafficState } from './priority.ts'
 function widening(car: Car, next: Traffic, graph: Graph) {
   const { edge, lanes } = next
   const turnExit = graph.edges.get(car.path[2])
-  if (turnExit && !hasLaneChangeSpace(edge)) {
-    const required = turnLane(edge, turnExit)
-    if (required !== undefined) return Math.max(required, car.lane)
-  }
   const queue = lanes[car.lane].at(-1)
   if (!queue || queue.speed >= 1.4 || queue.x > laneChoiceLookahead) return car.lane
   let best = car.lane
@@ -39,28 +30,54 @@ function widening(car: Car, next: Traffic, graph: Graph) {
 
 export function exitLane(car: Car, edge: Edge, next: Traffic, graph: Graph) {
   if (car.committed !== undefined) return car.committed
-  if (next.block) return chooseLane(next)
   const exit = next.edge
-  const merge = mergeLane(edge, exit)
-  if (merge !== undefined && exit.road.kind === 'highway') return merge
-  const movement = turn(edge, exit)
-  if (movement === 'right') return next.lanes.length - 1
-  if (movement === 'left') return 0
-  if (edge.road.kind === exit.road.kind) {
-    if (
-      (edge.road.kind === 'street' || edge.road.kind === 'avenue') &&
-      car.lane === edge.road.lanes - 1 &&
-      next.lanes.length > edge.road.lanes
-    )
-      return widening(car, next, graph)
-    return Math.min(car.lane, next.lanes.length - 1)
+  let legal = receivingMask(edge, car.lane, exit, car.path, graph)
+  if (!legal) return -1
+  if ((legal & (legal - 1)) === 0) return 31 - Math.clz32(legal)
+  const preferred = plannedSources(exit, car.path, 1, graph, exit.limit * 14)
+  legal = preferred & legal || legal
+  if (
+    !next.block &&
+    edge.road.kind === exit.road.kind &&
+    car.lane === edge.road.lanes - 1 &&
+    next.lanes.length > edge.road.lanes &&
+    !edge.to.connectors?.[edge.road.id]?.[exit.road.id]
+  ) {
+    const lane = widening(car, next, graph)
+    if (legal & (1 << lane)) return lane
   }
-  return chooseLane(next, graph.edges.get(car.path[2]))
+  return chooseLane(next, legal)
+}
+
+// A slow driver can leave a gap for the head of a neighbouring queue.
+// A car alongside the requester keeps going so the gap can actually open.
+export function courtesyGap(link: Traffic, car: Car) {
+  if (car.gap < 1.25 || car.speed > 4 || car.committed !== undefined) return Infinity
+  const edge = link.edge
+  let gap = Infinity
+  for (let side = -1; side <= 1; side += 2) {
+    const head = link.lanes[car.lane + side]?.[0]
+    if (
+      !head ||
+      edge.length - head.x > 35 ||
+      head.standstill < 2 ||
+      head.committed !== undefined ||
+      head.x <= car.x
+    )
+      continue
+    const rows = edge.connections.get(head.path[1])
+    if (!rows || rows[head.lane] || nearestLane(sources(rows), head.lane) !== car.lane) continue
+    const room = head.x - car.x - size(head.vehicle)
+    if (room >= 2 + (car.speed * car.speed) / 4 && room < 20) gap = Math.min(gap, room)
+  }
+  return gap
 }
 
 export function laneDrop(edge: Edge, exit: Edge, lane: number) {
   return (
     edge.road.lanes === exit.road.lanes + 1 &&
+    !edge.to.connectors?.[edge.road.id] &&
+    !edge.fork &&
     lane === exit.road.lanes - 1 &&
     edge.road.kind === exit.road.kind &&
     (edge.road.kind === 'street' || edge.road.kind === 'avenue') &&

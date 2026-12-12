@@ -2,6 +2,7 @@ import { maxEntryWait } from './entry-queues.ts'
 import { DrivewayGaps } from './driveway-gaps.ts'
 import type { TrafficState } from '../junctions/priority.ts'
 import type { Random, Trip } from './demand.ts'
+import { plannedSources } from '../junctions/lane-plan.ts'
 import { chooseLane } from './driving.ts'
 import type { Car, Traffic } from './driving.ts'
 import { bits, vehicleFor } from './vehicles.ts'
@@ -143,7 +144,11 @@ export class Admission {
     const entry = curb ? trip.entry : undefined,
       exit = curb && !plan.dropExit ? trip.exit : undefined
     const link = traffic.get(path[0])!
-    const lane = chooseLane(link, graph.edges.get(path[1]))
+    const choices =
+      plannedSources(link.edge, path, 0, graph, link.edge.limit * 14) ||
+      plannedSources(link.edge, path, 0, graph)
+    if (!choices) return 'route'
+    const lane = chooseLane(link, choices)
     const x = entry?.x ?? 0,
       line = link.lanes[lane]
     const slot = this.gaps.slot(link, lane, trip, x, time)

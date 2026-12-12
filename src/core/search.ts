@@ -1,3 +1,4 @@
+import { hasLaneChangeSpace } from '../junctions/lane-plan.ts'
 import type { Edge, Graph } from './routes.ts'
 import { RouteTable } from './route-table.ts'
 
@@ -83,6 +84,8 @@ export class Search {
   private open: OpenSet
   private links: Edge[]
   private table: RouteTable
+  private shortStart: Int32Array
+  private stateEdge: Int32Array
   private stale = true
   private times: Float64Array
   private goals: Float64Array
@@ -92,7 +95,17 @@ export class Search {
     this.graph = graph
     this.links = [...graph.edges.values()]
     this.table = new RouteTable(this.links, graph.outgoing)
-    this.open = new OpenSet(this.links.length)
+    // Only sections too short for a lane change require a separate search
+    // state per lane. Landmark distances remain lower bounds on these paths.
+    this.shortStart = new Int32Array(this.links.length)
+    const states = this.links.map((e) => e.index)
+    for (const e of this.links) {
+      if (e.road.lanes === 1 || hasLaneChangeSpace(e)) continue
+      this.shortStart[e.index] = states.length
+      for (let lane = 0; lane < e.road.lanes; lane++) states.push(e.index)
+    }
+    this.stateEdge = Int32Array.from(states)
+    this.open = new OpenSet(states.length)
     const corners = new Set<number>()
     if (this.links.length >= 750) {
       for (let k = 0; k < 8; k++) {
@@ -156,6 +169,7 @@ export class Search {
     last: number,
     mask: number,
     perception = 0,
+    lane = -1,
   ) {
     const q = this.open
     q.reset()
@@ -185,13 +199,32 @@ export class Search {
           table.penalties[j] +
           (perception ? perceived(table.ids[k], perception) * weight : weight) +
           table.disruptions[k]
-        if (cost < q.cost[k]) q.offer(k, cost, this.bound(k), parent)
+        const start = this.shortStart[k]
+        if (!start && cost >= q.cost[k]) continue
+        if (lane >= 0 || start) {
+          const rows = this.links[row]?.connections.get(table.ids[k])
+          let available = 0
+          if (!rows) available = (1 << this.links[k].road.lanes) - 1
+          else if (lane >= 0) available = rows[lane]
+          else for (const lanes of rows) available |= lanes
+          if (!available) continue
+          if (start) {
+            for (let bits = available; bits; bits &= bits - 1) {
+              const state = start + 31 - Math.clz32(bits & -bits)
+              if (cost < q.cost[state]) q.offer(state, cost, this.bound(k), parent)
+            }
+            continue
+          }
+        }
+        q.offer(k, cost, this.bound(k), parent)
       }
       if (!q.size) return
-      row = parent = q.pop()
-      if (last ? table.ids[parent] === last : table.destinations[parent] === target) {
+      parent = q.pop()
+      row = this.stateEdge[parent]
+      lane = this.shortStart[row] ? parent - this.shortStart[row] : -1
+      if (last ? table.ids[row] === last : table.destinations[row] === target) {
         const path: number[] = []
-        for (let k = parent; k >= 0; k = q.parent[k]) path.push(table.ids[k])
+        for (let k = parent; k >= 0; k = q.parent[k]) path.push(table.ids[this.stateEdge[k]])
         return path.reverse()
       }
     }

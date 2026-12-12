@@ -1,7 +1,7 @@
-import { mergeLane } from './ramps.ts'
+import { allLanes, nearestLane, sources } from '../junctions/connections.ts'
+import { entryMargin, exitMargin, plannedSources } from '../junctions/lane-plan.ts'
 import { size } from './vehicles.ts'
-import { turn } from './routes.ts'
-import type { Edge } from './routes.ts'
+import type { Edge, Graph } from './routes.ts'
 import type { Trip } from './demand.ts'
 
 export function stopLineDistance(edge: Edge, car: Car) {
@@ -105,42 +105,15 @@ export function advance(
   car.standstill = car.speed < 0.4 ? car.standstill + dt : 0
 }
 
-const entryMargin = 15
-const exitMargin = 35
 export const laneChoiceLookahead = 100
 
-export function hasLaneChangeSpace(edge: Edge) {
-  return edge.length >= entryMargin + exitMargin
-}
-
-export function turnLane(edge: Edge, exit: Edge) {
-  const merge = mergeLane(edge, exit)
-  if (merge !== undefined && edge.road.kind === 'highway') return merge
-  const movement = turn(edge, exit)
-  if (movement === 'left') return 0
-  if (movement === 'right') return edge.road.lanes - 1
-}
-
-export function chooseLane(traffic: Traffic, exit?: Edge) {
-  const lanes = traffic.lanes
-  if (lanes.length === 1) return 0
-  if (traffic.block) {
-    let best = traffic.block.lane === 0 ? 1 : 0
-    for (let i = 0; i < lanes.length; i++)
-      if (
-        i !== traffic.block.lane &&
-        (lanes[i].at(-1)?.x ?? Infinity) > (lanes[best].at(-1)?.x ?? Infinity)
-      )
-        best = i
-    return best
-  }
-  if (exit) {
-    const preferred = turnLane(traffic.edge, exit)
-    if (preferred !== undefined) return preferred
-  }
-  let best = 0
-  for (let i = 1; i < lanes.length; i++) {
-    if ((lanes[i].at(-1)?.x ?? Infinity) > (lanes[best].at(-1)?.x ?? Infinity)) best = i
+export function chooseLane(traffic: Traffic, allowed = allLanes(traffic.edge)) {
+  const { lanes, block } = traffic
+  if (block) allowed = allowed & ~(1 << block.lane) || allowed
+  let best = -1
+  for (let i = 0; i < lanes.length; i++) {
+    if (!(allowed & (1 << i))) continue
+    if (best < 0 || (lanes[i].at(-1)?.x ?? Infinity) > (lanes[best].at(-1)?.x ?? Infinity)) best = i
   }
   return best
 }
@@ -158,21 +131,37 @@ function following(car: Car, leader: Car | undefined, limit: number) {
 
 // Simplified MOBIL uses the incentive of the driver and the braking imposed
 // on the new follower. A planned turn takes precedence over overtaking.
-export function changeLane(t: Traffic, car: Car, index: number, time: number, exit?: Edge) {
+export function changeLane(
+  t: Traffic,
+  car: Car,
+  index: number,
+  time: number,
+  exit?: Edge,
+  graph?: Graph,
+) {
   const { edge, lanes } = t
   const current = lanes[car.lane]
   const block = t.block
   if (block?.vehicle === car.id || car.committed !== undefined) return
   const avoid = block && block.lane === car.lane && block.x >= car.x && block.x - car.x < 150
+  if (!avoid && (car.x < entryMargin || (car.lastLaneChange ?? -10) > time - 5)) return
+  const remaining = edge.length - car.x
+  const horizon = edge.limit * (12 + car.gap * 5)
+  const choices = !exit
+    ? allLanes(edge)
+    : graph
+      ? plannedSources(edge, car.path, 0, graph, horizon)
+      : sources(edge.connections.get(exit.id)!)
+  const required = !!choices && !(choices & (1 << car.lane))
+  // A driver who could not detour may still accept a gap when stopped
+  // before the line. Moving drivers must finish changing lanes earlier.
   if (
     !avoid &&
-    (car.x < entryMargin ||
-      edge.length - car.x < exitMargin ||
-      (car.lastLaneChange ?? -10) > time - 5)
+    remaining < Math.max(exitMargin, edge.setback) &&
+    !(required && car.speed < 1.4 && remaining + 1e-6 >= stopLineDistance(edge, car))
   )
     return
-  const target = exit && turnLane(edge, exit)
-  if (!avoid && target === car.lane) return
+  const target = required ? nearestLane(choices, car.lane) : undefined
   const leader = current[index - 1]
   if (!avoid && target === undefined && (!leader || leader.x - car.x > laneChoiceLookahead)) return
   const before = following(car, leader, edge.limit)
@@ -182,6 +171,7 @@ export function changeLane(t: Traffic, car: Car, index: number, time: number, ex
     at = 0
   for (let side = -1; side <= 1; side += 2) {
     if (!avoid && target !== undefined && side !== Math.sign(target - car.lane)) continue
+    if (!avoid && !required && !(choices & (1 << (car.lane + side)))) continue
     const lane = lanes[car.lane + side]
     if (!lane || (block && block.lane === car.lane + side && block.x >= car.x)) continue
     let low = 0,
@@ -219,6 +209,7 @@ export function changeLane(t: Traffic, car: Car, index: number, time: number, ex
   car.previousLane = car.lane
   car.lane = to
   car.lastLaneChange = time
+  return required || avoid ? 'required' : 'optional'
 }
 
 export function lateralPosition(car: Car, time: number) {

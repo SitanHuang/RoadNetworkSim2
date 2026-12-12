@@ -148,6 +148,10 @@ export function removeRoad(city: City, id: number): void {
     if (node.advanceGreen?.road === id) delete node.advanceGreen
     if (node.priority === id) delete node.priority
     if (node.rules) delete node.rules[id]
+    if (node.connectors) {
+      delete node.connectors[id]
+      for (const exits of Object.values(node.connectors)) delete exits[id]
+    }
   }
   city.zones = city.zones.filter((z) => !z.automatic || z.frontage !== id)
   for (const z of city.zones) if (z.frontage === id) delete z.frontage
@@ -261,6 +265,14 @@ function split(city: City, road: Road, cuts: Cut[], clearance: number) {
     x === road.id ? last : x,
     y === road.id ? last : y,
   ])
+  if (far.connectors) {
+    for (const entries of [far.connectors, ...Object.values(far.connectors)]) {
+      if (entries[road.id]) {
+        entries[last] = entries[road.id]
+        delete entries[road.id]
+      }
+    }
+  }
   if (far.advanceGreen?.road === road.id) far.advanceGreen.road = last
   if (far.priority === road.id) far.priority = last
   if (far.rules?.[road.id]) {

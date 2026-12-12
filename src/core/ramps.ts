@@ -7,7 +7,7 @@ export function mergeLane(edge: Edge, exit: Edge) {
   const leaving = edge.road.kind === 'highway' && exit.road.kind === 'ramp'
   if (!entering && !leaving) return
   const road = entering ? exit.road : edge.road
-  const side = Math.sin(exit.start - edge.end) * (entering ? -1 : 1)
+  const side = Math.sin(exit.start - edge.end)
   return road.oneWay && side < 0 ? 0 : road.lanes - 1
 }
 

@@ -94,6 +94,7 @@ export class RightOfWay {
         const next = traffic.get(head.path[1])
         if (!next) continue
         const otherLane = exitLane(head, other, next, graph)
+        if (otherLane < 0) continue
         if (conflicts(edge, exit, lane, other, next.edge, otherLane, car.lane, head.lane))
           return 'yield'
       }
@@ -105,6 +106,7 @@ export class RightOfWay {
     const { time, graph } = state
     if (
       edge.control === 'free' &&
+      !edge.to.connectors?.[edge.road.id] &&
       edge.road.lanes <= exit.road.lanes &&
       edge.next.length === 1 &&
       graph.incoming.get(edge.to.id)!.every((e) => e === edge || e.road === exit.road)
