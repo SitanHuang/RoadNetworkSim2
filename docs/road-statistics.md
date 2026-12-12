@@ -10,6 +10,20 @@ Press **T** and click a road name under **Queues by approach**. The direction in
 
 For a rolling period, the queue count is averaged over recorded minutes in each direction before the two directions are compared. The current length and lane count are used even when the layout has changed. Quiet minutes count towards the average and missing samples are omitted.
 
+## Traffic timeline
+
+Open **Timeline** on **Traffic** or **Volume**. Drag across the chart or focus it and press the arrow keys. **Home** and **End** select the first and last intervals. Switch between Traffic and Volume to compare queues with throughput during the same interval. The simulation can keep running. Live vehicles and signals are hidden until you leave the timeline with **Esc** or **Close**.
+
+In the **Chicago · Friday** start at 18:30, press **Ctrl+F** and enter **Road 3282**. Open **Traffic → Timeline** and choose **Road peak**. Between 17:45 and 18:00 the eastbound queue on W Roosevelt Rd averaged 3.6 vehicles and occupied 5.4% of lane space. No westbound queue was recorded. **City peak** selects 18:15–18:30, when the mean across the city reached 407.4 queued vehicles. Each strip has its own vertical scale. Use the values on the right to compare queue sizes.
+
+### Measurement and coverage
+
+The [timeline](../src/ui/roads/timeline.ts) uses up to 96 quarter hours from the road history in the save. City and section totals include both directions. For each recorded minute, the queue is the mean number of vehicles under 1.4 m/s. Queue time in vehicle-minutes is the sum of these minute means. Divide by the number of recorded minutes for the interval mean. The map bands start at one, three and eight queued vehicles. These are display thresholds independent of road length and lane count.
+
+On **Volume**, a trip across five sections contributes five exits. The map and ranking use exits per recorded minute. Peak buttons select the most recent interval with the highest mean, even when only part of that interval has been recorded. Check the minute count before comparing a partial interval with a full one. Grey shading across a chart marks an interval without readings. Quiet minutes count as zero.
+
+Quarter hours are numbered from midnight on day one so that a reused storage slot cannot be mistaken for the previous day’s interval. If the selected interval expires, the oldest remaining one is selected. Only sections with retained history contribute to the city totals. Removing or splitting a road also removes its earlier contribution. A new section is averaged from its first recorded minute, and earlier city means include the streets that were in service at the time and still have records. Current lane space is used for directional storage. No previous road geometry or vehicle positions are stored in this history.
+
 ## Downstream queues
 
 Open **Queues** on a road where a vehicle is waiting for space at the next junction. Hover over **Follow queue** to highlight the route to the last linked driver. The trace and its timestamp are held while the pointer rests on the link. The table lists the receiving roads in order, the lane used on each one and the constraint at the front. Right-click to centre the map at the last vehicle, or click to inspect its road. **Circular wait** indicates that the trace returned to a vehicle it had already visited.
