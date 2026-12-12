@@ -29,6 +29,9 @@ export function progress(mode: Mode, metres: number, elapsed: number) {
 
 export const tightRadius = (mode: Mode) => (mode === 'rail' ? 150 : 120)
 
+// A radius just under the limit must read below it on both displays.
+export const railMetres = (metres: number) => Math.floor(metres * 10) / 10 + ' m'
+
 // A collinear guide inside the platform need not shorten the straight.
 function straight(track: Point[], end: boolean) {
   const p = end ? track.at(-1)! : track[0],
@@ -50,7 +53,7 @@ export function railProblem(mode: Mode, a: Stop, b: Stop, track: Point[]) {
   const train = stockSize.pitch * stockSize.count
   const platformSize = (s: Stop) => platform(s, mode).length
   const need = (label: string, actual: number, min: number) =>
-    label + ' ' + Math.floor(actual * 10) / 10 + ' m, need ' + min + ' m'
+    label + ' ' + railMetres(actual) + ', need ' + min + ' m'
   const metres = distance(a, b)
   const span = (platformSize(a) + platformSize(b)) / 2
   if (metres < span - 1e-6)

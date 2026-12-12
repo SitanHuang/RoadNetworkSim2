@@ -12,6 +12,7 @@ import {
   alignment,
   platform,
   railIssues,
+  railMetres,
   stopAngle,
   tightRadius,
   timing,
@@ -58,7 +59,7 @@ function shape(draft: Draft, tracks: Point[][], problems: RailIssue[]) {
   const track = tracks[guide]
   const detail = timing(mode, track)
   const warning = detail.radius < tightRadius(mode)
-  const radius = Number.isFinite(detail.radius) ? num(detail.radius) + ' m' : 'Straight'
+  const radius = Number.isFinite(detail.radius) ? railMetres(detail.radius) : 'Straight'
   const title = stops[guide].name + ' → ' + stops[(guide + 1) % stops.length].name
   return block(
     title,

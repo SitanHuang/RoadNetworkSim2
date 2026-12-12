@@ -63,6 +63,8 @@ test('the closing section of a loop can be eased without changing its stations',
   act('repair/3')
   assert.equal(editing(game).draft!.guide, 3)
   assert.ok(Math.abs(v.x) < 200 && Math.abs(v.y - 500) < 100)
+  const measured = panel().match(/Curve radius ([\d.]+ m)/)![1]
+  assert.ok(panel().includes(measured + ' · tight'))
   act('relax')
   assert.doesNotMatch(panel(), /need 120 m/i)
   act('save')
