@@ -1,3 +1,4 @@
+import { expireBoardings } from './boarding.ts'
 import { expireActivity } from './activity.ts'
 import type { City } from '../core/model.ts'
 import type { Trip, Random } from '../core/demand.ts'
@@ -9,7 +10,7 @@ import { TransitNetwork } from './network.ts'
 import { ServiceOperations } from './operations.ts'
 import { reconcile } from './reconcile.ts'
 import { transitFrame } from './frame.ts'
-import { beginSurvey, observeChoice } from './survey.ts'
+import { beginSurvey, minuteSurvey, observeChoice } from './survey.ts'
 import { planJourney, modeChoice } from './planner.ts'
 import { passenger } from './walking.ts'
 
@@ -108,6 +109,13 @@ export class TransitSystem {
       const survey = (state.survey ??= beginSurvey(trip.start))
       if (!survey.requests) survey.start = trip.start
       observeChoice(survey, examined, itinerary, choice?.driving ?? Infinity, chosen)
+      observeChoice(
+        minuteSurvey(state, trip.start),
+        examined,
+        itinerary,
+        choice?.driving ?? Infinity,
+        chosen,
+      )
       if (!itinerary || !chosen) {
         road.push(trip)
         continue
@@ -180,6 +188,7 @@ export class TransitSystem {
   }
 
   private cleanup(time: number) {
+    if (this.state.boardings) expireBoardings(this.state.boardings, time)
     expireActivity(this.state, time)
     const { queues, parked, totals } = this.state
     for (const [stop, queue] of Object.entries(queues)) {
@@ -209,6 +218,8 @@ export class TransitSystem {
     if (Math.floor(state.now) !== Math.floor(time)) this.cached = undefined
     if (Math.floor(state.now / 60) !== Math.floor(time / 60)) this.cleanup(time)
     state.now = time
+    if (this.network.lines.size) minuteSurvey(state, time)
+    if (this.network.lines.size) state.boardings ??= { since: time, total: 0, batches: [] }
     if (this.unobserved.length) {
       for (const id of this.unobserved) state.activity[id] = { since: time, samples: [] }
       this.unobserved = []

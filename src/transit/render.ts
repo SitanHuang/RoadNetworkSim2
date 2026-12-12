@@ -16,7 +16,7 @@ import { walkerPoint } from './walking.ts'
 import { passengerPosition } from './position.ts'
 
 import { stationLabels, type StationLabel, type LabelBox } from './labels.ts'
-import { lineIntent } from './connections.ts'
+import { serviceIntent } from './connections.ts'
 import { colour } from './colour.ts'
 
 const buses = new WeakMap<Game, Map<number, Car>>()
@@ -183,9 +183,9 @@ export function drawTransit(ctx: CanvasRenderingContext2D, game: Game, v: View, 
   const intent =
     selectedRun?.intent ??
     (active && editor.stop
-      ? frame.platforms[editor.stop]
+      ? serviceIntent(game, frame, 'stop', editor.stop)
       : active && !draft && editor.line && editor.section === 'riders'
-        ? lineIntent(frame.runs, editor.line)
+        ? serviceIntent(game, frame, 'line', editor.line)
         : undefined)
   const z = v.zoom
   const x = (p: Point) => (p.x - v.x) * z,

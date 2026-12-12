@@ -249,6 +249,9 @@ const actions: Record<string, string> = {
   'tx/tab/matrix':
     'Compare transfer times between lines and inspect the stations at each interchange.',
   'tx/section/route': 'Inspect stations, connecting lines and departure loads in both directions.',
+  'tx/period':
+    'Compare both directions over this period. Transfers count as boardings on each service used.',
+  'journey-mode': 'Compare all completed journeys or their share by mode in the selected period.',
   'tx/section/riders': 'Group current passengers by origin or destination and inspect transfers.',
   'tx/section/demand': 'Compare routes and the cost of driving for the same requests.',
   'tx/section/runs': 'Inspect a vehicle or check scheduled departures from each stop.',

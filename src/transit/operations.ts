@@ -1,3 +1,4 @@
+import { recordBoardings } from './boarding.ts'
 import type { Trip } from '../core/demand.ts'
 import type { Direction, Line, Rider, ServiceRun, TransitState } from './model.ts'
 import type { Pattern, TransitNetwork } from './network.ts'
@@ -116,6 +117,7 @@ export class ServiceOperations {
   private board(run: ServiceRun, line: Line, stop: number, time: number) {
     const stats = this.state.counts[run.line]
     const { boarded, denied, wait } = stats
+    const first = run.riders.length
     const bin = this.state.history.at(-1)!
     const queue = run.retiring ? undefined : this.state.queues[stop]
     if (queue)
@@ -139,6 +141,8 @@ export class ServiceOperations {
       })
     if (stats.boarded !== boarded || stats.denied !== denied)
       this.state.activity[line.id].samples.push([time, boarded, denied, wait])
+    if (run.riders.length > first)
+      recordBoardings(this.state.boardings!, time, line.id, stop, run.riders, first)
     stats.peak = Math.max(stats.peak, run.riders.length)
   }
 

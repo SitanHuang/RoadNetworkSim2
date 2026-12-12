@@ -1,3 +1,4 @@
+import { periods } from './activity.ts'
 import type { Game } from '../city/game.ts'
 import type { View } from '../ui/view.ts'
 import type { Car } from '../core/driving.ts'
@@ -243,33 +244,77 @@ export function itinerary(game: Game, r: Rider) {
 
 export function manifest(game: Game, intent: Intent | undefined, scope: 'stop' | 'run' | 'line') {
   const { network } = game.sim.transit
-  const { group, endpoint: selection } = editing(game)
+  const { group, endpoint: selection, window, line } = editing(game)
+  const minutes = scope === 'run' ? undefined : window
   const origins = group === 'origins'
-  const switcher = tabs('tx/group', { origins: 'Origins', destinations: 'Destinations' }, group)
+  let switcher = tabs('tx/group', { origins: 'Origins', destinations: 'Destinations' }, group)
+  if (scope !== 'run') {
+    const controls = [0, ...periods].map((value) =>
+      btn(
+        'tx/window/' + (value || 'live'),
+        value ? (value < 60 ? value + 'm' : value / 60 + 'h') : 'Live',
+        value === (minutes ?? 0) ? 'on' : '',
+        value
+          ? 'Boardings over the past ' + value + ' minutes'
+          : scope === 'line'
+            ? 'Riders aboard this line now'
+            : 'Riders waiting at this stop now',
+      ),
+    )
+    switcher += '<div class="tabs tx-period">' + controls.join('') + '</div>'
+  }
+  if (minutes) {
+    const frame = game.sim.transit.frame()
+    const since = game.sim.transit.state.boardings?.since
+    const duration =
+      scope === 'line' && line
+        ? (frame.activity[line]?.[minutes]?.seconds ?? 0)
+        : since === undefined
+          ? 0
+          : frame.time - since
+    const partial =
+      duration > 0 && duration < minutes * 60
+        ? ' History starts at ' + clock(frame.time - duration) + '.'
+        : ''
+    const where = scope === 'stop' ? 'at this stop' : 'on this line in both directions'
+    switcher +=
+      '<p class="tx-note">Each boarding ' +
+      where +
+      ' counts once, including transfers. Alighting stops and onward trips follow the plan at boarding.' +
+      partial +
+      '</p>'
+  }
+
   const entries = (data: Record<number, number>) => Object.entries(data).sort((a, b) => b[1] - a[1])
   const empty = {
     stop: 'No passengers waiting at this stop.',
     run: 'No passengers aboard.',
     line: 'No passengers on board. Open Demand for earlier trip choices.',
   }
-  if (!intent) return switcher + section(empty[scope])
+  if (!intent) return switcher + section(minutes ? 'No boarding history yet.' : empty[scope])
   const { endpoints, stops, connections, rider, selected } = grouped(intent, group, selection)
   const places = entries(endpoints)
-  if (!places.length) return switcher + section(empty[scope])
+  if (!places.length)
+    return switcher + section(minutes ? 'No boardings in this period.' : empty[scope])
   const total = places.reduce((sum, [, n]) => sum + n, 0)
   const bars = (data: [string, number][], place: boolean) => {
     const rows = data
       .map(([key, n]) => {
         const id = Number(key)
-        const name = (place ? endpoint(game.city, id) : network.stops.get(id)?.name) ?? 'Removed'
+        const area = place ? network.endpoint(id) : undefined
+        const name = place
+          ? area && 'polygon' in area
+            ? area.name
+            : area?.gateway?.name
+          : network.stops.get(id)?.name
         const command = place ? (origins ? 'tx/origin/' : 'tx/destination/') : 'tx/locate/'
-        const label = `<span class="ell">${esc(name)}</span>`
+        const label = name ? `<span class="ell">${esc(name)}</span>` : 'Removed'
         const colour = !place ? '#59686e' : origins ? '#167466' : '#30718c'
         const bar = `<svg style="filter:var(--drawing,none)" width="76" height="8" aria-hidden="true"><rect width="76" height="8" fill="#e6ebed"/>
         <rect width="${(76 * n) / total}" height="8" fill="${colour}"/></svg>`
         const style = place && selected === id ? 'flat on' : 'flat'
-        return `<tr><td>${btn(command + key, label, style, name)}</td>
-        <td>${bar}</td><td>${num(n)}</td><td>${Math.round((100 * n) / total)}%</td></tr>`
+        return `<tr><td>${name ? btn(command + key, label, style, name) : label}</td>
+        <td>${bar}</td><td>${num(n)}</td><td>${n * 100 < total ? '&lt;1' : Math.round((100 * n) / total)}%</td></tr>`
       })
       .join('')
     return `<div class="tx-intent"><table><tbody>${rows}</tbody></table></div>`
@@ -277,9 +322,9 @@ export function manifest(game: Game, intent: Intent | undefined, scope: 'stop' |
   const transfers = entries(connections)
   const transferTable = transfers.length
     ? block(
-        origins ? 'Previous line' : 'Next transfer',
+        origins ? 'Previous line' : minutes ? 'Planned transfer' : 'Next transfer',
         table(
-          ['Line', 'Riders'],
+          ['Line', minutes ? 'Boardings' : 'Riders'],
           transfers.map(([id, n]) => {
             const line = network.lines.get(Number(id))
             return [
@@ -290,16 +335,28 @@ export function manifest(game: Game, intent: Intent | undefined, scope: 'stop' |
         ),
       )
     : ''
-  const example = rider
-    ? head('Example journey', '') + itinerary(game, rider) + observe(rider.id)
-    : section(
-        origins
-          ? 'Select an origin to inspect one journey.'
-          : 'Select a destination to inspect one journey.',
-      )
+  const example = minutes
+    ? ''
+    : rider
+      ? head('Example journey', '') + itinerary(game, rider) + observe(rider.id)
+      : section(
+          origins
+            ? 'Select an origin to inspect one journey.'
+            : 'Select a destination to inspect one journey.',
+        )
   const title = origins ? 'A · Journey origins' : 'B · Final destinations'
-  const label = scope === 'stop' ? 'waiting' : 'on board'
-  const stopTitle = origins ? '+ Boarding stops' : '− Alighting stops'
+  const label = minutes
+    ? total === 1
+      ? 'boarding'
+      : 'boardings'
+    : scope === 'stop'
+      ? 'waiting'
+      : 'on board'
+  const stopTitle = origins
+    ? '+ Boarding stops'
+    : minutes
+      ? '− Planned alighting stops'
+      : '− Alighting stops'
   return (
     switcher +
     block(title + ' · ' + num(total) + ' ' + label, bars(places, true)) +

@@ -1,3 +1,5 @@
+import { surveyDelta, displaySurvey } from '../transit/survey.ts'
+import { boardingDelta, mergeBoardings } from '../transit/boarding.ts'
 import { activeJourneys } from '../city/active-journeys.ts'
 import { updateExternalDemand } from '../city/boundary.ts'
 import type { Game } from '../city/game.ts'
@@ -14,6 +16,7 @@ export class FrameWriter {
   private lastTick = -1
   private next = 0
   private nextWalker = 0
+  private sentBoardings = -1
 
   // Only initialization starts from the same save on both sides. After a
   // street edit, the display may have missed a tick and needs a full frame.
@@ -23,6 +26,7 @@ export class FrameWriter {
     for (const car of sim.cars.values()) this.previous.set(car.id, car.changed)
     this.next = sim.next
     this.lastTick = sim.tick
+    this.sentBoardings = sim.transit.state.boardings?.total ?? -1
   }
 
   write(game: Game, buffer?: ArrayBuffer, district?: number) {
@@ -76,15 +80,20 @@ export class FrameWriter {
       : undefined
     const history = due(150) ? sim.history : undefined
     const districtTrips = history ? sim.districtTrips.frame(this.lastTick * dt) : undefined
+    const observations = surveyDelta(sim.transit.state, (this.lastTick - 1) * dt)
     const reset = this.lastTick < 0
     this.lastTick = sim.tick
     this.next = sim.next
     const walk = sim.walk.frame(this.nextWalker)
     this.nextWalker = sim.walk.state.next
+    const boardings = boardingDelta(sim.transit.state.boardings, this.sentBoardings)
+    if (boardings) this.sentBoardings = boardings.total
     return {
       walk,
       incidents: sim.incidents,
       transit: sim.transit.frame(),
+      boardings,
+      observations,
       attendance: sim.demand.calendar.attendance,
       positions,
       changed,
@@ -115,6 +124,13 @@ export function applyFrame(game: Game, frame: Frame) {
   game.activeJourneys = frame.activeJourneys
   sim.demand.calendar.attendance = frame.attendance
   sim.transit.display(frame.transit)
+  displaySurvey(sim.transit.state, frame.observations, frame.reset)
+  sim.transit.state.boardings = mergeBoardings(
+    sim.transit.state.boardings,
+    frame.boardings,
+    frame.transit.time,
+    frame.reset,
+  )
   sim.walk.display(frame.walk)
   sim.tick = frame.tick
   sim.displayIncidents(frame.incidents)

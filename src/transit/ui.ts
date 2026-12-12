@@ -1,3 +1,4 @@
+import { serviceIntent } from './connections.ts'
 import type { Game } from '../city/game.ts'
 import { btn, clock, esc, head, input, num, row, tabs } from '../ui/html.ts'
 import type { View } from '../ui/view.ts'
@@ -15,7 +16,7 @@ import {
   vehicleDetail,
 } from './inspect.ts'
 import type { Point } from '../core/model.ts'
-import { counts } from './model.ts'
+import { serviceReport } from './service-report.ts'
 import type { Line, Mode, Stop, TransitFrame } from './model.ts'
 import { circuit, nextDeparture } from './network.ts'
 import { demand, diagram, riders, lineHeader, lineButton } from './line-panel.ts'
@@ -36,34 +37,10 @@ function stopButton(stop: Stop) {
 
 function overview(game: Game, frame: TransitFrame) {
   const { network } = game.sim.transit
-  const lines = Array.from(network.lines.values())
-  if (!lines.length) return ''
-  const rows = lines.map((line) => {
-    const c = frame.counts[line.id] ?? counts()
-    const status = !line.enabled
-      ? 'Off'
-      : network.issues.has(line.id)
-        ? '<span class="bad">Gap</span>'
-        : network.railExceptions.has(line.id)
-          ? '<span class="bad">Limits</span>'
-          : line.headway / 60 + ' min'
-    return [lineButton(line), status, num(frame.waiting[line.id] ?? 0), num(c.boarded)]
-  })
+  if (!network.lines.size) return ''
   const aboard = frame.runs.reduce((n, r) => n + r.load, 0)
   return (
-    block(
-      'Services · both directions',
-      table(
-        [
-          'Line',
-          '<span title="Scheduled interval between departures in each direction">Headway</span>',
-          '<span title="People waiting for this line at all stops">Waiting now</span>',
-          '<span title="All boardings since the line opened, including transfers">Boardings</span>',
-        ],
-        rows,
-      ) +
-        '<p class="tx-note">Headway is the scheduled gap between departures in each direction. Boardings count every time a passenger got on since the line opened, including transfers.</p>',
-    ) +
+    serviceReport(game, frame, lineButton) +
     block(
       'Live operation',
       values([
@@ -180,7 +157,7 @@ function stopDetail(game: Game, stop: Stop, frame: TransitFrame) {
       ${row('Parking · incl. reservations', num(frame.parking[stop.id] ?? 0) + ' / ' + num(stop.parking))}
       ${row('Street access', network.nodes.has(stop.id) ? btn('node-id/' + network.nodes.get(stop.id), 'Junction ' + network.nodes.get(stop.id), 'ref') : 'No junction')}</section>`,
     ) +
-    manifest(game, frame.platforms[stop.id], 'stop') +
+    manifest(game, serviceIntent(game, frame, 'stop', stop.id), 'stop') +
     (rows.length
       ? block('Scheduled departures · local time', table(['Line', 'To / loop via', 'Next'], rows))
       : '') +
@@ -285,7 +262,7 @@ export function updateTransit(game: Game, _v: View) {
   if (
     !panel ||
     panel.querySelector(
-      'button:not([data-action^="tx/group/"]):hover,button:focus,[data-preview]:hover,.tx-plot:hover',
+      'button:not([data-action^="tx/group/"],[data-action^="tx/window/"],[data-action^="tx/period/"]):hover,button:focus,[data-preview]:hover,.tx-plot:hover',
     )
   )
     return

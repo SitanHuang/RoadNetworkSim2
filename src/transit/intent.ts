@@ -73,6 +73,6 @@ export function grouped(intent: Intent, group: Group, selected?: number) {
     stops: origins ? intent.board : intent.alight,
     connections: origins ? intent.previousLines : intent.nextLines,
     rider,
-    selected: rider ? selected : undefined,
+    selected: selected !== undefined && intent[group][selected] ? selected : undefined,
   }
 }

@@ -1,3 +1,5 @@
+import type { BoardingWindow } from './boarding.ts'
+import type { Period } from './activity.ts'
 import type { Game } from '../city/game.ts'
 import { distance } from '../core/geometry.ts'
 import { bounds } from '../core/space.ts'
@@ -19,6 +21,8 @@ export interface Editor {
   stop?: number
   run?: number
   endpoint?: number
+  window?: BoardingWindow
+  period?: Period | 'now' | 'all'
   group: Group
   placing?: 'new' | 'move' | 'rail' | 'metro'
   draft?: Draft
@@ -234,6 +238,13 @@ export function transitAction(game: Game, v: View, command: string) {
       editor.run = id
       editor.line = editor.stop = editor.placing = editor.draft = undefined
       editor.page = 'lines'
+      break
+    case 'period':
+      editor.period = arg === 'now' || arg === 'all' ? arg : (id as Period)
+      break
+    case 'window':
+      editor.window = arg === 'live' ? undefined : (id as BoardingWindow)
+      editor.endpoint = undefined
       break
     case 'group':
       if (editor.group !== arg) editor.endpoint = undefined

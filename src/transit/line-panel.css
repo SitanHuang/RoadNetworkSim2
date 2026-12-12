@@ -173,3 +173,13 @@
   line-height: 1.4;
   margin: 5px 11px 8px;
 }
+
+.tx-period button {
+  padding-inline: 2px;
+  font: 11px var(--mono);
+}
+.tx-coverage {
+  color: var(--mute);
+  display: block;
+  font: 10px var(--mono);
+}

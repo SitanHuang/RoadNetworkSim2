@@ -1,6 +1,6 @@
 import type { Counts, TransitState } from './model.ts'
 
-export const periods = [15, 60, 180, 1440] as const
+export const periods = [15, 30, 60, 180, 360, 720, 1440] as const
 export type Period = (typeof periods)[number]
 export type LineActivity = {
   since: number

@@ -2,13 +2,14 @@ import type { Game } from '../city/game.ts'
 import { btn, clock, esc, num, row, tabs } from '../ui/html.ts'
 import { colour } from './colour.ts'
 import { block, ell, paragraph, section, table, values } from './components.ts'
-import { interchanges, lineIntent } from './connections.ts'
+import { interchanges, serviceIntent } from './connections.ts'
 import { railControls } from './forms.ts'
 import { editing } from './editor.ts'
 import { manifest } from './inspect.ts'
 import type { Line, TransitFrame } from './model.ts'
 import { counts, modes } from './model.ts'
-import type { LineSample } from './survey.ts'
+import { periodSurvey, type LineSample, type Survey } from './survey.ts'
+import { duration, periodButtons } from './service-report.ts'
 
 const minutes = (seconds: number) => `${(seconds / 60).toFixed(1)} min`
 function percent(n: number) {
@@ -62,9 +63,27 @@ function load(sample: LineSample | undefined, key: number) {
   return `<span class="tx-load" title="${tip}">${esc(percent(share))}<i style="width:${Math.min(100, 100 * share)}%"></i></span>`
 }
 
+function report(game: Game, line: Line, frame: TransitFrame) {
+  const selection = editing(game).period
+  const period = typeof selection === 'number' ? selection : undefined
+  const survey = period
+    ? periodSurvey(game.sim.transit.state, line.id, frame.time, period)
+    : frame.survey
+  const range =
+    period && survey
+      ? 'From ' + clock(survey.start) + ' · includes the current minute and earlier layouts.'
+      : 'Route choices and loads since the last network edit.'
+  return {
+    period,
+    survey,
+    controls: periodButtons(period ?? 'all') + '<p class="tx-note">' + range + '</p>',
+  }
+}
+
 export function diagram(game: Game, line: Line, frame: TransitFrame) {
   const { network } = game.sim.transit
-  const sample = frame.survey?.lines[line.id]
+  const { survey, controls } = report(game, line, frame)
+  const sample = survey?.lines[line.id]
   const rows = line.stops
     .map((id, index) => {
       const stop = network.stops.get(id)!
@@ -98,13 +117,14 @@ export function diagram(game: Game, line: Line, frame: TransitFrame) {
     .join('')
   const circuit = line.loop ? 'Both directions return to stop 1. ' : ''
   return (
+    controls +
     `<div class="tx-route" style="--route:${colour(line)}">
     <div class="tx-station tx-columns"><span></span><span>Station</span><span title="Waiting now for this service in either direction">Queue</span><span>↓ Load</span><span>↑ Load</span></div>
     ${rows}</div>` +
     section(
       paragraph(
         circuit +
-          'Queue counts riders waiting now for this line. Load is the share of capacity used across departures since the last network edit. ↓ follows stop order and ↑ runs in reverse. Transfer times include walking and a 45 s change.',
+          'Queue counts riders waiting now for this line. Load is the occupied share of capacity across recorded departures. ↓ follows stop order and ↑ runs in reverse. Transfer times include walking and a 45 s change.',
       ),
     )
   )
@@ -121,16 +141,15 @@ function ranked(game: Game, title: string, data: Record<number, number>) {
 }
 
 export function riders(game: Game, line: Line, frame: TransitFrame) {
-  return manifest(game, lineIntent(frame.runs, line.id), 'line')
+  return manifest(game, serviceIntent(game, frame, 'line', line.id), 'line')
 }
 
-function evidence(game: Game, line: Line, frame: TransitFrame) {
-  if (!line.enabled) return section('Service is off. Open Edit to put the line in service.')
-  if (game.sim.transit.network.issues.has(line.id))
+function evidence(game: Game, line: Line, survey: Survey | undefined) {
+  if (!line.enabled && !survey?.requests)
+    return section('Service is off. Open Edit to put the line in service.')
+  if (!survey?.requests && game.sim.transit.network.issues.has(line.id))
     return section('Repair the route before checking demand.')
-  const survey = frame.survey
-  if (!survey?.requests)
-    return section('No eligible trip requests have been evaluated since the last network edit.')
+  if (!survey?.requests) return section('No eligible trip requests in the recorded period.')
   const sample = survey.lines[line.id]
   const total = row('Eligible requests · network', num(survey.requests))
   if (!sample?.examined)
@@ -177,20 +196,39 @@ function evidence(game: Game, line: Line, frame: TransitFrame) {
 }
 
 export function demand(game: Game, line: Line, frame: TransitFrame) {
-  const stats = frame.counts[line.id] ?? counts()
+  const { period, controls, survey } = report(game, line, frame)
+  const lifetime = frame.counts[line.id] ?? counts()
+  const recent = period ? frame.activity[line.id]?.[period] : undefined
+  const stats = period ? recent : lifetime
+  const coverage = period
+    ? duration(recent?.seconds ?? 0) + ' recorded · both directions'
+    : 'Since opening · both directions'
+  const records =
+    !stats || (recent && !recent.seconds && !recent.boarded && !recent.denied)
+      ? section('No service history for this period yet.')
+      : values([
+          ['Boardings', num(stats.boarded)],
+          ['Denied', num(stats.denied)],
+          ['Mean wait', stats.boarded ? minutes(stats.wait / stats.boarded) : '—'],
+          ['Waiting now', num(frame.waiting[line.id] ?? 0)],
+        ])
+  const totals: [string, string][] = [
+    ['Departures', num(lifetime.departures)],
+    ['Peak aboard', num(lifetime.peak)],
+  ]
+  if (period) totals.push(['Boardings', num(lifetime.boarded)], ['Denied', num(lifetime.denied)])
   return (
-    evidence(game, line, frame) +
+    controls +
     block(
-      'Since opening · both directions',
-      values([
-        ['Boardings', num(stats.boarded)],
-        ['Denied', num(stats.denied)],
-        ['Mean wait', stats.boarded ? minutes(stats.wait / stats.boarded) : '—'],
-        ['Peak aboard', num(stats.peak)],
-        ['Departures', num(stats.departures)],
-        ['Waiting now', num(frame.waiting[line.id] ?? 0)],
-      ]) +
-        '<p class="tx-note">Mean wait includes riders who boarded. Departures count starts at terminals or stop 1 on a loop. Each missed boarding at a full vehicle counts as a denial.</p>',
+      coverage,
+      records +
+        '<p class="tx-note">Wait is averaged over passengers who boarded. Each missed boarding at a full vehicle counts as a denial.</p>',
+    ) +
+    evidence(game, line, survey) +
+    block(
+      'Service totals · since opening',
+      values(totals) +
+        '<p class="tx-note">Departures count starts at terminals or stop 1 on a loop.</p>',
     )
   )
 }

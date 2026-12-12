@@ -1,4 +1,7 @@
-import type { Intent, Line, RunFrame } from './model.ts'
+import type { Game } from '../city/game.ts'
+import { boardingIntent, type Scope } from './boarding.ts'
+import { editing } from './editor.ts'
+import type { Intent, Line, RunFrame, TransitFrame } from './model.ts'
 import { emptyIntent, mergeIntent } from './intent.ts'
 import type { TransitNetwork } from './network.ts'
 
@@ -33,4 +36,11 @@ export function lineIntent(runs: RunFrame[], id: number): Intent {
   for (const run of runs) if (run.line === id) mergeIntent(result, run.intent)
   frame.set(id, result)
   return result
+}
+
+export function serviceIntent(game: Game, frame: TransitFrame, scope: Scope, id: number) {
+  const minutes = editing(game).window
+  if (minutes)
+    return boardingIntent(game.sim.transit.state.boardings, frame.time, scope, id, minutes)
+  return scope === 'stop' ? frame.platforms[id] : lineIntent(frame.runs, id)
 }

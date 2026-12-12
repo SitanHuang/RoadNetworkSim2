@@ -11,7 +11,7 @@ export function districtId(game: Game, hit?: Selection) {
 export function districtModesPanel(game: Game, id: number, minutes: number) {
   const controls = tabs(
     'district-window',
-    { 0: 'Now', 15: '15m', 60: '1h', 180: '3h', 360: '6h', 720: '12h', 1440: '24h' },
+    { 0: 'Now', 15: '15m', 30: '30m', 60: '1h', 180: '3h', 360: '6h', 720: '12h', 1440: '24h' },
     String(minutes),
   )
   const history = minutes ? game.sim.districtTrips.totals(id, minutes) : undefined
