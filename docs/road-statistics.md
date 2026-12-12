@@ -68,6 +68,14 @@ A grey section has no eligible records. Teal means the original queue always cle
 
 In **Statistics → Missed greens**, up to eight approaches are ranked by number of misses and then by fraction. Select a direction to inspect its signal or the road name to check for blocked exits. The reporting period is retained.
 
+## Signal progression
+
+Choose **Traffic → Progression** to compare the share of [arrivals on green](junctions.md#arrivals-on-green) with the share of available green time. Green time excludes clearance and is weighted by the number of detections under each timing plan. The overall percentages include small samples. An approach needs 30 detections to receive a colour on the map. This is a display threshold.
+
+The difference in percentage points is rounded to one decimal place. A deficit of 10 points is orange and a deficit of 20 points is red. An excess of 10 points is teal. The lower difference determines the colour if both directions qualify. In **Statistics → Signal progression**, up to eight orange or red approaches are ranked by the number of detections times the deficit as a fraction. The bar opens the arrival plot if the approach still has a fixed signal.
+
+In Chicago on Friday at 18:30, select **1h** and inspect W 18th St towards junction 3230. Only 11 of 377 detections projected to green. Compare the arrival peak with the green interval and check the opposite direction before moving the offset.
+
 ## Queues
 
 Each lane is drawn from left to right in the direction of travel. Lane 1 is nearest the median. Vehicle positions are drawn to scale, with a minimum mark width so individual vehicles remain visible on long roads. Vehicles travelling below 1.4 m/s (about 5 km/h) are counted as queued.

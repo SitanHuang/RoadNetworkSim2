@@ -32,6 +32,41 @@ In the Friday 18:30 checkpoint, search for **Road 3282** and select **Signal tim
 
 Run `node --experimental-strip-types scripts/progression-study.mjs 1729` to repeat the [paired comparison](comparison.md). Each plan starts empty five minutes before 18:30. All three use the same 2,988 citywide road requests over the next 15 minutes and a 30-minute deadline per request. The queues are estimated from ten-second samples during the departure window. In this run the widest westbound band still cost 3.6 more vehicle-minutes of westbound waiting. A vehicle entering from a side street or starting behind a queue may never reach the first light during the band.
 
+The projected arrivals on green in the same trial are given below. Each vehicle counts once at each detector it passes. The total can change when drivers take another route or reach a detector outside the observation period.
+
+| Plan | Westbound | Eastbound | Other arms |
+| --- | ---: | ---: | ---: |
+| Current | 125 / 248 | 63 / 129 | 159 / 305 |
+| Align greens | 144 / 268 | 100 / 163 | 182 / 335 |
+| Both ways | 127 / 258 | 97 / 165 | 159 / 304 |
+
+The eastbound share with **Align greens** rose from 48.8% to 61.3% even though the eastbound queue grew by 23.8 vehicle-minutes. A green arrival can still join a queue left over from the previous cycle.
+
+## Arrivals on green
+
+The [FHWA Traffic Signal Program Handbook](https://ops.fhwa.dot.gov/publications/fhwahop23041/fhwahop23041.pdf#page=249) describes advance detection and arrival profiles. The [FHWA validation guidance, chapter 4](https://ops.fhwa.dot.gov/publications/fhwahop13031/chap4.htm) describes the time shift from the detector to the stop line. Here a [virtual detector](../src/junctions/arrivals.ts) lies 120 m upstream of the stop line, or at the start of a shorter approach. It applies to fixed signals only. Vehicle-actuated phases depend on future requests.
+
+Detection time is interpolated between the vehicle positions at the two ends of the 0.4 s step. If a vehicle crosses the upstream junction in that step, the previous position is measured back along the incoming road. A vehicle starting beyond the detector is omitted. Only vehicles with a further road to traverse are counted, including turning traffic.
+
+Given distance $d$ to the stop line and posted speed $v$, the projected arrival time is $t_{\mathrm{det}}+d/v$. The phase in effect at that projected time is calculated from the settings at detection. Clearance counts as red. Detections are assigned to the minute in which the detector was passed. Counting actual stop line crossings would omit almost all arrivals on red since drivers wait behind the line.
+
+The [arrival plot](../src/ui/roads/arrival-plot.ts) replays the projected times against two sets of offsets. Zero on each row marks the start of that approach’s current green. The [histogram](../src/junctions/arrival-profile.ts) has one bin per second and a separate vertical scale for each row. The replay holds the arrival times fixed. Use **Compare plans** to include changes in upstream departure times, queues and routing.
+
+The signal counters and time stamps travel with the [minute frame](../src/core/road-samples.ts). The aggregate word contains two 11-bit counts and the mean green time share in half percentage points. Three projected times fit in each subsequent word, in fifths of a second from the start of the detection minute. The [queue archive](../src/city/queue-history.ts) retains these words under its existing 24 MiB limit. Window totals skip the time stamps. Only the selected approach plots need them. Earlier saves contribute no detections until play resumes.
+
+### Canal Street and W 18th Street
+
+Run `node --experimental-strip-types scripts/canal-signal.mjs 37` for a single offset change from 86 to 37 s at J3230. The first table in the output uses detections from 17:30 to 18:30 on Friday. The second uses a paired 15-minute simulation starting at 18:30 with the same settings as the Roosevelt Road trial. The two samples cover different times of day and the trial starts with a five-minute warm-up.
+
+| Approach | Replay on green, current → draft | Trial on green, A → B | Trial queue, veh·min A → B |
+| --- | ---: | ---: | ---: |
+| W 18th St eastbound | 11 → 359 of 377 | 7/109 → 106/114 | 44.5 → 0.3 |
+| W 18th St westbound | 103 → 47 of 156 | 27/45 → 15/46 | 8.0 → 9.7 |
+| S Canal St southbound | 64 → 120 of 174 | 20/44 → 26/44 | 3.2 → 12.8 |
+| S Canal St northbound | 14 → 34 of 47 | 0/8 → 8/8 | 2.0 → 0.0 |
+
+In this trial eastbound waiting fell by 44.2 vehicle-minutes, but the southbound queue grew. Across the city 2,907 trips met the deadline after the edit, compared with 2,916 before it. The offset was chosen to illustrate a trade-off at one junction. A single seed gives little evidence about effects elsewhere in the city.
+
 ## Vehicle detection
 
 Choose **Timing → Vehicle detection** at a signal. The [controller](../src/junctions/actuated.ts) is shared by all incoming arms. Vehicles on either street can request green. A request is present while at least one vehicle is within 15 m of its stop line and still needs to cross. Vehicles committed to the crossing and those ending their trip on the approach are excluded.
