@@ -81,7 +81,10 @@ export class View {
   use: Use = 'housing'
   density = 2
   zoneStyle = 'district'
-  path: number[] = []
+  comparison?: import('./route-panel.ts').RouteComparison
+  get path() {
+    return this.comparison?.current?.path ?? []
+  }
   routeStart?: number
   routeEnd?: number
   approach?: number
@@ -229,7 +232,7 @@ export class View {
     this.catchment = undefined
     this.intent = 'off'
     this.points = []
-    this.path = []
+    this.comparison = undefined
     this.routeStart = this.routeEnd = this.approach = this.dragging = undefined
     this.tangent = undefined
     this.selection = this.snap = this.hover = undefined

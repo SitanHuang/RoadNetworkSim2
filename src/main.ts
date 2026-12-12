@@ -503,13 +503,26 @@ async function action(command: string) {
     case 'remove':
       editor.remove(v.selection)
       break
+    case 'route-choice':
+      v.comparison!.action(v, arg, Number(context))
+      render()
+      break
     case 'swap':
-      ;[v.routeStart, v.routeEnd] = [v.routeEnd, v.routeStart]
-      editor.plan()
+    case 'replan': {
+      const inputs = [el('route-0'), el('route-1')] as HTMLInputElement[]
+      for (const input of inputs) {
+        if (!input.reportValidity()) return
+        if (!game.sim.graph.nodes.has(input.valueAsNumber))
+          throw new Error('Junction ' + input.value + ' does not exist in this city.')
+      }
+      if (key === 'swap') inputs.reverse()
+      const [from, to] = inputs.map((input) => input.valueAsNumber)
+      const fit = key !== 'swap' && (from !== v.routeStart || to !== v.routeEnd)
+      v.routeStart = from
+      v.routeEnd = to
+      editor.plan(fit)
       break
-    case 'replan':
-      editor.plan()
-      break
+    }
     case 'timeline':
       v.roadEdit = undefined
       v.section = undefined

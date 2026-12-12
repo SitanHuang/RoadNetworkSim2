@@ -201,7 +201,7 @@ function drawJunctionLabels(ctx: Context, game: Game, v: View, { labels }: Overl
         )
       }
     }
-  if (v.nodes || v.tool === 'road' || v.tool === 'route')
+  if (v.nodes || v.tool === 'road' || (v.tool === 'route' && !v.comparison?.current))
     for (const n of city.nodes) {
       dot(ctx, n, 4.2 / z, ink)
       dot(ctx, n, 2.5 / z, 'white')

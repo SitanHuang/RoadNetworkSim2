@@ -119,6 +119,8 @@ Browser tests are optional development tools. Set `PLAYWRIGHT_MODULE` to an inst
 | `node --experimental-strip-types scripts/benchmark.mjs 108 600 2.1 /tmp/grid.json` | Synthetic city, step duration distribution, search costs, population and heap use |
 | `node --experimental-strip-types scripts/chicago-day.mjs 24 7331` | [Chicago traffic and passenger counts](chicago-day.md) at 15-minute intervals |
 | `node --experimental-strip-types scripts/queue-trace.mjs` | Generate a Beijing queue spanning three sections, open the saved game offline and follow the linked vehicles to a signal |
+| `node scripts/lane-play.mjs` | Edit lane connections and check the resulting movements in the junction inspector |
+| `node scripts/route-play.mjs` | Compare a drive with a metro transfer in Beijing, locate the interchange and reverse the trip |
 | `node scripts/road-edit-play.mjs` | Save a stretch in Linton, edit both Beijing ring carriageways and check local exceptions, undo and reload |
 | `node scripts/inner-play.mjs` | Load Beijing · Inner city offline, switch traffic detail and inspect origins on the metro loop |
 | `node --experimental-strip-types scripts/beijing-inner.mjs 150 7331` | Reproduce the [morning run](beijing.md#morning-run) and report driveway losses and ring traffic |

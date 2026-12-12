@@ -1,5 +1,6 @@
 import { selectEntrance, accessHint } from '../transit/access-map.ts'
 import { applyRoadEdit, corridorFor, disband } from '../city/road-corridors.ts'
+import { RouteComparison } from './route-panel.ts'
 import { RoadDraft } from './roads/road-draft.ts'
 import { laneMarkerAt } from '../junctions/lane-overlay.ts'
 import { laneAction } from '../junctions/lane-editor.ts'
@@ -204,10 +205,11 @@ export class Editor {
     this.render()
   }
 
-  plan() {
+  plan(fit = false) {
     const v = this.v
     if (v.routeStart && v.routeEnd) {
-      v.path = this.game.sim.graph.route(v.routeStart, v.routeEnd) ?? []
+      v.comparison = new RouteComparison(this.game, v.routeStart, v.routeEnd, v.comparison?.mode)
+      if (fit && v.comparison.current) v.comparison.action(v, 'fit', 0)
       v.dirty = true
       this.render()
     }

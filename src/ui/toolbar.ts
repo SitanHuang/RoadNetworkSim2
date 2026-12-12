@@ -8,7 +8,7 @@ export const hints: Record<Tool, string> = {
   inspect: 'Click to inspect   ·   Drag to pan or move a junction   ·   Wheel to zoom',
   road: 'Click to build   ·   Shift locks angle   ·   Alt releases snap   ·   Right-click ends a road',
   zone: 'Click to assign land use   ·   Enter finishes a district',
-  route: 'Select two junctions to compare distance and delay',
+  route: 'Choose two junctions to compare travel modes and costs',
   walk: 'Click a path or trace a walk   ·   Enter applies   ·   Right-click clears',
   transit: 'Add stops or select a line   ·   Enter saves   ·   Backspace removes the last stop',
   terrain: 'Download a region or draw a polygon   ·   Enter applies   ·   Right-click clears',
@@ -168,6 +168,16 @@ export function bindShortcuts(
         return
       }
       if (key === 'delete' || key === 'backspace') return
+    }
+    if (
+      key === 'enter' &&
+      v.tool === 'route' &&
+      e.target instanceof HTMLInputElement &&
+      e.target.id.startsWith('route-')
+    ) {
+      e.preventDefault()
+      execute('replan')
+      return
     }
     if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) {
       if (key === 'enter' || key === 'escape') e.target.blur()

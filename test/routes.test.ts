@@ -245,7 +245,9 @@ test('route planner includes junction decisions and incident time in the selecte
   view.tool = 'route'
   view.routeStart = 4
   view.routeEnd = 2
-  view.path = [5, 2]
+  const { RouteComparison } = await import('../src/ui/route-panel.ts')
+  view.comparison = new RouteComparison(game, view.routeStart, view.routeEnd)
+  assert.deepEqual(view.path, [5, 2])
   const html = panel(game, view)
   assert.match(html, /Estimated time/)
   assert.match(html, /53 s/)

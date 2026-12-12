@@ -662,3 +662,54 @@
 .lane-editor .buttons button {
   padding-inline: 3px;
 }
+
+.route-fields,
+.route-fields label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.route-fields input {
+  width: 100%;
+  min-width: 0;
+  padding: 3px;
+}
+.route-fields > button {
+  flex: none;
+}
+.route-options .chosen td,
+.route-step.active,
+.route-step:hover {
+  background: var(--tool-selection);
+  color: var(--tool-text);
+}
+.route-options td button.ref {
+  color: inherit;
+}
+.route-notes summary {
+  color: var(--accent);
+  cursor: pointer;
+}
+.route-step {
+  display: grid;
+  grid-template-columns: 67px 1fr auto;
+  text-align: left;
+  width: 100%;
+  padding: 7px 10px;
+  align-items: center;
+  gap: 6px;
+  border: 0;
+  border-radius: 0;
+  border-bottom: 1px solid var(--line);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.route-swatch {
+  border-left: 4px solid var(--stroke);
+  padding-left: 5px;
+  font-size: 11px;
+}
+.route-step span:last-child {
+  font: 11px var(--mono);
+}
