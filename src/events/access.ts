@@ -1,9 +1,12 @@
 import type { City, Junction, Point, Zone } from '../core/model.ts'
-import { inside, project } from '../core/geometry.ts'
+import { distance, inside, project } from '../core/geometry.ts'
 import { bounds, SpatialIndex } from '../core/space.ts'
 import type { Graph } from '../core/routes.ts'
-import { nextDeparture, radius } from '../transit/network.ts'
-import type { Line } from '../transit/model.ts'
+import type { Driveway } from '../core/frontage.ts'
+import { accessSearchMetres, nextDeparture, platformWalk } from '../transit/network.ts'
+import { distanceFactor } from '../transit/walk-cost.ts'
+import type { Line, Stop } from '../transit/model.ts'
+import { WalkNetwork } from '../walk/network.ts'
 
 function cover(zone: Zone, point: Point) {
   return inside(zone.polygon, point)
@@ -11,7 +14,22 @@ function cover(zone: Zone, point: Point) {
     : project([...zone.polygon, zone.polygon[0]], point).distance
 }
 
-type Approach = { lanes: number; lines: Line[] }
+type Approach = { lanes: number; lines: Map<Line, number> }
+
+function stationIndex(city: City) {
+  const stops = new SpatialIndex<Stop>(1000)
+  const lines = new Map<number, Line[]>()
+  const plan = city.transit!
+  for (const line of plan.lines) {
+    if (!line.enabled) continue
+    for (const id of line.stops) {
+      if (!lines.has(id)) lines.set(id, [])
+      lines.get(id)!.push(line)
+    }
+  }
+  for (const stop of plan.stops) if (lines.has(stop.id)) stops.insert(stop, bounds([stop]))
+  return { stops, lines, foot: new WalkNetwork(city) }
+}
 
 // A rough screen line at each venue. This is used to estimate likely
 // turnout and pressure, without reserving road space or train seats.
@@ -20,10 +38,38 @@ export class VenueAccess {
   private graph: Graph
   private index?: SpatialIndex<Junction>
   private near = new Map<number, Approach>()
+  private transit?: ReturnType<typeof stationIndex>
+  private driveways?: Map<number, Driveway[]>
 
-  constructor(city: City, graph: Graph) {
+  constructor(city: City, graph: Graph, driveways?: Map<number, Driveway[]>) {
     this.city = city
     this.graph = graph
+    this.driveways = driveways
+  }
+
+  // Use the best walk to each line. Two platforms or several doors do
+  // not increase the number of departures available to a venue.
+  private transitAccess(site: Zone) {
+    const nearest = new Map<Line, number>()
+    if (!this.city.transit?.lines.length) return nearest
+    const { foot, stops, lines } = (this.transit ??= stationIndex(this.city))
+    const doors = this.driveways?.get(site.id)?.map((d) => foot.doorway(d)!)
+    const area = bounds(doors?.length ? doors : site.polygon, accessSearchMetres)
+    for (const stop of stops.within(area)) {
+      const serving = lines.get(stop.id)!
+      const origins = doors?.length ? doors : [foot.approachPoint(site, stop.entrance ?? stop)]
+      let limit = accessSearchMetres
+      for (const origin of origins) {
+        const gap = distance(origin, stop)
+        if (gap > limit || serving.every((line) => (nearest.get(line) ?? Infinity) <= gap)) continue
+        const route = platformWalk(foot, origin, stop, limit)
+        if (!route) continue
+        limit = route.metres
+        for (const line of serving)
+          if (route.metres < (nearest.get(line) ?? Infinity)) nearest.set(line, route.metres)
+      }
+    }
+    return nearest
   }
 
   private approaches(site: Zone) {
@@ -45,15 +91,7 @@ export class VenueAccess {
         lanes += road.lanes * green
       }
     }
-    const lines: Line[] = []
-    const plan = this.city.transit
-    if (plan) {
-      const gaps = new Map(plan.stops.map((s) => [s.id, cover(site, s.entrance ?? s)]))
-      for (const line of plan.lines)
-        if (line.enabled && line.stops.some((id) => gaps.get(id)! <= radius(line.mode)))
-          lines.push(line)
-    }
-    const result = { lanes, lines }
+    const result = { lanes, lines: this.transitAccess(site) }
     this.near.set(site.id, result)
     return result
   }
@@ -62,9 +100,9 @@ export class VenueAccess {
     const { lanes, lines } = this.near.get(site.id) ?? this.approaches(site)
     const road = lanes * 1900 * 0.45
     let transit = 0
-    for (const line of lines) {
+    for (const [line, metres] of lines) {
       if (nextDeparture(line, time) - time > line.headway) continue
-      transit += ((line.capacity * 3600) / line.headway) * 0.55
+      transit += ((line.capacity * 3600) / line.headway) * 0.55 * distanceFactor(metres, line.mode)
     }
     return { road, transit }
   }

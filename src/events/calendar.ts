@@ -4,6 +4,7 @@ import { center, distance } from '../core/geometry.ts'
 import { VenueAccess } from './access.ts'
 import type { City, Zone } from '../core/model.ts'
 import type { Graph } from '../core/routes.ts'
+import type { Driveway } from '../core/frontage.ts'
 import type { Random } from '../core/demand.ts'
 
 export { fraction } from './profile.ts'
@@ -122,7 +123,7 @@ export class EventCalendar {
   private active: Wave[] = []
   private share = new Map<number, number>()
 
-  constructor(city: City, graph: Graph) {
+  constructor(city: City, graph: Graph, driveways?: Map<number, Driveway[]>) {
     this.plan = city.calendar ?? defaults()
     this.homes = city.zones.filter((z) => z.use === 'housing')
     this.zones = new Map(city.zones.map((z) => [z.id, z]))
@@ -132,7 +133,7 @@ export class EventCalendar {
         ['school', 'stadium', 'airport', 'leisure'].includes(s.use) &&
         !this.plan.disabled.includes(s.id),
     )
-    this.access = new VenueAccess(city, graph)
+    this.access = new VenueAccess(city, graph, driveways)
   }
 
   begin(time: number) {

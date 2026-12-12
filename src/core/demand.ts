@@ -161,10 +161,10 @@ export class Demand {
 
   constructor(city: City, graph: Graph) {
     this.graph = graph
-    this.calendar = new EventCalendar(city, graph)
     const frontage = streetLots(city)
     this.lots = frontage.lots
     this.driveways = frontage.access
+    this.calendar = new EventCalendar(city, graph, this.driveways)
     const nodes = new SpatialIndex<Junction>()
     for (const node of graph.nodes.values()) nodes.insert(node, bounds([node]))
     this.homes = city.zones.filter((z) => z.use === 'housing')
