@@ -1,12 +1,13 @@
 import type { Game } from '../city/game.ts'
 import type { Car } from '../core/driving.ts'
-import { at, distance } from '../core/geometry.ts'
+import { at } from '../core/geometry.ts'
 import type { Point } from '../core/model.ts'
 import { bounds } from '../core/space.ts'
 import type { Bounds } from '../core/space.ts'
 import type { View } from '../ui/view.ts'
-import type { Draft } from './editor.ts'
-import { editing, insertStop, snapStop } from './editor.ts'
+import type { Draft } from './draft.ts'
+import { addPoint } from './draft.ts'
+import { editing, snapStop } from './editor.ts'
 import type { Line, Mode, RunFrame, Stop } from './model.ts'
 import { radius } from './network.ts'
 import { alignment, platform, railProblem, stopAngle, trackAxis, trainCars } from './rail.ts'
@@ -104,14 +105,8 @@ function proposal(draft:Draft,snap?:ReturnType<typeof snapStop>) {
   const stops=draft.stops.slice(), guides=draft.guides.map(g=>g.slice())
   const edit={...draft,stops,guides}
   if(snap) {
-    const {point,existing}=snap, i=draft.guide
-    if(i!==undefined) {
-      const prior=guides[i].at(-1)??stops[i], next=stops[(i+1)%stops.length]
-      if(distance(prior,point)>=12&&distance(point,next)>=12) guides[i].push(point)
-    } else if(existing===stops[0]&&stops.length>=3&&draft.at===stops.length) edit.loop=true
-    else if(stops.every(s=>distance(s,point)>=12)) {
-      insertStop(edit,existing??{x:point.x,y:point.y,id:draft.next,parking:0,name:''})
-    }
+    const {point,existing}=snap
+    addPoint(edit,point,existing,()=>({x:point.x,y:point.y,id:draft.next,parking:0,name:''}))
   }
   return edit
 }
