@@ -4,7 +4,7 @@ The [Chicago starter](presets.md#chicago-streets-and-water) was run for 24 hours
 
 ## Peak traffic and clearance
 
-The table below is retained for comparison with the earlier model. The three saves under **City files → Chicago · Friday** were regenerated with seed 7331 after changes to district access, signal costs, link delay, office commutes and bridge ramps. The revised saves include per-road measurements, completed journeys, passenger origins, service timing, road trip durations and development from 07:15. In this run 404 vehicles were on the road at noon, 2,275 at 18:30 and 476 at 20:45. **Starter network** generates a new morning with a different seed.
+The table below is retained for comparison with the earlier model. The three saves under **City files → Chicago · Friday** were regenerated with seed 7331 after changes to district access, signal costs, link delay, office commutes, bridge ramps and driveway queues. The revised saves include per-road measurements, completed journeys, passenger origins, service timing, road trip durations and development from 07:15. In this run 404 vehicles were on the road at noon, 2,331 at 18:30 and 508 at 20:45. **Starter network** generates a new morning with a different seed.
 
 In the earlier run at revision `9567fbd`, there were 2,535 vehicles on the roads at 18:47. By 20:45 there were 491 and no vehicles waiting to enter. When the crowds left the stadiums, the entry queue grew to 571 vehicles at 21:32. The queue had cleared by 22:15, partly because requests expire after a 15-minute wait. The table separates these waiting vehicles from those stopped on a road. Hours continue past midnight, so 26:00 means 02:00 on Saturday.
 
@@ -25,6 +25,18 @@ In the earlier run at revision `9567fbd`, there were 2,535 vehicles on the roads
 | 31:15 |    1,315 |     141 |              0 |     56.35 |     52 |    145 |          63 |           70 |
 
 For the [Soldier Field experiment](../scripts/chicago-match.mjs), start at 20:45 and watch Museum Campus Drive where it meets East 18th Street and South Indiana Avenue. Try widening the road or adding a shuttle to Roosevelt. Compare trips completed and the number still waiting at the venue, since queues on the road alone omit people who cannot leave.
+
+### Stadium departures with driveway queues
+
+The three plans below start from the same 20:45 checkpoint. The [experiment](../scripts/chicago-match.mjs) ends at 22:30. The venue columns cover road trips from Soldier Field requested during that interval. Trips to station parking and scheduled buses are excluded. Peak waiting counts vehicles off the road at the venue, sampled every two seconds. Citywide road arrivals include all road origins and can include trips that started before 20:45.
+
+| Plan | Completed trips from venue | Failed | Still driving | Peak waiting | Citywide road arrivals |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| No change | 915 | 707 | 38 | 542 | 8,072 |
+| Two lanes per direction on Museum Campus Drive | 1,265 | 367 | 32 | 376 | 8,415 |
+| Four-minute shuttle to Roosevelt | 912 | 645 | 37 | 542 | 7,832 |
+
+There were 91 boardings on the shuttle. No requests remained at the venue by 22:30 in any plan. The failure counts explain why the empty entrance alone gives a misleading impression of service. The expected match volume was held at 1,506 in all three plans. Ordinary departures are included in the trip counts and individual requests vary between runs.
 
 ## Junction and event changes
 
@@ -139,9 +151,11 @@ To repeat the comparison, export the starting state with `git show 8e3811d:src/p
 
 Run `node --experimental-strip-types scripts/street-study.mjs` from the repository root to resume the 18:30 save for ten minutes. The 1,325 open sections with one lane per direction include one-way ramps. At each of 60 ten-second samples, both directions are combined for speed, and the higher directional share is used for queue storage.
 
-In the current 18:30 save, the mean speed fell below 20% of the limit in 2,199 of 11,037 occupied readings. In 1,766 of these slow readings only one vehicle was present. The estimated queue exceeded 40% of directional storage in 15 readings. No single-lane section was below 20% of its limit for half the samples.
+In the 18:30 save with [driveway queues](model.md#driveway-queues), 2,393 of 11,553 occupied readings were below 20% of the speed limit. Only one vehicle was present in 1,905 of those slow readings. In 21 readings the queue exceeded 40% of directional storage. Only the West 18th Street exit, section 4440, ran below 20% of the limit in at least half the samples. Its queue peaked at 18 vehicles.
 
-For the 15 minutes ending at 18:30, 36 single-lane sections had a mean speed below 20% of the limit. On 28 of those sections even the more frequently queued direction had a queue in fewer than 10% of the readings. At the West North Avenue entrance, there was a queue in 29 of 90 readings. Compare **Traffic → Speed** with **Frequency** over the same period.
+At revision `9b08cae`, the mean speed fell below 20% of the limit in 2,199 of 11,037 occupied readings. In 1,766 of these slow readings only one vehicle was present. The estimated queue exceeded 40% of directional storage in 15 readings. No single-lane section was below 20% of its limit for half the samples.
+
+For the 15 minutes ending at 18:30 in that earlier save, 36 single-lane sections had a mean speed below 20% of the limit. On 28 of those sections even the more frequently queued direction had a queue in fewer than 10% of the readings. At the West North Avenue entrance, there was a queue in 29 of 90 readings. Compare **Traffic → Speed** with **Frequency** over the same period.
 
 At revision `8e3811d` there were 10,752 occupied section readings. Of the 2,274 below 20% of the limit, 1,741 came from a single vehicle. There were 28 readings with estimated queues above 40% of directional storage. The West North Avenue entrance was the only ramp below 20% of the limit for at least half of the samples. Its queue reached seven vehicles.
 
