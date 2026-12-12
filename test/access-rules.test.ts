@@ -40,3 +40,37 @@ test('heavy vehicles occupy more road and accelerate more slowly',()=>{
   assert.equal(car.vehicle,'truck')
   assert.ok(car.power<=1.1)
 })
+
+function beforeTruckBan() {
+  const city=corridor()
+  addRoad(city,[{x:400,y:0},{x:400,y:120},{x:800,y:120},{x:800,y:0}],'street')
+  city.roads[0].lanes=city.roads[1].lanes=2
+  city.roads[1].policy={exclude:['truck'],from:7,to:19}
+  const sim=new Simulation(city,7*3600-2,12)
+  sim.request({source:8,destination:9,origin:1,target:4,start:sim.time,purpose:'Delivery',vehicle:'truck'})
+  for(let i=0;i<5;i++)sim.step(0)
+  assert.equal(sim.time,7*3600)
+  assert.deepEqual(sim.cars.get(1)!.path,[5,6,7])
+  return {sim,city}
+}
+
+test('when a restriction changes the exit a committed lane on the old exit is discarded',()=>{
+  const {sim}=beforeTruckBan()
+  const truck=sim.cars.get(1)!
+  truck.x=399
+  truck.committed=1
+  sim.step(0)
+  assert.ok(!truck.path.includes(6))
+  assert.equal(sim.traffic.get(truck.path[1])!.lanes.length,1)
+  assert.notEqual(truck.committed,1)
+})
+
+test('an hourly restriction takes effect on the first step after saving at the boundary',()=>{
+  const {sim,city}=beforeTruckBan()
+  const restored=new Simulation(city)
+  restored.restore(JSON.parse(JSON.stringify(sim.save())))
+  sim.step(0)
+  restored.step(0)
+  assert.ok(!sim.cars.get(1)!.path.includes(6))
+  assert.deepEqual(restored.cars.get(1)!.path,sim.cars.get(1)!.path)
+})

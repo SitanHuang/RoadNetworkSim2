@@ -86,6 +86,7 @@ export class Graph {
   private prepared?:Search
   private get search(){return this.prepared??=new Search(this)}
   get landmarkCount() { return this.search.count }
+  get hasAccessRules() { return this.policies.size>0 }
 
   constructor(city: City) {
     const arms = new Map<number,Road[]>()

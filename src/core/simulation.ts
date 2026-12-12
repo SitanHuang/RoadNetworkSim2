@@ -359,13 +359,17 @@ export class Simulation {
   }
 
   private refreshPolicies() {
-    if(!this.graph.setHour(Math.floor(this.time/3600)%24))return
+    if(!this.graph.hasAccessRules)return
+    // A save can fall on the hour, before the first step under the new rules.
+    // On restore the masks are current but the vehicles still need rerouting.
+    this.graph.setHour(Math.floor(this.time/3600)%24)
     for(const car of this.cars.values()) {
       const mask=bits[car.vehicle??'car']
       if(!car.path.some((id,i)=>i>0&&this.graph.edges.get(id)!.forbidden&mask))continue
       const edge=this.graph.edges.get(car.path[0])!
       const path=this.graph.route(edge.to.id,car.target,car.profile,edge.id,car.exit?.edge,car.vehicle,car.driver?.perception)
       if(path) {
+        if(car.path[1]!==path[0])delete car.committed
         car.path=[edge.id,...path]
         car.changed++
         this.history.rerouted++
