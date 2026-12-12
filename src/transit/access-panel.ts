@@ -5,7 +5,7 @@ import type { View } from '../ui/view.ts'
 import { btn, esc, head, num, row, tabs } from '../ui/html.ts'
 import { accessTotals, previewAccess, stationAccess, type DistrictAccess } from './access.ts'
 import { fitAccess, selectAccess, type WalkStudy } from './access-map.ts'
-import { radius } from './network.ts'
+import { accessSearchMetres, radius } from './network.ts'
 import { buttons, section, table } from './components.ts'
 
 function sample(game: Game, study: WalkStudy) {
@@ -24,6 +24,8 @@ export function walkStudyAction(game: Game, v: View, editor: Editor, key: string
       break
     case 'range':
       selectAccess(game, v, study.stop, id)
+      if (study.zone && sample(game, v.stationWalk!).some((r) => r.zone.id === study.zone))
+        v.stationWalk!.zone = study.zone
       break
     case 'zone':
       study.zone = study.zone === id ? undefined : id
@@ -103,7 +105,7 @@ export function refreshStudy(game: Game, study: WalkStudy) {
 function doors(r: DistrictAccess, study: WalkStudy) {
   const heading = esc(r.zone.name) + ' · ' + (r.fallback ? 'District fallback' : 'Inside circle')
   const rows = r.nearby.map(({ status, route }, i) => {
-    const label = status === 'gap' ? 'Gap' : status === 'detour' ? 'Detour' : 'In range'
+    const label = status === 'gap' ? 'No route' : status === 'detour' ? 'Longer' : 'In range'
     return [
       btn(
         'study/entrance/' + i,
@@ -123,7 +125,7 @@ export function accessPanel(game: Game, study: WalkStudy) {
   const stop = network.stops.get(study.stop)!
   const list = sample(game, study)
   const { reached, detour, gap } = accessTotals(list)
-  const service = network.serves.get(stop.id)?.some((p) => radius(p.line.mode) === study.limit)
+  const service = network.serves.get(stop.id)
   const selected = list.find((r) => r.zone.id === study.zone)
   const rows = list.map(({ zone, reached, total, nearby, fallback }) => {
     const name = esc(zone.name) + (fallback ? ' *' : '')
@@ -132,35 +134,50 @@ export function accessPanel(game: Game, study: WalkStudy) {
     return [
       `<button data-action="study/zone/${zone.id}" data-preview="zone-id/${zone.id}" class="${zone.id === study.zone ? 'on' : 'ref'}" title="${esc(title)}">${name}</button>`,
       reached + ' / ' + total,
-      String(nearby.length - reached),
+      String(nearby.filter((entry) => entry.status === 'detour').length),
+      String(nearby.filter((entry) => entry.status === 'gap').length),
     ]
   })
-  const warning = service
+  const warning = service?.length
     ? ''
-    : '<p>No enabled line of this type serves the stop. Coverage is hypothetical.</p>'
+    : '<p>No enabled line serves this stop. Coverage is hypothetical.</p>'
   return (
     head('Walk access', 'study/close') +
     section(
       '<h3>' + esc(stop.name) + '</h3>',
-      tabs('study/range', { 400: 'Bus · 400 m', 800: 'Rail · 800 m' }, String(study.limit)),
+      tabs(
+        'study/range',
+        {
+          400: '400 m',
+          800: '800 m',
+          1600: '1,600 m',
+          [accessSearchMetres]: num(accessSearchMetres) + ' m',
+        },
+        String(study.limit),
+      ),
+      '<p>Use ' +
+        radius('bus') +
+        ' m for a bus stop or ' +
+        radius('metro') +
+        ' m for rail as a reference. Riders can walk farther. The selected distance only affects this report.</p>',
       warning,
       status(game, study),
       '<div id="access-totals">' + totals(game, study) + '</div>',
       buttons(btn('study/fit', 'Fit area'), btn('study/build', 'Build walking link', 'solid')),
-      `<div class="access-key"><b>●</b> ${reached} in range <b>○</b> ${detour} ${detour === 1 ? 'detour' : 'detours'} <b>×</b> ${gap} ${gap === 1 ? 'gap' : 'gaps'}</div>`,
+      `<div class="access-key"><b>●</b> ${reached} in range <b>○</b> ${detour} longer <b>×</b> ${gap} no route</div>`,
+      '<p>A hollow point marks a longer walk. A cross means no route was found within ' +
+        num(accessSearchMetres) +
+        ' m.</p>',
     ) +
     (selected ? doors(selected, study) : '') +
     section(
       '<h3>District entrances</h3>',
       rows.length
         ? '<div class="access-list">' +
-            table(['District', 'In / all', 'Missed inside'], rows) +
+            table(['District', 'In / all', 'Longer', 'Gap'], rows) +
             '</div>'
         : '<p>No district entrances inside the circle.</p>',
-      '<p>Missed entrances lie inside the circle. A detour exceeds the walking limit. A gap has no route within ' +
-        2 * study.limit +
-        ' m.</p>',
-      '<p>Residents and jobs are weighted by the share of all district entrances in reach.' +
+      '<p>Longer walks and gaps are counted inside the circle. Residents and jobs are weighted by the share of all district entrances in reach.' +
         (list.some((r) => r.fallback) ? ' * District without driveways.' : '') +
         '</p>',
     )

@@ -5,7 +5,7 @@ import type { Point, Zone } from '../core/model.ts'
 import { WalkNetwork } from '../walk/network.ts'
 import type { Footpath, WalkRoute } from '../walk/model.ts'
 import type { Stop } from './model.ts'
-import { radius, platformWalk, type TransitNetwork } from './network.ts'
+import { accessSearchMetres, radius, platformWalk, type TransitNetwork } from './network.ts'
 
 export function stationRange(network: TransitNetwork, stop: Stop) {
   const serves = network.serves.get(stop.id)
@@ -49,15 +49,12 @@ export function stationAccess(game: Game, id: number, limit: number) {
         ? network.foot.doorway(door)!
         : network.foot.approachPoint(zone, stop.entrance ?? stop)
       if (distance(point, stop) > limit) continue
-      const route = network.walkRoutes(zone.id, door).get(id)
-      if (route && route.metres <= limit) {
-        nearby.push({ point, route, status: 'reached' })
-        reached++
-      } else {
-        // The longer search only explains missed entrances. It never qualifies a trip.
-        const alternative = route ?? platformWalk(network.foot, point, stop, 2 * limit)
-        nearby.push({ point, route: alternative, status: alternative ? 'detour' : 'gap' })
-      }
+      // Inspect just the selected platform. The search budget is the same
+      // across all bands so a longer walk stays distinguishable from a gap.
+      const route = platformWalk(network.foot, point, stop, accessSearchMetres)
+      const status = !route ? 'gap' : route.metres > limit ? 'detour' : 'reached'
+      nearby.push({ point, route, status })
+      if (status === 'reached') reached++
     }
     if (!nearby.length) continue
     nearby.sort((a, b) => (a.route?.metres ?? Infinity) - (b.route?.metres ?? Infinity))
@@ -96,7 +93,7 @@ export function previewAccess(game: Game, id: number, limit: number, path: Footp
   const rows = stationAccess(game, id, limit).map((r) => {
     let reached = 0
     const nearby = r.nearby.map(({ point }): Entrance => {
-      const route = platformWalk(foot, point, stop, 2 * limit)
+      const route = platformWalk(foot, point, stop, accessSearchMetres)
       if (!route) return { point, status: 'gap' }
       if (route.metres > limit) return { point, route, status: 'detour' }
       reached++

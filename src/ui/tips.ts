@@ -179,7 +179,7 @@ const fields: Record<string, string> = {
   'tx/parking':
     'Park-and-ride spaces reserved by drivers using this stop. A pedestrian link from a nearby junction is needed.',
   'tx/catchment':
-    'Show the upper bound on walking access. Water, highways and detours can reduce coverage.',
+    'Show the reference distance around the stop. Walk access measures routes along sidewalks. Riders can walk farther.',
   'tx/angle':
     'Platform heading in clockwise degrees from east. The street entrance stays in place.',
   'walk-name': 'Name this pedestrian connection so you can locate it later.',

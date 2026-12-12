@@ -9,7 +9,7 @@ function modesTable() {
   const trains = modes.slice(1)
   const defaults = modes.map((mode) => service(0, '', mode, []))
   const rows = [
-    ['Walking radius', ...modes.map((m) => radius(m) + ' m')],
+    ['Reference walk', ...modes.map((m) => radius(m) + ' m')],
     ['Headway', ...defaults.map((l) => l.headway / 60 + ' min')],
     ['Passengers per vehicle', ...defaults.map((l) => l.capacity)],
     ['Minimum dwell', ...defaults.map((l) => l.dwell + ' s')],
@@ -59,11 +59,11 @@ export const transit: Pages = {
     <p>Within 100 m of an open surface street or avenue, the building aligns with the nearest eligible road. The small dot at the curb marks the entrance. Elsewhere, <b>Entrance</b> reads <b>At platform</b>. Ramps, expressways and bridges cannot supply a curb entrance.</p>
     <p><b>Heading (°)</b> fixes the platform axis clockwise from east. Use 0° for east–west or 90° for north–south. Rotation leaves the entrance in place. <b>Follow track</b> removes the fixed heading. <b>Move stop</b> recalculates street access and can strand waiting passengers.</p>
     <h3>Walk access and missing crossings</h3>
-    <p>Select a stop and open <b>Walk access</b>. Choose Bus for a 400 m walk or Rail for 800 m. When no line of that type serves the stop, use the map to test a proposed service. Each dot represents an entrance used for trip planning. A filled dot is in range. Click it to trace the walk and check the distance to the platform. A hollow dot has a detour beyond the limit. A cross means no route was found within twice the limit.</p>
-    <p>The top count covers entrances inside the circle. The district table counts every entrance in the district, including those outside the circle. <b>Missed inside</b> counts only entrances inside the circle that fail the walk test. Estimated residents and jobs are weighted by the fraction of all entrances in reach. Service hours, waiting times and onward connections still affect actual boardings.</p>
+    <p>Select a stop and open <b>Walk access</b>. Use 400 m for a bus stop or 800 m for rail as a reference. Select 1,600 m or 2,500 m to see longer approaches. Changing this distance affects only the report. Each dot represents an entrance used for trip planning. A filled dot is in range. Click it to trace the walk and check the distance to the platform. A hollow dot marks a walk longer than the selected distance. A cross means no route was found within 2,500 m.</p>
+    <p>The top count covers entrances inside the circle. The district table counts every entrance in the district, including those outside the circle. Only entrances inside the circle count towards <b>Longer</b> and <b>Gap</b>. Estimated residents and jobs are weighted by the fraction of all entrances in reach. Service hours, waiting times and onward connections still affect actual boardings.</p>
     <p>Choose <b>Build walking link</b>. The small square marks the station entrance. Click near it to snap or hold Alt for free placement. After two clicks the proposed change in coverage is shown. Only the solid part of the path is tested. Choose <b>Back</b> to remove the last point, then click to place it again. Press Enter to build. Choose <b>Back to walk access</b> to compare with the original counts.</p>
     <p>In Beijing · Inner city, select 阜成门 on Line 2. Look for the cluster of crosses west of the ring. Try a footbridge from the south sidewalk of 阜成门内大街 just west of the ramps to the station entrance. Check whether the ends reach a connected sidewalk. A shorter bridge between isolated pieces of sidewalk may add no entrances.</p>
-    <p><b>Walk radius</b> shows the maximum catchment. Open <b>Walk access</b> to check the full distance to the platform. Use <b>Walk → Route test</b> to check a particular stretch of sidewalk. The walk at each end of a trip must fit the limit of the service used there, including the distance between entrance and platform.</p>
+    <p><b>Walk radius</b> shows the reference circle. Open <b>Walk access</b> to check the full distance to the platform. Use <b>Walk → Route test</b> to check a particular stretch of sidewalk. At each end of a transit journey, walks up to 2,500 m are considered. This includes the distance between entrance and platform. Longer walks carry extra weight when comparing routes.</p>
     <h3>Chicago stations</h3>
     <p>Chicago uses metro buildings with track-following headings. Some entrances were positioned separately in the preset. In the editor, place the building beside the desired curb and choose <b>Follow track</b> to keep that entrance while routing the train at a different angle.</p>`,
   ],

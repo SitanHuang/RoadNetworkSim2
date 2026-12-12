@@ -1,3 +1,4 @@
+import { accessPanel } from '../src/transit/access-panel.ts'
 import { View } from '../src/ui/view.ts'
 import type { Point } from '../src/core/model.ts'
 import assert from 'node:assert/strict'
@@ -128,4 +129,42 @@ test('walking links snap to the station entrance while Alt retains the pointer p
   assert.match(v.snapName, /Central/)
   v.aim(game, point, true, false)
   assert.deepEqual(v.snap, point)
+})
+
+test('longer walk reports include the Beijing Gymnasium without changing the rail reference distance', () => {
+  const game = new Game(innerBeijing())
+  const station = game.city.transit!.stops.find((s) => s.name === '天坛东门')!
+  const rows = (limit: number) => stationAccess(game, station.id, limit)
+  const stadium = (limit: number) => rows(limit).find((r) => r.zone.name === '北京体育馆')
+  assert.equal(stadium(800), undefined)
+  assert.equal(stadium(1600)?.reached, 2)
+  assert.equal(stadium(2500)?.reached, 5)
+  assert.equal(stationRange(game.sim.transit.network, station), 800)
+  for (const e of stadium(2500)!.nearby) {
+    assert.ok(e.route!.metres > 1400 && e.route!.metres < 2100)
+    assert.deepEqual(e.route!.points.at(-1), station)
+  }
+  const html = accessPanel(game, { stop: station.id, limit: 2500 })
+  assert.match(html, /北京体育馆/)
+  assert.match(html, /study\/range\/1600/)
+  assert.match(html, /study\/range\/2500/)
+  assert.doesNotMatch(html, /hypothetical|No enabled line/)
+})
+
+test('a walk outside the selected band is distinguished from one with no route in the planner search', () => {
+  const city = corridor()
+  city.roads = []
+  city.transit = {
+    lines: [],
+    stops: [{ id: 10, name: 'Station', x: 300, y: 50, parking: 0, entrance: { x: 700, y: 50 } }],
+  }
+  const game = new Game(city)
+  const within = stationAccess(game, 10, 400)[0].nearby[0]
+  assert.equal(within.status, 'detour')
+  assert.ok(within.route!.metres > 800)
+  const long = stationAccess(game, 10, 1600)[0].nearby[0]
+  assert.equal(long.status, 'reached')
+  city.transit.stops[0].entrance = { x: 1600, y: 50 }
+  const unreachable = stationAccess(new Game(city), 10, 400)[0].nearby[0]
+  assert.equal(unreachable.status, 'gap')
 })

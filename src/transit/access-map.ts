@@ -4,6 +4,7 @@ import type { Point } from '../core/model.ts'
 import { dot, path, stroke, type Context } from '../ui/map/drawing.ts'
 import type { View } from '../ui/view.ts'
 import { stationAccess, stationRange, type DistrictAccess } from './access.ts'
+import { accessSearchMetres } from './network.ts'
 
 export type WalkStudy = {
   stop: number
@@ -57,7 +58,7 @@ export function accessHint(game: Game, v: View, p: Point) {
   const route = district.nearby[index].route
   const label = route
     ? Math.ceil(route.metres) + ' m · ' + (route.seconds / 60).toFixed(1) + ' min'
-    : 'No route within ' + 2 * v.stationWalk!.limit + ' m'
+    : 'No route found within ' + accessSearchMetres + ' m'
   return district.zone.name + ' · ' + label
 }
 

@@ -22,9 +22,9 @@ The assumed speed of 1.35 m/s is at the upper end of the confidence interval for
 
 ## Station walk access
 
-Open **Transit → Stops**, select a stop and choose **Walk access**. The walk at each end of a trip is limited to 400 m for a bus and 800 m for metro or regional rail. The limit depends on the service used at that end. The [transit model](transit.md) gives the source for these distances. Coverage can be tested for either limit before a service is available.
+Open **Transit → Stops**, select a stop and choose **Walk access**. The 400 m bus and 800 m rail bands are reference distances. Choose 1,600 m or 2,500 m to examine more distant entrances. The setting affects only the map and coverage figures. The [transit model](transit.md#walking-distance-and-mode-choice) assigns greater cost to longer walks.
 
-A filled point indicates an entrance in range. A hollow point indicates a longer walk. A cross indicates that no route was found within twice the service limit. This extended search is used only to explain a missed connection. Click a marker to trace the walk or select a district to compare its entrances. The length of the path from the street entrance to the platform is included.
+A filled point indicates an entrance in range. A hollow point indicates a longer walk. A cross indicates that no route was found within the 2,500 m station search. The route could be longer or the paths could be disconnected. Use **Walk → Route test** to trace a walk up to 4 km. Click a marker to trace the walk or select a district to compare its entrances. The length of the path from the street entrance to the platform is included.
 
 The [access report](../src/transit/access.ts) uses the same driveways as [district trip generation](../src/core/demand.ts). For a district without driveways, the planner’s fallback point is marked with an asterisk in the district list. Each district contributes a share of its current residents or jobs equal to the fraction of its entrances in range. For example, if two of nine entrances serve a housing district with 3,960 residents, the estimate is 880 residents. The upper count includes only entrances inside the circle. The district denominator includes entrances outside the circle as well.
 
@@ -36,7 +36,7 @@ In **Beijing · Inner city**, select 阜成门 on Line 2. Choose **Walk access �
 
 The [offline browser check](../scripts/station-play.mjs) includes two trials. A bridge from (15310, 11709) to (15520, 11709) adds no entrances because the ends lie on isolated stretches of sidewalk. Starting farther west at (15250, 11709) and ending at the station entrance (15610, 11820) increases the number in walking range from 23 to 30 of the 53 inside the circle. The bridge is left for the player to build.
 
-The [morning comparison](../scripts/beijing-footbridge.mjs) starts both layouts at 07:15 with seed 7331 and crash generation disabled. First boardings at 阜成门 were counted from 07:15 to 09:45. Transfers were excluded.
+In the original trial with an 800 m rail cutoff, the [morning comparison](../scripts/beijing-footbridge.mjs) starts both layouts at 07:15 with seed 7331 and crash generation disabled. First boardings at 阜成门 were counted from 07:15 to 09:45. Transfers were excluded.
 
 | Origin   | Entrances in range before |  After | First boardings before | After |
 | -------- | ------------------------: | -----: | ---------------------: | ----: |
