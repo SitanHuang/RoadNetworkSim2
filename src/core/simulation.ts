@@ -1,3 +1,4 @@
+import { SignalQueues } from '../junctions/signal-queues.ts'
 import { RoadDemand } from './road-demand.ts'
 import { ActuatedSignals } from '../junctions/actuated.ts'
 import { usableDriveway } from './frontage.ts'
@@ -53,6 +54,7 @@ export class Simulation {
   roadMix = new RoadMix()
   roadDemand = new RoadDemand()
   roadSamples = new RoadSamples()
+  signalQueues = new SignalQueues()
   districtTrips: DistrictTrips
   entryHistory: EntryHistory
   commutes: Commutes
@@ -94,7 +96,7 @@ export class Simulation {
     return this.tick * dt
   }
 
-  private init() {
+  private init(queues?: ReturnType<SignalQueues['save']>) {
     this.traffic.clear()
     for (const edge of this.graph.edges.values()) {
       this.traffic.set(edge.id, {
@@ -107,6 +109,7 @@ export class Simulation {
         count: 0,
       })
     }
+    this.signalQueues.reset(this.traffic, this.time, queues)
   }
 
   block(
@@ -315,6 +318,7 @@ export class Simulation {
         this.cars.delete(car.id)
         lane.splice(i--, 1)
       } else if (car.standstill > 600 && !link.block) {
+        this.signalQueues.lost(car)
         this.fail(car, 'standstill')
         this.cars.delete(car.id)
         lane.splice(i--, 1)
@@ -382,6 +386,7 @@ export class Simulation {
         const lane = this.traffic.get(edge.id)!.lanes[car.lane]
         lane.splice(lane.indexOf(car), 1)
         this.cars.delete(car.id)
+        this.signalQueues.lost(car)
         this.fail(car, 'policy')
       }
     }
@@ -439,6 +444,7 @@ export class Simulation {
     }
     this.tick++
     this.signals.update(this.time, this.traffic)
+    this.signalQueues.update(this.time, this.roadSamples)
     if (this.tick % 25 === 0) this.measure()
     if (this.tick % perMinute === 0) {
       this.history.sample(this.time, this.pending.length, this.traffic)
@@ -467,7 +473,7 @@ export class Simulation {
     this.demand = new Demand(city, this.graph)
     this.demand.calendar.attendance = attendance
     this.demand.events = events.filter((event) => this.demand.gates.has(event.zone))
-    this.init()
+    this.init(this.signalQueues.save(this.graph))
     for (const [id, old] of previous) {
       const t = this.traffic.get(id)
       if (!t || old.edge.from.id !== t.edge.from.id || old.edge.to.id !== t.edge.to.id) {
@@ -513,12 +519,14 @@ export class Simulation {
     }
     for (const car of this.cars.values()) {
       if (!restoreCar(car)) {
+        this.signalQueues.lost(car)
         this.fail(car, 'edit')
         this.cars.delete(car.id)
       }
     }
     this.sortLanes()
     this.signals.update(this.time, this.traffic)
+    this.signalQueues.update(this.time, this.roadSamples)
     this.measure(false)
   }
 
@@ -552,6 +560,7 @@ export class Simulation {
       roadMix: this.roadMix.save(),
       roadDemand: this.roadDemand.save(),
       roadSamples: this.roadSamples.save(),
+      signalQueues: this.signalQueues.save(),
       walk: this.walk.state,
       transit: this.transit.state,
       phases: this.signals.snapshot(),
@@ -593,7 +602,7 @@ export class Simulation {
     this.demand.events = state.events
     if (state.attendance) this.demand.calendar.restoreAttendance(this.time, state.attendance)
     else this.demand.forecast(this.time).commitMatches(this.time)
-    this.init()
+    this.init(state.signalQueues)
     if (state.incidents) {
       this.incidents = state.incidents
       this.conditions = state.conditions

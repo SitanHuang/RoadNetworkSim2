@@ -18,6 +18,16 @@ The minimum green, passage interval and maximum timer follow the actuated contro
 
 Detector state is updated after vehicle movement. The resulting phase is used for every lane in the next step, and the same state is sent to the display and included in saves. Detection starts from the current fixed phase. If a vehicle is already waiting on the opposing approach, clearance can begin immediately. If an edit exchanges the two groups, their names are swapped in the phase record so the same physical approaches retain green. If the groups overlap after an edit, the junction is cleared before the new main phase.
 
+## Missed greens
+
+A driver who has to wait through another cycle is a sign that a green may have been too short. In the [FHWA examples of signal performance measures](https://ops.fhwa.dot.gov/publications/fhwahop20002/ch4.htm), a split failure is inferred from high detector occupancy during green and at the start of red. In the game, vehicle IDs are available at both ends of a green, so the initial queue can be followed directly.
+
+The [queue observation](../src/junctions/signal-queues.ts) begins when an approach changes to green. In each lane the first vehicle must be within 15 m of the stop line, travelling below 1.4 m/s and continuing through the junction. Vehicles already committed to the crossing are skipped. Following vehicles qualify up to the first gap over 15 m, faster vehicle or trip ending on the approach. Both distances are game assumptions based on the existing detection zone.
+
+At the start of clearance, a miss is recorded if any member of that initial queue is still upstream of the stop line on the same approach. A lane change or a rolling restart alone cannot clear the observation. One green counts once per approach, even when several lanes have residual queues. Greens that began without a queue are excluded, as are vehicles that reached the queue after green began. A miss can also result from conflicting turns or a blocked exit.
+
+Completed observations are attributed to the minute in which green ended. With vehicle detection, a green can remain open until the other group calls for service. Open observations are saved with the simulation. If a vehicle is removed from the queue before crossing or the signal plan changes, that incomplete observation is omitted. A save without this history has no observations until new greens have been recorded.
+
 ## Approach history
 
 The period is shared with the selected road and historical traffic maps. Each bar represents queued vehicle-minutes estimated from [ten-second observations](road-statistics.md). Six observations of one queued vehicle contribute one vehicle-minute. The orange portion counts the entire queue in a lane if the first slow vehicle is held at red. It can include drivers who would have had to wait for space even under green. Exits include vehicles reaching driveways before the junction. Compare observation counts before comparing arms added at different times.

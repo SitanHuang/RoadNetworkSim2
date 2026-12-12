@@ -158,3 +158,25 @@ test('enabling detection while paused reads vehicles already waiting at red', ()
   })
   assert.equal(sim.graph.edges.get(cross.edge.id)!.phase!.clearing, sim.time)
 })
+
+test('queue observations on demand-responsive signals end only when clearance begins', () => {
+  const { sim, cross, main, demand } = crossing()
+  const queued = { id: 42, x: 190, path: [cross.edge.id, 1], speed: 0 } as Car
+  const observe = (time: number) => {
+    sim.signals.update(time, sim.traffic)
+    sim.signalQueues.update(time, sim.roadSamples)
+  }
+  demand(20, false, true)
+  cross.lanes[0] = [queued]
+  sim.signalQueues.update(20, sim.roadSamples)
+  observe(23)
+  observe(65)
+  assert.equal(sim.roadSamples.save().rows.length, 0)
+  main.lanes[0] = [{ id: 43, x: 190, path: [main.edge.id, 1], speed: 0 } as Car]
+  observe(66)
+  observe(78)
+  const [[id, row]] = sim.roadSamples.save().rows
+  assert.equal(id, cross.edge.id)
+  assert.equal(row.greens, 1)
+  assert.equal(row.missed, 1)
+})

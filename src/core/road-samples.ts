@@ -6,6 +6,8 @@ export type RoadSample = {
   speed: number
   queue: number
   blocked: number
+  greens?: number
+  missed?: number
   holds: number[]
 }
 
@@ -15,11 +17,13 @@ const speedScale = 1_000_000
 const noHolds = holds.map(() => 0)
 
 // Each direction needs an ID, a speed and a header. The low ten header
-// bits hold the sample count (3), blocked count (3) and number of distinct
-// constraints (4). Only nonzero counts follow, one word per constraint.
+// bits hold the sample count (3), blocked count (3) and number of
+// extra words (4). Each nonzero constraint takes one positive word.
+// A negative word stores the number of queued greens and missed greens.
 export function packSamples(rows: Map<number, RoadSample>) {
   let words = 3 * rows.size
   for (const row of rows.values()) {
+    if (row.greens) words++
     if (!row.queue) continue
     for (const n of row.holds) if (n) words++
   }
@@ -37,8 +41,9 @@ export function packSamples(rows: Map<number, RoadSample>) {
         if (n) data[offset++] = n * holds.length + i
       }
     }
-    const causes = offset - header - 1
-    data[header] = (row.count << 10) | (row.samples << 7) | (row.blocked << 4) | causes
+    if (row.greens) data[offset++] = -(row.greens * 256 + row.missed!)
+    const extra = offset - header - 1
+    data[header] = (row.count << 10) | (row.samples << 7) | (row.blocked << 4) | extra
   }
   return data
 }
@@ -54,14 +59,19 @@ export function forEachSample(data: Int32Array, fn: (id: number, read: RoadSampl
     const blocked = (header >>> 4) & 7
     const end = offset + (header & 15)
     const causes = noHolds.slice()
-    let queue = 0
+    const row: RoadSample = { samples, count, speed, queue: 0, blocked, holds: causes }
     while (offset < end) {
       const word = data[offset++]
+      if (word < 0) {
+        row.greens = -word >>> 8
+        row.missed = -word & 255
+        continue
+      }
       const n = Math.floor(word / holds.length)
       causes[word % holds.length] = n
-      queue += n
+      row.queue += n
     }
-    fn(id, { samples, count, speed, queue, blocked, holds: causes })
+    fn(id, row)
   }
 }
 
@@ -77,14 +87,24 @@ export class RoadSamples {
   lastSamples = 0
   last = new Int32Array(0)
 
-  observe(link: Traffic) {
-    if (!link.count) return
-    const id = link.edge.id
+  private reading(id: number) {
     let row = this.pending.get(id)
     if (!row) {
       row = empty(this.samples)
       this.pending.set(id, row)
     }
+    return row
+  }
+
+  greenEnd(id: number, missed: boolean) {
+    const row = this.reading(id)
+    row.greens = (row.greens ?? 0) + 1
+    row.missed = (row.missed ?? 0) + Number(missed)
+  }
+
+  observe(link: Traffic) {
+    if (!link.count) return
+    const row = this.reading(link.edge.id)
     row.speed = (row.speed * row.count + link.speed * link.count) / (row.count + link.count)
     row.count += link.count
     if (!link.queue) return

@@ -4,7 +4,7 @@ import { clearance, signalState } from './control.ts'
 
 export const minimumGreen = 7
 export const passage = 3
-const detectionLength = 15
+export const detectionLength = 15
 
 export type Phase = {
   main: boolean

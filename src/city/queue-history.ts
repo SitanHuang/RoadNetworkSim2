@@ -2,10 +2,17 @@ import { holds } from '../core/driving.ts'
 import { forEachSample } from '../core/road-samples.ts'
 import { Reader, Writer, type RoadArchive } from './road-archive.ts'
 
-export type QueueReport = { samples: number; blocked: number; queue: number; holds: number[] }
+export type QueueReport = {
+  samples: number
+  blocked: number
+  queue: number
+  greens: number
+  missed: number
+  holds: number[]
+}
 
 function empty(): QueueReport {
-  return { samples: 0, blocked: 0, queue: 0, holds: holds.map(() => 0) }
+  return { samples: 0, blocked: 0, queue: 0, greens: 0, missed: 0, holds: holds.map(() => 0) }
 }
 
 type Minute = { samples: number; ids: Int32Array; offsets: Int32Array; data: Int32Array }
@@ -17,12 +24,14 @@ function compress(samples: number, last: Int32Array): Minute {
     offsets: number[] = [],
     data: number[] = []
   forEachSample(last, (id, row) => {
-    if (!row.blocked && row.samples === samples) return
+    if (!row.greens && !row.blocked && row.samples === samples) return
     ids.push(id)
     offsets.push(data.length)
-    // At most six readings fit in one minute. The low three bits
-    // count readings with a queue and the high bits count all readings.
-    data.push(row.samples * 8 + row.blocked)
+    // Three bits per ten-second counter and eight per signal counter.
+    // Older minutes have zeros in both signal fields.
+    data.push(
+      row.blocked | (row.samples << 3) | ((row.greens ?? 0) << 6) | ((row.missed ?? 0) << 14),
+    )
     for (let i = 0; i < holds.length; i++)
       if (row.holds[i]) data.push(row.holds[i] * holds.length + i)
   })
@@ -42,8 +51,10 @@ function add(t: QueueReport, m: Minute, index: number, sign: number) {
   const start = m.offsets[index],
     end = m.offsets[index + 1] ?? m.data.length
   const header = m.data[start]
-  t.samples += sign * (Math.floor(header / 8) - m.samples)
-  t.blocked += sign * (header % 8)
+  t.samples += sign * (((header >>> 3) & 7) - m.samples)
+  t.blocked += sign * (header & 7)
+  t.greens += sign * ((header >>> 6) & 255)
+  t.missed += sign * (header >>> 14)
   for (let i = start + 1; i < end; i++) {
     const value = m.data[i]
     const count = sign * Math.floor(value / holds.length)
@@ -68,7 +79,7 @@ class Window {
         this.rows.set(id, row)
       }
       add(row, minute, i, sign)
-      if (!row.samples && !row.blocked) this.rows.delete(id)
+      if (!row.samples && !row.blocked && !row.greens) this.rows.delete(id)
     }
   }
 

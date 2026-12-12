@@ -25,17 +25,28 @@ test('quiet minutes contribute observations while missing and legacy minutes con
   log.record(7, 4, frame([-5, sample('conflict', 1, 1, 4)]))
   const counts = cause('signal', 9)
   counts[holds.indexOf('conflict')] = 1
-  assert.deepEqual(log.report(-5, 1, 7), { samples: 16, blocked: 4, queue: 10, holds: counts })
+  assert.deepEqual(log.report(-5, 1, 7), {
+    samples: 16,
+    greens: 0,
+    missed: 0,
+    blocked: 4,
+    queue: 10,
+    holds: counts,
+  })
   assert.deepEqual(log.report(5, 1, 7), {
     samples: 16,
     blocked: 1,
     queue: 1,
+    greens: 0,
+    missed: 0,
     holds: cause('leader', 1),
   })
   assert.deepEqual(log.report(6, 1, 7), {
     samples: 16,
     blocked: 0,
     queue: 0,
+    greens: 0,
+    missed: 0,
     holds: cause('clear', 0),
   })
   assert.equal(log.report(6, 4, 6).samples, 0)
@@ -53,6 +64,8 @@ test('the first partial minute for a new direction overrides the shared denomina
     samples: 8,
     blocked: 5,
     queue: 11,
+    greens: 0,
+    missed: 0,
     holds: cause('closure', 11),
   })
   assert.equal(log.report(9, 1, 3).samples, 18)
