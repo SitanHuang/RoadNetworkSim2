@@ -9,10 +9,10 @@ import { matrix } from './matrix.ts'
 import { chart } from './chart.ts'
 import { manifest, passengerDetail, transitInspect, vehicleDetail } from './inspect.ts'
 import type { Point } from '../core/model.ts'
-import { counts, modes } from './model.ts'
+import { counts } from './model.ts'
 import type { Line, Mode, Stop, TransitFrame } from './model.ts'
 import { circuit, nextDeparture } from './network.ts'
-import { colour } from './colour.ts'
+import { demand, diagram, riders, lineHeader, lineButton } from './line-panel.ts'
 
 export { drawTransit } from './render.ts'
 export { transitAction, transitChange } from './editor.ts'
@@ -24,16 +24,6 @@ export function transitClick(game: Game, v: View, p: Point) {
 
 const minutes = (seconds: number) => `${(seconds / 60).toFixed(1)} min`
 const total = (items: Record<number, number>) => Object.values(items).reduce((n, v) => n + v, 0)
-function lineButton(line: Line) {
-  const swatch = `<i style="display:inline-block;width:10px;height:4px;filter:var(--drawing,none);background:${colour(line)}"></i>`
-  return btn(
-    'tx/line/' + line.id,
-    swatch + ell(line.name) + (line.loop ? ' ↻' : ''),
-    'flat',
-    modes[line.mode] + ' · ' + line.name,
-  )
-}
-
 function stopButton(stop: Stop) {
   return btn('tx/stop/' + stop.id, ell(stop.name), 'flat', 'Show ' + stop.name)
 }
@@ -48,7 +38,9 @@ function overview(game: Game, frame: TransitFrame) {
       ? 'Off'
       : network.issues.has(line.id)
         ? '<span class="bad">Gap</span>'
-        : line.headway / 60 + ' m'
+        : network.railExceptions.has(line.id)
+          ? '<span class="bad">Limits</span>'
+          : line.headway / 60 + ' min'
     return [lineButton(line), status, num(frame.waiting[line.id] ?? 0), num(c.boarded)]
   })
   const aboard = frame.runs.reduce((n, r) => n + r.load, 0)
@@ -71,10 +63,34 @@ function overview(game: Game, frame: TransitFrame) {
 
 function lineDetail(game: Game, line: Line, frame: TransitFrame) {
   const { network } = game.sim.transit
-  const stats = frame.counts[line.id] ?? counts()
   const pattern = network.patterns.get(line.id),
-    time = game.sim.time
-  const reverse = network.patterns.get(-line.id)
+    reverse = network.patterns.get(-line.id)
+  const lap =
+    line.loop && pattern && reverse
+      ? block(
+          'Circuit · both directions',
+          section(
+            row(
+              'Loop time ↓ / ↑',
+              minutes(circuit(pattern).period) + ' / ' + minutes(circuit(reverse).period),
+            ),
+            row('Scheduled fleet ↓ / ↑', circuit(pattern).fleet + ' / ' + circuit(reverse).fleet),
+          ),
+        )
+      : ''
+  switch (editing(game).section) {
+    case 'edit':
+      return ''
+    case 'demand':
+      return demand(game, line, frame)
+    case 'riders':
+      return riders(game, line, frame)
+    case 'runs':
+      break
+    default:
+      return diagram(game, line, frame) + lap
+  }
+  const time = game.sim.time
   const stops = line.stops.map((id, i) => {
     const stop = network.stops.get(id)!
     function scheduled(offset?: number) {
@@ -85,7 +101,7 @@ function lineDetail(game: Game, line: Line, frame: TransitFrame) {
       : line.stops.length - i - 1
     return [
       stopButton(stop),
-      num(frame.queues[id] ?? 0),
+      num(frame.lineQueues?.[line.id]?.[id] ?? 0),
       !line.loop && i === line.stops.length - 1 ? '—' : scheduled(pattern?.offsets[i]),
       !line.loop && i === 0 ? '—' : scheduled(reverse?.offsets[backward]),
     ]
@@ -113,34 +129,12 @@ function lineDetail(game: Game, line: Line, frame: TransitFrame) {
         num(r.load) + ' / ' + num(line.capacity),
       ]
     })
-  const issue = network.issues.get(line.id)
-  const lap =
-    line.loop && pattern && reverse
-      ? block(
-          'Circuit · both directions',
-          `<section>
-    ${row('Loop time ↓ / ↑', minutes(circuit(pattern).period) + ' / ' + minutes(circuit(reverse).period))}
-    ${row('Scheduled fleet ↓ / ↑', circuit(pattern).fleet + ' / ' + circuit(reverse).fleet)}</section>`,
-        )
-      : ''
   return (
-    (issue ? `<section class="bad">${esc(issue)}. Service suspended.</section>` : '') +
     lap +
-    block('Scheduled departures', table(['Stop', 'Queue', 'Next ↓', 'Next ↑'], stops)) +
     (vehicles.length
       ? block('Vehicles · next stop', table(['Stop', 'Arrival', 'Load'], vehicles))
-      : '') +
-    block(
-      'Line totals',
-      values([
-        ['Boarded', num(stats.boarded)],
-        ['Denied', num(stats.denied)],
-        ['Mean wait', stats.boarded ? minutes(stats.wait / stats.boarded) : '—'],
-        ['Peak load', num(stats.peak)],
-        ['Departures', num(stats.departures)],
-        ['Waiting', num(frame.waiting[line.id] ?? 0)],
-      ]),
-    )
+      : section('No active vehicles.')) +
+    block('Scheduled departures', table(['Stop', 'Queue', 'Next ↓', 'Next ↑'], stops))
   )
 }
 
@@ -239,7 +233,8 @@ function live(game: Game) {
 }
 
 export function transitPanel(game: Game, v: View) {
-  const { page, draft, warning } = editing(game)
+  const { page, draft, warning, line, section: tab } = editing(game)
+  const service = line && !draft ? game.sim.transit.network.lines.get(line) : undefined
   return (
     head('Public transport') +
     `<div class="transit-map">${input('tx/muted', 'Fade roads and hide traffic', v.muteRoads)}</div>` +
@@ -251,7 +246,11 @@ export function transitPanel(game: Game, v: View) {
           page,
         )) +
     (warning ? `<section class="bad">${esc(warning)}</section>` : '') +
-    (page === 'matrix' && !draft ? matrix(game) : controls(game)) +
+    (service
+      ? lineHeader(game, service) + (tab === 'edit' ? controls(game) : '')
+      : page === 'matrix' && !draft
+        ? matrix(game)
+        : controls(game)) +
     `<div id="tx-live">${live(game)}</div>`
   )
 }

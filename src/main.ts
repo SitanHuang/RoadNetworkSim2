@@ -195,6 +195,8 @@ async function action(command: string) {
     case 'tx':
       transitAction(game, v, command)
       render()
+      if (['tab', 'section', 'stop', 'line', 'run', 'passenger'].includes(arg))
+        el('panel').scrollTop = 0
       break
     case 'junction':
       junctionAction(arg, game, v, render)

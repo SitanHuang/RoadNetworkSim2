@@ -1,0 +1,197 @@
+import type { Game } from '../city/game.ts'
+import { btn, clock, esc, num, row, tabs } from '../ui/html.ts'
+import { colour } from './colour.ts'
+import { block, ell, paragraph, section, table, values } from './components.ts'
+import { interchanges, lineIntent } from './connections.ts'
+import { railControls } from './forms.ts'
+import { editing } from './editor.ts'
+import { manifest } from './inspect.ts'
+import type { Line, TransitFrame } from './model.ts'
+import { counts, modes } from './model.ts'
+import type { LineSample } from './survey.ts'
+
+const minutes = (seconds: number) => `${(seconds / 60).toFixed(1)} min`
+function percent(n: number) {
+  if (n > 0 && n < 0.0005) return '<0.1%'
+  return (n * 100).toFixed(n > 0 && n < 0.1 ? 1 : 0) + '%'
+}
+
+export function lineButton(line: Line) {
+  const swatch = `<i class="tx-key" style="background:${colour(line)}"></i>`
+  return btn(
+    'tx/line/' + line.id,
+    swatch + ell(line.name) + (line.loop ? ' ↻' : ''),
+    'flat',
+    modes[line.mode] + ' · ' + line.name,
+  )
+}
+
+export function lineHeader(game: Game, line: Line) {
+  const { network } = game.sim.transit
+  const issue = network.issues.get(line.id)
+  const limits = network.railExceptions.get(line.id)
+  const status = !line.enabled ? 'Off' : issue ? 'Suspended' : line.headway / 60 + ' min'
+  const name = (id: number) => network.stops.get(id)!.name
+  const route = line.loop
+    ? 'Loop via ' + name(line.stops[0])
+    : name(line.stops[0]) + ' ↔ ' + name(line.stops.at(-1)!)
+  return (
+    `<div class="tx-heading"><div style="--route:${colour(line)}">${ell(line.name)}<span>${modes[line.mode]} · ${status}</span></div>
+    ${ell(route)}</div>` +
+    (issue
+      ? section(esc(issue))
+      : limits && editing(game).section !== 'edit'
+        ? section(railControls(limits, true))
+        : '') +
+    tabs(
+      'tx/section',
+      { route: 'Route', riders: 'Riders', demand: 'Demand', runs: 'Runs', edit: 'Edit' },
+      editing(game).section ?? 'route',
+    )
+  )
+}
+
+function load(sample: LineSample | undefined, key: number) {
+  const data = sample?.sections[key]
+  if (!data) return '<span title="No recorded departure">—</span>'
+  const share = data.passengers / data.capacity
+  const tip = `${num(data.departures)} departures · ${(data.passengers / data.departures).toFixed(1)} mean on board · peak ${num(data.peak)}`
+  return `<span class="tx-load" title="${tip}">${esc(percent(share))}<i style="width:${Math.min(100, 100 * share)}%"></i></span>`
+}
+
+export function diagram(game: Game, line: Line, frame: TransitFrame) {
+  const { network } = game.sim.transit
+  const sample = frame.survey?.lines[line.id]
+  const rows = line.stops
+    .map((id, index) => {
+      const stop = network.stops.get(id)!
+      const changes = interchanges(network, line, id)
+      const links = changes
+        .map((change) => {
+          const target = network.stops.get(change.stop)!
+          const via = change.walk ? 'Walk to ' + target.name : 'Same station'
+          const label = change.line.name.replace(/ Line$/, '')
+          const hint = `${change.line.name} · ${via} · ${num(change.seconds)} s before waiting`
+          const mark = `<i class="tx-key" style="background:${colour(change.line)}"></i>`
+          return btn(
+            'tx/line/' + change.line.id,
+            mark + ell(label) + (change.walk ? ' ' + Math.ceil(change.seconds / 60) + ' min' : ''),
+            'flat',
+            hint,
+          )
+        })
+        .join('')
+      const last = index === line.stops.length - 1
+      const terminal = !line.loop && (index === 0 || last)
+      const state = terminal ? (last ? 'end' : 'start') : ''
+      const dot = `<i class="tx-node ${state} ${changes.length ? 'hub' : ''}"></i>`
+      return `<div class="tx-station">${dot}
+      ${btn('tx/stop/' + id, ell(stop.name), 'flat', 'Inspect ' + stop.name)}
+      <span>${num(frame.lineQueues?.[line.id]?.[id] ?? 0)}</span>
+      ${terminal && last ? '<span></span>' : load(sample, id)}
+      ${terminal && !last ? '<span></span>' : load(sample, -id)}
+      ${links ? '<div class="tx-changes">' + links + '</div>' : ''}</div>`
+    })
+    .join('')
+  const circuit = line.loop ? 'Both directions return to stop 1. ' : ''
+  return (
+    `<div class="tx-route" style="--route:${colour(line)}">
+    <div class="tx-station tx-columns"><span></span><span>Station</span><span title="Waiting for this service">Queue</span><span>↓ Load</span><span>↑ Load</span></div>
+    ${rows}</div>` +
+    section(
+      paragraph(
+        circuit +
+          'Queues include only riders waiting for this service. Load is the share of capacity used on departure in each direction. Transfer times include the walk and interchange allowance.',
+      ),
+    )
+  )
+}
+
+function ranked(game: Game, title: string, data: Record<number, number>) {
+  const rows = Object.entries(data)
+    .sort((a, b) => b[1] - a[1])
+    .map(([id, n]) => {
+      const line = game.sim.transit.network.lines.get(+id)
+      return [line ? lineButton(line) : 'Removed', num(n)]
+    })
+  return rows.length ? block(title, table(['Service', 'Trips'], rows)) : ''
+}
+
+export function riders(game: Game, line: Line, frame: TransitFrame) {
+  const intent = lineIntent(frame.runs, line.id)
+  return (
+    ranked(game, 'Next transfer · on board now', intent.nextLines ?? {}) +
+    (manifest(game, intent, editing(game).destination) ||
+      section('No passengers on board. Open Demand for earlier trip choices.'))
+  )
+}
+
+function evidence(game: Game, line: Line, frame: TransitFrame) {
+  if (!line.enabled) return section('Service is off. Open Edit to put the line in service.')
+  if (game.sim.transit.network.issues.has(line.id))
+    return section('Repair the route before checking demand.')
+  const survey = frame.survey
+  if (!survey?.requests)
+    return section('No eligible trip requests have been evaluated since the last network edit.')
+  const sample = survey.lines[line.id]
+  const total = row('Eligible requests · network', num(survey.requests))
+  if (!sample?.examined)
+    return section(
+      total,
+      paragraph(
+        'No boarding was reached in a trip search. Check operating hours, station access and connections to destinations.',
+      ),
+    )
+  const { examined, best, chosen, changes, paired } = sample
+  function bar(label: string, n: number) {
+    return `<div class="tx-choice">${row(label, num(n))}<i style="width:${(100 * n) / examined}%"></i></div>`
+  }
+  const stages = section(
+    total,
+    bar('Boarding considered', examined),
+    bar('Best transit route uses line', best),
+    bar('Chose that route', chosen),
+    row('Best routes with a transfer', num(changes)),
+    paragraph('Each request counts once per line. A trip may use several lines.'),
+  )
+  const comparison = paired
+    ? block(
+        'Mean cost · ' + num(paired) + ' paired trips',
+        section(
+          row('Drive + parking', minutes(sample.driving / paired)),
+          row('Transit · weighted', minutes(sample.transit / paired)),
+          row('Access, transfers & exit', minutes(sample.walking / paired)),
+          paragraph(
+            'For the same trips, transit cost includes extra weight for walking and waiting. The last row gives unweighted access time, including transfers and station parking.',
+          ),
+        ),
+      )
+    : section(
+        best
+          ? 'No comparable driving time was available.'
+          : 'No best transit route included this service. Check where the other routes stop.',
+      )
+  return (
+    block('Route choices · since ' + clock(survey.start), stages) +
+    comparison +
+    ranked(game, 'Other best routes · first line', sample.other)
+  )
+}
+
+export function demand(game: Game, line: Line, frame: TransitFrame) {
+  const stats = frame.counts[line.id] ?? counts()
+  return (
+    evidence(game, line, frame) +
+    block(
+      'Line totals',
+      values([
+        ['Boarded', num(stats.boarded)],
+        ['Denied', num(stats.denied)],
+        ['Mean wait', stats.boarded ? minutes(stats.wait / stats.boarded) : '—'],
+        ['Peak load', num(stats.peak)],
+        ['Departures', num(stats.departures)],
+        ['Waiting', num(frame.waiting[line.id] ?? 0)],
+      ]),
+    )
+  )
+}

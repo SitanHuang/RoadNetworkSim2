@@ -242,6 +242,13 @@ const actions: Record<string, string> = {
   'cal/remove': 'Remove this booking and its future occurrences from the calendar.',
   'cal/hours': 'Change how far ahead the forecast looks from the current simulation time.',
 
+  'tx/tab/matrix':
+    'Compare transfer times between lines and inspect the stations at each interchange.',
+  'tx/section/route': 'Inspect stations, connecting lines and departure loads in both directions.',
+  'tx/section/riders': 'See final destinations and transfers for everyone aboard this service.',
+  'tx/section/demand': 'Compare routes and the cost of driving for the same requests.',
+  'tx/section/runs': 'Inspect a vehicle or check scheduled departures from each stop.',
+  'tx/section/edit': 'Change stops, alignment, capacity, timetable and service colour.',
   'tx/new/bus': 'Click street junctions in order. The bus needs a road route in both directions.',
   'tx/new/metro':
     'Choose metro stops in order. Click a stop on another line to create an interchange.',

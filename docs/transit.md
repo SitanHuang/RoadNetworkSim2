@@ -2,13 +2,13 @@
 
 ## Building services
 
-Open **Transit** with **U**. Under **Lines**, choose Bus, Metro or Rail. Click stops in order, then press **Enter** to save. **Backspace** removes the previous stop. A click on an existing stop adds an interchange. Select **Edit stops** on a line to extend it or insert a stop after a particular row. Each stop is entered once and served in both directions.
+Open **Transit** with **U**. Under **Lines**, choose Bus, Metro or Rail. Click stops in order, then press **Enter** to save. **Backspace** removes the previous stop. A click on an existing stop adds an interchange. Select **Edit → Edit stops** on a line to extend it or insert a stop after a particular row. Each stop is entered once and served in both directions.
 
 For a loop, place at least three stops and click the first one again, or choose **Close loop**. Both directions start at stop 1. The downward arrow follows the order of the stops in the table and the upward arrow follows the reverse order. Travellers can stay aboard across stop 1. On the final circuit, the vehicle continues past stop 1 as far as necessary for passengers to alight.
 
 For a metro or regional line, select the curve button beside a stop. Click along the track in order towards the next stop. The points control the alignment without adding stations. Use **Backspace** to remove the last point, **Clear points** to reshape the section or **Done** to resume placing stops. The length, minimum curve radius, speed limit and running time refer to the selected section. See [Rail alignment and speed](rail.md) for the curve and braking model.
 
-Under **Stops**, a station can be placed before its lines are drawn. A click within 100 m of a street or avenue aligns the building with the curb on that side of the road. The dot at the end of the approach path marks the entrance. Heading is measured clockwise from east. The entrance stays at the curb when a platform is rotated. A metro platform occupies 112 × 18 m and a regional platform occupies 154 × 24 m. These are drawing dimensions for the five-car metro and six-car train. Platform clearance, construction costs and rail crossings are left to the player.
+Under **Stops**, a station can be placed before its lines are drawn. A click within 100 m of a street or avenue aligns the building with the curb on that side of the road. The dot at the end of the approach path marks the entrance. Heading is measured clockwise from east. The entrance stays at the curb when a platform is rotated. A metro platform occupies 112 × 18 m and a regional platform occupies 154 × 24 m. These are drawing dimensions for the five-car metro and six-car train. Straight platform approaches and minimum spacing are checked when editing track. Construction costs and rail crossings are left to the player.
 
 Each bus stop needs a street or avenue junction within 180 m, and every pair of consecutive stops needs a legal bus route in both directions. Vehicles run in traffic between those junctions. Dwell takes place off the carriageway. A rail line can run without road access.
 
@@ -23,6 +23,29 @@ Select a train car to see passengers grouped by final destination and by the sto
 Select a stop to see its walking radius, current queue, onward destinations and parking occupancy. A positive P+R capacity allows road access, subject to space and a pedestrian connection. In **Statistics**, each passenger journey is counted once, even if part of it involves driving, two separate boardings and a walk. In the line totals, boardings and missed boarding attempts are counted separately. A passenger passed by two full buses contributes two denials.
 
 For an example, open **Northmoor**. The M1 meets the airport train and B1 at Exchange. Reduce M1 capacity during the morning peak, then watch the platform queues and denied boardings. Compare a shorter headway with a larger train. On B1, try **Hold bunched buses** after congestion has disturbed the service intervals.
+
+## Line statistics
+
+Select a line on the map or under **Lines**. In **Route**, each stop has its own queue for that service, with both directions combined. The arrows refer to departures towards the following and preceding stops in the diagram. A dash means no departure has been recorded. A blank at a terminal means there is no onward service in that direction. A load of 0% means the vehicles departed empty.
+
+Each load is the sum of recorded passenger counts on departure divided by the sum of offered capacities on those departures. Hover over a value for the count of departures, mean passengers and peak passengers. Under **Runs**, select a vehicle for its live load. The same proportion is drawn on each carriage since seats within a train are unassigned.
+
+Select a service name below a station to switch lines. A duration beside the name indicates a walk to a different stop. Open **Transfers** to compare the quickest connections across the network. Select a cell to inspect the interchange. The transfer times exclude the wait for the next departure.
+
+In **Riders**, passengers aboard all vehicles on the line are grouped by their next transfer, final destination and alighting stop. Only passengers changing services appear in the first group. Choose a destination to trace one current journey. The group counts refer to the entire service even when one route is highlighted.
+
+In **Demand**, searches and departures are counted since the last network revision. Line totals include earlier service. A name or colour change preserves both samples.
+
+| Measure | Counting rule |
+| --- | --- |
+| Eligible requests | Trips submitted for transit assignment, after walk-only trips have been taken out. Service vehicles and drives to a station are excluded. |
+| Boarding considered | A search reached a feasible boarding on this service, either directly or after a transfer. At most one count per request and line. |
+| Best transit route uses line | The service was part of the lowest-cost itinerary found for this traveller. A single journey can contribute to several lines. |
+| Chose that route | The traveller chose the transit itinerary over driving. The actual boarding can be later or may fail. |
+| Mean cost | Paired estimates on requests where the best itinerary included this line and the road alternative had a finite cost. The access row includes transfer and station parking time before weighting. |
+| Other best routes | The first service of each better transit itinerary that omitted this line. A search without a complete transit itinerary has no entry here. |
+
+Low boarding counts can have different causes. If few searches reach a line, check the hours and pedestrian approaches. When many searches reach it but few use it, compare the alternative services. When the line is often on the best transit route but driving is usually chosen, compare the cost and access rows. The averages describe different travellers and cannot predict a particular choice.
 
 ## Trip choice
 

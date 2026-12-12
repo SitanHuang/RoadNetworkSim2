@@ -16,6 +16,7 @@ import { walkerPoint } from './walking.ts'
 import { passengerPosition } from './position.ts'
 
 import { stationLabels, type StationLabel } from './labels.ts'
+import { lineIntent } from './connections.ts'
 import { colour } from './colour.ts'
 
 const buses = new WeakMap<Game, Map<number, Car>>()
@@ -90,9 +91,14 @@ function vehicle(
       for (const y of [-0.36, 0.2])
         ctx.fillRect(-length * 0.43 + i * length * 0.22, y * height, length * 0.13, height * 0.16)
   }
-  if (show && load > 0 && length >= 8) {
+  if (show && length >= 8) {
+    const x = -length / 2 + 1.5
+    const w = length - (head ? 5.5 : 3)
+    const h = Math.max(2, height * 0.23)
+    ctx.fillStyle = '#172430bd'
+    ctx.fillRect(x, -h / 2, w, h)
     ctx.fillStyle = load >= 0.9 ? '#ffbe65' : '#fff'
-    ctx.fillRect(-length / 2 + 1.5, -1, Math.max(1, (length - 6) * Math.min(1, load)), 2)
+    if (load > 0) ctx.fillRect(x, -h / 2, Math.max(1, w * Math.min(1, load)), h)
   }
 }
 
@@ -175,7 +181,12 @@ export function drawTransit(ctx: CanvasRenderingContext2D, game: Game, v: View, 
   const passenger =
     active && frame.watched?.id === game.sim.transit.watching ? frame.watched?.rider : undefined
   const intent =
-    selectedRun?.intent ?? (active && editor.stop ? frame.platforms[editor.stop] : undefined)
+    selectedRun?.intent ??
+    (active && editor.stop
+      ? frame.platforms[editor.stop]
+      : active && !draft && editor.line && editor.section === 'riders'
+        ? lineIntent(frame.runs, editor.line)
+        : undefined)
   const z = v.zoom
   const x = (p: Point) => (p.x - v.x) * z,
     y = (p: Point) => (p.y - v.y) * z

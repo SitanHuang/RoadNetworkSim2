@@ -43,6 +43,7 @@ const topics: Record<string, [string, string]> = {
     <p>If you are outside Linton, click the city name at the top left and choose <b>Linton</b>. The morning commute is already under way. Press <kbd>Space</kbd> to pause while you inspect it.</p>
     <h3>Relieve a queue</h3>
     <ol><li>Choose <b>Traffic</b>. In <b>Queues by approach</b>, hover over the longest queue. Click its road name and choose <b>Planned use</b>. The thicker lines carry more of those trips. Click a destination to see where it lies, then press Backspace to return.</li>
+    <li>On the road panel, check <b>Queues</b> for the constraint on the first car. Under <b>Turns</b>, follow its planned exit. Use <b>Demand</b> to trace traffic back to its origins and <b>History</b> to compare directions over the last half hour.</li>
     <li>Open the downstream junction from the road panel. Inspect its permitted exits and the queues on the other approaches. If the exit is full, follow the road through to the next junction before adding green time.</li>
     <li>Open <b>Statistics → Compare plans → Pin current plan</b>. Return to the map. At a signal, try increasing the main share by five percentage points or change the offset at the next signal.</li>
     <li>Run the comparison and check both directions. A lower mean trip time can hide a longer queue on a side street. Check how many travellers finished and how many missed the deadline.</li></ol>
@@ -89,6 +90,9 @@ const topics: Record<string, [string, string]> = {
     <h3>Chicago at rush hour</h3>
     <p>Open City files and choose the Chicago starter network. Press U for Transit. The roads fade on the Network and Land use maps. Clear <b>Fade roads and hide traffic</b> to see vehicles, or switch to Traffic to find delays along a bus route.</p>
     <p>Click the Red Line between stops to isolate its stations and trains. Select a train to inspect the passengers on board. Zoom in on the Loop and select a station to see transfers. The two-way Loop Local is a fictional service and the branches terminate downtown.</p>
+    <p>Open <b>Transfers</b> and select a cell to locate the fastest interchange between two lines. The time includes the walk and a transfer allowance. Waiting for the next departure is separate.</p>
+    <p>On a line, open <b>Route</b> for the station list. Hover over a load to see the peak and the number of departures. Select a connecting line below a station to switch services. Under <b>Riders</b>, choose a final destination to trace a journey. Under <b>Runs</b>, select a train. Each carriage displays the same train-wide share of capacity.</p>
+    <p>Under <b>Demand</b>, compare the number of searches reaching this line with the number of best transit routes that use it. If other services win, inspect their stops. If transit often loses to driving, compare weighted minutes before changing the timetable. Network edits start a fresh sample. Open <b>Edit</b> to change the service.</p>
     <p>Try connecting the western branches with a crosstown service. Save a snapshot first and compare boarding counts and waiting times after the next peak. The road plan comparison excludes public transport.</p>
     <h3>Airport interchange</h3>
     <ol><li>Open Northmoor and press U. At Exchange, inspect the passengers waiting for M1, B1 and the airport train. Click a train or choose a vehicle from a line to compare alighting stops with final destinations.</li>

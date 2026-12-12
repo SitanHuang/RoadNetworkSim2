@@ -13,6 +13,7 @@ import type { Mode, Stop } from './model.ts'
 
 export interface Editor {
   page: 'lines' | 'stops' | 'journeys' | 'matrix'
+  section?: 'route' | 'riders' | 'demand' | 'runs' | 'edit'
   line?: number
   stop?: number
   run?: number
@@ -193,6 +194,7 @@ export function transitAction(game: Game, v: View, command: string) {
     v.tool = 'transit'
   }
   if (['line', 'stop', 'tab', 'run'].includes(key)) {
+    editor.section = undefined
     editor.run = editor.destination = undefined
     game.sim.transit.watch()
   }
@@ -206,6 +208,10 @@ export function transitAction(game: Game, v: View, command: string) {
       if (point) v.center(point)
       break
     }
+    case 'section':
+      editor.section = arg as Editor['section']
+      editor.destination = undefined
+      break
     case 'tab':
       editor.page = arg as Editor['page']
       editor.stop = editor.line = editor.draft = editor.placing = undefined

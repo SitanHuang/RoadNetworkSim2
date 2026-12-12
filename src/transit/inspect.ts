@@ -8,9 +8,10 @@ import { btn, clock, esc, head, metres, num, row } from '../ui/html.ts'
 import { editing, selectPassenger } from './editor.ts'
 import { platformHit, trainCars } from './rail.ts'
 import { busCars } from './render.ts'
-import type { Intent, PassengerPhase, Rider, RunFrame, TransitFrame } from './model.ts'
+import type { Intent, Line, PassengerPhase, Rider, RunFrame, TransitFrame } from './model.ts'
 import { drawIntent, drawJourney } from './overlay.ts'
 import { walkerPoint, walkingPath } from './walking.ts'
+import { stock } from './running.ts'
 import { speed } from '../walk/network.ts'
 
 export { selectPassenger as inspectPassenger }
@@ -123,6 +124,7 @@ export function transitInspect(game: Game, v: View, p: Point) {
   editor.placing = editor.draft = editor.destination = undefined
   editor.run = run
   editor.stop = run ? undefined : stop
+  editor.section = undefined
   editor.line = line
   editor.page = run || line ? 'lines' : 'stops'
   return true
@@ -249,6 +251,18 @@ export function manifest(game: Game, intent: Intent, selected?: number) {
       ${bars(entries(intent.alight), false)}</div>`
 }
 
+function occupancy(run: RunFrame, line: Line) {
+  const ratio = run.load / line.capacity
+  const count = line.mode === 'bus' ? 1 : stock(line.mode).count
+  const title =
+    count === 1
+      ? 'Share of passenger capacity'
+      : 'Each car displays the same train-wide load. Individual car assignments are not tracked.'
+  return `<div class="tx-occupancy" title="${title}">
+ ${`<i><b style="width:${Math.min(1, ratio) * 100}%"></b></i>`.repeat(count)}
+ <span>${Math.round(ratio * 100)}%</span></div>`
+}
+
 export function vehicleDetail(game: Game, r: RunFrame) {
   const { network } = game.sim.transit
   const line = network.lines.get(r.line)!
@@ -264,6 +278,7 @@ export function vehicleDetail(game: Game, r: RunFrame) {
     ${route}${row(r.status === 'boarding' ? 'At stop' : 'Next stop', name(next))}
     ${r.retiring ? '<p>Last circuit · alighting only.</p>' : ''}
     ${row('Passengers', num(r.load) + ' / ' + num(line.capacity))}
+    ${occupancy(r, line)}
     <div class="buttons">${btn('tx/line/' + line.id, 'Line service')}${btn('tx/locate/' + next, 'Locate stop')}</div>
     </section>${r.load ? manifest(game, r.intent, editing(game).destination) : '<section>No passengers aboard.</section>'}`
 }

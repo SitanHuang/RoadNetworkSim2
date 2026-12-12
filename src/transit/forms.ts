@@ -28,7 +28,7 @@ const time = (
 ) => `<label class="row"><span>${label}</span>
   <input data-field="tx/${key}" type="time" value="${clock(value)}" required></label>`
 
-function railControls(issues: RailIssue[], saved = false) {
+export function railControls(issues: RailIssue[], saved = false) {
   if (!issues.length) return ''
   const list = issues
     .map(
