@@ -35,6 +35,14 @@ export const streets: Record<string, [string, string]> = {
     <h3>Diamond interchange</h3>
     <p>An avenue crosses an expressway on a bridge. On each side of the bridge, connect the avenue to the near carriageway with two ramps. Draw the exit from the expressway to the avenue and the entrance from the avenue to the expressway. <b>Reverse direction</b> corrects a one-way section drawn backwards.</p>
     <p>Use shallow angles at the expressway. Where two highway sections meet only one-way bridge ramps, traffic on the other carriageway can pass under the ramp. A merging driver still needs space in the receiving lane. A ramp that would send traffic back against the direction of travel is excluded from that movement. On a two-way expressway ramps use the outside lane. Separate one-way carriageways also allow median ramps. Test each movement with <b>Route</b>.</p>
+    <h3>Chicago · I-290 to the Kennedy Expressway</h3>
+    <p>In the Friday 18:30 start, pause and press <kbd>Ctrl+F</kbd>. Find <b>Junction 4427</b>. Eastbound drivers on I-290 turning left here share the crossing with through traffic. Try giving them a separate ramp.</p>
+    <ol>
+      <li>Zoom out until you can see about 400 m west and north of the crossing. Press <kbd>R</kbd> and choose <b>Ramp</b>, <b>Bézier</b> and <b>Overpass</b>. Keep one lane at 50 km/h.</li>
+      <li>Start on I-290 about 360 m west of the crossing. Click junction 4427 for the control point, then finish on the Kennedy about 360 m north of it. Right-click to finish the chain.</li>
+      <li>Check the one-way arrow towards the Kennedy. At junction 4427, select <b>C</b>, the approach from the west. Under <b>Permitted exits</b>, clear <b>D · left</b> onto the Kennedy. Leave the other movements unchanged.</li>
+      <li>Run to 18:45. Check the ramp exits over <b>15m</b> and the queues on both sides of each ramp connection. Reload the Friday start and compare with the left turn still allowed. Drivers can keep taking the old turn even when the ramp has room.</li>
+    </ol>
     <h3>Roundabout conversion</h3>
     <p><b>Design roundabout</b> is available at a junction with at least three open arms. The permitted outer diameter is 27–55 m for one circulating lane or 46–91 m for two. The dashed circle marks the ends of the splitter islands. Reduce the diameter for short approaches or increase it to separate entries. Bridge endpoints, external connections, nearby roads and water can prevent construction.</p>
     <p><b>Build roundabout</b> replaces the centre with editable one-way links. Existing turn bans require confirmation before removal. Entering drivers yield to circulating traffic in both lanes of a two-lane ring. A second lane can carry more traffic but may leave fewer gaps for a busy entry.</p>`,

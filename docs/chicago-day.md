@@ -262,3 +262,20 @@ The three morning runs were repeated with the [revised crossing rules](junctions
 | Beijing Inner city | 1,715 of 14,819 | 462 of 5,039 | 21 | 7 | 11 |
 
 The number of slow sections increased in Chicago even though fewer queues remained after green. In Beijing Inner city the number of solid red sections fell from 47 to 21. These runs began at 07:15, so the traffic present at 08:00 differed between runs. The [exit ramp study](beijing.md#exit-ramp-discharge) compares the two sets of rules from the same 08:00 queues.
+
+## Eastbound I-290 at the Kennedy Expressway
+
+In the Chicago Friday 18:30 save, select **Statistics → 15m** and look under **Opposing speeds**. On road 4516, eastbound traffic averaged 7.3% of the limit and westbound traffic averaged 77.0%. The junction at 4427 is a simplification of the interchange. Eastbound drivers turning north have to cross opposing traffic.
+
+The [interchange study](../scripts/interchange-study.mjs) starts each run from that save at revision `7732385`. A one-way 50 km/h ramp joins the west and north arms. Both ends are 360 m from junction 4427 and the junction is the control point of the quadratic curve. In the last run the left turn from the west arm at 4427 is also prohibited. The other turns remain available.
+
+| Layout | Ramp exits | Local veh·min queued | City veh·min queued | Road arrivals | Failed road trips |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Original | 0 | 868.2 | 6,241.7 | 2,319 | 2 |
+| One ramp lane | 74 | 1,148.7 | 6,467.3 | 2,330 | 2 |
+| Two ramp lanes | 74 | 1,149.7 | 6,469.3 | 2,331 | 2 |
+| One ramp lane and left turn prohibited | 94 | 137.0 | 5,728.8 | 2,340 | 0 |
+
+Queues were sampled every ten seconds from 18:30 to 18:45. The local count covers both directions of all four original arms, including both pieces of each divided road and the new ramp. Arrivals and failures cover the whole city. To repeat the runs, use `node --experimental-strip-types scripts/interchange-study.mjs`.
+
+A second lane on the ramp made little difference in this replay. Keeping the original turn open left crossing conflicts at 4427. With one ramp lane, prohibiting the turn reduced local queue time from 1,148.7 to 137.0 vehicle-minutes. These are results from one starting state. The road edits affect routing and subsequent random choices, so later trips can differ between runs.
