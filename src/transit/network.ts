@@ -1,4 +1,7 @@
-import { center, distance, inside, length, project } from '../core/geometry.ts'
+import { at, distance, length } from '../core/geometry.ts'
+import type { Driveway } from '../core/frontage.ts'
+import type { WalkRoute } from '../walk/model.ts'
+import { WalkNetwork, speed } from '../walk/network.ts'
 import { motion, track } from './rail.ts'
 export { motion, progress } from './rail.ts'
 import type { City, Junction, Point, Zone } from '../core/model.ts'
@@ -18,7 +21,7 @@ export function roadTime(graph: Graph, path: number[], cap=Infinity) {
   let duration=0
   for(let i=0;i<path.length;i++) {
     const edge=graph.edges.get(path[i])!
-    duration+=Math.max(edge.seconds,edge.length/cap)+edge.delay
+    duration+=Math.max(edge.seconds,edge.length/cap)+edge.delay+edge.disruption
     if(i+1<path.length) {
       const next=graph.edges.get(path[i+1])!
       duration+=edge.penalty[edge.next.indexOf(next)]
@@ -38,30 +41,28 @@ export type Pattern = {
 }
 
 export function radius(mode: Mode) { return mode==='bus' ? 400 : 800 }
-export function walking(metres:number) { return metres*1.2/1.35 }
-
-function zoneDistance(zone: Zone, p: Point) {
-  const middle = distance(center(zone.polygon),p)
-  const boundary = inside(zone.polygon,p) ? 0 : project([...zone.polygon,zone.polygon[0]],p).distance
-  return .25*middle+.75*boundary
-}
+export function walking(metres:number) { return metres/speed }
 
 export class TransitNetwork {
   graph: Graph
+  foot: WalkNetwork
   lines = new Map<number,Line>()
   stops = new Map<number,Stop>()
   patterns = new Map<number,Pattern>()
   issues = new Map<number,string>()
   nodes = new Map<number,number>()
   connections = new Map<number,Map<number,number>>()
+  transfers = new Map<number,Map<number,Point[]>>()
+  parkingAccess = new Map<number,WalkRoute>()
   serves = new Map<number,Pattern[]>()
   lots: Stop[] = []
   private zones = new Map<number,Zone>()
   private stationIndex = new SpatialIndex<Stop>()
-  private access = new Map<number,Map<number,number>>()
+  private access = new Map<string,Map<number,WalkRoute>>()
   private refreshed = -Infinity
 
-  constructor(city:City, graph:Graph) {
+  constructor(city:City, graph:Graph, foot=new WalkNetwork(city)) {
+    this.foot=foot
     this.graph=graph
     const plan=city.transit
     if(!plan?.stops.length) return
@@ -82,7 +83,14 @@ export class TransitNetwork {
           this.nodes.set(stop.id,node.id)
         }
       }
-      if(stop.parking && this.nodes.has(stop.id)) this.lots.push(stop)
+      if(stop.parking && this.nodes.has(stop.id)) {
+        const node=graph.nodes.get(this.nodes.get(stop.id)!)!
+        const link=foot.route(node,gate,240)
+        if(link) {
+          this.lots.push(stop)
+          this.parkingAccess.set(stop.id,link)
+        }
+      }
     }
     for(const line of plan.lines) {
       this.lines.set(line.id,line)
@@ -98,12 +106,21 @@ export class TransitNetwork {
     }
     for(const stop of plan.stops) {
       const nearby=new Map<number,number>()
+      const paths=new Map<number,Point[]>()
       for(const other of this.stationIndex.within(bounds([stop],280))) {
+        if(stop===other) {
+          nearby.set(stop.id,45)
+          continue
+        }
         const a=stop.entrance??stop, b=other.entrance??other
-        const gap=distance(a,b)
-        if(gap<=220) nearby.set(other.id,stop===other?45:45+walking(gap+distance(a,stop)+distance(b,other)))
+        const link=foot.route(a,b,220)
+        if(!link) continue
+        const metres=link.metres+distance(a,stop)+distance(b,other)
+        nearby.set(other.id,45+walking(metres))
+        paths.set(other.id,[stop,...link.points,other])
       }
       this.connections.set(stop.id,nearby)
+      this.transfers.set(stop.id,paths)
     }
     for(const z of city.zones) this.zones.set(z.id,z)
     this.refresh(0)
@@ -147,17 +164,28 @@ export class TransitNetwork {
   endpoint(id:number) { return id<0 ? this.graph.nodes.get(-id) : this.zones.get(id) }
 
   approaches(id:number) {
-    let cached=this.access.get(id)
+    const distances=new Map<number,number>()
+    for(const [stop,route] of this.walkRoutes(id)) distances.set(stop,route.metres)
+    return distances
+  }
+
+  walkRoutes(id:number,door?:Driveway) {
+    const key=door? id+'/'+door.edge+'/'+door.x : String(id)
+    let cached=this.access.get(key)
     if(cached) return cached
     cached=new Map()
-    this.access.set(id,cached)
-    const end=this.endpoint(id)
+    if(this.access.size>=8192) this.access.delete(this.access.keys().next().value!)
+    this.access.set(key,cached)
+    const edge=door&&this.graph.edges.get(door.edge)
+    const end=edge&&door?at(edge.road.points,edge.id>0?door.x:edge.length-door.x):this.endpoint(id)
     if(!end) return cached
-    const area=bounds('polygon' in end?end.polygon:[end],800)
+    const area=bounds('polygon' in end?end.polygon:[end],830)
     for(const stop of this.stationIndex.within(area)) {
       const gate=stop.entrance??stop
-      const gap=('polygon' in end?zoneDistance(end,gate):distance(end,gate))+distance(gate,stop)
-      if(gap<=800) cached.set(stop.id,gap)
+      const internal=distance(gate,stop)
+      const link=this.foot.approach(end,gate,800-internal)
+      if(link) cached.set(stop.id,{points:[...link.points,stop],metres:link.metres+internal,
+        seconds:link.seconds+walking(internal)})
     }
     return cached
   }

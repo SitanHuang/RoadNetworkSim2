@@ -5,6 +5,7 @@ import { counts, initialState } from './model.ts'
 import type { TransitState, TransitFrame, Rider, ServiceRun, Direction, Line, Intent } from './model.ts'
 import { nextDeparture, TransitNetwork } from './network.ts'
 import { planJourney, transitShare } from './planner.ts'
+import { pedestrian } from './walking.ts'
 
 const stayHours:Record<string,number>={Work:9, Shift:8, School:7, Match:3, Event:3, Flight:12}
 const serviceId=(run:ServiceRun)=>run.line*run.direction
@@ -49,7 +50,7 @@ export class TransitSystem {
   }
 
   replace(city:City, graph:Graph) {
-    const previous=this.network, next=new TransitNetwork(city,graph)
+    const previous=this.network, next=new TransitNetwork(city,graph,city===this.city?previous.foot:undefined)
     this.city=city
     this.network=next
     const {departures,driving,queues,parked,totals}=this.state
@@ -108,13 +109,15 @@ export class TransitSystem {
         continue
       }
       network.refresh(trip.start)
-      const itinerary=planJourney(network,state,this.occupied,trip)
+      const itinerary=planJourney(network,state,this.occupied,trip,rng)
       if(!itinerary || rng.draw()>=transitShare(network,trip,itinerary)) {
         road.push(trip)
         continue
       }
       const {source,destination,purpose,start}=trip
       const r:Rider={...itinerary,id:state.next++,leg:0,source,destination,purpose,start,ready:start,wait:0,drive:0}
+      if(trip.entry) r.entry=trip.entry
+      if(trip.exit) r.exit=trip.exit
       state.totals.chosen++
       if(r.parkingNode) {
         state.totals.drive++
@@ -295,7 +298,7 @@ export class TransitSystem {
         this.replace(this.city,this.network.graph)
       this.hour=hour
     }
-    if(Math.floor(state.now/5)!==Math.floor(time/5)) this.cached=undefined
+    if(Math.floor(state.now)!==Math.floor(time)) this.cached=undefined
     if(Math.floor(state.now/60)!==Math.floor(time/60)) this.cleanup(time)
     state.now=time
     const start=Math.floor(time/300)*300
@@ -342,18 +345,24 @@ export class TransitSystem {
     const queues:Record<number,number>={}, waiting:Record<number,number>={}
     const platforms:Record<number,Intent>={}
     let walking=this.state.walking.length
+    const positions:number[]=[]
+    for(const r of this.state.walking) pedestrian(this.network,r,now,positions)
     for(const [stop,queue] of Object.entries(this.state.queues)) {
       queues[+stop]=0
       if(queue.length) platforms[+stop]=intents(queue,now)
       for(const rider of queue) {
-        if(rider.ready>now) {walking++; continue}
+        if(rider.ready>now) {
+          walking++
+          pedestrian(this.network,rider,now,positions)
+          continue
+        }
         queues[+stop]++
         const line=rider.legs[rider.leg].line
         waiting[line]=(waiting[line]??0)+1
       }
     }
     this.cached={runs:runs.map(({riders,...r})=>({...r,load:riders.length,intent:intents(riders,now)})),
-      totals,counts,queues,platforms,access:driving,
+      totals,counts,queues,platforms,access:driving,time:now,walkers:new Float32Array(positions),
       parking:this.occupied,waiting,samples:recent,history:this.state.history,walking,driving:Object.keys(driving).length}
     return this.cached
   }

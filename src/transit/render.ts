@@ -230,6 +230,13 @@ export function drawTransit(ctx:CanvasRenderingContext2D,game:Game,v:View,fracti
   if(draft) draft.stops.forEach(station)
   if(snap&&!snap.existing) circle(snap.point,5,'#fff','#164968',2)
   if(v.vehicles) {
+    if(z>=.2) {
+      const p=frame.walkers, elapsed=Math.min(1,game.sim.time+fraction-frame.time)
+      for(let i=0;i<p.length;i+=4) {
+        const point={x:p[i]+p[i+2]*elapsed,y:p[i+1]+p[i+3]*elapsed}
+        if(inside(point)) circle(point,Math.min(2.5,1.15+z*.8),'#0e7466','#fff',.8)
+      }
+    }
     const cars=active?busCars(game,frame.runs):undefined
     for(const run of frame.runs) {
       const line=network.lines.get(run.line)

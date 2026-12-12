@@ -1,0 +1,49 @@
+# Public transport
+
+## Building services
+
+Open **Transit** with **U**. Under **Lines**, choose Bus, Metro or Rail. Click stops in order, then press **Enter** to save. **Backspace** removes the previous stop. A click on an existing stop adds an interchange. Select **Edit stops** on a line to extend it or insert a stop after a particular row. Each line serves both directions and can visit a given stop once.
+
+Under **Stops**, a station can be placed before its lines are drawn. A click within 100 m of a street or avenue aligns the building with the curb on that side of the road. The dot at the end of the approach path marks the entrance. Heading is measured clockwise from east. The entrance stays at the curb when a platform is rotated. A metro platform occupies 112 × 18 m and a regional platform occupies 154 × 24 m. These are drawing dimensions for the five-car metro and six-car train. Platform clearance, construction costs and rail crossings are left to the player.
+
+Each bus stop needs a street or avenue junction within 180 m, and every pair of consecutive stops needs a legal bus route in both directions. Vehicles run in traffic between those junctions. Dwell takes place off the carriageway. A rail line can run without road access.
+
+Changing a line's stops, taking it out of service or cutting its road connection cancels affected journeys. Renames and timetable adjustments preserve passengers. **Undo** restores the layout, but time and trip outcomes continue.
+
+## Inspection
+
+Select a train car to see passengers grouped by final destination and by the stop where they will leave this train. The blue district fills and counts refer to the final destinations. Grey counts beside stops include passengers changing lines. Select a destination row for one example itinerary. The solid line follows the service, and dashed teal lines show access, changes and the final walk. A bus can be inspected from its road vehicle or from the line's vehicle table.
+
+Select a stop to see its walking radius, current queue, onward destinations and parking occupancy. A positive P+R capacity allows road access, subject to space and a pedestrian connection. In **Statistics**, each passenger journey is counted once, even if part of it involves driving, two separate boardings and a walk. In the line totals, boardings and missed boarding attempts are counted separately. A passenger passed by two full buses contributes two denials.
+
+For an example, open **Northmoor**. The M1 meets the airport train and B1 at Exchange. Reduce M1 capacity during the morning peak, then watch the platform queues and denied boardings. Compare a shorter headway with a larger train. On B1, try **Hold bunched buses** after congestion has disturbed the service intervals.
+
+## Trip choice
+
+Each trip has an origin and a destination. A driveway is used for the pedestrian endpoint when one was sampled from street frontage. Otherwise the endpoint lies between the district centre and its boundary near the station, or at an external gateway. The same [pedestrian network](walking.md) is used for station access, interchange and egress. The station catchments are 400 m on foot for buses and 800 m for rail, based on the conventional service areas in the [Transit Capacity and Quality of Service Manual, part E](https://www.trb.org/publications/tcrp/tcrp_webdoc_6-e.pdf#page=9). The circles on the map are upper bounds. Water, expressways and detours reduce coverage.
+
+The route search is organised in boarding rounds as in [Delling, Pajor and Werneck, 2012](https://www.microsoft.com/en-us/research/publication/round-based-public-transit-routing/). Up to three rides are considered. One candidate with the lowest generalised cost is retained per stop in each round, so a more expensive early arrival that could catch a better connection can be missed. Nearby stations can be linked by a walk of up to 220 m. A change takes 45 s plus the walk. These interchange rules are game assumptions.
+
+Time is valued in equivalent seconds on a train. Separate preferences are drawn per trip from uniform ranges within [UK Department for Transport TAG M3.2, table 1](https://assets.publishing.service.gov.uk/media/666af32effd07973a043d110/tag-unit-m3.2-public-transport-assignment-modelling.pdf#page=20).
+
+| Component | Cost |
+| --- | --- |
+| Walking or changing platforms | 1.5–2 times elapsed time |
+| Waiting | 1.5–2.5 times elapsed time |
+| Bus ride | 1–1.4 times elapsed time |
+| Rail ride | Elapsed time |
+| Additional boarding | 2–5 minutes |
+
+For services less than ten minutes apart, the initial wait estimate is half the headway. An adjustment for uneven intervals is made after four intermediate departure gaps have been observed. If H is the observed gap, the estimate for random arrivals is the mean of H² divided by twice the mean of H, since twice as many passengers arrive in a gap twice as long. Gaps are normalised by scheduled headway and the estimate is bounded below by half the current headway. On less frequent services the scheduled departure is used. An extra headway is added for each full vehicle load already waiting in that direction.
+
+For a candidate with cost T and a direct road trip with cost C, the probability of transit is 1 / (1 + exp((T − C) / 270)). This is a binary logit model, a form discussed in [TAG M2.1](https://www.gov.uk/government/publications/tag-unit-m2-1-variable-demand-modelling). Road time includes congestion, incident penalties and turning delays. The 270 s dispersion and parking allowances of 210 s locally, 420 s at airports and 90 s for outbound trips are scenario assumptions. A taxi specified on the trip has a 60 s allowance. The resulting shares have not been calibrated to Beijing or another particular city.
+
+## Passenger and vehicle movement
+
+Park-and-ride lots are considered within 7.5 km of the origin. A space is reserved when a trip is chosen. The passenger can reach the platform only after the simulated car arrives, parking takes 90 s and the connecting walk is complete. A failed car leg releases the space. Work, shift, school, event and airport stays last 9, 8, 7, 3 and 12 hours respectively. Other stays last 2 hours. The stay lengths are game assumptions and no return car is generated from the reservation.
+
+Passengers board in order of arrival at the platform. A missed departure leaves the passenger in the queue. A wait of more than three headways or 30 minutes, whichever is longer, is counted as a lost journey at the next minute check.
+
+Bus boarding and alighting can occur through separate doors. The dwell estimate is 4 s plus the larger of 2 s per boarding and 1.5 s per alighting, subject to the configured minimum. The calculation follows the door service approach in the [Transit Capacity and Quality of Service Manual, part B](https://www.trb.org/publications/tcrp/tcrp_webdoc_6-b.pdf#page=20). A late bus can receive more passengers and spend longer at its next stop. Optional holding at intermediate stops targets 80% of the scheduled gap for at most two extra minutes, a simplified application of [Daganzo's headway control](https://its.berkeley.edu/node/4645). The target and cap are gameplay settings.
+
+Rail running time follows a symmetric acceleration and braking profile along the drawn track. Metro trains reach up to 80 km/h, as in this [Beijing Line 5 study](https://pure-oai.bham.ac.uk/ws/files/60742413/Cooperative_Control_of_Metro_Trains_to_Minimize_Net_Energy_Consumption.pdf#page=9). The default 30 s metro dwell is consistent with the [London Underground train specification](https://foi.tfl.gov.uk/FOI-4575-1718/NTfL-2344.3.4-LUL-SPC-00005%20Issue%203%20-%20DTUP%20Train%20Technical%20Specification%20%28ITN%20Version%29.pdf#page=74). Regional rail speed of 120 km/h, acceleration of 1 m/s² for metro and 0.65 m/s² for regional trains, and the dwell formula of 10 s plus one eighth of a second per passenger movement are scenario assumptions. One train at a time can occupy a section in each direction on each line. A blocked terminal holds one departure and skips further slots until the platform clears. Fleet circulation and shared track signalling across lines are outside this model.

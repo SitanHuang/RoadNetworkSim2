@@ -3,6 +3,7 @@ import type { View } from '../ui/view.ts'
 import type { Point } from '../core/model.ts'
 import { center } from '../core/geometry.ts'
 import type { Intent, Rider } from './model.ts'
+import { walkingPath } from './walking.ts'
 
 function trace(ctx:CanvasRenderingContext2D,points:Point[]) {
   ctx.beginPath()
@@ -13,7 +14,6 @@ function trace(ctx:CanvasRenderingContext2D,points:Point[]) {
 export function drawJourney(ctx:CanvasRenderingContext2D,game:Game,v:View,rider:Rider) {
   const {network}=game.sim.transit
   const z=v.zoom
-  const target=network.endpoint(rider.destination)
   ctx.save()
   ctx.lineCap='round'
   ctx.lineJoin='round'
@@ -24,16 +24,16 @@ export function drawJourney(ctx:CanvasRenderingContext2D,game:Game,v:View,rider:
     ctx.strokeStyle='white'
     ctx.stroke()
     ctx.lineWidth=(walk?1.8:3.4)/z
-    ctx.strokeStyle=walk?'#33383c':'#036487'
+    ctx.strokeStyle=walk?'#0e7466':'#036487'
     ctx.stroke()
   }
   const markers:Point[]=[]
-  for(const leg of rider.legs) {
+  for(const [index,leg] of rider.legs.entries()) {
     const p=network.patterns.get(leg.line*leg.direction)
     if(!p) continue
     const a=network.stops.get(leg.from)!, b=network.stops.get(leg.to)!
-    const previous=markers.at(-1)
-    if(previous) route([previous,a],true)
+    const path=walkingPath(network,rider,index)
+    if(path) route(path,true)
     markers.push(a,b)
     const start=p.stops.indexOf(leg.from), end=p.stops.indexOf(leg.to)
     for(let i=start;i<end;i++) {
@@ -42,10 +42,10 @@ export function drawJourney(ctx:CanvasRenderingContext2D,game:Game,v:View,rider:
       } else route(p.tracks[i])
     }
   }
-  if(target&&markers.length) {
-    const end='polygon' in target?center(target.polygon):target
-    route([markers.at(-1)!,end],true)
-    markers.push(end)
+  const exit=walkingPath(network,rider,rider.legs.length)
+  if(exit) {
+    route(exit,true)
+    markers.push(exit.at(-1)!)
   }
   ctx.setLineDash([])
   for(const p of markers) {

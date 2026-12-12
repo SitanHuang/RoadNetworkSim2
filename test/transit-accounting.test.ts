@@ -37,6 +37,15 @@ test('modal shares count people once and exclude freight and bus movements',()=>
   assert.equal(summary.transitShare,25)
   assert.equal(summary.mean,160)
   assert.match(transitStats(game),/25.0%/)
+  game.sim.walk.totals.chosen=4
+  game.sim.walk.totals.completed=3
+  game.sim.walk.totals.elapsed=900
+  const combined=journeySummary(game)
+  assert.equal(combined.started,8)
+  assert.equal(combined.active,3)
+  assert.equal(combined.completed,4)
+  assert.equal(combined.transitShare,12.5)
+  assert.equal(combined.mean,265)
 })
 
 test('boarding surges extend terminal dwell and service metrics separate walking, waiting and riding',()=>{

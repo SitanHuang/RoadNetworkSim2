@@ -10,21 +10,23 @@ function passenger(trip:Trip) {
 export function journeySummary(game:Game) {
   const {sim}=game
   const {totals:t}=sim.transit.frame()
+  const walk=sim.walk.totals
   let roadActive=0
   for(const car of sim.cars.values()) if(passenger(car)) roadActive++
   for(const trip of sim.pending) if(passenger(trip)) roadActive++
-  const completed=t.completed+t.roadCompleted
-  const active=t.chosen-t.completed-t.lost+roadActive
+  const completed=t.completed+t.roadCompleted+walk.completed
+  const active=t.chosen-t.completed-t.lost+roadActive+walk.chosen-walk.completed
   const lost=t.lost+t.roadLost
   const started=completed+active+lost
   return {started,completed,active,lost,roadActive,
-    transitShare:started?100*t.chosen/started:0,mean:completed?(t.elapsed+t.roadElapsed)/completed:0}
+    transitShare:started?100*t.chosen/started:0,mean:completed?(t.elapsed+t.roadElapsed+walk.elapsed)/completed:0}
 }
 
 const minutes=(seconds:number,n:number)=>n?(seconds/60/n).toFixed(1)+' min':'—'
 
 export function transitStats(game:Game) {
   const {network}=game.sim.transit
+  const walk=game.sim.walk.totals
   const {counts:services,totals:t,waiting}=game.sim.transit.frame()
   const all=journeySummary(game)
   const ride=t.elapsed-t.drivingTime-t.platformTime-t.walkingTime
@@ -40,9 +42,10 @@ export function transitStats(game:Game) {
     ${metric('Mean trip',minutes(all.mean,all.completed?1:0))}
     ${metric('Transit share',all.transitShare.toFixed(1)+'%')}</div>
     <p>One traveller per direct car or taxi trip. Each transit journey is counted once across transfers and car access. Freight, services and bus movements are excluded.</p>
-    ${lines||t.chosen?`<div class="grid"><div>
+    ${lines||t.chosen||walk.chosen?`<div class="grid"><div>
       <h3>Journey starts</h3>
-      ${row('Direct car or taxi',num(all.started-t.chosen))}
+      ${row('Direct car or taxi',num(all.started-t.chosen-walk.chosen))}
+      ${row('Entirely on foot',num(walk.chosen))}
       ${row('Walk to transit',num(t.chosen-t.drive))}
       ${row('Park and ride',num(t.drive))}
       ${row('Transfers made',num(t.transfers))}

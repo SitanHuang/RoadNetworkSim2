@@ -1,4 +1,5 @@
 import type { Point } from '../core/model.ts'
+import type { Driveway } from '../core/frontage.ts'
 
 export const modes = { bus:'Bus', metro:'Metro', rail:'Regional rail' }
 export type Mode = keyof typeof modes
@@ -56,6 +57,8 @@ export interface Journey {
 }
 
 export interface Rider extends Journey {
+  entry?: Driveway
+  exit?: Driveway
   id: number
   source: number
   destination: number
@@ -144,6 +147,8 @@ export type Intent = {
 }
 export type RunFrame = Omit<ServiceRun, 'riders'> & { load:number, intent:Intent }
 export interface TransitFrame {
+  time: number
+  walkers: Float32Array
   runs: RunFrame[]
   totals: TransitTotals
   counts: Record<number, Counts>
