@@ -1,10 +1,12 @@
-import { at, distance, length, mix, project } from '../core/geometry.ts'
+import { at, mix, project } from '../core/geometry.ts'
 import type { City, Point } from '../core/model.ts'
 import type { Mode, RunFrame, Stop } from './model.ts'
 import type { Pattern } from './network.ts'
 
-const acceleration = { metro:1, rail:.65, bus:.9 }
-const limit = { metro:80/3.6, rail:120/3.6, bus:50/3.6 }
+import { alignment, offset, platform } from './alignment.ts'
+import { acceleration, bogie, limit, stock, timing } from './running.ts'
+export { alignment, platform } from './alignment.ts'
+export { timing, trackAxis } from './running.ts'
 
 // The peak speed is limited by the distance required to brake to rest.
 export function motion(mode: Mode, metres: number) {
@@ -22,10 +24,11 @@ export function progress(mode: Mode, metres: number, elapsed: number) {
   return elapsed < duration/2 ? d : 1-d
 }
 
-
-export function platform(stop:Stop) {
-  return {length:stop.platform==='rail'?154:112,width:stop.platform==='rail'?24:18}
+export function track(a:Stop,b:Stop) {
+  return alignment([a,b],a.platform??b.platform??'metro')[0]
 }
+
+export const tightRadius=(mode:Mode)=>mode==='rail'?150:120
 
 export function platformHit(s:Stop,p:Point) {
   if(!s.platform)return false
@@ -33,10 +36,6 @@ export function platformHit(s:Stop,p:Point) {
   const size=platform(s)
   return Math.abs(dx*Math.cos(a)+dy*Math.sin(a))<size.length/2 &&
     Math.abs(dy*Math.cos(a)-dx*Math.sin(a))<size.width/2
-}
-
-function offset(p:Point,angle:number,d:number) {
-  return {x:p.x+Math.cos(angle)*d,y:p.y+Math.sin(angle)*d}
 }
 
 export function roadside(city:City,p:Point,mode:Mode) {
@@ -57,52 +56,33 @@ export function roadside(city:City,p:Point,mode:Mode) {
   return placement
 }
 
-function tangent(stop:Stop,heading:number) {
-  if(stop.angle===undefined) return heading
-  const angle=stop.angle*Math.PI/180
-  return Math.cos(angle-heading)<0?angle+Math.PI:angle
-}
-
-// Use a straight platform throat at each end. Travel times are integrated
-// along the same centreline that is used to place each individual car.
-export function track(a:Stop,b:Stop):Point[] {
-  if(a.angle===undefined && b.angle===undefined) return [a,b]
-  const d=distance(a,b)
-  const chord=Math.atan2(b.y-a.y,b.x-a.x)
-  const a0=tangent(a,chord), a1=tangent(b,chord)
-  const p=offset(a,a0,Math.min(d*.2,platform(a).length/2))
-  const q=offset(b,a1,-Math.min(d*.2,platform(b).length/2))
-  const arm=Math.min(d*.26,220)
-  const c=offset(p,a0,arm), e=offset(q,a1,-arm)
-  const result:Point[]=[a,p]
-  for(let i=1;i<30;i++) {
-    const t=i/30
-    const middle=mix(c,e,t)
-    result.push(mix(mix(mix(p,c,t),middle,t),mix(middle,mix(e,q,t),t),t))
-  }
-  return [...result,q,b]
-}
-
+// At a station a train straddles two legs. Each bogie follows the track
+// on its own side of the boundary, even when the loop wraps to stop one.
 export function trainCars(pattern:Pattern,run:RunFrame,time:number) {
-  const path=pattern.tracks[run.index]
-  const metres=length(path)
-  const {mode}=pattern.line
-  const u=run.status==='boarding'?0:progress(mode,metres,time-run.since)
-  const count=mode==='rail'?6:5, spacing=mode==='rail'?23:19
+  const {tracks,line}=pattern, {mode}=line
+  const current=timing(mode,tracks[run.index])
+  const centre=run.status==='boarding'?0:current.along(time-run.since)
+  const loop=pattern.stops[0]===pattern.stops.at(-1)
   const pose=(d:number)=>{
-    const along=d
-    const pathEnd=path.length-1
-    const tangent=d<0?[path[0],path[1]]:[path[pathEnd-1],path[pathEnd]]
-    if(d<0 || d>metres) {
-      const [p,q]=tangent
-      return offset(d<0?p:q,Math.atan2(q.y-p.y,q.x-p.x),d<0?d:d-metres)
+    let i=run.index, metres=current.metres
+    for(let j=0;j<tracks.length;j++) {
+      if(d<0&&(i>0||loop)) {
+        i=(i+tracks.length-1)%tracks.length
+        metres=timing(mode,tracks[i]).metres
+        d+=metres
+      } else if(d>metres&&(i<tracks.length-1||loop)) {
+        d-=metres
+        i=(i+1)%tracks.length
+        metres=timing(mode,tracks[i]).metres
+      } else break
     }
-    return at(path,along)
+    return bogie(tracks[i],d)
   }
+  const {count,pitch,bogies}=stock(mode)
   return Array.from({length:count},(_,i)=>{
-    const d=metres*u+((count-1)/2-i)*spacing
-    const nose=pose(d+spacing/2), tail=pose(d-spacing/2)
-    const angle=Math.atan2(nose.y-tail.y,nose.x-tail.x)
-    return {point:offset(mix(nose,tail,.5),angle+Math.PI/2,2.4),angle,length:spacing-1}
+    const d=centre+((count-1)/2-i)*pitch
+    const front=pose(d+bogies/2), rear=pose(d-bogies/2)
+    const angle=Math.atan2(front.y-rear.y,front.x-rear.x)
+    return {point:mix(front,rear,.5),angle,length:pitch-1}
   })
 }
