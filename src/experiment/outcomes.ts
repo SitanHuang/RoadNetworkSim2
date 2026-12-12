@@ -1,10 +1,17 @@
 import type { JunctionComparison } from './approaches.ts'
+import type { TravelMode } from '../core/demand.ts'
 import type { City } from '../core/model.ts'
 
 // A measured request can arrive in time, fail outright (null) or still be
 // unresolved at its own deadline (undefined).
 type Result = number | null | undefined
-export type Sample = { source: number; before?: Result; after?: Result }
+export type Plan = 'before' | 'after'
+export type Sample = {
+  source: number
+  before?: Result
+  after?: Result
+  modes?: Record<Plan, TravelMode>
+}
 export type Outcome = {
   completed: number
   failed: number
@@ -13,7 +20,21 @@ export type Outcome = {
   p90: number | null
   capped: number | null
 }
-export type Origin = { id: number; name: string; trips: number; before: Outcome; after: Outcome }
+export type ModeChange = {
+  from: TravelMode
+  to: TravelMode
+  trips: number
+  before: Outcome
+  after: Outcome
+}
+export type Origin = {
+  id: number
+  name: string
+  trips: number
+  before: Outcome
+  after: Outcome
+  modes?: ModeChange[]
+}
 export type Comparison = {
   trips: number
   limit: number
@@ -24,6 +45,7 @@ export type Comparison = {
   gained: number
   lost: number
   origins: Origin[]
+  modes?: ModeChange[]
   junctions: JunctionComparison[]
 }
 
@@ -83,14 +105,31 @@ export function report(city: City, samples: Sample[], limit: number): Comparison
       after: summarize(rows, 'after', limit * 60),
     }
   }
+  function breakdown(rows: Sample[]) {
+    if (!rows[0]?.modes) return
+    const pairs = new Map<string, Sample[]>()
+    for (const row of rows) {
+      const { before, after } = row.modes!
+      const key = before + '/' + after
+      if (!pairs.has(key)) pairs.set(key, [])
+      pairs.get(key)!.push(row)
+    }
+    return Array.from(pairs.values(), (pair) => ({
+      from: pair[0].modes!.before,
+      to: pair[0].modes!.after,
+      ...metrics(pair),
+    })).sort((a, b) => b.trips - a.trips)
+  }
   const origins = Array.from(groups, ([id, rows]) => ({
     id,
     name: names.get(id) || 'District ' + id,
     ...metrics(rows),
+    modes: breakdown(rows),
   }))
   origins.sort((a, b) => burden(b) - burden(a) || a.id - b.id)
   return {
     ...metrics(samples),
+    modes: breakdown(samples),
     limit,
     matched,
     gained,

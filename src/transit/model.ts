@@ -75,7 +75,13 @@ export interface Journey {
   cost: number
 }
 
+export function loseRider(state: TransitState, rider: Rider) {
+  state.totals.lost++
+  rider.finishTrial?.()
+}
+
 export interface Rider extends Journey {
+  finishTrial?: (arrival?: number) => void
   parkedUntil?: number
   districtMode?: 'scheduledBus' | 'metro' | 'rail' | 'mixed'
   entry?: Driveway

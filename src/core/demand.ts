@@ -23,13 +23,31 @@ export class Random {
   }
 }
 
+export type TravelMode =
+  'road' | 'walk' | 'scheduledBus' | 'metro' | 'rail' | 'mixed' | 'parkRide' | 'unavailable'
+
+// Only paired experiments supply these callbacks. A missing arrival means
+// that the journey failed before the traveller reached the destination.
+export interface PassengerTrial {
+  walkDraw: number
+  preferences: Random
+  choose(mode: TravelMode): void
+  finish(arrival?: number): void
+}
+
 export interface Trip {
   fixture?: Fixture
   inactiveEntry?: Driveway
   entryWait?: import('./driveway-gaps.ts').EntryWait
   commute?: import('./commutes.ts').CommuteMatch
   driver?: { profile: number; style: number; perception: number }
-  trial?: { id: number; profile: number; style: number }
+  trial?: {
+    id: number
+    profile: number
+    style: number
+    vehicleDraw?: number
+    passenger?: PassengerTrial
+  }
   vehicle?: VehicleKind
   busRun?: number
   parkRide?: number

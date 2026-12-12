@@ -1,10 +1,11 @@
+import { loseRider } from './model.ts'
 import type { Rider, TransitState } from './model.ts'
 import type { TransitNetwork } from './network.ts'
 import { movementTime } from './signals.ts'
 
 // Preserve compatible journeys and rescale active trains to the new running times.
 export function reconcile(state: TransitState, previous: TransitNetwork, next: TransitNetwork) {
-  const { departures, driving, queues, parked, totals } = state
+  const { departures, driving, queues, parked } = state
   const cancelled = new Set<number>()
   for (const old of previous.lines.values()) {
     const line = next.lines.get(old.id)
@@ -38,7 +39,7 @@ export function reconcile(state: TransitState, previous: TransitNetwork, next: T
   }
   const keep = (r: Rider) => {
     if (!r.legs.slice(r.leg).some((l) => cancelled.has(l.line))) return true
-    totals.lost++
+    loseRider(state, r)
     return false
   }
   state.runs = state.runs.filter((run) => {
@@ -61,7 +62,7 @@ export function reconcile(state: TransitState, previous: TransitNetwork, next: T
     const from = previous.stops.get(+id),
       to = next.stops.get(+id)
     if (from?.x !== to?.x || from?.y !== to?.y) {
-      totals.lost += queue.length
+      for (const rider of queue) loseRider(state, rider)
       delete queues[+id]
     } else queues[+id] = queue.filter(keep)
   }

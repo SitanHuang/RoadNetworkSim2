@@ -80,7 +80,7 @@ export class Walking {
         !this.centres.has(source) ||
         !this.centres.has(destination) ||
         (trip.commute && trip.commute.mode !== 'walk') ||
-        trip.trial ||
+        (trip.trial && !trip.trial.passenger) ||
         trip.busRun ||
         trip.parkRide ||
         (trip.vehicle && trip.vehicle !== 'car')
@@ -95,7 +95,8 @@ export class Walking {
         remaining.push(trip)
         continue
       }
-      const draw = trip.commute?.mode === 'walk' ? 0 : rng.draw()
+      const draw =
+        trip.commute?.mode === 'walk' ? 0 : (trip.trial?.passenger?.walkDraw ?? rng.draw())
       // Euclidean distance bounds a possible walk from below. Most long
       // journeys can be rejected before a path search.
       if (draw >= share(gap) * multiplier) {
@@ -113,10 +114,13 @@ export class Walking {
         remaining.push(trip)
         continue
       }
+      const trial = trip.trial?.passenger
+      trial?.choose('walk')
       this.state.totals.chosen++
       this.state.walkers.push({
         id: this.state.next++,
         ...route,
+        ...(trial && { finishTrial: trial.finish }),
         ...(trip.fixture && { fixture: trip.fixture }),
         source,
         destination,
@@ -135,6 +139,7 @@ export class Walking {
     for (const w of walkers) {
       if (w.start + w.seconds > time) walkers[n++] = w
       else {
+        w.finishTrial?.(w.start + w.seconds)
         totals.completed++
         trips?.record(w, 'walk')
         totals.elapsed += w.seconds

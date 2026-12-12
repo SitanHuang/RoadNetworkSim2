@@ -157,10 +157,12 @@ test('admission retries preserve the assigned driver identity, profile and car-f
       start: spec.start,
       trial: { id: 90 + i, profile: 2, style: 0.5 },
     })
+  const seed = sim.rng.state
   sim.step(1, true)
   assert.ok(sim.pending.length > 0)
   for (let i = 0; i < 60; i++) sim.step(1, true)
   assert.equal(sim.cars.size, 5)
+  assert.equal(sim.rng.state, seed, 'paired drivers must leave scheduled bus draws untouched')
   for (const car of sim.cars.values()) {
     assert.equal(car.profile, 2)
     assert.equal(car.id, car.trial!.id)

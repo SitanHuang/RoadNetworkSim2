@@ -14,13 +14,15 @@ interface AdmissionState extends TrafficState {
 type EntryPlan = { path: number[]; curb: boolean; dropExit?: boolean; reconsider: number }
 
 function assignDriver(trip: Trip, rng: Random) {
+  if (trip.trial) {
+    const { profile, style, id } = trip.trial
+    return { profile, style, perception: 1 + (id % 32) }
+  }
   const draw = rng.draw()
   return {
-    profile: trip.trial?.profile ?? (draw < 0.25 ? 1 : draw < 0.5 ? 2 : 0),
-    style: trip.trial?.style ?? rng.draw(),
-    perception: trip.busRun
-      ? 0
-      : 1 + (trip.trial ? trip.trial.id % 32 : Math.floor(rng.draw() * 32)),
+    profile: draw < 0.25 ? 1 : draw < 0.5 ? 2 : 0,
+    style: rng.draw(),
+    perception: trip.busRun ? 0 : 1 + Math.floor(rng.draw() * 32),
   }
 }
 
@@ -124,7 +126,10 @@ export class Admission {
   attempt(state: AdmissionState, trip: Trip): Car | 'waiting' | 'entry' | 'access' | 'route' {
     const { graph, time, rng, traffic } = state
     const { target, start } = trip
-    const vehicle = (trip.vehicle ??= vehicleFor(trip.purpose, rng.draw()))
+    const vehicle = (trip.vehicle ??= vehicleFor(
+      trip.purpose,
+      trip.trial?.vehicleDraw ?? rng.draw(),
+    ))
     const heavy = vehicle === 'truck' || vehicle === 'bus'
     const { profile, style } = (trip.driver ??= assignDriver(trip, rng))
     const waiting = this.plans.get(trip)

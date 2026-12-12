@@ -392,7 +392,22 @@ export class Simulation {
     }
   }
 
+  private assignModes(requests: Trip[]) {
+    const remaining = this.walk.assign(requests, this.rng)
+    this.pending.push(...this.transit.assign(remaining, this.rng, this.pending))
+  }
+
   step(scale = 1, controlled = false, demandMinute?: number) {
+    this.advance(scale, controlled, demandMinute)
+  }
+
+  // The experiment supplies new departures on admission ticks. Scheduled
+  // vehicles and travellers already in the system advance on every tick.
+  stepWithPassengers(requests: Trip[]) {
+    this.advance(0, true, undefined, requests)
+  }
+
+  private advance(scale: number, controlled: boolean, demandMinute?: number, requests?: Trip[]) {
     for (let i = this.incidents.active.length - 1; i >= 0; i--) {
       const entry = this.incidents.active[i]
       if (entry.end <= this.time) this.clearIncident(entry.id)
@@ -402,8 +417,11 @@ export class Simulation {
     if (!controlled) {
       this.heldDemand = demandMinute !== undefined
       if (this.tick % perMinute === 0) this.commutes.advance(this.time)
-      this.walk.step(this.time, this.journeys)
-      this.transit.step(this.time, this.pending, this.journeys)
+    }
+    if (!controlled || requests) {
+      const log = controlled ? undefined : this.journeys
+      this.walk.step(this.time, log)
+      this.transit.step(this.time, this.pending, log)
     }
     if (this.tick % admissionTicks === 0) {
       if (!controlled) {
@@ -420,9 +438,9 @@ export class Simulation {
             const match = this.commutes.take(trip, this.rng)
             if (match) trip.commute = match
           }
-        this.pending.push(
-          ...this.transit.assign(this.walk.assign(fresh, this.rng), this.rng, this.pending),
-        )
+        this.assignModes(fresh)
+      } else if (requests) {
+        this.assignModes(requests)
       }
       this.admission.beginPass()
       if (this.pending.length) this.pending = this.pending.filter((trip) => !this.spawn(trip))

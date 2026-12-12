@@ -1,3 +1,4 @@
+import { loseRider } from './model.ts'
 import { recordBoardings } from './boarding.ts'
 import type { Trip } from '../core/demand.ts'
 import type { Direction, Line, Rider, ServiceRun, TransitState } from './model.ts'
@@ -23,7 +24,7 @@ export class ServiceOperations {
   approach(rider: Rider, time: number) {
     const leg = rider.legs[rider.leg]
     if (!beginWalk(this.network, rider, time)) {
-      this.state.totals.lost++
+      loseRider(this.state, rider)
       return
     }
     const queue = (this.state.queues[leg.from] ??= [])
@@ -39,7 +40,7 @@ export class ServiceOperations {
       if (r.legs[r.leg].to !== stop) return true
       if (++r.leg === r.legs.length) {
         if (beginWalk(this.network, r, time)) this.state.walking.push(r)
-        else this.state.totals.lost++
+        else loseRider(this.state, r)
       } else this.approach(r, time)
       return false
     })

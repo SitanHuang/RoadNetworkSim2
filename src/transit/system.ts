@@ -6,7 +6,7 @@ import type { City } from '../core/model.ts'
 import type { Trip, Random } from '../core/demand.ts'
 import type { JourneyLog } from '../core/district-trips.ts'
 import type { Graph } from '../core/routes.ts'
-import { counts, initialState } from './model.ts'
+import { counts, initialState, loseRider } from './model.ts'
 import type { TransitState, TransitFrame, Rider } from './model.ts'
 import { TransitNetwork } from './network.ts'
 import { ServiceOperations } from './operations.ts'
@@ -117,9 +117,21 @@ export class TransitSystem {
       }
       network.refresh(trip.start)
       examined.clear()
-      const itinerary = planJourney(network, state, this.occupied, trip, rng, examined, waits)
+      const trial = trip.trial?.passenger
+      const preferences = trial?.preferences ?? rng
+      const itinerary = planJourney(
+        network,
+        state,
+        this.occupied,
+        trip,
+        preferences,
+        examined,
+        waits,
+      )
       const choice = itinerary && !commute ? modeChoice(network, trip, itinerary, waits) : undefined
-      const chosen = commute ? !!itinerary : choice !== undefined && rng.draw() < choice.probability
+      const chosen = commute
+        ? !!itinerary
+        : choice !== undefined && preferences.draw() < choice.probability
       const survey = (state.survey ??= beginSurvey(trip.start))
       if (!survey.requests) survey.start = trip.start
       observeChoice(
@@ -157,6 +169,10 @@ export class TransitSystem {
       }
       if (trip.fixture) r.fixture = trip.fixture
       r.districtMode = riderMode(r, network)
+      if (trial) {
+        trial.choose(r.parkingNode ? 'parkRide' : r.districtMode)
+        r.finishTrial = trial.finish
+      }
       if (trip.entry) r.entry = trip.entry
       if (trip.exit) r.exit = trip.exit
       state.totals.chosen++
@@ -194,7 +210,7 @@ export class TransitSystem {
       delete state.driving[trip.parkRide]
       if (rider.pickup) {
         if (!success) {
-          state.totals.lost++
+          loseRider(state, rider)
           return
         }
         rider.drive = time - rider.ready
@@ -226,13 +242,13 @@ export class TransitSystem {
         this.operations.approach(rider, time)
       } else {
         this.reserve(rider, -1)
-        state.totals.lost++
+        loseRider(state, rider)
       }
     } else {
       const index = state.runs.findIndex((run) => run.id === trip.busRun)
       if (index === -1) return
       const run = state.runs[index]
-      if (!success) state.totals.lost += run.riders.length
+      if (!success) for (const rider of run.riders) loseRider(state, rider)
       if (!success || !this.operations.arrive(run, time)) state.runs.splice(index, 1)
     }
   }
@@ -240,12 +256,12 @@ export class TransitSystem {
   private cleanup(time: number) {
     if (this.state.boardings) expireBoardings(this.state.boardings, time)
     expireActivity(this.state, time)
-    const { queues, parked, totals } = this.state
+    const { queues, parked } = this.state
     for (const [stop, queue] of Object.entries(queues)) {
       queues[+stop] = queue.filter((r) => {
         const line = this.network.lines.get(r.legs[r.leg].line)!
         if (time - r.ready <= Math.max(1800, 3 * line.headway)) return true
-        totals.lost++
+        loseRider(this.state, r)
         return false
       })
     }
@@ -308,7 +324,7 @@ export class TransitSystem {
       this.network.nodes.get(stop) !== node ||
       !this.network.parkingAccess.has(stop)
     ) {
-      this.state.totals.lost++
+      loseRider(this.state, rider)
       return
     }
     spaces.splice(index, 1)
@@ -331,6 +347,7 @@ export class TransitSystem {
 
   private complete(rider: Rider, trips?: JourneyLog) {
     const { state } = this
+    rider.finishTrial?.(rider.ready)
     state.totals.completed++
     const parking = rider.parkedUntil
       ? { stop: rider.legs[0].from, until: rider.parkedUntil }

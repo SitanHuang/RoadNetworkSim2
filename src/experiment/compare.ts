@@ -1,12 +1,12 @@
+import { admissionSeconds } from '../core/entry-queues.ts'
 import { Approaches } from './approaches.ts'
 import type { City } from '../core/model.ts'
 import { Random } from '../core/demand.ts'
 import type { Surge, Trip } from '../core/demand.ts'
 import { Simulation, dt } from '../core/simulation.ts'
-import { vehicleFor } from '../core/vehicles.ts'
 import { matchAccess } from './access.ts'
 import { report } from './outcomes.ts'
-import type { Comparison, Sample } from './outcomes.ts'
+import type { Comparison, Plan, Sample } from './outcomes.ts'
 export type { Outcome, Origin, Comparison } from './outcomes.ts'
 
 export interface TrialSpec {
@@ -20,12 +20,13 @@ export interface TrialSpec {
   events?: Surge[]
   warmup?: number
   limit?: number
+  multimodal?: boolean
 }
 
 function assign(trip: Trip, id: number, rng: Random) {
-  trip.vehicle ??= vehicleFor(trip.purpose, rng.draw())
+  const vehicleDraw = trip.vehicle ? undefined : rng.draw()
   const draw = rng.draw()
-  trip.trial = { id, profile: draw < 0.25 ? 1 : draw < 0.5 ? 2 : 0, style: rng.draw() }
+  trip.trial = { id, vehicleDraw, profile: draw < 0.25 ? 1 : draw < 0.5 ? 2 : 0, style: rng.draw() }
 }
 
 // Both simulations advance against one demand stream. The stream and driver
@@ -36,8 +37,18 @@ export function compare(spec: TrialSpec, progress?: (fraction: number) => void):
   const begin = Math.max(0, start - warmup * 60)
   const end = start + minutes * 60,
     deadline = limit * 60
-  const before = new Simulation({ ...spec.before, transit: undefined }, begin, seed)
-  const after = new Simulation({ ...spec.after, transit: undefined }, begin, seed)
+  function network(city: City) {
+    const sim = new Simulation(
+      spec.multimodal ? city : { ...city, transit: undefined },
+      begin,
+      seed,
+    )
+    // Trial cars keep their request IDs. Scheduled buses use a separate range.
+    if (spec.multimodal) sim.next = 1 << 30
+    return sim
+  }
+  const before = network(spec.before)
+  const after = network(spec.after)
   const approaches = new Approaches(before, after)
   before.demand.events = spec.events ?? []
   const adapt = matchAccess(before, after)
@@ -48,38 +59,88 @@ export function compare(spec: TrialSpec, progress?: (fraction: number) => void):
     first = 0,
     unresolved = 0
 
-  function observe(sim: Simulation, scenario: 'before' | 'after') {
-    sim.observeTrip = (trip, arrival) => {
-      if (trip.start < start || trip.start >= end) return
+  function participant(sim: Simulation, plan: Plan) {
+    const pending: Trip[] = []
+    function finish(id: number, departure: number, arrival?: number) {
+      if (departure < start || departure >= end) return
       unresolved--
-      const elapsed = (arrival ?? sim.time) - trip.start
+      const elapsed = (arrival ?? sim.time) - departure
       if (elapsed > deadline + 1e-6) return
-      samples[trip.trial!.id - first][scenario] =
-        arrival === undefined ? null : Math.round(elapsed * 10) / 10
+      samples[id - first][plan] = arrival === undefined ? null : Math.round(elapsed * 10) / 10
+    }
+    sim.observeTrip = (trip, arrival) => {
+      if (!trip.parkRide && !trip.busRun) finish(trip.trial!.id, trip.start, arrival)
+    }
+    function exists(place: number, node: number) {
+      return place < 0 ? sim.graph.nodes.has(node) : sim.demand.gates.has(place)
+    }
+    function request(trip: Trip, sample?: Sample) {
+      if (!spec.multimodal) return sim.request(trip)
+      const { id } = trip.trial!
+      const departure = trip.start
+      if (!exists(trip.source, trip.origin) || !exists(trip.destination, trip.target)) {
+        if (sample) sample.modes![plan] = 'unavailable'
+        finish(id, departure)
+        return
+      }
+      // The walk draw is independent of route availability. Choices for one
+      // request cannot shift the preference draws of later travellers.
+      const preferences = new Random(seed ^ Math.imul(id, 0x9e3779b1))
+      trip.trial = {
+        ...trip.trial!,
+        passenger: {
+          walkDraw: preferences.draw(),
+          preferences,
+          choose(mode) {
+            if (sample) sample.modes![plan] = mode
+          },
+          finish(arrival) {
+            finish(id, departure, arrival)
+          },
+        },
+      }
+      pending.push(trip)
+    }
+    return {
+      request,
+      step() {
+        if (spec.multimodal) sim.stepWithPassengers(pending)
+        else sim.step(0, true)
+        pending.length = 0
+      },
     }
   }
-  observe(before, 'before')
-  observe(after, 'after')
+  const a = participant(before, 'before')
+  const b = participant(after, 'after')
 
   const duration = end + deadline - begin
   let percent = 0
   while (before.time < end + deadline && (before.time < end || unresolved)) {
     const time = before.time
-    if (before.tick % 5 === 0) {
-      const requests = before.demand.generate(time, dt * 5, scale, demand, spec.demandMinute)
+    if (before.tick % (admissionSeconds / dt) === 0) {
+      const requests = before.demand.generate(
+        time,
+        admissionSeconds,
+        scale,
+        demand,
+        spec.demandMinute,
+      )
       for (const trip of requests) {
         assign(trip, ++sequence, drivers)
+        let sample: Sample | undefined
         if (time >= start && time < end) {
           first ||= sequence
-          samples.push({ source: trip.source })
+          sample = { source: trip.source }
+          if (spec.multimodal) sample.modes = { before: 'road', after: 'road' }
+          samples.push(sample)
           unresolved += 2
         }
-        before.request(trip)
-        after.request(adapt(trip))
+        b.request(adapt(trip), sample)
+        a.request(trip, sample)
       }
     }
-    before.step(0, true)
-    after.step(0, true)
+    a.step()
+    b.step()
     if (before.time > start && before.time <= end && before.tick % (60 / dt) === 0) {
       approaches.record('before', before.roadSamples.last)
       approaches.record('after', after.roadSamples.last)
