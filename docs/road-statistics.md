@@ -10,6 +10,24 @@ Press **T** and click a road name under **Queues by approach**. The direction in
 
 For a rolling period, the queue count is averaged over recorded minutes in each direction before the two directions are compared. The current length and lane count are used even when the layout has changed. Quiet minutes count towards the average and missing samples are omitted.
 
+## Spillback
+
+**Traffic → Spillback** highlights the road a driver could not enter because a queue occupied the receiving lane. At city scale, a dot marks the entry junction. Compare **Speed** with **Spillback** on a short street. One car at a red light can bring the average speed to zero and still leave room for incoming traffic. There can also be a long queue with no spillback readings if nobody tried to enter.
+
+In **Statistics → Spillback**, the eight directions with the most blocked readings are listed. Click the receiving road for the directional counts or the entry junction to inspect its approaches. In the inspector, **Exit full** describes a driver trying to leave the selected road. **Spillback at** describes drivers trying to enter it. The two counts can differ since they refer to opposite ends of the section.
+
+Every ten seconds, a reading is recorded against the receiving direction if all of the following hold.
+
+- The first vehicle in an incoming lane is within two metres of its stopping position and is waiting for space.
+- The limiting vehicle is still on the intended receiving road.
+- Both vehicles are travelling below 1.4 m/s.
+
+A red signal or a lane obstruction alone does not count. Several drivers waiting to enter the same direction count once. A ten-second interval can miss shorter interruptions. A positive reading indicates that an entry was blocked at the sampling instant. It does not measure lost vehicle capacity per hour.
+
+The map distinguishes one reading from repeated blocks. The darkest band requires two or more blocked readings and at least 10% of observed samples. The more severe direction sets the colour, with ties resolved by the larger fraction. These bands are display choices. Quiet periods contribute to the denominator. Old saves retain their existing road history, and spillback coverage starts when the simulation resumes.
+
+The [sampler](../src/core/road-samples.ts) records at most six blocked entries per direction per minute. In a packed frame, negative words from −1 to −6 store this count and the existing green counts start at −256. In the [queue archive](../src/city/queue-history.ts), bits 22–24 of the directional header store the count. Bits 3–5 of the shared sample count store coverage, so older data has zero coverage. A direction opened during the minute has at most as many readings as its own sample count.
+
 ## Traffic timeline
 
 Open **Timeline** on **Traffic** or **Volume**. Drag across the chart or focus it and press the arrow keys. **Home** and **End** select the first and last intervals. Switch between Traffic and Volume to compare queues with throughput during the same interval. The simulation can keep running. Live vehicles and signals are hidden until you leave the timeline with **Esc** or **Close**.

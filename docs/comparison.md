@@ -52,6 +52,12 @@ For each arm, **From** gives the upstream junction. If the signed road ID or eit
 
 **Missed A** and **Missed B** give [missed greens](junctions.md#missed-greens) out of completed greens that began with a queue. Each approach counts separately, even for arms sharing green. **0 / 0** means no qualifying green ended in the period. **No signal** indicates another form of control. The queue columns give vehicle-minutes estimated from ten-second readings. Both measurements cover the departure window. The additional time allowed for individual trips to finish contributes only to the trip outcomes.
 
+### Spillback
+
+A separate table lists the largest changes in [blocked entries](road-statistics.md#spillback), including at junctions without signals. Counts are taken every ten seconds during the departure window. A section is paired only when the signed road ID and both junction IDs agree. Unpaired sections follow paired sections in the ranking. A dash identifies a section missing from one layout. Click the junction where entry was blocked to inspect the upstream approaches.
+
+In the [short approach test](../test/experiment.test.ts), a 46 m section ends at a signal on a 90-second cycle. Reducing the crossing street’s share from 60% to 25% reduced spillback at the previous junction from 36 of 60 readings to 4 of 60. This test includes no traffic on the crossing street. With opposing demand, check missed greens and queue time on the other approaches too.
+
 ### Roosevelt Road
 
 Open Chicago at 18:30 on Friday. Under **Statistics → 1h → Missed greens**, inspect junction 3275 on W Roosevelt Rd. Change **Main share** from 50% to 60%. In **Statistics → Compare plans**, select **Use previous layout**. Run a 15-minute comparison with a five-minute warm-up and a 30-minute deadline. Both plans start with empty roads at 18:25, so the result can differ from the live Friday queues.

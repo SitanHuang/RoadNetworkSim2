@@ -185,6 +185,12 @@ In the 18:30 save from `8e3811d`, the ramp at West North Avenue ended in lane 3 
 
 To repeat the comparison, export the starting state with `git show 8e3811d:src/presets/chicago-rush.json.gz > /tmp/north.json.gz`. Run `node --experimental-strip-types scripts/merge-study.mjs /tmp/north.json.gz` with each version of the simulation. Keep the measurement script from this revision in both runs. Each simulation step is counted, so a short stop can appear here even if it falls between ten-second readings. Other interchanges also follow the revised rule, so downstream demand can differ.
 
+## Spillback
+
+In the **18:30** start, select **Traffic → Spillback → 15m**. Four directions had at least one [blocked entry](road-statistics.md#spillback) from 18:15 to 18:30. Only one of them had a single lane. At the W North Ave exit, section 4410, entry was blocked in 14 of 90 readings. Of the 20 blocked readings in the preceding hour, 14 fell in the final 15 minutes.
+
+In the next ten minutes, the [street study](../scripts/street-study.mjs) found one reading at the W Roosevelt Rd entrance, section 4435. During those ten minutes, 2,393 occupied readings on single-lane sections were below 20% of the speed limit. Low speeds alone give little evidence that a queue is blocking another road.
+
 ## Single-lane approaches
 
 Run `node --experimental-strip-types scripts/street-study.mjs` from the repository root to resume the 18:30 save for ten minutes. The 1,325 open sections with one lane per direction include one-way ramps. At each of 60 ten-second samples, both directions are combined for speed, and the higher directional share is used for queue storage.
