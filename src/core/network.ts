@@ -14,6 +14,12 @@ type Options = Partial<Pick<Road, 'name' | 'lanes' | 'speed' | 'oneWay' | 'bridg
 type Cut = { along: number, point: Point, node?: number, road?: Road, pos?: number }
 
 export function addRoad(city: City, points: Point[], kind: Kind, options: Options = {}): Road[] {
+  return addSections(city,points,kind,options,[])
+}
+
+export type Span={from:number,to:number,coveredFrom:number,coveredTo:number}
+
+export function addSections(city:City,points:Point[],kind:Kind,options:Options,spans:Span[]):Road[] {
   const pts: Point[] = []
   for (const p of points) if (!pts.length || distance(p, pts[pts.length - 1]) > 1e-6) pts.push({ x: p.x, y: p.y })
   if (pts.length < 2) throw new Error('A road needs at least two distinct points.')
@@ -27,12 +33,23 @@ export function addRoad(city: City, points: Point[], kind: Kind, options: Option
   const start = endCut(city, pts[0], 0)
   const end = closed ? { ...start, along: total } : endCut(city, pts[pts.length - 1], total)
   const cuts = [start, end]
+  const onDeck=(d:number)=>spans.some(s=>d>s.from&&d<s.to)
+  function overpass(d:number) {
+    const span=spans.find(s=>d>s.from&&d<s.to)
+    if(!span)return false
+    // Shorten a setback to reach a bank-side junction, but keep enough
+    // room between the two approaches for a legal road segment.
+    if(d<span.coveredFrom&&span.to-d>=MIN)span.from=d
+    else if(d>span.coveredTo&&d-span.from>=MIN)span.to=d
+    else return true
+    return false
+  }
   if (!bridge) {
     for (const r of city.roads) if (!r.bridge)
-      for (const x of crossings(pts, r.points)) cuts.push(roadCut(city, r, x.pos, x.along, x.point))
+      for (const x of crossings(pts, r.points))if(!overpass(x.along))cuts.push(roadCut(city, r, x.pos, x.along, x.point))
     for (const n of city.nodes) {
       const hit = project(pts, n)
-      if (hit.distance <= SNAP && city.roads.some(r => !r.bridge && (r.a === n.id || r.b === n.id)))
+      if (hit.distance <= SNAP && city.roads.some(r => !r.bridge && (r.a === n.id || r.b === n.id))&&!overpass(hit.along))
         cuts.push({ along: hit.along, point: { x: n.x, y: n.y }, node: n.id })
     }
   }
@@ -47,6 +64,13 @@ export function addRoad(city: City, points: Point[], kind: Kind, options: Option
     else throw new Error(TOO_CLOSE)
   }
   if (merged.length < 2) throw new Error(TOO_SHORT)
+  // Where a bank meets a street, use the existing junction as the abutment.
+  // Otherwise insert a separate cut on the dry side of the bank.
+  for(const span of spans)for(const d of [span.from,span.to]) {
+    if(d<=merged[0].along||d>=merged.at(-1)!.along||merged.some(c=>Math.abs(c.along-d)<MIN))continue
+    merged.push({along:d,point:at(pts,d)})
+    merged.sort((a,b)=>a.along-b.along)
+  }
 
   const groups = new Map<Road, Cut[]>()
   for (const c of merged) if (c.road) groups.set(c.road, [...groups.get(c.road) ?? [], c])
@@ -64,11 +88,11 @@ export function addRoad(city: City, points: Point[], kind: Kind, options: Option
       id: city.next++, name: options.name ?? '', a: merged[i].node!, b: c.node!,
       points: slice(pts, merged[i].along, c.along), kind,
       lanes: options.lanes ?? defaults.lanes, oneWay: options.oneWay ?? defaults.oneWay,
-      speed: options.speed ?? defaults.speed, bridge, closed: false
+      speed: options.speed ?? defaults.speed, bridge:bridge||onDeck((merged[i].along+c.along)/2), closed: false
     }
     pin(city, road)
     if (length(road.points) < MIN) throw new Error(TOO_SHORT)
-    if (city.roads.some(r => r.bridge === bridge && overlaps(road, r))) throw new Error('The new road would overlap an existing road.')
+    if (city.roads.some(r => r.bridge === road.bridge && overlaps(road, r))) throw new Error('The new road would overlap an existing road.')
     city.roads.push(road)
     return road
   })
@@ -193,7 +217,7 @@ function marks(points: Point[]) {
   return out
 }
 
-function slice(points: Point[], from: number, to: number): Point[] {
+export function slice(points: Point[], from: number, to: number): Point[] {
   const m = marks(points), out = [at(points, from)]
   for (let i = 1; i < points.length - 1; i++) if (m[i] > from + 1e-6 && m[i] < to - 1e-6) out.push({ ...points[i] })
   out.push(at(points, to))
