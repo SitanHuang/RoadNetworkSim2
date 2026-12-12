@@ -19,7 +19,7 @@ import {
 } from '../roads/queue-frequency.ts'
 import { queuePressure, pressureBands } from '../roads/queue-pressure.ts'
 import { heading } from '../roads/direction.ts'
-import { directionTotals, historicalRoad } from '../roads/history.ts'
+import { historicalDirection, historicalRoad } from '../roads/history.ts'
 import { flows, speeds } from './drawing.ts'
 
 export function roadMetrics(game: Game, road: Road) {
@@ -40,10 +40,7 @@ function mapMetrics(game: Game, road: Road, v: View, edge?: Edge) {
       const { speed, count, flow } = game.sim.traffic.get(edge.id)!
       return { count, flow, ratio: (3.6 * speed) / road.speed }
     }
-    const values = directionTotals(game, edge.id, v.mapMinutes)
-    if (!values?.samples) return
-    const { count, relativeSpeed, exits, samples } = values
-    return { count, ratio: count ? relativeSpeed / (10 * count) : 0, flow: exits / samples }
+    return historicalDirection(game, edge.id, v.mapMinutes)
   }
   return v.mapMinutes ? historicalRoad(game, road, v.mapMinutes) : roadMetrics(game, road)
 }

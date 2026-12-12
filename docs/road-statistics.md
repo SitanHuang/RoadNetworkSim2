@@ -16,6 +16,8 @@ Select **By direction** on Traffic or Volume. At 0.5 screen pixels per metre or 
 
 For example, on W Roosevelt Rd (3282) in the Chicago Friday start, the combined speed from 18:15 to 18:30 was 18% of the limit. Westbound vehicles contributed 17 observations at 92% of the limit. Eastbound vehicles contributed 335 at 14%. The combined result is weighted by vehicle observations. Drivers held in the eastbound queue could be observed at several consecutive samples.
 
+In the road inspector under **Queues**, one row per open direction is shown below the period buttons, even at city scale. The speed percentage and exit rate are calculated from the same [direction totals](../src/ui/roads/history.ts) as the map. **Exits** gives the total for the period. Hover over it for the rate per recorded minute. **Queued** counts ten-second readings with at least one queued vehicle, while **Storage** gives the mean share of lane space used by the queue. For eastbound traffic on 3282, a queue was present in 56 of 90 readings but occupied only 4.4% of lane space on average.
+
 ## Spillback
 
 **Traffic → Spillback** highlights the road a driver could not enter because a queue occupied the receiving lane. At city scale, a dot marks the entry junction. Compare **Speed** with **Spillback** on a short street. One car at a red light can bring the average speed to zero and still leave room for incoming traffic. There can also be a long queue with no spillback readings if nobody tried to enter.

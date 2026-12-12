@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { Game } from '../src/city/game.ts'
 import { recordRoadStats } from '../src/city/road-history.ts'
+import { speedSummary } from '../src/ui/roads/speed.ts'
 import { View } from '../src/ui/view.ts'
 import { roadColor, roadHint } from '../src/ui/map/network.ts'
 import { flows, speeds } from '../src/ui/map/drawing.ts'
@@ -45,7 +46,8 @@ test('opposing vehicles on the same section can be stopped or free flowing indep
 })
 
 test('each direction has its own history, signal evidence and sample size', () => {
-  const { game, sim, forward, back, v, color, hint } = scene()
+  const { game, sim, forward, back, v, color, hint, road } = scene()
+  assert.match(speedSummary(game, road, 15), /No history/)
   back.count = 1
   back.speed = 0
   forward.lanes[0] = Array.from(
@@ -66,6 +68,12 @@ test('each direction has its own history, signal evidence and sample size', () =
   sim.roadSamples.sample()
   sim.tick = 150
   recordRoadStats(game)
+  const report = speedSummary(game, road, 15)
+  const cells = report.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ')
+  assert.match(cells, /E → 2 0% 2 6\/6/)
+  assert.match(cells, /W → 1 0% 16 0\/6/)
+  assert.match(report, /24 vehicle observations/)
+  assert.match(report, /1 vehicle observation ·/)
   v.mapMinutes = 15
   assert.equal(color(5), speeds[0][0])
   assert.equal(color(-5), '#d8a496')
@@ -78,4 +86,18 @@ test('each direction has its own history, signal evidence and sample size', () =
   assert.match(hint(), /2.0 veh\/min.*16.0 veh\/min/s)
   v.zoom = 0.1
   assert.match(hint(), /18.0 veh\/min/)
+})
+
+test('a quiet one-way road has one row and no measured speed', () => {
+  const city = corridor()
+  city.roads[0].oneWay = true
+  const game = new Game(city, 0)
+  recordRoadStats(game)
+  game.sim.roadSamples.endSnapshot()
+  game.sim.roadSamples.sample()
+  game.sim.tick = 150
+  recordRoadStats(game)
+  const report = speedSummary(game, game.city.roads[0], 1440)
+  assert.doesNotMatch(report, /Both directions|W → 1/)
+  assert.match(report.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' '), /E → 2 — 0 0\/1 0.0%/)
 })

@@ -170,6 +170,19 @@ export function directionTotals(game: Game, id: number, minutes: number) {
   if (slot) return mapTotals(log, slot, minutes, firstRoadMinute(game, minutes))
 }
 
+export function historicalDirection(game: Game, id: number, minutes: number) {
+  const values = directionTotals(game, id, minutes)
+  if (!values?.samples) return
+  const { count, relativeSpeed, exits, samples } = values
+  return {
+    count,
+    exits,
+    samples,
+    ratio: count ? relativeSpeed / (10 * count) : 0,
+    flow: exits / samples,
+  }
+}
+
 export function averageQueue(game: Game, id: number, minutes: number) {
   const totals = directionTotals(game, id, minutes)
   if (totals?.samples) return totals.queue / (totals.samples * queueScale)
