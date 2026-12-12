@@ -1,3 +1,5 @@
+import type { Driveway } from './frontage.ts'
+import { streetLots } from "./frontage.ts"
 import { center, distance, inside, project } from './geometry.ts'
 import { SpatialIndex, bounds } from './space.ts'
 import type { City, Junction, Use, Zone } from './model.ts'
@@ -16,6 +18,8 @@ export class Random {
 }
 
 export interface Trip {
+  entry?: Driveway
+  exit?: Driveway
   origin: number
   target: number
   source: number
@@ -75,6 +79,8 @@ function access(zone: Zone, graph: Graph, nodes:SpatialIndex<Junction>) {
 type Pair = { home: Zone, site: Zone, weight: number }
 type Stream = { pair: Pair, rate: number, outbound: boolean, purpose: string }
 export class Demand {
+  lots:ReturnType<typeof streetLots>["lots"]
+  driveways:ReturnType<typeof streetLots>["access"]
   gates = new Map<number,number[]>()
   events: Surge[] = []
   private homes:Zone[]
@@ -88,6 +94,9 @@ export class Demand {
 
   constructor(city: City, graph: Graph) {
     this.graph = graph
+    const frontage=streetLots(city)
+    this.lots=frontage.lots
+    this.driveways=frontage.access
     const nodes=new SpatialIndex<Junction>()
     for(const node of graph.nodes.values()) nodes.insert(node,bounds([node]))
     this.homes=city.zones.filter(z=>z.use==='housing')
@@ -157,7 +166,12 @@ export class Demand {
     }
     const origin = gate(source,-1,true)
     const target = gate(destination,origin,false)
-    return {source,destination,origin,target,purpose,start}
+    const choose=(id:number)=>{
+      const options=this.driveways.get(id)!
+      return options.length ? options[Math.floor(rng.draw()*options.length)] : undefined
+    }
+    const entry=choose(source),exit=choose(destination)
+    return {source,destination,origin,target,purpose,start,entry,exit}
   }
 
   generate(time: number, dt: number, scale: number, rng: Random) {

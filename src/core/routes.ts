@@ -108,10 +108,10 @@ export class Graph {
 
   refresh() { this.cache.clear() }
 
-  route(origin: number, target: number, profile = 0, approach = 0): number[] | undefined {
-    if (origin === target) return []
-    const key = origin+'/'+target+'/'+profile+'/'+approach
-    if (!this.cache.has(key)) this.cache.set(key, this.search.find(origin,target,profile,approach))
+  route(origin: number, target: number, profile = 0, approach = 0, last = 0): number[] | undefined {
+    if (origin === target && !last) return []
+    const key = origin+'/'+target+'/'+profile+'/'+approach+'/'+last
+    if (!this.cache.has(key)) this.cache.set(key, this.search.find(origin,target,profile,approach,last))
     return this.cache.get(key)
   }
 

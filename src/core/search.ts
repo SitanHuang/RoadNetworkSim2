@@ -126,7 +126,7 @@ export class Search {
     return best
   }
 
-  find(origin:number,target:number,profile:number,approach:number) {
+  find(origin:number,target:number,profile:number,approach:number,last:number) {
     const q=this.open
     q.reset()
     this.goals.fill(Infinity)
@@ -152,7 +152,7 @@ export class Search {
       }
       if(!q.size) return
       parent=q.pop()
-      if(this.links[parent].to.id===target) {
+      if(last ? this.links[parent].id===last : this.links[parent].to.id===target) {
         const path:number[]=[]
         for(let k=parent;k>=0;k=q.parent[k]) path.push(this.links[k].id)
         return path.reverse()

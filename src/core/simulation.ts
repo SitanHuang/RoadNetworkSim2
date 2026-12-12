@@ -52,30 +52,49 @@ export class Simulation {
 
   private spawn(trip: Trip) {
     const {origin,target,start} = trip
-    if (this.time-start > 900 || !this.graph.nodes.has(origin) || !this.graph.nodes.has(target)) {
-      this.fail()
-      return true
-    }
     const draw = this.rng.draw()
     const profile = draw < .25 ? 1 : draw < .5 ? 2 : 0
-    const path = this.graph.route(origin,target,profile)
-    if (!path?.length) { this.fail(); return true }
-    const t = this.traffic.get(path[0])!
-    const lane = chooseLane(t,this.graph.edges.get(path[1]))
-    const tail = t.lanes[lane].at(-1)
-    if (tail && tail.x < 9) return false
+    let entry=trip.entry, exit=trip.exit
+    const first=entry && this.graph.edges.get(entry.edge)
+    const last=exit && this.graph.edges.get(exit.edge)
+    let path:number[]|undefined
+    if(first && last && entry && exit) {
+      if(first===last && entry.x+6<exit.x) path=[first.id]
+      else {
+        const rest=this.graph.route(first.to.id,last.to.id,profile,first.id,last.id)
+        if(rest) path=[first.id,...rest]
+      }
+    }
+    // A cul-de-sac or a turn ban can make a particular driveway inaccessible.
+    // Allow a walk to another entrance before counting an unserved trip.
+    if(!path) {
+      entry=exit=undefined
+      if(this.graph.nodes.has(origin) && this.graph.nodes.has(target))
+        path=this.graph.route(origin,target,profile)
+    }
+    if (!path?.length || this.time-start>900) { this.fail(); return true }
+    const t=this.traffic.get(path[0])!
+    const lane=chooseLane(t,this.graph.edges.get(path[1]))
+    const x=entry?.x??0, line=t.lanes[lane]
+    let slot=line.length
+    while(slot && line[slot-1].x<x) slot--
+    const follower=line[slot]
+    if(slot && line[slot-1].x-x<9 || follower && x-follower.x<8+follower.speed*1.5) return false
     const style = this.rng.draw()
-    const car: Car = { ...trip, path:[...path],lane,id:this.next++,speed:0,x:0,
+    const car: Car = { ...trip, entry, exit, target:exit?last!.to.id:target, path:[...path],lane,id:this.next++,speed:0,x,
       standstill:0,distance:0,delay:this.time-start,profile,gap:1.8-style*.9,
       power:1.1+style, factor:.88+style*.23, changed:0,lastCheck:this.time }
     this.cars.set(car.id,car)
-    t.lanes[lane].push(car)
+    line.splice(slot,0,car)
     return true
   }
 
   private reroute(car: Car, edge: Edge) {
     car.lastCheck = this.time
-    const route = this.graph.route(edge.to.id,car.target,car.profile,edge.id)
+    let delay=0
+    for(let i=1;i<car.path.length;i++) delay+=this.graph.edges.get(car.path[i])!.delay
+    if(delay<45) return
+    const route = this.graph.route(edge.to.id,car.target,car.profile,edge.id,car.exit?.edge)
     if (!route?.length || route[0] === car.path[1]) return
     const cost = (path: number[]) => path.reduce((sum,id) => {
       const e = this.graph.edges.get(id)!
@@ -119,7 +138,7 @@ export class Simulation {
       let next: Traffic | undefined
       let index = 0
       if (!leader && car.path.length>1) {
-        if (this.time-car.lastCheck > 60 && remaining < 120 && car.profile !== 2) this.reroute(car,edge)
+        if (this.time-car.lastCheck > 140+car.id%90 && remaining < 120 && car.profile !== 2) this.reroute(car,edge)
         next = this.traffic.get(car.path[1])!
         index = chooseLane(next,this.graph.edges.get(car.path[2]))
         const tail = next.lanes[index].at(-1)
@@ -131,7 +150,14 @@ export class Simulation {
       }
       const before = car.x
       advance(car,dt,edge.limit,gap,speed)
-      if (car.standstill > 600) {
+      if (car.path.length===1 && car.exit && car.x>=car.exit.x) {
+        car.distance-=car.x-car.exit.x
+        this.completed++
+        t.exits++
+        this.history.finish(car,this.time+dt)
+        this.cars.delete(car.id)
+        lane.splice(i--,1)
+      } else if (car.standstill > 600) {
         this.fail()
         this.cars.delete(car.id)
         lane.splice(i--,1)
@@ -226,8 +252,10 @@ export class Simulation {
           }
         }
       }
+      if(car.exit && this.graph.edges.get(car.exit.edge)?.to.id!==car.target) car.exit=undefined
+      const atExit=car.exit && car.exit.edge===t?.edge.id && car.exit.x>=car.x
       const remaining = t && this.graph.nodes.has(car.target) &&
-        this.graph.route(t.edge.to.id,car.target,car.profile,t.edge.id)
+        (atExit?[]:this.graph.route(t.edge.to.id,car.target,car.profile,t.edge.id,car.exit?.edge))
       if (!t || !remaining) {
         this.fail()
         this.cars.delete(car.id)
