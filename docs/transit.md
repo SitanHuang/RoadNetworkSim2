@@ -34,7 +34,7 @@ Select a service name below a station to switch lines. A duration beside the nam
 
 In **Riders**, passengers aboard all vehicles on the line are grouped by their next transfer, final destination and alighting stop. Only passengers changing services appear in the first group. Choose a destination to trace one current journey. The group counts refer to the entire service even when one route is highlighted.
 
-In **Demand**, searches and departures are counted since the last network revision. Line totals include earlier service. A name or colour change preserves both samples.
+In **Demand**, searches and departures are counted since the last network revision. Line totals include earlier service. A name or colour change preserves both samples, as does the hourly check of bus routes against road access rules.
 
 | Measure | Counting rule |
 | --- | --- |
@@ -51,7 +51,7 @@ Low boarding counts can have different causes. If few searches reach a line, che
 
 Each trip has an origin and a destination. A driveway is used for the pedestrian endpoint when one was sampled from street frontage. Otherwise the endpoint lies between the district centre and its boundary near the station, or at an external gateway. The same [pedestrian network](walking.md) is used for station access, interchange and egress. The station catchments are 400 m on foot for buses and 800 m for rail, based on the conventional service areas in the [Transit Capacity and Quality of Service Manual, part E](https://www.trb.org/publications/tcrp/tcrp_webdoc_6-e.pdf#page=9). The circles on the map are upper bounds. Water, expressways and detours reduce coverage.
 
-The route search is organised in boarding rounds as in [Delling, Pajor and Werneck, 2012](https://www.microsoft.com/en-us/research/publication/round-based-public-transit-routing/). Up to three rides are considered. One candidate with the lowest generalised cost is retained per stop in each round, so a more expensive early arrival that could catch a better connection can be missed. Nearby stations can be linked by a walk of up to 220 m. A change takes 45 s plus the walk. These interchange rules are game assumptions.
+The route search is organised in boarding rounds as in [Delling, Pajor and Werneck, 2012](https://www.microsoft.com/en-us/research/publication/round-based-public-transit-routing/). Up to three rides are considered. One candidate with the lowest generalised cost is retained per stop in each round, so a more expensive early arrival that could catch a better connection can be missed. For a change between stations, a route of up to 220 m is sought between the entrances. Both platform approaches and a 45 s transfer allowance are added to the walking time. These interchange rules are game assumptions.
 
 Time is valued in equivalent seconds on a train. Separate preferences are drawn per trip from uniform ranges within [UK Department for Transport TAG M3.2, table 1](https://assets.publishing.service.gov.uk/media/666af32effd07973a043d110/tag-unit-m3.2-public-transport-assignment-modelling.pdf#page=20).
 
@@ -71,7 +71,7 @@ The parking cost at a district can be changed in equivalent seconds of driving. 
 
 ## Passenger and vehicle movement
 
-Park-and-ride lots are considered within 7.5 km of the origin. A space is reserved when a trip is chosen. The passenger can reach the platform only after the simulated car arrives, parking takes 90 s and the connecting walk is complete. A failed car leg releases the space. Work, shift, school, event and airport stays last 9, 8, 7, 3 and 12 hours respectively. Other stays last 2 hours. The stay lengths are game assumptions and no return car is generated from the reservation.
+Park-and-ride lots are considered within 7.5 km of the origin. A space is reserved when a trip is chosen. After the car arrives, allow 90 s for parking and add the walk to the platform. A failed car leg releases the space. Work, shift, school, event and airport stays last 9, 8, 7, 3 and 12 hours respectively. Other stays last 2 hours. The stay lengths are game assumptions and no return car is generated from the reservation.
 
 An active walk keeps its route across edits and saves. Moving the boarding platform strands anyone waiting there or walking towards it. Transfers and final walks are checked when passengers alight. If an edit has cut the connection, the journey is counted as lost.
 

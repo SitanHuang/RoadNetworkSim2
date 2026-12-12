@@ -61,3 +61,17 @@ test('observations survive a save and restart from zero after a network edit', (
   })
   assert.equal(saved.sim.transit.frame().survey!.requests, 0)
 })
+
+test('the hourly bus route refresh and a reload retain the player’s choice sample', () => {
+  const city = parallel()
+  city.transit!.lines[1].mode = 'bus'
+  const game = new Game(city)
+  const transit = game.sim.transit
+  transit.step(7 * 3600, [])
+  transit.assign(requests, new Random(120))
+  transit.step(8 * 3600, [])
+  assert.equal(transit.frame().survey!.requests, requests.length)
+  const resumed = Game.load(structuredClone(game.save()))
+  resumed.sim.transit.step(8 * 3600 + 1, [])
+  assert.equal(resumed.sim.transit.frame().survey!.requests, requests.length)
+})

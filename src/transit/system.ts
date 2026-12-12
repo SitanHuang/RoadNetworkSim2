@@ -49,12 +49,16 @@ export class TransitSystem {
   }
 
   replace(city: City, graph: Graph) {
+    delete this.state.survey
+    this.rebuild(city, graph)
+  }
+
+  private rebuild(city: City, graph: Graph) {
     const previous = this.network,
       next = new TransitNetwork(city, graph, city === this.city ? previous.foot : undefined)
     this.city = city
     this.network = next
     reconcile(this.state, previous, next)
-    delete this.state.survey
     this.restore(this.state)
   }
 
@@ -179,7 +183,7 @@ export class TransitSystem {
     const hour = Math.floor(time / 3600)
     if (this.hour !== hour) {
       if (this.city.transit?.lines.some((l) => l.mode === 'bus'))
-        this.replace(this.city, this.network.graph)
+        this.rebuild(this.city, this.network.graph)
       this.hour = hour
     }
     if (Math.floor(state.now) !== Math.floor(time)) this.cached = undefined
