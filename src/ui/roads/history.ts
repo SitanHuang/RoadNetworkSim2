@@ -10,6 +10,7 @@ import {
   quarter,
   ring,
   minuteStride,
+  queueScale,
   bucketStride,
   bucket,
   type Log,
@@ -106,7 +107,7 @@ export function series(game: Game, edgeId: number, minutes = 30) {
     result[index(end) - first] = {
       time: end * 60,
       exits: exits / samples,
-      queue: queue / samples,
+      queue: queue / (samples * queueScale),
       kmh: count ? speed / (10 * count) : undefined,
     }
   })
@@ -167,7 +168,7 @@ export function averageQueue(game: Game, id: number, minutes: number) {
   const slot = log.directions.get(id)
   if (!slot) return
   const totals = mapTotals(log, slot, minutes, firstRoadMinute(game, minutes))
-  if (totals.samples) return totals.queue / totals.samples
+  if (totals.samples) return totals.queue / (totals.samples * queueScale)
 }
 
 // Only visible roads are reduced. A pan, zoom or change between speed and
@@ -218,7 +219,8 @@ export function queueRanking(game: Game, minutes: number) {
   const rows: RankedApproach[] = []
   for (const [id, slot] of log.directions) {
     if (!slot.data) continue
-    const { queue, exits, samples } = mapTotals(log, slot, minutes, first)
+    const { queue: units, exits, samples } = mapTotals(log, slot, minutes, first)
+    const queue = units / queueScale
     if (!queue || (rows.length === 8 && queue <= rows[7].queue)) continue
     const edge = graph.edges.get(id)!
     let rank = rows.length

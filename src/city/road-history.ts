@@ -1,8 +1,15 @@
+import { QueueHistory } from './queue-history.ts'
+import { forEachSample, type RoadSample } from '../core/road-samples.ts'
 import type { Edge, Graph } from '../core/routes.ts'
 import type { Game } from './game.ts'
 import { Reader, Writer, type RoadArchive } from './road-archive.ts'
 
 export type { RoadArchive } from './road-archive.ts'
+type RoadHistoryArchive = RoadArchive & { queueScale?: number; constraints?: RoadArchive }
+
+// A full minute has six ten-second measurements. Store the mean queue
+// in sixths of a vehicle so a brief stop survives integer compression.
+export const queueScale = 6
 
 export const detailed = 180
 export const day = 1440
@@ -49,7 +56,8 @@ export type Log = {
   mixStart: number
   map: Map<number, Average>
   mapMinutes: number
-  archive?: RoadArchive
+  constraints: QueueHistory
+  archive?: RoadHistoryArchive
 }
 const readings = new WeakMap<Game, Log>()
 
@@ -63,6 +71,7 @@ function createLog(graph: Graph, minute: number): Log {
     minute,
     graph,
     directions: new Map(),
+    constraints: new QueueHistory(),
     mix: [],
     mixBytes: 0,
     mixStart: minute + 1,
@@ -148,28 +157,36 @@ export function recordRoadStats(game: Game) {
   log.mix[minute % day] = mix
   log.archive = undefined
   log.map.clear()
+  const { last, lastSamples } = game.sim.roadSamples
+  log.constraints.record(minute, lastSamples, last)
+  const observations = new Map<number, RoadSample>()
+  forEachSample(last, (id, reading) => observations.set(id, reading))
   const newQuarter = markMinute(log, minute)
   const index = bucket(minute) % buckets
   const k = (minute % ring) * minuteStride
   const q = index * bucketStride
   for (const link of game.sim.traffic.values()) {
     const slot = log.directions.get(link.edge.id)!
-    if (!slot.data && !link.flow && !link.count && !link.queue) continue
+    const reading = observations.get(link.edge.id)
+    // Some legacy and manually sampled frames contain a single snapshot.
+    const count = reading?.count ?? (lastSamples ? 0 : link.count)
+    const queue = reading?.queue ?? (lastSamples ? 0 : link.queue * queueScale)
+    if (!slot.data && !link.flow && !count && !queue) continue
     const { minutes, quarters, relative } = (slot.data ??= allocate())
     minutes[k] = link.flow
-    minutes[k + 1] = link.queue
-    minutes[k + 2] = link.count
-    minutes[k + 3] = Math.round(link.speed * 36)
+    minutes[k + 1] = queue
+    minutes[k + 2] = count
+    minutes[k + 3] = Math.round((reading?.speed ?? link.speed) * 36)
     minutes[k + 4] = link.edge.road.speed
     if (newQuarter) {
       quarters.fill(0, q, q + bucketStride)
       relative[index] = 0
     }
     quarters[q] += link.flow
-    quarters[q + 1] += link.queue
-    quarters[q + 2] += link.count
-    quarters[q + 3] += link.count * minutes[k + 3]
-    relative[index] += (link.count * minutes[k + 3]) / minutes[k + 4]
+    quarters[q + 1] += minutes[k + 1]
+    quarters[q + 2] += count
+    quarters[q + 3] += count * minutes[k + 3]
+    relative[index] += (count * minutes[k + 3]) / minutes[k + 4]
   }
 }
 
@@ -252,7 +269,7 @@ function readRows(
   }
 }
 
-export function exportRoadHistory(game: Game): RoadArchive | undefined {
+export function exportRoadHistory(game: Game): RoadHistoryArchive | undefined {
   const log = history(game)
   if (log.start === log.minute) return
   if (log.archive) return log.archive
@@ -289,15 +306,16 @@ export function exportRoadHistory(game: Game): RoadArchive | undefined {
     writeRows(out, slot.data.minutes, reference)
     writeRows(out, slot.data.quarters, reference, slot.data.relative)
   }
-  log.archive = out.finish()
+  log.archive = { ...out.finish(), queueScale, constraints: log.constraints.save() }
   return log.archive
 }
 
-export function importRoadHistory(game: Game, archive?: RoadArchive) {
+export function importRoadHistory(game: Game, archive?: RoadHistoryArchive) {
   if (!archive) return
   const input = new Reader(archive)
   const { graph, time } = game.sim
   const log = createLog(graph, input.get())
+  log.constraints.restore(archive.constraints)
   log.minute = input.get()
   log.mixStart = input.get()
   if (log.minute > Math.floor(time / 60) || log.start > log.minute)
@@ -328,6 +346,10 @@ export function importRoadHistory(game: Game, archive?: RoadArchive) {
     if (data) {
       readRows(input, data.minutes, reference)
       readRows(input, data.quarters, reference, data.relative)
+      if (!archive.queueScale) {
+        for (let k = 1; k < data.minutes.length; k += minuteStride) data.minutes[k] *= queueScale
+        for (let k = 1; k < data.quarters.length; k += bucketStride) data.quarters[k] *= queueScale
+      }
     }
     const edge = graph.edges.get(id)
     if (edge?.from.id === from && edge.to.id === to)
