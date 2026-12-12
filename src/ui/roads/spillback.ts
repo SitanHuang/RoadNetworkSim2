@@ -35,7 +35,7 @@ type Summary = {
 }
 const cache = new WeakMap<Log, Summary>()
 
-function reading(game: Game, edge: Edge, minutes: number): Reading | undefined {
+export function spillReading(game: Game, edge: Edge, minutes: number): Reading | undefined {
   const row = queueReadings(game, edge.id, minutes)
   if (!row?.spillSamples) return
   const { spillback: blocked, spillSamples: samples } = row
@@ -55,7 +55,7 @@ export function spillTotals(game: Game, minutes: number) {
   const rows: Reading[] = []
   const rank = (r: Reading) => (r.boundary === 'section' && r.blocked ? 1.5 : r.band)
   for (const edge of game.sim.graph.edges.values()) {
-    const row = reading(game, edge, minutes)
+    const row = spillReading(game, edge, minutes)
     if (!row) continue
     const current = roads.get(edge.road.id)
     if (
@@ -113,7 +113,7 @@ export function spillSummary(game: Game, road: Road, minutes: number) {
   for (const id of [road.id, -road.id]) {
     const edge = game.sim.graph.edges.get(id)
     if (!edge) continue
-    const row = reading(game, edge, minutes)
+    const row = spillReading(game, edge, minutes)
     if (row)
       rows.push(
         `<div class="road-line" title="${spillDefinition}"><span>${bearing(edge)} · ${row.boundary === 'section' ? 'Across sections' : row.boundary === 'lanes' ? 'Lane transition' : 'Spillback at'} ${upstream(edge)}</span><span>${fraction(row)}</span></div>`,

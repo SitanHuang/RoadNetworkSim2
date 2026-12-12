@@ -2,7 +2,7 @@ import { progressionTotals, progressionBands, progressionHint } from '../roads/p
 import { timelineColor, timelineHint } from './timeline.ts'
 import { spillTotals, spillHint, spillBands } from '../roads/spillback.ts'
 import { signalTotals, signalReading, signalBands, signalHint } from '../roads/signals.ts'
-import { fadeSpeed, speedEvidence } from '../roads/speed.ts'
+import { fadeSpeed, speedHint } from '../roads/speed.ts'
 import type { Game } from '../../city/game.ts'
 import type { City, Road, Point, Zone } from '../../core/model.ts'
 import { classes } from '../../core/model.ts'
@@ -76,9 +76,7 @@ export function roadHint(game: Game, road: Road, v: View) {
   const unit = v.mapMinutes ? 'vehicle observations' : metrics.count === 1 ? 'vehicle' : 'vehicles'
   const first =
     prefix + Math.round(metrics.ratio * 100) + '% of limit · ' + metrics.count + ' ' + unit
-  if (!v.mapMinutes) return first
-  const [exits, ...evidence] = speedEvidence(game, road, v.mapMinutes)
-  return [first + ' · ' + exits, ...evidence].join('\n')
+  return speedHint(game, road, v.mapMinutes, first)
 }
 
 export function drawZones(

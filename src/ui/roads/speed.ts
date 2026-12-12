@@ -3,7 +3,8 @@ import type { Road } from '../../core/model.ts'
 import { num } from '../html.ts'
 import { heading } from './direction.ts'
 import { historicalRoad, directionTotals } from './history.ts'
-import { queueFrequency } from './queue-frequency.ts'
+import { spillHint, spillReading } from './spillback.ts'
+import { leadingConstraint, queueFrequency, queueReadings } from './queue-frequency.ts'
 import { queuePressure } from './queue-pressure.ts'
 
 // Each historical reading can include the same car again. Use the lowest
@@ -56,6 +57,39 @@ export function speedEvidence(game: Game, road: Road, minutes: number) {
       heading(storage.edge) + ' · ' + (100 * storage.share).toFixed(1) + '% mean storage used',
     )
   return values
+}
+
+export function speedHint(game: Game, road: Road, minutes: number, first: string) {
+  if (!minutes) {
+    const peak = queuePressure(game, road, 0)
+    if (!peak?.queued) return first
+    const { edge, queued, share } = peak
+    return (
+      first +
+      '\n' +
+      heading(edge) +
+      ' · ' +
+      num(queued) +
+      ' queued · ≈' +
+      (share * 100).toFixed(1) +
+      '% of storage'
+    )
+  }
+  const [exits, ...evidence] = speedEvidence(game, road, minutes)
+  const lines = [first + ' · ' + exits, ...evidence]
+  for (const id of [road.id, -road.id]) {
+    const edge = game.sim.graph.edges.get(id)
+    if (!edge) continue
+    const row = queueReadings(game, id, minutes)
+    if (!row) continue
+    const reason = leadingConstraint(row)
+    const details = []
+    if (reason) details.push(reason)
+    if (row.greens) details.push(num(row.missed) + ' of ' + num(row.greens) + ' greens missed')
+    if (details.length) lines.push(heading(edge) + ' · ' + details.join(' · '))
+    if (row.spillback) lines.push(spillHint(spillReading(game, edge, minutes)))
+  }
+  return lines.join('\n')
 }
 
 export function speedSummary(game: Game, road: Road, minutes: number) {

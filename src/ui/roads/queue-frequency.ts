@@ -47,13 +47,17 @@ function breakdown(reading: QueueReport) {
     .sort((a, b) => b.count - a.count)
 }
 
+export function leadingConstraint(reading: QueueReport) {
+  return breakdown(reading)[0]?.name
+}
+
 export function frequencyHint({
   edge,
   share,
   reading,
 }: NonNullable<ReturnType<typeof queueFrequency>>) {
-  const dominant = breakdown(reading)[0]
-  const reason = dominant ? ' · ' + dominant.name : ''
+  const dominant = leadingConstraint(reading)
+  const reason = dominant ? ' · ' + dominant : ''
   return (
     heading(edge) +
     ' · Queue at ' +
@@ -70,10 +74,10 @@ export function frequencyHint({
 export function queueSummary(game: Game, id: number, minutes: number) {
   const reading = queueReadings(game, id, minutes)
   if (!reading) return '<td>—</td><td>—</td>'
-  const first = breakdown(reading)[0]
+  const first = leadingConstraint(reading)
   const title =
     num(reading.blocked) + ' of ' + num(reading.samples) + ' ten-second readings had a queue'
-  return `<td title="${title}">${((100 * reading.blocked) / reading.samples).toFixed(1)}%</td><td>${first ? first.name : '—'}</td>`
+  return `<td title="${title}">${((100 * reading.blocked) / reading.samples).toFixed(1)}%</td><td>${first ?? '—'}</td>`
 }
 
 export function queueCauses(game: Game, id: number, minutes: number) {

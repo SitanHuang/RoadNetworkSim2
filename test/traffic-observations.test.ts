@@ -85,6 +85,8 @@ test('queue frequency shows the more frequently stopped direction and reports wh
   assert.doesNotMatch(mapWindowButtons(v), /map-window\/0"/)
   const summary = queueCauses(game, 5, 15)
   assert.match(summary, /Lane blocked/)
+  v.trafficMetric = 'speed'
+  assert.match(roadHint(game, road, v), /Lane blocked/)
   assert.match(summary, /100%/)
   assert.doesNotMatch(queueCauses(game, -5, 15), /Lane blocked/)
   game.edit((city) => {
@@ -254,4 +256,40 @@ test('a ten point gap is coloured on either side of the green time share', () =>
   recordRoadStats(game)
   assert.equal(roadColor(game, game.city.roads[0], v), '#dc8c35')
   assert.equal(roadColor(game, game.city.roads[1], v), '#278375')
+})
+
+test('the speed tooltip separates routine red lights from a blocked entry', () => {
+  const city = corridor()
+  city.nodes[1].control = 'signal'
+  const game = new Game(city, 0)
+  recordRoadStats(game)
+  const view = new View()
+  view.layer = 'speed'
+  view.mapMinutes = 15
+  const { sim } = game
+  const road = city.roads[0]
+  for (const minute of [1, 2]) {
+    sim.roadSamples.arrival(5, false, 0.45, 15)
+    sim.roadSamples.greenEnd(5, minute === 2)
+    sim.roadSamples.endSnapshot()
+    const state = sim.roadSamples.save()
+    const row = state.rows[0][1]
+    row.queue = row.count = 2
+    row.blocked = 1
+    row.holds[holds.indexOf('signal')] = 2
+    if (minute === 2) row.spillback = 1
+    sim.roadSamples.restore(state)
+    sim.roadSamples.sample()
+    sim.tick = minute * 150
+    recordRoadStats(game)
+    const hint = roadHint(game, road, view)
+    assert.match(hint, /Red signal/)
+    if (minute === 1) {
+      assert.match(hint, /0 of 1 greens missed/)
+      assert.doesNotMatch(hint, /Entry blocked/)
+    } else {
+      assert.match(hint, /1 of 2 greens missed/)
+      assert.match(hint, /Entry blocked.*1 of 2/)
+    }
+  }
 })

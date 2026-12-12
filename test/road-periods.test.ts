@@ -313,6 +313,7 @@ test('a stopped car on a long street is shown as a light speed sample, not a ful
   drawRoads(ctx, game, v, [road], overlays(v))
   assert.notEqual(ctx.strokeStyle, speeds[0][0])
   assert.match(roadHint(game, road, v), /0% of limit.*1 vehicle/)
+  assert.match(roadHint(game, road, v), /1 queued.*1\.8% of storage/)
   sample(2, 0, 10, 0)
   drawRoads(ctx, game, v, [road], overlays(v))
   assert.equal(ctx.strokeStyle, speeds[0][0])

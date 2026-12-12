@@ -40,6 +40,23 @@ try {
   assert.match(await north.innerText(), /14 of 90/)
   await shot('spillback-rush-table', 'dialog')
   await page.locator('dialog [data-action=close]').click()
+  await click('traffic-metric/speed')
+  const map = await page.locator('#map').boundingBox()
+  for (const [id, reading] of [
+    [3107, /0 of 7 greens missed/],
+    [4410, /Entry blocked.*14 of 90/],
+  ]) {
+    await page.keyboard.press('Control+f')
+    await page.fill('#query', 'Road ' + id)
+    await click('focus/' + id)
+    await page.mouse.move(map.x + map.width / 2, map.y + map.height / 2)
+    const tip = page.locator('#tip')
+    await tip.waitFor()
+    assert.match(await tip.innerText(), reading)
+    await shot('speed-' + id, '#tip')
+  }
+  await page.keyboard.press('Escape')
+  await click('traffic-metric/spillback')
   await click('rate/300')
   await page.waitForFunction(
     () => document.querySelector('#clock').textContent >= '18:40',
