@@ -76,6 +76,12 @@ The comfortable deceleration `b` is 2 m/s². The same driver draw links the thre
 
 Position is advanced under constant acceleration for up to 0.4 s, with travel limited by available space and time to rest. A red light or an unavailable receiving lane can act as a stationary leader. See [junction control](junctions.md) for turn conflicts and stop positions.
 
+At a straight widening between streets or between avenues, the outside stream can use the added lanes without crossing another stream. [New Zealand Transport Agency research report 398](https://nzta.govt.nz/assets/resources/research/reports/398/docs/398.pdf#page=12) describes how auxiliary lane length, queues and downstream movements influence the use of short lanes. The [entry rule](../src/junctions/lanes.ts) uses those factors with thresholds chosen for this simulation.
+
+- A through driver stays in the continuing lane unless there is a slow tail within 100 m of the entrance. An added lane needs over 2 m more rear clearance to attract the driver. When that lane would end at the next junction, a vehicle length plus 2 m is deducted from its advantage.
+- On a section shorter than 50 m, the 15 m entry margin and 35 m exit margin leave no space for a normal lane change. A driver needing a turn can enter the corresponding lane directly if it is reachable without crossing a parallel stream.
+- Where one outside lane ends on a straight continuation, drivers in the two queues can take turns. The last car on the receiving lane identifies which stream used the previous gap. With no such car, a driver who has waited over two seconds longer gets preference. A driver already crossing retains the movement until clear. This is a game adaptation of [Minnesota DOT’s zipper merge](https://www.dot.state.mn.us/zippermerge/) for slow traffic. The source describes work zones. The thresholds and signal discharge rates have not been calibrated to a particular city.
+
 Lane changes use a simplified [MOBIL](https://traffic-simulation.de/info/info_MOBIL.html) incentive. The benefit to the driver is discounted by braking imposed on the new follower. The nominal threshold is 0.2 m/s² and the braking limit for both vehicles is 4 m/s². Preparing for a turn and avoiding a blockage receive extra weight. The benefit to the former follower is omitted. Lane membership changes at a tick boundary while the lateral movement is interpolated for display.
 
 ## Weather and incidents
@@ -89,4 +95,3 @@ The distance scale for random crashes is based on 6,180,241 police-reported cras
 A queued vehicle is travelling below 1.4 m/s. Entry delay is included in travel time. The road arrival sample excludes scheduled bus runs and the driving legs of park-and-ride trips. Waiting requests, vehicles still en route and failures are excluded from completed-trip percentiles. Check those counts when a change appears to reduce journey times. Requests may expire after 15 minutes waiting to enter. A vehicle travelling below 0.4 m/s for over 10 minutes on a link without a current blockage is recorded as unserved.
 
 A day of one-minute samples is retained. Use [Compare plans](comparison.md) for paired departures on alternative layouts. The city presets have synthetic demand and service levels. Local calibration would require counts, turning movements, journey times and boarding data from the same time period as the network.
-

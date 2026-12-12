@@ -78,7 +78,7 @@ node --experimental-strip-types scripts/green-plans.mjs 1729 1730 1731
 
 In **Beijing · Inner city**, build the [footbridge to 阜成门](walking.md#footbridge-trial-at-阜成门) from (15250, 11709) to the station entrance. Select **Statistics → Compare plans → Use previous layout**, then check **Include walking and scheduled transit**. Set the start to 07:45 and the seed to 7331. Keep the 15-minute window, five-minute warm-up and 30-minute limit. Select 月坛北里 in the origin list to compare trips on foot with those by metro.
 
-The citywide figures from the [replay script](../scripts/footbridge-plans.mjs) use the initial district populations and a demand multiplier of 0.55. The city in the game has already grown for 30 minutes by the time it opens at 07:45, so the requests in a new game can differ from those in the table.
+The citywide figures below were measured at revision `22fc5ca` with the [replay script](../scripts/footbridge-plans.mjs), the initial district populations and a demand multiplier of 0.55. The city in the game has already grown for 30 minutes by the time it opens at 07:45, so the requests in a new game can differ from those in the table.
 
 ```sh
 node --experimental-strip-types scripts/footbridge-plans.mjs 7331 7332 7333
@@ -92,4 +92,20 @@ node --experimental-strip-types scripts/footbridge-plans.mjs 7331 7332 7333
 
 More people switched from road travel to walking than to metro in all three runs. The citywide mean fell slightly in each run, but the number arriving by the deadline fell by one in the first and rose by 24 and four in the others. In the first run, only 12 of the 23 people who switched to walking arrived within 30 minutes. All 23 arrived on time by road under A. A footbridge can make a longer walk possible even when driving would be faster.
 
-For a control run, both plans used the original layout and seed 7331. All 7,425 requests retained their mode. Both plans had 7,129 timely arrivals, two failures and 294 unfinished trips. The mean difference in paired arrival times was zero.
+For a control run at the same revision, both plans used the original layout and seed 7331. All 7,425 requests retained their mode. Both plans had 7,129 timely arrivals, two failures and 294 unfinished trips. The mean difference in paired arrival times was zero.
+
+After the [lane choice changes](model.md), seed 7331 produced the same 7,425 requests. In that run, 23 switched from road travel to walking, seven from road travel to metro and three from metro to road. The number arriving within 30 minutes increased from 7,120 to 7,129. Small differences in merging can affect trips elsewhere on the network.
+
+## Short approach lanes
+
+The [widening study](../scripts/widening-study.mjs) uses the same 46 m approach and leaves the signal timing unchanged. Compare three layouts with the same demand. The original street has one lane per direction. The second layout adds a lane on the short approach. The third carries the second lane through the junction to the end of the route.
+
+| Seed | Trips | Blocked readings by layout | Arrivals within six minutes by layout |
+| --- | ---: | ---: | ---: |
+| 45 | 112 | 36 / 29 / 13 | 82 / 49 / 112 |
+| 46 | 99 | 38 / 33 / 4 | 99 / 45 / 99 |
+| 47 | 116 | 40 / 35 / 14 | 52 / 22 / 116 |
+| 48 | 122 | 35 / 34 / 7 | 77 / 33 / 122 |
+| 49 | 91 | 34 / 33 / 4 | 91 / 57 / 91 |
+
+Each run includes 60 readings. The added lane allowed more cars to wait on the approach, so drivers at the previous junction encountered fewer blocked entries. When both lanes had to merge immediately at the signal, repeated stops and restarts reduced discharge. The six-minute deadline magnifies that difference since a small delay can push a whole group of arrivals past it. The penalty in this layout depends on the [lane and reservation rules](model.md). These figures describe the simulation and should not be used to predict the capacity of a real junction.
