@@ -1,3 +1,4 @@
+import { modeRows } from '../src/experiment/mode-results.ts'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { Game } from '../src/city/game.ts'
@@ -123,4 +124,25 @@ test('the worker receives a frozen reference, survives dialog closure and ignore
   action('run')
   disposeExperiment(game)
   assert.ok(TrialWorker.current.stopped)
+})
+
+test('missing endpoints appear separately from changes of mode', () => {
+  const { game } = fixture()
+  const after = structuredClone(game.city)
+  after.nodes = []
+  after.roads = []
+  const result = compare({
+    before: game.city,
+    after,
+    scale: 1,
+    minutes: 5,
+    start: 28800,
+    seed: 42,
+    multimodal: true,
+  })
+  assert.ok(result.trips > 0)
+  const html = modeRows(result)
+  assert.ok(html.includes('0 of ' + result.trips + ' requests changed mode'))
+  assert.ok(html.includes(result.trips + ' missing an endpoint'))
+  assert.ok(html.includes('No endpoint'))
 })

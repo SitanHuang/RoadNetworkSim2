@@ -1,3 +1,4 @@
+import { modeResults } from './mode-results.ts'
 import { junctionResults } from './junction-results.ts'
 import type { Comparison, Origin } from './outcomes.ts'
 import type { Game } from '../city/game.ts'
@@ -38,7 +39,13 @@ function zones(game: Game, origins: Origin[], improvements: boolean) {
       .join('')}</tbody></table>`
 }
 
-export function results(game: Game, result: Comparison, improvements: boolean, junction?: number) {
+export function results(
+  game: Game,
+  result: Comparison,
+  improvements: boolean,
+  junction?: number,
+  origin?: number,
+) {
   const { before: a, after: b, matched, pairedDelta: delta, trips, gained, lost, limit } = result
   const signals = junctionResults(game, result.junctions, junction)
   if (!trips)
@@ -61,5 +68,5 @@ export function results(game: Game, result: Comparison, improvements: boolean, j
       <p>The capped mean includes every request. Failed and unfinished trips count as ${limit} min each. Arrival times include the wait to enter the network.</p>
       <p>${num(matched)} arrived in both plans${delta === null ? '' : ', with a mean change of ' + shift(delta, decimal) + ' s'}. ${num(gained)} arrived only in B and ${num(lost)} only in A.</p>
     </div><div>${zones(game, result.origins, improvements)}</div>
-  </section>${signals}`
+  </section>${modeResults(result, origin)}${signals}`
 }

@@ -198,11 +198,16 @@ export const city: Record<string, [string, string]> = {
     <p><b>Pin baseline</b> preserves the current period as a dashed line for later comparison. <b>Export CSV</b> includes all retained minute samples regardless of the selected window.</p>`,
   ],
   comparison: [
-    'Road plan comparisons',
+    'Plan comparisons',
     `
     <h3>Reference and candidate plans</h3>
-    <p><b>Statistics → Compare plans</b> tests a road change under fixed demand. Choose <b>Pin current plan</b> to keep layout A, then return to the map and edit layout B. For a change already made, <b>Use previous layout</b> takes A from the undo history.</p>
-    <p>The same departure times, origins, destinations and driver preferences are used in both plans. Routes can differ. A new district in B generates no additional trips. Requests from a deleted district still count. Growth, transit, walking, rain and crashes are disabled. To study a new metro line, use live statistics instead.</p>
+    <p><b>Statistics → Compare plans</b> tests a layout or service change under fixed demand. Choose <b>Pin current plan</b> to keep layout A, then return to the map and edit layout B. For a change already made, <b>Use previous layout</b> takes A from the undo history.</p>
+    <p>The departure times, origin and destination districts and traveller preferences are the same in both plans. Routes can differ. A new district in B generates no additional trips. Requests from a deleted district still count. Growth, rain and crashes are disabled.</p>
+    <h3>Walking and scheduled transit</h3>
+    <p>Roads only is the default. For a footbridge, station or timetable change, check <b>Include walking and scheduled transit</b> before running the comparison. The walking settings and services in each plan apply. Allow enough warm-up time for vehicles to reach intermediate stops.</p>
+    <p>Under <b>Mode choice by origin</b>, choose a district or gateway. The first table gives requests by mode, even if the trip failed. In the second table, Road in A and Metro in B identifies the same people under both plans. Compare arrivals by the deadline and mean capped seconds for that group. This filter applies only to the two mode tables.</p>
+    <p>Road includes taxis and freight. Bus means scheduled service. A transfer between two metro lines counts as Metro. A change from bus to metro counts as Mixed transit. Park and ride includes the drive to the station. A trip ends only after the final walk. No endpoint means a district or external connection is missing.</p>
+    <p>In <b>Beijing · Inner city</b>, try a walking link from the west side of the Second Ring to 阜成门 on Line 2. Run from 07:45 for 15 minutes. Check both Walk and Metro in 月坛北里. A shorter path to the platform can also make the whole trip feasible on foot.</p>
     <h3>Departure window and deadline</h3>
     <p>Both networks start empty. At 08:00 with a five-minute warm-up, traffic starts at 07:55. A 15-minute window includes departures from 08:00 until just before 08:15. With a 30-minute limit, a trip requested at 08:12 has until 08:42 to arrive, including any wait for road space.</p>
     <h3>Results</h3>

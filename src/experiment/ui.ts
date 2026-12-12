@@ -1,3 +1,4 @@
+import { modeRows } from './mode-results.ts'
 import { junctionRows } from './junction-results.ts'
 import type { Game } from '../city/game.ts'
 import type { Surge } from '../core/demand.ts'
@@ -9,8 +10,16 @@ import { results } from './results.ts'
 
 import { startWorker } from '../runtime/launch.ts'
 
-type Settings = Required<Pick<TrialSpec, 'start' | 'minutes' | 'warmup' | 'limit' | 'seed'>>
-type Run = { settings: Settings; revision: number; result: Comparison; junction?: number }
+type Settings = Required<
+  Pick<TrialSpec, 'start' | 'minutes' | 'warmup' | 'limit' | 'seed' | 'multimodal'>
+>
+type Run = {
+  settings: Settings
+  revision: number
+  result: Comparison
+  junction?: number
+  origin?: number
+}
 type State = {
   reference: City
   events: Surge[]
@@ -49,7 +58,7 @@ function pin(game: Game, previous: boolean) {
     demandMinute: game.policy.demandMinute,
     events: structuredClone(game.sim.demand.events),
     source: previous ? 'Previous layout' : 'Revision ' + game.revision,
-    settings: { start, minutes: 15, warmup: 5, limit: 30, seed: 1729 },
+    settings: { start, minutes: 15, warmup: 5, limit: 30, seed: 1729, multimodal: false },
     improvements: false,
     progress: 0,
   })
@@ -67,17 +76,20 @@ function parameters(settings: Settings) {
     <div>${field('warmup', 'Warm-up (min)', warmup, 0, 60)}
       ${field('limit', 'Time limit per trip (min)', limit, 1, 120)}
       ${field('seed', 'Random seed', seed, 0, 4294967295)}</div>
-    </div></section>`
+    </div><label class="line" title="Apply the walking settings and scheduled services in each plan to the same travellers. Longer runs may be needed for transfers.">
+    <input type="checkbox" name="multimodal" ${settings.multimodal ? 'checked' : ''}> Include walking and scheduled transit</label></section>`
 }
 
 function readSettings(): Settings | undefined {
+  let multimodal = false
   const values: Record<string, number> = {}
   for (const input of el('trial-options').querySelectorAll('input')) {
     if (!input.reportValidity()) return
-    values[input.name] = input.valueAsNumber
+    if (input.type === 'checkbox') multimodal = input.checked
+    else values[input.name] = input.valueAsNumber
   }
   const { day, start, minutes, warmup, limit, seed } = values
-  return { start: (day - 1) * 86400 + start / 1000, minutes, warmup, limit, seed }
+  return { multimodal, start: (day - 1) * 86400 + start / 1000, minutes, warmup, limit, seed }
 }
 
 function startTrial(game: Game, state: State, settings: Settings, render: () => void) {
@@ -123,7 +135,14 @@ function startTrial(game: Game, state: State, settings: Settings, render: () => 
 
 function summary(settings: Settings) {
   const { start, minutes, seed, warmup, limit } = settings
-  return `Day ${day(start)} · ${clock(start)}–${clock(start + minutes * 60)} · ${Math.min(start / 60, warmup)} min warm-up · ${limit} min limit · Seed ${seed}`
+  return `Day ${day(start)} · ${clock(start)}–${clock(start + minutes * 60)} · ${Math.min(start / 60, warmup)} min warm-up · ${limit} min limit · Seed ${seed} · ${settings.multimodal ? 'All modes' : 'Roads only'}`
+}
+
+export function selectTrialOrigin(game: Game, id: number) {
+  const run = sessions.get(game)?.previous
+  if (!run?.result.modes) return
+  run.origin = id
+  el('trial-mode-results').innerHTML = modeRows(run.result, id)
 }
 
 export function selectTrialJunction(game: Game, id: number) {
@@ -136,13 +155,13 @@ export function selectTrialJunction(game: Game, id: number) {
 
 export function experimentPanel(game: Game) {
   const state = sessions.get(game)
-  const title = head('Compare road plans', 'close')
+  const title = head('Compare plans', 'close')
   const back = btn('stats', 'Statistics')
   if (!state)
     return `${title}<section>
     <h3>Reference plan A</h3>
-    <p>Pin the current layout and demand. Edit roads, signals or access rules, then return here to compare the two plans with the same trips.</p>
-    <p>Both runs start with empty roads. Growth, transit and incidents are off. The reference and results stay available until you switch cities or reload.</p>
+    <p>Pin the current layout and demand. Edit roads, signals, walking links or transit services, then return here to compare the two plans with the same trips.</p>
+    <p>Both runs start with empty roads. Growth and incidents are off. Walking and scheduled transit are optional. The reference and results stay available until you switch cities or reload.</p>
     <div class="line">${back}${btn('trial/pin', 'Pin current plan', 'solid')}
     ${game.previousLayout ? btn('trial/previous', 'Use previous layout') : ''}</div>
   </section>`
@@ -162,7 +181,7 @@ export function experimentPanel(game: Game) {
       <small>${num(game.city.roads.length)} roads · ${num(game.city.zones.length)} districts · Same requests as A</small></div>
     </div>
     ${state.demandMinute === undefined ? '' : `<p>Routine and gateway demand held at ${clock(state.demandMinute * 60)} in both plans. Events follow the selected day and time.</p>`}
-    <p>Both runs start with empty roads. Demand comes from A. Growth, transit and incidents are off. Repeat with another seed to check sensitivity.</p>
+    <p>Both runs start with empty roads. Demand comes from A. Growth and incidents are off. Repeat with another seed to check sensitivity.</p>
     </section>
     ${parameters(state.settings)}
     <section><div class="line">${back}${btn('trial/clear', 'Clear reference')}
@@ -171,7 +190,7 @@ export function experimentPanel(game: Game) {
       ${previous ? `<p>Last result · Revision ${previous.revision} · ${summary(previous.settings)}</p>` : ''}
       ${previous && previous.revision !== game.revision ? '<p class="bad">The plan has changed since this run. Run again to include the edits.</p>' : ''}
     </section>
-    ${previous ? results(game, previous.result, state.improvements, previous.junction) : ''}`
+    ${previous ? results(game, previous.result, state.improvements, previous.junction, previous.origin) : ''}`
 }
 
 export function experimentAction(command: string, game: Game, render: () => void) {

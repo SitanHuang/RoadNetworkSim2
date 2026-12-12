@@ -552,3 +552,22 @@
   background: var(--tool-selection);
   color: var(--tool-text);
 }
+
+.trial-modes .row > select {
+  width: 62%;
+}
+.trial-modes h3 {
+  margin-block: 8px;
+}
+.trial-share {
+  width: 42%;
+}
+.trial-share i {
+  display: block;
+  height: 5px;
+  background: var(--mute);
+}
+.trial-share i + i {
+  margin-top: 2px;
+  background: var(--accent);
+}

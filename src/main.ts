@@ -21,6 +21,7 @@ import { installTips } from './ui/tips.ts'
 import { walkAction, updateWalk } from './walk/ui.ts'
 import {
   selectTrialJunction,
+  selectTrialOrigin,
   disposeExperiment,
   experimentPanel,
   experimentAction,
@@ -705,6 +706,7 @@ async function change(target: HTMLInputElement) {
     return
   }
   if (dialog.open) {
+    if (key === 'trial-origin') return selectTrialOrigin(game, Number(value))
     if (key === 'trial-junction') return selectTrialJunction(game, Number(value))
     if (key.startsWith('cal/')) {
       if (calendarChange(game, key, value)) await action('events')
