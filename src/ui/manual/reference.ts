@@ -49,7 +49,7 @@ export const reference: Pages = {
     <ol><li>Choose <b>Traffic</b>. In <b>Queues by approach</b>, hover over the longest queue. Click its road name and choose <b>Planned use</b>. The thicker lines carry more of those trips. Click a destination to see where it lies, then press Backspace to return.</li>
     <li>On the road panel, check <b>Queues</b> for the constraint on the first car. Under <b>Turns</b>, follow its planned exit. Use <b>Demand</b> to trace traffic back to its origins and <b>History</b> to compare directions over a period you choose.</li>
     <li>Open the downstream junction from the road panel. Inspect its permitted exits and the queues on the other approaches. If the exit is full, follow the road through to the next junction before adding green time.</li>
-    <li>Open <b>Statistics → Compare plans → Pin current plan</b>. Return to the map. At a signal, try increasing the main share by five percentage points or change the offset at the next signal.</li>
+    <li>Open <b>Statistics → Compare plans → Pin current plan</b>. Return to the map. At a signal, try increasing the main share by five percentage points or change the offset at the next signal. For a quiet side street, try vehicle detection.</li>
     <li>Run the comparison and check both directions. A lower mean trip time can hide a longer queue on a side street. Check how many travellers finished and how many missed the deadline.</li></ol>
     <h3>Other starting points</h3>
     <p>Grow Millbrook, run a transfer experiment in Northmoor or extend the original Beijing streets. The geographic maps also open with terrain alone. Switch cities from the city name. A snapshot is saved before the switch.</p>`,

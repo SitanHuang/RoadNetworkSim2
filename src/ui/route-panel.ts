@@ -18,7 +18,9 @@ function movement(edge: Edge, exit: Edge) {
   if (!cost) return ''
   const control =
     edge.control === 'signal'
-      ? 'Signal'
+      ? edge.phase
+        ? 'Actuated signal'
+        : 'Signal'
       : edge.control === 'stop'
         ? 'Stop'
         : edge.controlWait
@@ -59,7 +61,7 @@ function breakdown(game: Game, path: number[]) {
     ${row('Turns', seconds(estimate.turns))}
     ${row('Extra congestion', seconds(estimate.congestion))}
     ${row('Incidents', seconds(estimate.disruption))}
-    <p>Signal waits are averages over a cycle. Extra congestion is the measured delay beyond the usual wait at a junction.</p>
+    <p>Signal waits are averages over a cycle. For vehicle detection, the initial estimate uses minimum greens. Extra congestion is the measured delay beyond the usual wait at a junction.</p>
     </section>
     <table><thead><tr><th>Road or junction</th><th>Length</th><th>Time</th></tr></thead><tbody>${rows.join('')}</tbody></table>`
   )

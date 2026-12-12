@@ -372,3 +372,16 @@
 .entry-plot:hover + div .entry-reading {
   display: block;
 }
+
+.road-stats .approach-history {
+  margin-top: 6px;
+}
+.approach-history td:nth-child(3) {
+  width: 30%;
+}
+.approach-history .road-share {
+  display: flex;
+}
+.approach-history .road-share i:first-child {
+  background: var(--halted);
+}

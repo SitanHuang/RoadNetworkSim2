@@ -48,9 +48,16 @@ export const streets: Record<string, [string, string]> = {
       <tr><td>Signal</td><td>Main and cross approaches alternate. A green still requires space to leave the junction.</td></tr>
     </tbody></table>
     <p><b>Automatic</b> uses uncontrolled entry below three arms, priority at three arms or where the main road is an expressway, and signals elsewhere. By default the road with the largest product of lane count and speed limit sets the <b>Main axis</b>.</p>
-    <h3>Signal timing</h3>
+    <h3>Fixed time</h3>
     <p>At a four-arm signal, the main arm and its opposite in clockwise order share green. Check the Main and Cross rows at skew junctions. A 60 s <b>Cycle</b> with 60% <b>Main share</b> gives 33 s of main green and 21 s of cross green. Each group gives up 3 s for clearance.</p>
-    <p>The vertical mark indicates the current phase. Increasing <b>Offset</b> advances green. If vehicles arrive five seconds before green at the second of two signals with equal cycles, try increasing the second offset by five seconds. Check the reverse direction too.</p>`,
+    <p>The vertical mark indicates the current phase. Increasing <b>Offset</b> advances green. If vehicles arrive five seconds before green at the second of two signals with equal cycles, try increasing the second offset by five seconds. Check the reverse direction too.</p>
+    <h3>Vehicle detection</h3>
+    <p>Choose a signal and set <b>Timing → Vehicle detection</b> if cars often wait while the other street is empty. Fixed timing is useful when several junctions need coordinated offsets. You can switch back to the saved cycle, split and offset.</p>
+    <p>A vehicle in the last 15 m before the stop line requests green if it still needs to cross. Green stays on the current group until the other group requests it. After at least 7 s of green, a 3 s gap on the green approaches lets the signal change. Both groups then see red for 3 s.</p>
+    <p><b>Main limit</b> caps the remaining main green once a cross-street vehicle is detected. Reduce it to serve the side street sooner. <b>Cross limit</b> does the reverse. A green can last longer than its limit if no one requests the other phase. The amber bar measures time since the request. <b>Last green</b> gives the duration and whether a gap or the limit ended it.</p>
+    <h3>Approach history</h3>
+    <p>Choose 15 minutes to 24 hours and compare the lettered arms. <b>Exits</b> counts vehicles leaving each incoming section, including arrivals at driveways. <b>All</b> estimates vehicle-minutes below 5 km/h. Four cars stopped for half a minute contribute two vehicle-minutes. <b>Red</b> is the part assigned to a red signal at the front of the queue. Bars use the same scale. <b>Obs.</b> includes quiet ten-second readings.</p>
+    <p>Select an arm letter in the history to inspect its road. A long queue with little red time can indicate a blocked exit. Check <b>Queues → First in queue</b> before changing timing. Earlier readings stay in the period after an edit. For a comparison with the same trip requests, use <b>Statistics → Compare plans</b>.</p>`,
   ],
   restrictions: [
     'Vehicle access and incidents',
@@ -104,7 +111,7 @@ export const streets: Record<string, [string, string]> = {
     `
     <h3>Private car routes</h3>
     <p>Press <kbd>P</kbd> and click two distinct junctions. The highlighted route assumes a private car with a preference for travel time. <b>Reverse</b> swaps the endpoints. <b>Recalculate</b> uses current delays and access rules. Click any listed section to inspect it.</p>
-    <p><b>Length</b> follows the road curves. <b>Free flow</b> allows for bends and climbs. <b>Estimated time</b> includes turns, signals, stops, yields and incident delays. A signal wait is averaged over a cycle, including clearance. A particular driver can arrive on green and pass straight through. <b>Extra congestion</b> includes only observed delay above the ordinary control wait, so a red light is counted once. Select a movement with a time penalty to inspect the junction.</p>
+    <p><b>Length</b> follows the road curves. <b>Free flow</b> allows for bends and climbs. <b>Estimated time</b> includes turns, signals, stops, yields and incident delays. Fixed signal waits are averaged over a cycle, including clearance. For vehicle detection, the initial estimate assumes both groups use their minimum green. A particular driver can arrive on green and pass straight through. <b>Extra congestion</b> includes only observed delay above the ordinary control wait, so a red light is counted once. Select a movement with a time penalty to inspect the junction.</p>
     <p>To test a banned turn, start one junction upstream and end beyond the exit. Starting at the junction itself omits the incoming approach. For <b>No drivable route</b>, check one-way arrows, turn bans, bridge connections and vehicle access at the current hour. Use <b>Walk → Route test</b> for pedestrians.</p>
     <h3>Actual journeys</h3>
     <p>Click a vehicle in Select to see its preference and remaining route. Drivers differ in their perception of delays and preference for main roads. A driver committed to a familiar route may stay on it even when a detour looks faster.</p>

@@ -1,3 +1,6 @@
+import { recordRoadStats } from '../src/city/road-history.ts'
+import { holds } from '../src/core/driving.ts'
+import { packSamples } from '../src/core/road-samples.ts'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { emptyCity } from '../src/core/model.ts'
@@ -95,4 +98,54 @@ test('preview state belongs to a single selection', () => {
   v.reset()
   v.selection = { type: 'node', id }
   assert.doesNotMatch(panel(), /data-action="junction\/build"/)
+})
+
+test('vehicle detection has independent limits and preserves the fixed plan', () => {
+  const { game, id, panel, change } = inspect()
+  assert.match(panel(), /Fixed time/)
+  change('timing', 'actuated')
+  assert.doesNotMatch(panel(), /data-field="offset"/)
+  assert.match(panel(), /No opposing demand/)
+  change('main', 44)
+  change('cross', 21)
+  assert.deepEqual(game.sim.graph.nodes.get(id)!.actuated, { main: 44, cross: 21 })
+  change('timing', 'fixed')
+  assert.match(panel(), /data-field="offset"/)
+  assert.equal(game.sim.graph.nodes.get(id)!.cycle, 60)
+})
+
+test('junction history separates red waits from other queued vehicle minutes', () => {
+  const { game, id, panel, v } = inspect()
+  const { sim } = game
+  recordRoadStats(game)
+  const edge = sim.graph.incoming.get(id)![0]
+  sim.tick += 150
+  sim.traffic.get(edge.id)!.flow = 28
+  sim.roadSamples.lastSamples = 6
+  sim.roadSamples.last = packSamples(
+    new Map([
+      [
+        edge.id,
+        {
+          samples: 6,
+          count: 21,
+          speed: 0,
+          blocked: 3,
+          queue: 15,
+          holds: holds.map((name) => (name === 'signal' ? 12 : name === 'storage' ? 3 : 0)),
+        },
+      ],
+    ]),
+  )
+  recordRoadStats(game)
+  assert.match(panel(), /Approach history/)
+  assert.match(panel(), /<td>28<\/td>.*<td>2.5<\/td><td>2.0<\/td>/s)
+  sim.tick += 150 * 16
+  sim.roadSamples.last = new Int32Array(0)
+  sim.traffic.get(edge.id)!.flow = 0
+  recordRoadStats(game)
+  v.roadMinutes = 15
+  assert.doesNotMatch(panel(), /<td>2\.5<\/td>/)
+  v.roadMinutes = 60
+  assert.match(panel(), /<td>2\.5<\/td>/)
 })

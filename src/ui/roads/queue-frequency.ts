@@ -15,7 +15,7 @@ export const frequencyBands = [
   ['#a7301d', '≥75% of samples queued'],
 ] as const
 
-function constraints(game: Game, id: number, minutes: number) {
+export function queueReadings(game: Game, id: number, minutes: number) {
   const log = history(game)
   const direction = log.directions.get(id)
   if (!direction) return
@@ -31,7 +31,7 @@ function constraints(game: Game, id: number, minutes: number) {
 export function queueFrequency(game: Game, road: Road, minutes: number) {
   let peak: { edge: Edge; share: number; reading: QueueReport } | undefined
   for (const id of [road.id, -road.id]) {
-    const reading = constraints(game, id, minutes)
+    const reading = queueReadings(game, id, minutes)
     if (!reading) continue
     const share = reading.blocked / reading.samples
     if (!peak || share > peak.share || (share === peak.share && reading.queue > peak.reading.queue))
@@ -68,7 +68,7 @@ export function frequencyHint({
 }
 
 export function queueSummary(game: Game, id: number, minutes: number) {
-  const reading = constraints(game, id, minutes)
+  const reading = queueReadings(game, id, minutes)
   if (!reading) return '<td>—</td><td>—</td>'
   const first = breakdown(reading)[0]
   const title =
@@ -77,7 +77,7 @@ export function queueSummary(game: Game, id: number, minutes: number) {
 }
 
 export function queueCauses(game: Game, id: number, minutes: number) {
-  const reading = constraints(game, id, minutes)
+  const reading = queueReadings(game, id, minutes)
   const label = heading(game.sim.graph.edges.get(id)!)
   if (!reading) return '<div class="road-line">' + label + ' · No ten-second history</div>'
   const { samples, blocked, queue } = reading

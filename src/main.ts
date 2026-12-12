@@ -221,7 +221,8 @@ function syncRoadPeriod() {
   if (!v.mapMinutes && v.layer === 'speed' && v.trafficMetric === 'frequency') v.mapMinutes = 15
   if (!v.mapMinutes) return
   v.roadMinutes = v.mapMinutes
-  if (v.selection?.type === 'road') el('detail').innerHTML = detail(game, v.selection, v)
+  if ((v.selection?.type === 'road' || v.selection?.type === 'node') && el('detail'))
+    el('detail').innerHTML = detail(game, v.selection, v)
 }
 
 function layer(key: typeof v.layer) {

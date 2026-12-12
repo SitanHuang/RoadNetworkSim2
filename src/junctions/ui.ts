@@ -1,3 +1,4 @@
+import { approachHistory } from './history.ts'
 import { districtModesPanel } from '../ui/district-modes.ts'
 import type { Game } from '../city/game.ts'
 import { value } from '../city/growth.ts'
@@ -7,7 +8,7 @@ import type { Edge } from '../core/routes.ts'
 import type { Selection, View } from '../ui/view.ts'
 import { btn, esc, head, input, num, row, select } from '../ui/html.ts'
 import { approaching } from './queues.ts'
-import { approaches, diagram, timing } from './diagram.ts'
+import { approaches, diagram, timing, detectorTiming } from './diagram.ts'
 import type { Arm } from './diagram.ts'
 import { drawMovements, drawPlan } from './overlay.ts'
 import { convertRoundabout, DesignError, diameterLimits, planRoundabout } from './roundabout.ts'
@@ -120,6 +121,27 @@ function turns(node: Junction, arms: Arm[], from: Edge, priority: boolean) {
     </div></section>`
 }
 
+function signalFields(node: Junction) {
+  const limits = node.actuated
+  const mode = select('junction/timing', 'Timing', limits ? 'actuated' : 'fixed', {
+    fixed: 'Fixed time',
+    actuated: 'Vehicle detection',
+  })
+  if (limits)
+    return (
+      mode +
+      numberField('junction/main', 'Main limit (s)', limits.main, 10, 120) +
+      numberField('junction/cross', 'Cross limit (s)', limits.cross, 10, 120) +
+      '<p>Each limit starts when a vehicle on the opposing approach requests green.</p>'
+    )
+  return (
+    mode +
+    numberField('cycle', 'Cycle (s)', node.cycle, 30, 240) +
+    numberField('split', 'Main share (%)', Math.round(node.split * 100), 20, 80) +
+    numberField('offset', 'Offset (s)', node.offset, 0, 240)
+  )
+}
+
 function effective(node: Junction, ins: Edge[]) {
   if (node.control !== 'auto') return node.control
   const control = ins[0]?.control ?? 'free'
@@ -149,13 +171,7 @@ export function junctionPanel(game: Game, v: View) {
     ${input('name', 'Name', node.name ?? '', 'maxlength="80"')}
     ${select('control', 'Control', node.control, { auto, ...options })}
     ${control === 'signal' || control === 'priority' ? select('priority', 'Main axis', node.priority ?? 0, { 0: 'Automatic', ...axis }) : ''}
-    ${
-      control === 'signal'
-        ? numberField('cycle', 'Cycle (s)', node.cycle, 30, 240) +
-          numberField('split', 'Main share (%)', Math.round(node.split * 100), 20, 80) +
-          numberField('offset', 'Offset (s)', node.offset, 0, 240)
-        : ''
-    }
+    ${control === 'signal' ? signalFields(node) : ''}
     ${ring ? row('Roundabout', ring) : arms.length >= 3 ? `<div class="buttons">${btn('junction/preview', 'Design roundabout…')}</div>` : ''}
     </section>
     ${from ? turns(node, arms, from, control === 'priority') : ''}
@@ -173,7 +189,7 @@ export function junctionDetail(game: Game, v: View) {
   const modes = node.gateway ? districtModesPanel(game, -id, v.districtMinutes) : ''
   if (!from) return modes
   const signal = effective(node, ins) === 'signal'
-  return `${signal ? timing(node, time) : ''}
+  return `${from.phase ? detectorTiming(node, from.phase, time) : signal ? timing(node, time) : ''}
     <table><thead><tr><th>From</th><th>Rule</th><th title="Mean vehicle speed at the last 10-second sample">km/h</th><th title="Vehicles below 5 km/h at the last 10-second sample">Queue</th></tr></thead>
     <tbody>${arms
       .map(({ arrival: e, label, key }) => {
@@ -197,7 +213,9 @@ export function junctionDetail(game: Game, v: View) {
         <td class="${e === from ? 'approach' : ''}">${btn('focus/' + e.road.id, `<span class="ell">${key} · ${esc(label)}</span>`, 'ref', 'Inspect ' + label)}</td>
         <td>${dot}${rule}</td><td>${t.count ? Math.round(t.speed * 3.6) : '—'}</td><td>${t.queue}</td></tr>`
       })
-      .join('')}</tbody></table>${approaching(game, from)}${modes}`
+      .join(
+        '',
+      )}</tbody></table>${approachHistory(game, arms, v.roadMinutes)}${approaching(game, from)}${modes}`
 }
 
 export function junctionAction(arg: string, game: Game, v: View, render: () => void) {
@@ -238,7 +256,15 @@ export function junctionChange(
   render: () => void,
 ) {
   const id = v.selection!.id
-  if (key === 'rule') {
+  if (key === 'timing' || key === 'main' || key === 'cross') {
+    game.edit((c) => {
+      const node = c.nodes.find((n) => n.id === id)!
+      if (key === 'timing') {
+        if (value === 'fixed') delete node.actuated
+        else node.actuated = { main: 35, cross: 25 }
+      } else node.actuated![key] = Number(value)
+    })
+  } else if (key === 'rule') {
     const from = selected(game.sim.graph.incoming.get(id)!, v)
     game.edit((c) => {
       const node = c.nodes.find((n) => n.id === id)!

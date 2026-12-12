@@ -2,7 +2,8 @@ import type { Junction } from '../core/model.ts'
 import type { Edge } from '../core/routes.ts'
 import { classes } from '../core/model.ts'
 import { esc, row } from '../ui/html.ts'
-import { signalState } from './control.ts'
+import { minimumGreen, passage, type Phase } from './actuated.ts'
+import { clearance, signalState } from './control.ts'
 
 export function approaches(ins: Edge[], outs: Edge[]) {
   const roads = new Set([...ins, ...outs].map((e) => e.road))
@@ -109,4 +110,37 @@ export function timing(node: Junction, time: number) {
       <text x="46" y="47">0</text><text x="${x(boundary)}" y="47" text-anchor="middle">${seconds(boundary)}</text>
       <text x="268" y="47" text-anchor="end">${node.cycle} s</text>
     </svg>`
+}
+
+export function detectorTiming(node: Junction, phase: Phase, time: number) {
+  const { main, since, opposed, clearing, last } = phase
+  const axis = main ? 'Main' : 'Cross'
+  const other = main ? 'Cross' : 'Main'
+  const limit = main ? node.actuated!.main : node.actuated!.cross
+  const elapsed = time - since
+  const remaining = (end: number) => seconds(Math.max(0, end - time)) + ' s'
+  const call = opposed === undefined ? 0 : Math.min(1, (time - opposed) / limit)
+  const status =
+    clearing !== undefined
+      ? row('Clearance', remaining(clearing + clearance) + ' to ' + other)
+      : row(axis + ' green', seconds(elapsed) + ' s elapsed')
+  const demand =
+    clearing !== undefined
+      ? row('All approaches', 'Red')
+      : opposed === undefined
+        ? row('No opposing demand', 'Hold green')
+        : row(other + ' waiting', remaining(opposed + limit) + ' to limit')
+  const lastChange = last
+    ? (last.main ? 'Main' : 'Cross') +
+      ' · ' +
+      seconds(last.seconds) +
+      ' s · ' +
+      (last.reason === 'gap' ? 'Gap' : 'Limit')
+    : '—'
+  return `<div class="detector-timing">${status}${demand}
+    <svg width="100%" viewBox="0 0 280 8" style="display:block;margin:3px 0" role="img" aria-label="Opposing demand as a fraction of the active limit">
+    <rect width="280" height="6" fill="currentColor" opacity="0.14"/>
+    <rect width="${280 * call}" height="6" fill="#c18b36"/></svg>
+    ${row('Last green', lastChange)}
+    <p>Minimum green ${minimumGreen} s · Gap ${passage} s · Clearance ${clearance} s</p></div>`
 }
