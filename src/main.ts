@@ -68,7 +68,7 @@ let modal = '',
   previous = 0,
   lastUI = 0,
   lastCount = 0
-function render() {
+function updateToolbar() {
   document.title = game.city.name + ' · Road Network Sim'
   el('name').textContent = game.city.name
   el('mode').textContent = tools[v.tool]
@@ -86,6 +86,10 @@ function render() {
       if (action === 'undo') b.disabled = !game.past.length
       if (action === 'redo') b.disabled = !game.future.length
     })
+}
+
+function render() {
+  updateToolbar()
   runtime.watchDistrict(v.districtMinutes ? undefined : districtId(game, v.selection))
   el('panel').innerHTML = panel(game, v)
   if (!v.catchment && v.selection && editor.trail.length)
@@ -696,10 +700,16 @@ function bind() {
     if (target.id === 'query') el('results').innerHTML = search(game.city, target.value)
   })
   dialog.addEventListener('close', () => {
+    // The close event arrives on a later frame. Another dialog may already
+    // be open, or focus may have returned to the time series selector.
+    if (dialog.open) return
     corridor = undefined
     reader = undefined
     modal = ''
-    render()
+    if (v.tool === 'inspect' && !v.selection && v.layer !== 'growth') {
+      updateToolbar()
+      update()
+    } else render()
   })
   new ResizeObserver(() => map.resize()).observe(map.canvas)
   window.addEventListener('resize', () => map.resize())

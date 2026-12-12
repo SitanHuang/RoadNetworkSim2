@@ -51,8 +51,20 @@ try {
     if (period === 1440) {
       await click('stats/trend')
       assert.equal(await page.locator('dialog [data-action="window/1440"].on').count(), 1)
-      await click('close')
-      await trend.focus()
+      // Restore focus in the same task as the close request so the
+      // deferred close event cannot silently replace the active select.
+      const retained = await page.evaluate(async () => {
+        const dialog = document.querySelector('dialog')
+        const trend = document.querySelector('[data-field="trend"]')
+        const closed = new Promise((resolve) =>
+          dialog.addEventListener('close', resolve, { once: true }),
+        )
+        dialog.querySelector('[data-action="close"]').click()
+        trend.focus()
+        await closed
+        return trend.isConnected && document.activeElement === trend
+      })
+      assert.ok(retained, 'The trend control lost focus after the Statistics dialog closed')
     }
     assert.equal(await trend.evaluate((select) => document.activeElement === select), true)
   }
