@@ -1,3 +1,4 @@
+import { speedSummary } from './speed.ts'
 import { entryBreakdown } from './entry-report.ts'
 import { roadEntries } from './entries.ts'
 import { storageShare } from './queue-pressure.ts'
@@ -207,11 +208,13 @@ function page(game: Game, rows: Direction[], tab: string, minutes: number) {
       : '<p>No trips to display. Scheduled buses are excluded.</p>'
   }
   return (
+    roadWindowButtons(minutes) +
+    speedSummary(game, rows[0].edge.road, minutes) +
+    '<h3>Live queues</h3>' +
     roadEntries(game, rows[0].edge.road.id) +
     rows.map((r) => queueTable(game, r)).join('') +
     `<div class="road-key"><i class="moving"></i>Moving<i class="halted"></i>Queued · under 5 km/h</div>
      <h3>Queue frequency and constraints</h3>` +
-    roadWindowButtons(minutes) +
     rows.map((r) => queueCauses(game, r.edge.id, minutes)).join('') +
     '<p>Frequency counts ten-second readings with a queue. Bars divide queued vehicle observations by the constraint on the first slow vehicle in each lane.</p>' +
     entryBreakdown(game, minutes, { road: rows[0].edge.road.id })

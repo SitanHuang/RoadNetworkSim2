@@ -208,9 +208,18 @@ async function save(id = String(Date.now())) {
     )
 }
 
-function syncQueuePeriod() {
-  if (v.layer !== 'speed' || v.trafficMetric !== 'frequency') return
-  if (!v.mapMinutes) v.mapMinutes = 15
+function setRoadPeriod(minutes: number) {
+  v.roadMinutes = minutes
+  if (v.mapMinutes && (v.layer === 'speed' || v.layer === 'flow')) {
+    v.mapMinutes = minutes
+    v.dirty = true
+  }
+}
+
+function syncRoadPeriod() {
+  if (v.layer !== 'speed' && v.layer !== 'flow') return
+  if (!v.mapMinutes && v.layer === 'speed' && v.trafficMetric === 'frequency') v.mapMinutes = 15
+  if (!v.mapMinutes) return
   v.roadMinutes = v.mapMinutes
   if (v.selection?.type === 'road') el('detail').innerHTML = detail(game, v.selection, v)
 }
@@ -218,7 +227,7 @@ function syncQueuePeriod() {
 function layer(key: typeof v.layer) {
   v.catchment = undefined
   v.layer = key
-  syncQueuePeriod()
+  syncRoadPeriod()
   if (key === 'growth' && v.tool === 'inspect' && v.selection) return editor.tool('inspect')
   v.dirty = true
   render()
@@ -364,9 +373,9 @@ async function action(command: string) {
     case 'node-id':
     case 'zone-id':
       if (context === 'entry') {
-        if (key === 'focus') v.roadMinutes = Number(period)
+        if (key === 'focus') setRoadPeriod(Number(period))
         else v.districtMinutes = Number(period)
-      } else if (key === 'focus' && dialog.open && modal === 'stats') v.roadMinutes = windowSize
+      } else if (key === 'focus' && dialog.open && modal === 'stats') setRoadPeriod(windowSize)
       dialog.close()
       editor.inspect(
         { type: key === 'focus' ? 'road' : key === 'zone-id' ? 'zone' : 'node', id },
@@ -411,12 +420,12 @@ async function action(command: string) {
       break
     case 'traffic-metric':
       v.trafficMetric = arg as typeof v.trafficMetric
-      syncQueuePeriod()
+      syncRoadPeriod()
       v.dirty = true
       break
     case 'map-window':
       v.mapMinutes = id
-      syncQueuePeriod()
+      syncRoadPeriod()
       v.dirty = true
       break
     case 'district-window':
@@ -426,7 +435,7 @@ async function action(command: string) {
       break
     case 'road-window':
     case 'roadstats':
-      if (key === 'road-window') v.roadMinutes = id
+      if (key === 'road-window') setRoadPeriod(id)
       else setRoadStats(v, arg)
       el('detail').innerHTML = detail(game, v.selection!, v)
       break
