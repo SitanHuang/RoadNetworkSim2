@@ -1,6 +1,6 @@
 import { marketSettings } from './market.ts'
 import type { Game } from '../city/game.ts'
-import { calendarPanel } from '../events/ui.ts'
+import { calendarPanel, selectedVenue } from '../events/ui.ts'
 import { controls } from './navigation.ts'
 import { incidentList } from './incidents.ts'
 import { finances, value } from '../city/growth.ts'
@@ -88,9 +88,11 @@ export function citySettings(game: Game, v: View) {
 export function events(game: Game, id?: number) {
   const { city, sim } = game
   const sites = city.zones.filter((z) => z.use !== 'housing')
-  const site = sites.find((z) => z.id === id) ?? sites.find((z) => z.use === 'stadium') ?? sites[0]
+  const calendar = calendarPanel(game, id)
+  const current = id || selectedVenue(game)
+  const site = sites.find((z) => z.id === current) ?? sites[0]
   const destinations = Object.fromEntries(sites.map((z) => [z.id, z.name]))
-  return `${head('Events', 'close')}${calendarPanel(game)}<section><h3>One-time waves</h3>
+  return `${head('Events', 'close')}${calendar}<section><h3>One-time waves</h3>
     ${
       !site || !city.zones.some((z) => z.use === 'housing')
         ? '<p>Add housing and a destination to schedule event traffic.</p>'

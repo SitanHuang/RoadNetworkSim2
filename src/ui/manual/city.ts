@@ -84,6 +84,15 @@ export const city: Record<string, [string, string]> = {
     <h3>Automatic programme</h3>
     <p>Day one is Friday. In <b>Events</b>, flight banks, school bells and shows concentrate ordinary trips into waves. Matches can draw additional spectators. Expected turnout depends on population, seating and access. Once arrivals begin, changes to the roads affect the next fixture’s expected attendance.</p>
     <p><b>Event intensity → Off</b> retains ordinary daily activity. To replace one venue’s programme, select it under <b>Venue settings</b> and clear <b>Include this venue</b>. Existing bookings remain.</p>
+    <h3>Stadium departures</h3>
+    <p>Select a stadium in <b>Events → Venue settings</b>. Change <b>Departure pattern</b> before the final whistle to offer activities after the match. Attendance stays the same. Once departures begin, the current pattern stays in effect through the last group. Changes apply to later matches at this venue. Bookings and one-time waves keep their own schedules.</p>
+    <table><thead><tr><th>Pattern</th><th>Start of each group</th><th>Mean extra stay</th><th>Last starts</th></tr></thead><tbody>
+      <tr><td>Standard</td><td>Final whistle</td><td>0 min</td><td>+60 min</td></tr>
+      <tr><td>Two groups</td><td>Whistle and +20 min</td><td>10 min</td><td>+80 min</td></tr>
+      <tr><td>Three groups</td><td>Whistle, +20 and +40 min</td><td>20 min</td><td>+100 min</td></tr>
+    </tbody></table>
+    <p>Groups are equal in expectation. Each leaves over an hour, with the largest share near the start. The bars give expected trip starts per five minutes and the dashed line gives the standard pattern. The peak rate is the highest combined rate in trips per hour. Some drivers may still be waiting for a gap long after the last start.</p>
+    <p>Try <b>Chicago → Match end</b> twice. At 20:45, leave Soldier Field on Standard for one run and choose Three groups for the other. At 23:45, open <b>Statistics → 3h → Road entry</b> and compare the peak, vehicle-minutes and timeouts at Soldier Field. The link under the forecast also opens the venue’s recent entry history. It includes ordinary trips. Compare the extra stay with the time saved in queues. Use the same starting save for both runs since <b>Compare plans</b> keeps departure times fixed.</p>
     <h3>Traffic forecast</h3>
     <p>Choose 24 hours, three days or a week. <b>In</b> means towards the venue. Passengers leaving the airport after a landing count as <b>Out</b>. <b>Trips</b> covers the whole wave and <b>+15m</b> estimates starts in the next 15 minutes. Hover for rates or click the venue to locate it.</p>
     <p><b>Peak</b> compares the busiest departure rate with estimated road and transit capacity nearby. Even below 100%, ordinary traffic, full trains or a downstream bottleneck can cause queues.</p>

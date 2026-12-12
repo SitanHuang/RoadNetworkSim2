@@ -1,3 +1,5 @@
+import { departureSetting, departureForecast } from './departures.ts'
+import { peakRate, type ReleaseGroups } from './profile.ts'
 import type { Game } from '../city/game.ts'
 import type { Zone } from '../core/model.ts'
 import { btn, clock, esc, input, num, select, tabs } from '../ui/html.ts'
@@ -11,6 +13,10 @@ function view(game: Game) {
   let current = views.get(game)
   if (!current) views.set(game, (current = { hours: 24 }))
   return current
+}
+
+export function selectedVenue(game: Game) {
+  return view(game).venue
 }
 
 const buttons = (...actions: string[]) => `<div class="buttons">${actions.join('')}</div>`
@@ -27,7 +33,7 @@ function waveRow(w: Wave, now: number) {
   const volume = num(w.volume)
   const next = w.volume * fraction(w, now, 900)
   const available = w.road + w.transit
-  const peak = ((w.volume * 3600) / w.duration) * (w.outbound ? 2.109375 : 16 / 9)
+  const peak = peakRate(w).rate
   const pressure = available ? peak / available : Infinity
   const note = `${w.title} · ${w.site.name}\n${dayLabel(w.start)} · ${clock(w.start)}–${clock(w.start + w.duration)}\n${volume} trips · peak ${num(peak)}/h\nRoad access ${num(w.road)}/h · transit ${num(w.transit)}/h`
   const time = `${weekday(w.start)} ${clock(w.start)}`
@@ -37,6 +43,39 @@ function waveRow(w: Wave, now: number) {
     <td>${btn('zone-id/' + w.site.id, label, 'flat', note)}<small style="max-width:135px;display:block;text-align:left;overflow:hidden;text-overflow:ellipsis">${esc(w.title)}</small></td>
     <td>${w.outbound ? 'Out' : 'In'}</td><td>${volume}</td><td>${next > 0.5 ? num(next) : '—'}</td>
     <td class="${pressure > 1 ? 'bad' : ''}">${available ? Math.round(pressure * 100) + '%' : '—'}</td></tr>`
+}
+
+function forecastFor(game: Game, venue: number) {
+  const { time, demand } = game.sim
+  const calendar = demand.forecast(time)
+  const wave = calendar.nextRelease(venue, time, game.scale)
+  const preview = wave
+    ? departureForecast(wave, calendar.plan.releaseGroups?.[venue] ?? 1, time)
+    : '<p>No automatic match departures in the coming week.</p>'
+  const { totals, since, until } = game.sim.entryHistory.report(180, { origin: venue })
+  if (
+    until === since ||
+    !(totals.admitted || totals.entry || totals.peak || totals.route || totals.access)
+  )
+    return preview
+  const coverage = (until - since) / 60
+  const link = btn(
+    'zone-id/' + venue + '/entry/180',
+    'Road entry · ' + (coverage < 1 ? '&lt;1' : +coverage.toFixed(1)) + ' min recorded',
+    'ref',
+    'Inspect up to three hours of road access for all trips from this venue',
+  )
+  const counts = [
+    num(totals.admitted) + ' entered',
+    'Peak waiting · ' + num(totals.peak),
+    num(totals.entry) + (totals.entry === 1 ? ' timeout' : ' timeouts'),
+  ]
+  if (totals.access) counts.push(num(totals.access) + ' no access')
+  if (totals.route) counts.push(num(totals.route) + ' no route')
+  return (
+    preview +
+    `<div class="release-history">${link}<div>${counts.map((label) => '<span>' + label + '</span>').join('')}</div></div>`
+  )
 }
 
 function preview(game: Game) {
@@ -73,12 +112,22 @@ function bookingForm(game: Game, b: Booking) {
     ${buttons(btn('cal/save', 'Save booking', 'solid'), btn('cal/cancel', 'Cancel'))}</section>`
 }
 
-export function calendarPanel(game: Game) {
+export function calendarPanel(game: Game, selected?: number) {
   const plan = game.city.calendar ?? defaults()
   const editor = view(game)
   if (editor.draft) return bookingForm(game, editor.draft)
   const venues = automatic(game)
-  const venue = venues.find((z) => z.id === editor.venue) ?? venues[0]
+  if (selected && venues.some((z) => z.id === selected)) editor.venue = selected
+  const venue =
+    venues.find((z) => z.id === editor.venue) ??
+    venues.find((z) => z.use === 'stadium') ??
+    venues[0]
+  editor.venue = venue?.id
+  const pattern =
+    venue?.use === 'stadium' && plan.intensity && !plan.disabled.includes(venue.id)
+      ? departureSetting(plan.releaseGroups?.[venue.id] ?? 1) +
+        `<div id="cal-departures" data-venue="${venue.id}" data-minute="${Math.floor(game.sim.time / 60)}">${forecastFor(game, venue.id)}</div>`
+      : ''
   const levels = {
     '0.0': 'Off',
     '0.5': 'Light',
@@ -102,7 +151,7 @@ export function calendarPanel(game: Game) {
           input('cal/enabled', 'Include this venue', !plan.disabled.includes(venue.id))
         : ''
     }
-    <p>Flight banks, school bells and shows move routine trips into timed waves. Stadium matches can draw additional spectators.</p>
+    ${pattern || '<p>Flight banks, school bells and shows move routine trips into timed waves. Stadium matches can draw additional spectators.</p>'}
     <div class="row"><h3>Traffic forecast</h3>${tabs('cal/hours', { 24: '24 h', 72: '3 days', 168: 'Week' }, String(editor.hours))}</div>
     <div id="cal-preview">${preview(game)}</div></section>
     ${
@@ -209,6 +258,8 @@ export function calendarChange(game: Game, key: string, value: string | number |
     game.edit((city) => {
       const plan = (city.calendar ??= defaults())
       if (field === 'intensity') plan.intensity = Number(value)
+      if (field === 'groups')
+        (plan.releaseGroups ??= {})[state.venue!] = Number(value) as ReleaseGroups
       if (field === 'enabled') {
         const venue = state.venue ?? automatic(game)[0].id
         if (value) plan.disabled = plan.disabled.filter((id) => id !== venue)
@@ -219,6 +270,12 @@ export function calendarChange(game: Game, key: string, value: string | number |
 }
 
 export function updateCalendar(game: Game) {
+  const departures = document.getElementById('cal-departures')
+  const minute = String(Math.floor(game.sim.time / 60))
+  if (departures && departures.dataset.minute !== minute && !departures.matches(':hover')) {
+    departures.innerHTML = forecastFor(game, Number(departures.dataset.venue))
+    departures.dataset.minute = minute
+  }
   const area = document.getElementById('cal-preview')
   if (!area || area.querySelector('button:hover')) return
   const top = document.getElementById('cal-rows')?.scrollTop ?? 0

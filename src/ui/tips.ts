@@ -116,7 +116,9 @@ const fields: Record<string, string> = {
   stay: 'Delay between the end of the arrival wave and the start of departures.',
   'cal/intensity':
     'Change the share of routine trips concentrated into events and the extra turnout at stadiums. Off keeps ordinary daily profiles.',
-  'cal/venue': 'Choose the venue affected by the inclusion switch below.',
+  'cal/venue': 'Choose a venue to adjust its automatic events or stadium departure pattern.',
+  'cal/groups':
+    'Keep expected attendance unchanged. Groups begin leaving 20 minutes apart. Bookings are separate.',
   'cal/enabled':
     'Include this venue in automatic programming. Clearing it preserves bookings and routine demand.',
   'cal/name': 'Name the booking for the forecast and saved calendar.',
