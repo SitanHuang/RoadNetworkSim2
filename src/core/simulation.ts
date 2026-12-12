@@ -1,5 +1,6 @@
 import { congestion, roadTime } from './travel-time.ts'
 import { RoadMix } from './road-mix.ts'
+import { RoadSamples } from './road-samples.ts'
 import { Walking } from '../walk/system.ts'
 import { RightOfWay } from '../junctions/priority.ts'
 import { risk, cause, baseline } from './incidents.ts'
@@ -42,6 +43,7 @@ export class Simulation {
   private admission = new Admission()
   history: History
   roadMix = new RoadMix()
+  roadSamples = new RoadSamples()
   districtTrips: DistrictTrips
   commutes: Commutes
   private heldDemand = false
@@ -328,7 +330,11 @@ export class Simulation {
   private moved = new Set<Car>()
 
   private measure(updateDelay = true) {
-    for (const link of this.traffic.values()) measureTraffic(link, updateDelay)
+    for (const link of this.traffic.values()) {
+      measureTraffic(link, updateDelay)
+      if (updateDelay && link.count) this.roadSamples.observe(link)
+    }
+    if (updateDelay) this.roadSamples.endSnapshot()
     this.graph.refresh()
   }
 
@@ -410,6 +416,7 @@ export class Simulation {
       this.history.sample(this.time, this.pending.length, this.traffic)
       this.districtTrips.sample(this.time)
       this.roadMix.sample()
+      this.roadSamples.sample()
     }
   }
 
@@ -433,6 +440,8 @@ export class Simulation {
       const t = this.traffic.get(id)
       if (!t || old.edge.from.id !== t.edge.from.id || old.edge.to.id !== t.edge.to.id) {
         this.roadMix.forget(id)
+        this.roadSamples.forget(id)
+        if (t) this.roadSamples.start(id)
       } else {
         t.edge.delay = old.edge.delay
         t.flow = old.flow
@@ -441,6 +450,7 @@ export class Simulation {
         t.loss = old.loss
       }
     }
+    for (const id of this.traffic.keys()) if (!previous.has(id)) this.roadSamples.start(id)
     const { relocate, restoreCar } = relocation(previous, this.graph, this.traffic)
     this.incidents.active = this.incidents.active.filter((entry) => {
       const next = relocate(entry)
@@ -490,6 +500,7 @@ export class Simulation {
       commutes: this.commutes.save(),
       districtTrips: this.districtTrips.save(),
       roadMix: this.roadMix.save(),
+      roadSamples: this.roadSamples.save(),
       walk: this.walk.state,
       transit: this.transit.state,
       busy: this.junctions.snapshot(),
@@ -556,6 +567,7 @@ export class Simulation {
       Object.assign(t, { flow, exits, count, speed, queue, departures, loss })
     }
     this.roadMix.restore(state.roadMix, this.traffic)
+    this.roadSamples.restore(state.roadSamples)
     this.graph.refresh()
   }
 }

@@ -1,3 +1,4 @@
+import { dt } from '../core/simulation.ts'
 import { archive } from './archive.ts'
 import { prepare, type Scenario } from '../city/prepare.ts'
 import { applyMetadata, type Metadata } from '../city/metadata.ts'
@@ -93,7 +94,9 @@ self.onmessage = ({ data }: MessageEvent<Request>) => {
       const start = performance.now()
       for (let i = 0; i < data.steps; i++) {
         game.step()
-        if (performance.now() - start > 25) break
+        // Publish the completed minute before its exit counts and road
+        // observations can be overwritten by another high-speed step.
+        if (game.sim.tick % (60 / dt) === 0 || performance.now() - start > 25) break
       }
       const frame = writer.write(game, data.buffer, data.district)
       const buffers = [

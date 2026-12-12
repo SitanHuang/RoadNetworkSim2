@@ -119,6 +119,8 @@ export class FrameWriter {
       commuteCounts: sim.commutes.counts,
       activeJourneys: district === undefined ? undefined : activeJourneys(sim, district),
       roadMix: history ? sim.roadMix.last : undefined,
+      roadSamples: history ? sim.roadSamples.last : undefined,
+      roadSampleCount: history ? sim.roadSamples.lastSamples : undefined,
       reset,
       resetHistory,
       tick: sim.tick,
@@ -173,6 +175,10 @@ export function applyFrame(game: Game, frame: Frame) {
   }
   if (history) sim.history.display(history)
   if (frame.roadMix) sim.roadMix.last = frame.roadMix
+  if (frame.roadSamples) {
+    sim.roadSamples.last = frame.roadSamples
+    sim.roadSamples.lastSamples = frame.roadSampleCount!
+  }
   if (frame.districtTrips) sim.districtTrips.display(frame.districtTrips, frame.resetHistory)
   if (growth) {
     game.development = growth.development
