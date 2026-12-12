@@ -1,7 +1,7 @@
 import { marketPreview } from './ui/market.ts'
 import { developmentOverview } from './ui/development-overview.ts'
 import { accessAction } from './ui/catchment.ts'
-import { bindPreviews } from './ui/preview.ts'
+import { bindPreviews, previewPlace } from './ui/preview.ts'
 import { districtId } from './ui/district-modes.ts'
 import { displayClock, demandClock } from './ui/demand-clock.ts'
 import { example, scenario } from './city/examples.ts'
@@ -340,6 +340,14 @@ async function action(command: string) {
       if (game.sim.cars.has(id)) editor.inspect({ type: 'car', id }, true)
       else notify('This vehicle has left the network.')
       break
+    case 'driveway': {
+      const site = previewPlace(game, v, command)
+      if (site) {
+        v.center(site.point)
+        v.zoom = Math.max(3, v.zoom)
+      }
+      break
+    }
     case 'previous':
       editor.back()
       break

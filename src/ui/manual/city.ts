@@ -142,6 +142,11 @@ export const city: Record<string, [string, string]> = {
       <tr><td>Failed</td><td>Trips abandoned in the minute</td></tr>
     </tbody></table>
     <p>For a growing backlog, open <b>Statistics → Waiting to enter</b> and select the origin. In a district, click a <b>Requested exit</b> to inspect its lanes. A road trip can fail after 15 minutes awaiting entry or 10 minutes at a standstill without an active lane blockage. Check <b>Recent failures</b> for missing access or illegal routes before adding lanes.</p>
+    <h3>Driveways and merging</h3>
+    <p>Select a street or district and zoom in to see its driveways. A teal arrow marks a driveway and points in the direction of travel. A cross indicates a restriction on private cars or a curb lane obstruction. Orange numbers count vehicles waiting off the road. On the Growth map only pending requests are marked. Zoom in if the symbols are hidden.</p>
+    <p>In a district or under <b>Road → Queues</b>, click the distance to centre the driveway. It is measured from the junction at the start of that direction. <b>Oldest</b> is the current wait of the first request in seconds. The label below it describes the last entry attempt, checked every two seconds. After a closure, a driver can try another junction while the original request is still listed.</p>
+    <p><b>Needs space ahead</b> means the vehicle in front has not cleared the driveway. <b>Needs space behind</b> means the approaching vehicle has too little room to brake. <b>Needs both gaps</b> is common in a standing queue. After 30 seconds, a slow driver may leave space. Click <b>Yielding</b> to inspect that driver. The waiting vehicle still needs both gaps.</p>
+    <p>If the queue extends across the driveway during several green phases, inspect the next junction and the receiving lane. To give the district another way out, try adding a street through the district. Compare waiting times at the same demand time.</p>
     <h3>Time series</h3>
     <p>Choose 15 minutes to 24 hours beside <b>Time series</b>. Hover to read the same minute across plots. Approach queues are sampled every ten seconds. Select a road name for its details or the number under <b>To</b> for the downstream junction.</p>
     <h3>Road trips</h3>

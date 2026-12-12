@@ -66,6 +66,15 @@ export function previewPlace(game: Game, v: View, command: string): Place | unde
         return { name: node.gateway?.name || node.name || 'Junction ' + node.id, point: node }
       return
     }
+    case 'driveway': {
+      const edge = graph.edges.get(id)
+      if (!edge) return
+      const x = Number(key)
+      return {
+        name: 'Driveway · ' + metres(x) + ' from junction ' + edge.from.id,
+        point: at(edge.road.points, id > 0 ? x : edge.length - x),
+      }
+    }
     case 'focus': {
       const road = game.city.roads.find((r) => r.id === id)
       if (!road) return

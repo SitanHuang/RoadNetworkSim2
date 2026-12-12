@@ -1,3 +1,4 @@
+import { drawDriveways } from './driveways.ts'
 import type { Game } from '../../city/game.ts'
 import type { View } from '../view.ts'
 import { pavement } from '../roadways.ts'
@@ -5,6 +6,7 @@ import { width } from '../scale.ts'
 import { accent, colors, dot, ink, path, stroke, type Context } from './drawing.ts'
 
 export function drawSelection(ctx: Context, game: Game, v: View) {
+  drawDriveways(ctx, game, v)
   const sim = game.sim,
     selected = v.selection,
     z = v.zoom

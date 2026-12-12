@@ -1,3 +1,4 @@
+import { roadEntries } from './entries.ts'
 import { storageShare } from './queue-pressure.ts'
 import { heading, junction } from './direction.ts'
 import type { Game } from '../../city/game.ts'
@@ -205,6 +206,7 @@ function page(game: Game, rows: Direction[], tab: string, minutes: number) {
       : '<p>No trips to display. Scheduled buses are excluded.</p>'
   }
   return (
+    roadEntries(game, rows[0].edge.road.id) +
     rows.map((r) => queueTable(game, r)).join('') +
     `<div class="road-key"><i class="moving"></i>Moving<i class="halted"></i>Queued · under 5 km/h</div>
      <h3>Queue frequency and constraints</h3>` +
