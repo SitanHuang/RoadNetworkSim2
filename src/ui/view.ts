@@ -43,6 +43,7 @@ export class View {
   layer: keyof typeof layers = 'network'
   growthMetric: import('../city/growth-report.ts').GrowthMetric = 'forecast'
   roadEdit?: import('./roads/road-draft.ts').RoadDraft
+  laneEdit?: import('../junctions/lane-editor.ts').LaneDraft
   section?: import('./roads/section.ts').SectionDraft
   catchment?: import('./catchment.ts').Catchment
   districtMinutes = 0
@@ -223,6 +224,7 @@ export class View {
     this.stopMotion()
     this.stationWalk = undefined
     this.roadEdit = undefined
+    this.laneEdit = undefined
     this.section = undefined
     this.catchment = undefined
     this.intent = 'off'
@@ -376,6 +378,7 @@ export class View {
     }
     if (
       this.section ||
+      this.laneEdit ||
       this.dragging ||
       this.tool === 'walk' ||
       this.tool === 'terrain' ||

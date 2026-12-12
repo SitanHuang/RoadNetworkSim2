@@ -125,7 +125,7 @@ function queueTable(game: Game, d: Direction) {
   const traces: string[] = []
   const rows = d.lanes.map((lane, i) => {
     const car = lane.firstStop
-    const reason = car && waitReason(car)
+    const reason = car && waitReason(car, edge)
     const hold = car
       ? btn(
           'vehicle/' + car.id,

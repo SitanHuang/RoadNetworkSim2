@@ -1,6 +1,8 @@
 import { selectEntrance, accessHint } from '../transit/access-map.ts'
 import { applyRoadEdit, corridorFor, disband } from '../city/road-corridors.ts'
 import { RoadDraft } from './roads/road-draft.ts'
+import { laneMarkerAt } from '../junctions/lane-overlay.ts'
+import { laneAction } from '../junctions/lane-editor.ts'
 import { SectionDraft } from './roads/section.ts'
 import { growthHint } from './development-overview.ts'
 import { controls, Flick, wheelFactor } from './navigation.ts'
@@ -214,6 +216,15 @@ export class Editor {
   private click(p: Point, shift: boolean) {
     const { game, v } = this
     const hit = v.hover
+    if (v.laneEdit) {
+      const marker = laneMarkerAt(game.sim.graph, v, p)
+      if (marker) {
+        laneAction(marker.action, game, v)
+        v.dirty = true
+        this.render()
+      }
+      return
+    }
     if (v.roadEdit) {
       const d = v.roadEdit
       if (hit?.type === 'road') d.pick(hit.id, shift)
@@ -545,7 +556,14 @@ export class Editor {
       const tip = el('tip')
       tip.textContent = ''
       if (down && start && (dragging || distance(q, down) > 4)) {
-        if (!v.roadEdit && !dragging && !button && v.tool === 'inspect' && v.hover?.type === 'node')
+        if (
+          !v.roadEdit &&
+          !v.laneEdit &&
+          !dragging &&
+          !button &&
+          v.tool === 'inspect' &&
+          v.hover?.type === 'node'
+        )
           v.dragging = v.hover.id
         dragging = true
         if (v.dragging) v.pointer = p
@@ -567,6 +585,12 @@ export class Editor {
       if (a && v.snap) {
         const angle = (Math.atan2(v.snap.y - a.y, v.snap.x - a.x) * 180) / Math.PI
         tip.textContent = metres(length(v.preview())) + '  ' + angle.toFixed(1) + '°  ' + v.snapName
+      } else if (v.laneEdit) {
+        const marker = laneMarkerAt(this.game.sim.graph, v, p)
+        if (marker)
+          tip.textContent = marker.incoming
+            ? 'Select incoming lane ' + marker.label
+            : 'Toggle exit ' + marker.label
       } else if (v.stationWalk && v.tool === 'transit')
         tip.textContent = accessHint(this.game, v, p)
       else if (v.catchment) {
@@ -582,6 +606,7 @@ export class Editor {
       else tip.textContent = ''
       if (
         !v.roadEdit &&
+        !v.laneEdit &&
         v.timeline === undefined &&
         v.tool === 'inspect' &&
         v.zoom >= 0.2 &&
@@ -632,6 +657,9 @@ export class Editor {
         } else if (dragging) {
           if (v.tool === 'trace') this.render()
           else v.releasePan(flick.shift(e.timeStamp, controls.momentum))
+        } else if (button === 2 && v.laneEdit) {
+          laneAction('lane-cancel', this.game, v)
+          this.render()
         } else if (button === 2 && v.roadEdit) this.editRoads('cancel', 0)
         else if (button === 2 && v.section) this.sectionAction('cancel')
         else if (button === 2 && v.stationWalk && v.tool === 'walk') {

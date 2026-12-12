@@ -7,6 +7,7 @@ import { width } from '../scale.ts'
 import { accent, colors, dot, ink, path, stroke, type Context } from './drawing.ts'
 
 export function drawSelection(ctx: Context, game: Game, v: View) {
+  if (v.laneEdit) return
   if (v.timeline === undefined) drawDriveways(ctx, game, v)
   const sim = game.sim,
     selected = v.selection,

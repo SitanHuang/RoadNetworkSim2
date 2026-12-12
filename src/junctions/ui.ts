@@ -5,7 +5,7 @@ import { districtModesPanel } from '../ui/district-modes.ts'
 import type { Game } from '../city/game.ts'
 import { value } from '../city/growth.ts'
 import type { Junction } from '../core/model.ts'
-import { green, turn } from '../core/routes.ts'
+import { green } from '../core/routes.ts'
 import type { Edge } from '../core/routes.ts'
 import type { Selection, View } from '../ui/view.ts'
 import { btn, esc, head, input, num, row, select } from '../ui/html.ts'
@@ -13,6 +13,8 @@ import { approaching } from './queues.ts'
 import { approaches, diagram, timing, detectorTiming } from './diagram.ts'
 import type { Arm } from './diagram.ts'
 import { drawMovements, drawPlan } from './overlay.ts'
+import { laneAction, lanePanel, movementLabel } from './lane-editor.ts'
+import { drawLaneOverlay } from './lane-overlay.ts'
 import { convertRoundabout, DesignError, diameterLimits, planRoundabout } from './roundabout.ts'
 import type { Design, Roundabout } from './roundabout.ts'
 
@@ -60,7 +62,7 @@ function previewPanel(node: Junction, draft: Draft) {
     ${select('junction/lanes', 'Circulating lanes', design.lanes, { 1: '1 lane', 2: '2 lanes' })}
     ${numberField('junction/diameter', 'Outer Ø (m)', design.diameter, min, max)}
     ${row('Diameter range', min + '–' + max + ' m')}
-    ${node.banned.length ? input('junction/resetTurns', 'Remove existing turn restrictions', !!design.resetTurns) : ''}
+    ${node.banned.length || node.connectors ? input('junction/resetTurns', 'Remove turn restrictions and lane connections', !!design.resetTurns) : ''}
     </section><section>${
       plan
         ? `
@@ -112,15 +114,18 @@ function turns(node: Junction, arms: Arm[], from: Edge, priority: boolean) {
             .map(({ key, exit, road, label }) =>
               input(
                 'turn/' + from.road.id + '/' + road.id,
-                `<span title="${esc(label)}">${key} · ${turn(from, exit!)}</span>`,
-                from.next.includes(exit!),
+                `<span title="${esc(label)}">${key} · ${movementLabel(from, exit!)}</span>`,
+                from.connections.has(exit!.id),
               ),
             )
             .join('') || '<small>No exit</small>'
         }
         <div class="buttons" style="margin-top:7px">${btn('focus/' + from.road.id, 'Inspect road')}</div>
       </div>
-    </div></section>`
+    </div>
+    <div class="buttons">${btn('junction/lanes', 'Lane connections…', '', 'Set which receiving lanes each approach lane can reach')}</div>
+    ${node.connectors?.[from.road.id] ? '<p>Custom lane connections' + (from.connections.size > from.next.length ? ' · Some turns have no connected lanes.' : '.') + '</p>' : ''}
+    </section>`
 }
 
 function advanceFields(node: Junction, arms: Arm[]) {
@@ -194,6 +199,7 @@ export function junctionPanel(game: Game, v: View) {
   const ins = graph.incoming.get(id)!
   const arms = approaches(ins, graph.outgoing.get(id)!)
   const from = selected(ins, v)
+  if (v.laneEdit) return lanePanel(graph, v, arms, from)
   const control = effective(node, ins)
   const axis = Object.fromEntries(arms.map((a) => [a.road.id, a.key + ' · ' + a.label]))
   const options = {
@@ -257,6 +263,7 @@ export function junctionDetail(game: Game, v: View) {
 
 export function junctionAction(arg: string, game: Game, v: View, render: () => void) {
   const selection = v.selection!
+  if (arg === 'lanes' || arg.startsWith('lane-')) laneAction(arg, game, v)
   if (arg.startsWith('from-')) v.approach = Number(arg.slice(5))
   if (arg === 'preview') {
     const node = game.sim.graph.nodes.get(selection.id)!
@@ -293,7 +300,10 @@ export function junctionChange(
   render: () => void,
 ) {
   const id = v.selection!.id
-  if (key === 'first' || key === 'lead') {
+  if (key === 'approach') {
+    v.approach = Number(value)
+    v.laneEdit!.lane = 0
+  } else if (key === 'first' || key === 'lead') {
     const road = key === 'first' ? Number(value) : game.sim.graph.nodes.get(id)!.advanceGreen!.road
     const edge = game.sim.graph.incoming.get(id)!.find((e) => e.road.id === road)
     if (edge) v.approach = edge.id
@@ -348,7 +358,8 @@ export function drawJunction(ctx: CanvasRenderingContext2D, game: Game, v: View)
     graph = game.sim.graph
   const node = graph.nodes.get(id)!
   ctx.save()
-  if (draft) drawPlan(ctx, v.zoom, node, draft.design, draft.plan)
+  if (v.laneEdit) drawLaneOverlay(ctx, graph, v)
+  else if (draft) drawPlan(ctx, v.zoom, node, draft.design, draft.plan)
   else {
     const from = selected(graph.incoming.get(id)!, v)
     if (from) drawMovements(ctx, v.zoom, from, graph.outgoing.get(id)!)

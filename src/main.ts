@@ -32,6 +32,7 @@ import { intentDetail } from './ui/intent.ts'
 import { terrainAction } from './terrain/ui.ts'
 import { transitAction, transitChange, updateTransit } from './transit/ui.ts'
 import { junctionAction, junctionChange } from './junctions/ui.ts'
+import { updateLaneReport } from './junctions/lane-report.ts'
 import { Clock } from './runtime/clock.ts'
 import { Game } from './city/game.ts'
 
@@ -89,13 +90,15 @@ function updateToolbar() {
   el('mode').textContent = studying ? 'Walk access' : tools[v.tool]
   el('hint').textContent = studying
     ? 'Click an entrance to trace the walk   ·   Esc returns to the stop'
-    : v.roadEdit
-      ? 'Click to toggle a section   ·   Shift-click adds an alignment   ·   Esc cancels'
-      : v.section
-        ? 'Click the road to move the cut   ·   Enter applies   ·   Esc cancels'
-        : v.catchment
-          ? 'Select an origin to compare travel costs   ·   Esc returns to the district'
-          : hints[v.tool]
+    : v.laneEdit
+      ? 'Click an incoming circle, then toggle exit squares   ·   Esc cancels'
+      : v.roadEdit
+        ? 'Click to toggle a section   ·   Shift-click adds an alignment   ·   Esc cancels'
+        : v.section
+          ? 'Click the road to move the cut   ·   Enter applies   ·   Esc cancels'
+          : v.catchment
+            ? 'Select an origin to compare travel costs   ·   Esc returns to the district'
+            : hints[v.tool]
   document
     .querySelectorAll<HTMLButtonElement>('#tools button,#layers button,#edit button')
     .forEach((b) => {
@@ -104,8 +107,8 @@ function updateToolbar() {
         'on',
         action === 'tool/' + v.tool || (!v.catchment && action === 'layer/' + v.layer),
       )
-      if (action === 'undo') b.disabled = !game.past.length
-      if (action === 'redo') b.disabled = !game.future.length
+      if (action === 'undo') b.disabled = !(v.laneEdit ?? game).past.length
+      if (action === 'redo') b.disabled = !(v.laneEdit ?? game).future.length
     })
 }
 
@@ -118,6 +121,7 @@ function render() {
     v.timeline === undefined &&
     !v.section &&
     !v.roadEdit &&
+    !v.laneEdit &&
     !v.catchment &&
     v.selection &&
     editor.trail.length
@@ -170,6 +174,8 @@ function update() {
     el('intent').innerHTML = intentDetail(game, v)
   if (v.roadEdit && el('road-estimates') && !el('road-estimates').matches(':has(button:hover)'))
     el('road-estimates').innerHTML = estimates(game, v.roadEdit)
+  if (v.laneEdit && el('lane-report'))
+    updateLaneReport(game, game.sim.graph.edges.get(v.approach!)!)
   if (v.tool === 'walk') updateWalk(game)
   if (v.tool === 'transit') updateTransit(game, v)
   if (modal === 'events' && dialog.open) updateCalendar(game)
@@ -339,6 +345,7 @@ async function action(command: string) {
       break
     case 'junction':
       junctionAction(arg, game, v, render)
+      if (['lanes', 'lane-apply', 'lane-cancel'].includes(arg)) el('panel').scrollTop = 0
       break
     case 'tool':
       editor.tool(arg as Tool)
@@ -404,6 +411,10 @@ async function action(command: string) {
       break
     case 'undo':
     case 'redo':
+      if (v.laneEdit) {
+        junctionAction('lane-' + key, game, v, render)
+        break
+      }
       game.undo(key === 'redo')
       editor.tool(v.tool, v.stationWalk)
       break

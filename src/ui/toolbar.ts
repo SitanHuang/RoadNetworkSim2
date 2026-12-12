@@ -145,6 +145,14 @@ export function bindShortcuts(
       execute('help/' + helpTopic(editor))
       return
     }
+    if (v.laneEdit && !dialog.open) {
+      if (key === 'escape') {
+        e.preventDefault()
+        execute('junction/lane-cancel')
+        return
+      }
+      if (key === 'delete' || key === 'backspace') return
+    }
     if (v.roadEdit && !dialog.open) {
       if (key === 'escape' || (key === 'enter' && e.target instanceof HTMLInputElement)) {
         e.preventDefault()

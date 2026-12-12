@@ -51,7 +51,7 @@ export function downstreamQueue(sim: Simulation, first: Car) {
     )
     const reason = btn(
       'vehicle/' + front.id,
-      waitReason(front) || 'Inspect',
+      waitReason(front, edge) || 'Inspect',
       'ref',
       'Inspect vehicle ' + front.id,
     )

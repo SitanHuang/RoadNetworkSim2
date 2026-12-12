@@ -107,8 +107,8 @@ export function planRoundabout(city: City, id: number, design: Design): Roundabo
     throw new DesignError(`Choose a diameter of ${min}–${max} m.`)
   if (center.gateway)
     throw new DesignError('Move the external connection to another junction before conversion.')
-  if (center.banned.length && !design.resetTurns)
-    throw new DesignError('Confirm removal of the existing turn restrictions.')
+  if ((center.banned.length || center.connectors) && !design.resetTurns)
+    throw new DesignError('Confirm removal of the existing turn restrictions and lane connections.')
   const radius = (diameter - (3.5 * lanes + 1.2)) / 2
   const speed = Math.max(15, Math.round(3.6 * Math.sqrt(2.2 * radius)))
   const forks = diameter / 2 + Math.max(11, diameter * 0.3)

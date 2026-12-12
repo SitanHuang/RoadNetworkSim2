@@ -15,8 +15,10 @@ export const causes: Record<Hold, string> = {
   leader: 'Following',
 }
 
-export function waitReason(car: Car) {
+export function waitReason(car: Car, edge?: Edge) {
   if (car.speed >= 1.4 || !car.hold) return ''
+  if (car.hold === 'yield' && edge?.connections.get(car.path[1])?.[car.lane] === 0)
+    return 'Waiting to change lanes'
   return causes[car.hold]
 }
 
@@ -31,7 +33,7 @@ export function approaching(game: Game, edge: Edge) {
       if (edge.length - car.x > 100) return ''
       const exit = game.sim.graph.edges.get(car.path[1])
       const movement = exit ? turn(edge, exit) : 'arrive'
-      const state = waitReason(car) || Math.round(car.speed * 3.6) + ' km/h'
+      const state = waitReason(car, edge) || Math.round(car.speed * 3.6) + ' km/h'
       const vehicle = btn(
         'vehicle/' + car.id,
         'Lane ' + (car.lane + 1) + ' · ' + movement,
