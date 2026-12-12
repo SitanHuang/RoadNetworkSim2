@@ -103,6 +103,14 @@ export function advance(
   car.standstill = car.speed < 0.4 ? car.standstill + dt : 0
 }
 
+const entryMargin = 15
+const exitMargin = 35
+export const laneChoiceLookahead = 100
+
+export function hasLaneChangeSpace(edge: Edge) {
+  return edge.length >= entryMargin + exitMargin
+}
+
 export function turnLane(edge: Edge, exit: Edge) {
   const merge = mergeLane(edge, exit)
   if (merge !== undefined && edge.road.kind === 'highway') return merge
@@ -154,12 +162,17 @@ export function changeLane(t: Traffic, car: Car, index: number, time: number, ex
   const block = t.block
   if (block?.vehicle === car.id || car.committed !== undefined) return
   const avoid = block && block.lane === car.lane && block.x >= car.x && block.x - car.x < 150
-  if (!avoid && (car.x < 15 || edge.length - car.x < 35 || (car.lastLaneChange ?? -10) > time - 5))
+  if (
+    !avoid &&
+    (car.x < entryMargin ||
+      edge.length - car.x < exitMargin ||
+      (car.lastLaneChange ?? -10) > time - 5)
+  )
     return
   const target = exit && turnLane(edge, exit)
   if (!avoid && target === car.lane) return
   const leader = current[index - 1]
-  if (!avoid && target === undefined && (!leader || leader.x - car.x > 100)) return
+  if (!avoid && target === undefined && (!leader || leader.x - car.x > laneChoiceLookahead)) return
   const before = following(car, leader, edge.limit)
   const politeness = 0.1 + (0.35 * (car.gap - 0.9)) / 0.9
   let best = 0.2,

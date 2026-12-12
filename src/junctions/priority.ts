@@ -1,6 +1,5 @@
-import { chooseLane } from '../core/driving.ts'
+import { exitLane, waitForMerge } from './lanes.ts'
 import type { Car, Traffic } from '../core/driving.ts'
-import { mergeLane } from '../core/ramps.ts'
 import { green, turn } from '../core/routes.ts'
 import type { Edge, Graph } from '../core/routes.ts'
 import { conflicts } from './conflicts.ts'
@@ -18,19 +17,6 @@ export interface TrafficState {
   readonly graph: Graph
   readonly traffic: Map<number, Traffic>
   readonly time: number
-}
-
-export function exitLane(car: Car, edge: Edge, next: Traffic, graph: Graph) {
-  if (car.committed !== undefined) return car.committed
-  if (next.block) return chooseLane(next)
-  const exit = next.edge
-  const merge = mergeLane(edge, exit)
-  if (merge !== undefined && exit.road.kind === 'highway') return merge
-  const movement = turn(edge, exit)
-  if (movement === 'right') return next.lanes.length - 1
-  if (movement === 'left') return 0
-  if (edge.road.kind === exit.road.kind) return Math.min(car.lane, next.lanes.length - 1)
-  return chooseLane(next, graph.edges.get(car.path[2]))
 }
 
 // The approach and exit lane are reserved together so independent streams
@@ -70,6 +56,7 @@ export class RightOfWay {
         )
           return 'conflict'
       }
+    if (waitForMerge(state, car, edge, exit, lane)) return 'yield'
     if (edge.control === 'free') return 'clear'
     const ringEntry =
       edge.road.roundabout &&

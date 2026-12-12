@@ -4,7 +4,7 @@ import { size } from './vehicles.ts'
 import { green } from './routes.ts'
 import { speedAt, approachSpeed } from './alignment.ts'
 import { gradeAt } from '../terrain/model.ts'
-import { exitLane } from '../junctions/priority.ts'
+import { exitLane, laneDrop, mergingNeighbour } from '../junctions/lanes.ts'
 import type { RightOfWay, TrafficState } from '../junctions/priority.ts'
 
 // A moving platoon makes space as it clears the junction. Estimate the
@@ -65,7 +65,11 @@ function constraints(
       tail !== undefined &&
       tail.speed > 1 &&
       tail.approach === edge.id &&
-      tail.approachLane === car.lane
+      (tail.approachLane === car.lane ||
+        (tail.approachLane !== undefined &&
+          tail.approachLane >= index &&
+          car.lane >= index &&
+          laneDrop(edge, next.edge, index)))
     admitted =
       car.committed !== undefined ||
       (clear &&
@@ -79,6 +83,19 @@ function constraints(
     if (!clear || (!admitted && !clearing)) {
       gap = Math.max(0, remaining - stopDistance + 2)
       if (clear) car.hold = 'storage'
+      else if (
+        (car.hold === 'conflict' || car.hold === 'yield') &&
+        remaining - stopDistance > car.speed * dt + 1 &&
+        laneDrop(edge, next.edge, index)
+      ) {
+        const merging = mergingNeighbour(link, car, next.edge, index)
+        if (merging?.committed === index && merging.speed > 1) {
+          // Approach behind a moving neighbour without crossing the stop
+          // line. The lane reservation is checked again on the next tick.
+          gap = Math.max(gap, merging.x - car.x - size(merging.vehicle))
+          speed = merging.speed
+        }
+      }
     } else if (space < Infinity) {
       // A distant stopped vehicle still affects car following, but this
       // driver has permission to proceed or is approaching a moving tail.
