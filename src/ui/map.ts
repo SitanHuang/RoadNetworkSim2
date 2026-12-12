@@ -1,3 +1,4 @@
+import { constrainPeriod } from './roads/timeline.ts'
 import { drawDemand } from './map/demand.ts'
 import { traceWalk, pedestrianPoint } from '../walk/inspect.ts'
 import { drawCrossings, drawPaths, drawWalkers } from '../walk/render.ts'
@@ -35,6 +36,7 @@ export function backgroundSettings(v: View, highlighted?: string) {
     v.catchment?.mode,
     v.catchment?.minutes,
     v.catchment?.origin,
+    v.timeline,
     v.mapMinutes,
     v.trafficMetric,
     v.tool,
@@ -176,7 +178,9 @@ export class MapRenderer {
       v = this.view,
       z = v.zoom,
       sim = game.sim
-    const averaging = v.mapMinutes && (v.layer === 'speed' || v.layer === 'flow')
+    if (v.timeline !== undefined) v.timeline = constrainPeriod(game, v.timeline)
+    const averaging =
+      (v.timeline !== undefined || v.mapMinutes) && (v.layer === 'speed' || v.layer === 'flow')
     const period = Math.floor(sim.time / (averaging ? 60 : trafficLayer ? 10 : 300))
     const settings = backgroundSettings(v, highlighted)
     const now = performance.now()
@@ -251,6 +255,12 @@ export class MapRenderer {
     const { muted, aggregate, thematic, movement } = overlays(v)
     const dots = !muted && v.vehicles && individual(z, v.detail)
     this.drawBackground(game, aggregate || thematic, highlighted)
+    if (v.timeline !== undefined && thematic) {
+      this.traffic.hidden = true
+      drawSelection(ctx, game, v)
+      drawPlacePreview(ctx, game, v)
+      return
+    }
     const gpu = dots && z < 1.25 ? this.gpu : undefined
     this.traffic.hidden = !gpu
     gpu?.draw(sim, v, fraction, this.ratio)

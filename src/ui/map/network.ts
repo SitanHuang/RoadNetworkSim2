@@ -1,3 +1,4 @@
+import { timelineColor, timelineHint } from './timeline.ts'
 import { signalTotals, signalReading, signalBands, signalHint } from '../roads/signals.ts'
 import { fadeSpeed, speedEvidence } from '../roads/speed.ts'
 import type { Game } from '../../city/game.ts'
@@ -38,6 +39,7 @@ export function roadHint(game: Game, road: Road, v: View) {
   const name = road.name || classes[road.kind].title
   if (road.closed) return name + ' · Closed'
   if (v.layer !== 'speed' && v.layer !== 'flow') return name + ' · ' + road.speed + ' km/h'
+  if (v.timeline !== undefined) return timelineHint(game, road, v)
   const prefix = name + ' · ' + mapPeriod(v.mapMinutes) + ' · '
   if (v.layer === 'speed' && v.trafficMetric === 'signals') {
     const reading = signalReading(game, road, v.mapMinutes)
@@ -148,6 +150,7 @@ export function visibleRoads(city: City, v: View) {
 
 export function roadColor(game: Game, r: Road, v: View) {
   if (r.closed) return '#b94a33'
+  if (v.timeline !== undefined) return timelineColor(game, r, v)
   if (v.layer === 'speed' && v.trafficMetric === 'signals')
     return signalBands[signalReading(game, r, v.mapMinutes)?.band ?? 0][0]
   if (v.layer === 'speed' && v.trafficMetric === 'frequency') {
@@ -223,7 +226,13 @@ export function drawRoads(
       if (bridge === road.bridge) markings(ctx, game.sim.graph, road, z, v.lanesVisible, thematic)
   }
 
-  if (!muted && v.layer === 'speed' && v.trafficMetric === 'signals' && z < 0.2) {
+  if (
+    v.timeline === undefined &&
+    !muted &&
+    v.layer === 'speed' &&
+    v.trafficMetric === 'signals' &&
+    z < 0.2
+  ) {
     // At city scale a short signal approach can be narrower than a pixel.
     // Mark the stop end once per junction, with the most severe band.
     const markers = new Map<number, { point: Point; band: number }>()

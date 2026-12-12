@@ -45,6 +45,7 @@ export class View {
   catchment?: import('./catchment.ts').Catchment
   districtMinutes = 0
   trafficMetric: 'speed' | 'queue' | 'frequency' | 'signals' = 'speed'
+  timeline?: number
   mapMinutes = 0
   roadMinutes = 60
   tool: Tool = 'inspect'
@@ -304,15 +305,22 @@ export class View {
     let hit: Selection | undefined
     let best = 10 / this.zoom
     const nearby = this.nearby(city, p, Math.max(24, (this.tool === 'zone' ? 45 : 20) / this.zoom))
-    for (const n of nearby.nodes) {
-      const d = distance(p, n)
-      if (d < best) {
-        hit = { type: 'node', id: n.id }
-        best = d
+    if (this.timeline === undefined)
+      for (const n of nearby.nodes) {
+        const d = distance(p, n)
+        if (d < best) {
+          hit = { type: 'node', id: n.id }
+          best = d
+        }
       }
-    }
     if (this.tool === 'route' || (this.tool === 'road' && hit)) return hit
-    if (cars && this.vehicles && individual(this.zoom, this.detail) && this.tool === 'inspect') {
+    if (
+      this.timeline === undefined &&
+      cars &&
+      this.vehicles &&
+      individual(this.zoom, this.detail) &&
+      this.tool === 'inspect'
+    ) {
       let gap = Math.min(best, Math.max(4 / this.zoom, 2.25))
       const candidates =
         sim.cars.size > 200 ? this.vehiclesByRoad.on(sim, nearby.roads) : sim.cars.values()
@@ -335,7 +343,7 @@ export class View {
         best = d
       }
     }
-    if (hit?.type === 'road') return hit
+    if (hit?.type === 'road' || this.timeline !== undefined) return hit
     for (let i = city.zones.length - 1; i >= 0; i--) {
       const z = city.zones[i]
       if (inside(z.polygon, p)) return { type: 'zone', id: z.id }

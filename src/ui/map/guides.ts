@@ -1,3 +1,4 @@
+import { updateTimeline } from './timeline.ts'
 import { signalTotals, greenLabel, signalBands, greenDefinition } from '../roads/signals.ts'
 import { frequencyBands } from '../roads/queue-frequency.ts'
 import { pressureBands } from '../roads/queue-pressure.ts'
@@ -116,7 +117,8 @@ export function mapWindowButtons(v: View) {
             : live,
         ),
       )
-      .join('')
+      .join('') +
+    btn('timeline/open', 'Timeline', '', 'Compare quarter-hour queues or volume across the day')
   )
 }
 
@@ -157,6 +159,12 @@ function mapControls(v: View, samples: number, signalText: string) {
 
 export function updateGuides(game: Game, v: View, layers: Overlays) {
   const key = el('legend')
+  if (layers.thematic && v.timeline !== undefined) {
+    key.classList.add('thematic', 'timeline')
+    updateTimeline(key, game, v)
+    return
+  }
+  key.classList.remove('timeline')
   const frequency = v.layer === 'speed' && v.trafficMetric === 'frequency'
   const samples = frequency
     ? history(game).constraints.report(0, firstRoadMinute(game, v.mapMinutes), history(game).minute)

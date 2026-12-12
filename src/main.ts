@@ -1,3 +1,5 @@
+import { updateTimelinePanel } from './ui/roads/timeline-panel.ts'
+import { setTimeline } from './ui/map/timeline.ts'
 import { demandAction, clearDemandMap } from './ui/roads/demand.ts'
 import { trackEntry } from './ui/roads/entry-report.ts'
 import { marketPreview } from './ui/market.ts'
@@ -98,8 +100,9 @@ function updateToolbar() {
 function render() {
   updateToolbar()
   runtime.watchDistrict(v.districtMinutes ? undefined : districtId(game, v.selection))
-  el('panel').innerHTML = panel(game, v)
-  if (!v.catchment && v.selection && editor.trail.length)
+  if (v.timeline !== undefined && v.tool === 'inspect') updateTimelinePanel(game, v)
+  else el('panel').innerHTML = panel(game, v)
+  if (v.timeline === undefined && !v.catchment && v.selection && editor.trail.length)
     el('panel')
       .querySelector('.head')
       ?.insertAdjacentHTML(
@@ -122,8 +125,8 @@ function update() {
       root.innerHTML = developmentOverview(game, v.growthMetric)
       root.dataset.sample = String(stamp)
     }
-  } else if (home) updateOverview(el('panel'), game, trend)
-  el('summary').innerHTML = home ? '' : strip(game)
+  } else if (home && v.timeline === undefined) updateOverview(el('panel'), game, trend)
+  el('summary').innerHTML = home || v.timeline !== undefined ? '' : strip(game)
   if (
     v.selection &&
     el('detail') &&
@@ -188,6 +191,7 @@ function load(next: Game, camera?: Save['camera']) {
   else v.fit(game)
   accumulator = 0
   v.layer = 'network'
+  v.timeline = undefined
   v.mapMinutes = 0
   v.trafficMetric = 'speed'
   v.districtMinutes = 0
@@ -238,6 +242,7 @@ function syncRoadPeriod() {
 
 function layer(key: typeof v.layer) {
   v.catchment = undefined
+  if (key !== 'speed' && key !== 'flow') v.timeline = undefined
   v.layer = key
   syncRoadPeriod()
   if (key === 'growth' && v.tool === 'inspect' && v.selection) return editor.tool('inspect')
@@ -436,6 +441,12 @@ async function action(command: string) {
       break
     case 'replan':
       editor.plan()
+      break
+    case 'timeline':
+      if (arg === 'open' && (v.tool !== 'inspect' || (v.selection && v.selection.type !== 'road')))
+        editor.tool('inspect')
+      setTimeline(game, v, arg)
+      render()
       break
     case 'traffic-metric':
       v.trafficMetric = arg as typeof v.trafficMetric
@@ -778,6 +789,7 @@ function frame(now: number) {
   accumulator = runtime.update(playback.paused || document.hidden ? 0 : delta, playback.speed)
   editor.animate(delta)
   map.draw(game, accumulator)
+  if (v.timeline !== undefined) updateTimelinePanel(game, v)
   if (
     !playback.paused &&
     now - lastUI >= 650 &&

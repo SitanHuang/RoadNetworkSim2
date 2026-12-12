@@ -173,6 +173,11 @@ export function bindShortcuts(
       execute(key === 'enter' ? 'tx/save' : 'tx/back')
       return
     }
+    if (v.timeline !== undefined && v.tool === 'inspect' && ['escape', 'delete'].includes(key)) {
+      e.preventDefault()
+      if (key === 'escape') execute('timeline/close')
+      return
+    }
     if (v.catchment && ['escape', 'backspace', 'delete'].includes(key)) {
       e.preventDefault()
       if (key !== 'delete') execute('reach/close')

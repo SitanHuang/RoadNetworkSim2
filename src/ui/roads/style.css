@@ -467,3 +467,88 @@
 .road-stats .queue-trace th:last-child {
   width: 34%;
 }
+#legend.timeline {
+  width: min(680px, calc(100% - 60px));
+  bottom: 48px;
+  max-width: none;
+  pointer-events: auto;
+}
+.time-header {
+  border-bottom: 1px solid var(--line);
+  width: 100%;
+}
+.time-header b {
+  padding-inline: 6px;
+}
+#legend .time-header button {
+  flex: 0 0 auto;
+}
+.time-plot {
+  width: 100%;
+  touch-action: none;
+  cursor: ew-resize;
+  padding: 4px 7px;
+  font-size: 11px;
+}
+.time-plot:focus-visible {
+  outline: 2px solid var(--accent);
+}
+.time-row {
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr) 92px;
+  align-items: center;
+  gap: 6px;
+}
+.time-row b {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.time-row b:last-child {
+  text-align: right;
+}
+.time-row svg {
+  width: 100%;
+  fill: var(--mute);
+  display: block;
+}
+.time-row:not(:last-child) svg {
+  height: 32px;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+}
+.time-row:not(:last-child) + .time-row {
+  margin-top: 2px;
+}
+.time-row:last-child b {
+  font-weight: 400;
+  color: var(--mute);
+}
+.time-row .cursor {
+  fill: var(--tool-selection);
+}
+.time-row .chosen {
+  fill: var(--alert);
+}
+.time-row .sample {
+  fill: var(--accent);
+}
+.time-row .gap {
+  fill: var(--line);
+}
+.peak-roads {
+  table-layout: fixed;
+}
+.peak-roads th:first-child {
+  width: 51%;
+}
+.peak-roads .ref {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.peak-roads tr.selected-section td {
+  background: var(--tool-selection);
+  color: var(--tool-text);
+}

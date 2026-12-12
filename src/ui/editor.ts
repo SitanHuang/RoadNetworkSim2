@@ -55,6 +55,7 @@ export class Editor {
     this.trail = []
     const v = this.v
     v.reset()
+    if (key !== 'inspect' && key !== 'search') v.timeline = undefined
     v.tool = key
     el('tip').textContent = ''
     el('map').style.cursor = key === 'inspect' ? 'default' : 'crosshair'
@@ -95,6 +96,7 @@ export class Editor {
     } else this.trail = []
     v.reset()
     v.tool = 'inspect'
+    if (hit && hit.type !== 'road') v.timeline = undefined
     v.selection = hit
     el('panel').scrollTop = 0
     el('map').style.cursor = 'default'
@@ -264,6 +266,7 @@ export class Editor {
         this.remove(hit)
         return
       default: {
+        if (v.timeline !== undefined) return this.inspect(hit)
         const walker = walkerHit(game, v, p)
         const rider = transitWalkerHit(game, v, p)
         if (rider && (!walker || rider.distance <= walker.distance))
@@ -487,7 +490,7 @@ export class Editor {
       else if (v.hover?.type === 'zone' && v.layer === 'growth')
         tip.textContent = growthHint(this.game, v.hover.id, v.growthMetric)
       else tip.textContent = ''
-      if (v.tool === 'inspect' && v.zoom >= 0.2 && v.vehicles) {
+      if (v.timeline === undefined && v.tool === 'inspect' && v.zoom >= 0.2 && v.vehicles) {
         const walker = walkerHit(this.game, v, p)
         const rider = transitWalkerHit(this.game, v, p)
         if (rider && (!walker || rider.distance <= walker.distance))
