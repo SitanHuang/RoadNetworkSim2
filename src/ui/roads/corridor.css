@@ -19,6 +19,7 @@
   --corridor-clear: #9cbdb6;
   --corridor-free: #57979b;
   --corridor-fast: #356b82;
+  --corridor-zero: #d7e3e7;
   --corridor-empty: #f2f4f5;
   --sections: minmax(228px, 33%) 1fr 63px;
   --names: minmax(0, 1.12fr) minmax(0, 1fr) 42px;
@@ -30,6 +31,7 @@
   --corridor-clear: #77a9a5;
   --corridor-free: #477f8a;
   --corridor-fast: #395e76;
+  --corridor-zero: #2f414b;
   --corridor-empty: #192025;
 }
 .corridor-legend {

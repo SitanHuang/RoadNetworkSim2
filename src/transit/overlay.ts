@@ -149,6 +149,11 @@ export function drawIntent(
   const placed: LabelBox[] = []
   if (!entries.length) return placed
   const peak = entries[0][1]
+  // Reserve the overview for large passenger flows. Small districts retain
+  // their shading and can always be selected in the passenger list.
+  const overview = z < 0.1 && selected === undefined
+  const limit = Math.max(6, Math.ceil((v.width * v.height) / 62000))
+  const cutoff = overview ? peak * 0.12 : 0
   ctx.save()
   ctx.font = `bold ${11 / z}px monospace`
   ctx.textAlign = 'center'
@@ -183,15 +188,22 @@ export function drawIntent(
   for (const [key, n] of entries) {
     const id = Number(key)
     if (selected !== undefined && id !== selected) continue
+    if (overview && (placed.length >= limit || n < cutoff)) break
     const zone = network.endpoint(id)
     if (!zone) continue
     const name = 'polygon' in zone ? zone.name : zone.gateway?.name
     const label = (origins ? 'A ' : 'B ') + (selected && name ? name + ' · ' : '') + n
     count('polygon' in zone ? center(zone.polygon) : zone, label, origins ? '#095448' : '#0c5370')
   }
-  for (const [id, n] of Object.entries(stops)) {
+  const platforms = Object.entries(stops).sort((a, b) => b[1] - a[1])
+  const maxPlatforms = overview ? Math.ceil(limit / 2) : platforms.length
+  let drawn = 0
+  for (const [id, n] of platforms) {
+    if (drawn >= maxPlatforms) break
+    const previous = placed.length
     const stop = network.stops.get(Number(id))
     if (stop) count({ x: stop.x, y: stop.y + 16 / z }, (origins ? '+' : '−') + n, '#444e57')
+    if (placed.length > previous) drawn++
   }
   ctx.restore()
   return placed

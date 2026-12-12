@@ -63,7 +63,7 @@ const bands: Record<Mode, Band[]> = {
     [Infinity, 'fast', '80+'],
   ],
   queue: [
-    [0, 'fast', '0'],
+    [0, 'zero', '0'],
     [3, 'free', '0–3'],
     [6, 'clear', '3–6'],
     [12, 'busy', '6–12'],
