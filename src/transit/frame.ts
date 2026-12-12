@@ -1,3 +1,4 @@
+import { activityFrame } from './activity.ts'
 import type { Intent, PassengerView, TransitFrame, TransitState } from './model.ts'
 import type { TransitNetwork } from './network.ts'
 import { pedestrian } from './walking.ts'
@@ -55,6 +56,7 @@ export function transitFrame(
     waiting,
     samples: recent,
     history: state.history,
+    activity: activityFrame(state),
     walking,
     driving: Object.keys(driving).length,
   }

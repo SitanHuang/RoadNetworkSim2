@@ -184,3 +184,67 @@ test('Northmoor services use connected junctions and meet at a shared airport ra
   assert.ok(metro.stops.some((id) => rail.stops.includes(id)))
   assert.ok(city.transit!.stops.some((s) => s.name === 'Skyport' && rail.stops.includes(s.id)))
 })
+
+test('rolling line counts include capacity denials and expire with each departure', () => {
+  const sim = system(route([{ ...line(), capacity: 1 }]))
+  sim.assign([trip, trip], choose)
+  advance(sim, 0, 220)
+  assert.deepEqual(sim.frame().activity[20][15], { seconds: 220, boarded: 2, denied: 1, wait: 120 })
+  const resumed = system(route([{ ...line(), capacity: 1 }]))
+  resumed.restore(JSON.parse(JSON.stringify(sim.state)))
+  advance(resumed, 221, 900)
+  assert.deepEqual(resumed.frame().activity[20][15], {
+    seconds: 900,
+    boarded: 1,
+    denied: 0,
+    wait: 120,
+  })
+  assert.equal(resumed.frame().activity[20][60].boarded, 2)
+  advance(resumed, 901, 1020)
+  assert.equal(resumed.frame().activity[20][15].boarded, 0)
+  assert.equal(resumed.state.counts[20].boarded, 2)
+})
+
+test('line counters begin at the first observed step and survive a timetable change', () => {
+  const sim = system(route())
+  sim.step(43200, [])
+  sim.step(43242, [])
+  assert.equal(sim.frame().activity[20][60].seconds, 42)
+  const next = route([{ ...line(), headway: 180 }])
+  sim.replace(next, new Graph(next))
+  sim.step(43300, [])
+  assert.equal(sim.frame().activity[20][60].seconds, 100)
+  const state = JSON.parse(JSON.stringify(sim.state))
+  delete state.activity
+  state.counts[20].boarded = 800
+  sim.restore(state)
+  assert.equal(sim.frame().activity[20][60].seconds, 0)
+  sim.step(43301, [])
+  sim.step(43331, [])
+  assert.deepEqual(sim.frame().activity[20][60], { seconds: 30, boarded: 0, denied: 0, wait: 0 })
+  assert.equal(sim.frame().counts[20].boarded, 800)
+})
+
+test('rolling line cutoffs use the same boundary for fractional ticks across midnight', async () => {
+  const { activityFrame, expireActivity } = await import('../src/transit/activity.ts')
+  const { state } = system(route())
+  const departure = 79674 * 0.4
+  state.counts[20].boarded = 4
+  state.activity[20] = {
+    since: departure,
+    samples: [
+      [departure, 0, 0, 0],
+      [departure, 1, 0, 0],
+      [departure + 1, 3, 0, 0],
+    ],
+  }
+  state.now = 81924 * 0.4
+  const totals = activityFrame(state)[20]
+  assert.equal(totals[15].seconds, 900)
+  assert.equal(totals[15].boarded, 1)
+  assert.equal(totals[60].boarded, 4)
+  state.now = departure + 86400
+  expireActivity(state, state.now)
+  assert.equal(state.activity[20].samples.length, 1)
+  assert.equal(activityFrame(state)[20][1440].boarded, 1)
+})

@@ -1,3 +1,4 @@
+import type { LineActivity, activityFrame } from './activity.ts'
 import type { Survey } from './survey.ts'
 import type { Point } from '../core/model.ts'
 import type { Driveway } from '../core/frontage.ts'
@@ -150,6 +151,7 @@ export interface TransitTotals {
 export type Sample = { time: number; boarded: number; waiting: number; denied: number }
 
 export interface TransitState {
+  activity: Record<number, LineActivity>
   survey?: Survey
   now: number
   next: number
@@ -194,6 +196,7 @@ export function initialState(): TransitState {
     },
     recent: [],
     history: [],
+    activity: {},
   }
 }
 
@@ -227,6 +230,7 @@ export interface PassengerView {
   ahead?: number
 }
 export interface TransitFrame {
+  activity: ReturnType<typeof activityFrame>
   survey?: Survey
   lineQueues?: Record<number, Record<number, number>>
   time: number

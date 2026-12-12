@@ -115,6 +115,7 @@ export class ServiceOperations {
 
   private board(run: ServiceRun, line: Line, stop: number, time: number) {
     const stats = this.state.counts[run.line]
+    const { boarded, denied, wait } = stats
     const bin = this.state.history.at(-1)!
     const queue = run.retiring ? undefined : this.state.queues[stop]
     if (queue)
@@ -136,6 +137,8 @@ export class ServiceOperations {
         if (r.leg) this.state.totals.transfers++
         return false
       })
+    if (stats.boarded !== boarded || stats.denied !== denied)
+      this.state.activity[line.id].samples.push([time, boarded, denied, wait])
     stats.peak = Math.max(stats.peak, run.riders.length)
   }
 

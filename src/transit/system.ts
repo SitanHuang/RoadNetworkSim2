@@ -1,3 +1,4 @@
+import { expireActivity } from './activity.ts'
 import type { City } from '../core/model.ts'
 import type { Trip, Random } from '../core/demand.ts'
 import type { DistrictTrips } from '../core/district-trips.ts'
@@ -42,6 +43,7 @@ export class TransitSystem {
   private cached?: TransitFrame
   private city: City
   private hour = -1
+  private unobserved: number[] = []
   private operations!: ServiceOperations
 
   constructor(city: City, graph: Graph) {
@@ -52,6 +54,8 @@ export class TransitSystem {
 
   restore(state?: TransitState) {
     this.state = state ?? initialState()
+    this.state.activity ??= {}
+    this.unobserved = [...this.network.lines.keys()].filter((id) => !this.state.activity[id])
     if (this.network.lines.size) this.state.survey ??= beginSurvey(this.state.now)
     this.operations = new ServiceOperations(this.state, this.network)
     this.preview = this.cached = undefined
@@ -176,6 +180,7 @@ export class TransitSystem {
   }
 
   private cleanup(time: number) {
+    expireActivity(this.state, time)
     const { queues, parked, totals } = this.state
     for (const [stop, queue] of Object.entries(queues)) {
       queues[+stop] = queue.filter((r) => {
@@ -204,6 +209,11 @@ export class TransitSystem {
     if (Math.floor(state.now) !== Math.floor(time)) this.cached = undefined
     if (Math.floor(state.now / 60) !== Math.floor(time / 60)) this.cleanup(time)
     state.now = time
+    if (this.unobserved.length) {
+      for (const id of this.unobserved) state.activity[id] = { since: time, samples: [] }
+      this.unobserved = []
+      this.cached = undefined
+    }
     const start = Math.floor(time / 300) * 300
     if (state.history.at(-1)?.time !== start) {
       let waiting = 0

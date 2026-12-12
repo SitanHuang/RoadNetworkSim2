@@ -31,7 +31,10 @@ export function reconcile(state: TransitState, previous: TransitNetwork, next: T
       delete state.lastCall[old.id]
       delete state.lastCall[-old.id]
     }
-    if (!line) delete state.counts[old.id]
+    if (!line) {
+      delete state.counts[old.id]
+      delete state.activity[old.id]
+    }
   }
   const keep = (r: Rider) => {
     if (!r.legs.slice(r.leg).some((l) => cancelled.has(l.line))) return true
