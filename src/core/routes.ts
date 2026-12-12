@@ -1,7 +1,9 @@
-import { distance, length } from './geometry.ts'
+import { Search } from './search.ts'
+import { length } from './geometry.ts'
 import type { City, Junction, Road } from './model.ts'
 
 export interface Edge {
+  index: number
   id: number
   road: Road
   from: Junction
@@ -45,8 +47,6 @@ function penalty(a: Edge, b: Edge) {
     + (movement === 'straight' ? 0 : movement === 'left' ? 5 : 2)
 }
 
-type Visit = { edge: Edge, cost: number, rank: number, parent?: Visit }
-
 // Each arrival direction is a separate state since a turn may be prohibited
 // from one approach but allowed from another.
 export class Graph {
@@ -55,7 +55,8 @@ export class Graph {
   outgoing = new Map<number,Edge[]>()
   incoming = new Map<number,Edge[]>()
   private cache = new Map<string, number[] | undefined>()
-  private maxSpeed = 1
+  private search:Search
+  get landmarkCount() { return this.search.count }
 
   constructor(city: City) {
     const arms = new Map<number,Road[]>()
@@ -69,11 +70,11 @@ export class Graph {
       if (road.closed) continue
       arms.get(road.a)!.push(road)
       arms.get(road.b)!.push(road)
-      this.maxSpeed = Math.max(this.maxSpeed, road.speed/3.6)
       for (const reverse of road.oneWay ? [false] : [false,true]) {
         const from = this.nodes.get(reverse ? road.b : road.a)!
         const to = this.nodes.get(reverse ? road.a : road.b)!
         const edge: Edge = {
+          index: this.edges.size,
           id: reverse ? -road.id : road.id, road, from, to, length:length(road.points),
           limit:road.speed/3.6, start: angle(road,reverse), end: angle(road,!reverse)+Math.PI,
           control:'free', primary:true, delay:0, next:[], penalty:[]
@@ -102,6 +103,7 @@ export class Graph {
         }
       }
     }
+    this.search=new Search(this)
   }
 
   refresh() { this.cache.clear() }
@@ -109,52 +111,8 @@ export class Graph {
   route(origin: number, target: number, profile = 0, approach = 0): number[] | undefined {
     if (origin === target) return []
     const key = origin+'/'+target+'/'+profile+'/'+approach
-    if (!this.cache.has(key)) this.cache.set(key, this.search(origin,target,profile,approach))
+    if (!this.cache.has(key)) this.cache.set(key, this.search.find(origin,target,profile,approach))
     return this.cache.get(key)
   }
 
-  private search(origin: number, target: number, profile: number, approach: number) {
-    const goal = this.nodes.get(target)!
-    const best = new Map<number, number>()
-    const heap: Visit[] = []
-    const offer = (edge: Edge, parent?: Visit, extra = 0) => {
-      const local = profile === 1 && edge.road.kind === 'street' ? 1.35 : 1
-      const cost = (parent?.cost ?? 0) + extra + edge.length/edge.limit*local
-        + edge.delay * (profile === 2 ? 0.4 : profile === 1 ? 1.3 : 1)
-      if ((best.get(edge.id) ?? Infinity) <= cost) return
-      best.set(edge.id,cost)
-      const rank = cost + distance(edge.to,goal)/this.maxSpeed
-      let i = heap.length
-      while (i && heap[(i-1)>>1].rank > rank) {
-        heap[i] = heap[(i-1)>>1]
-        i = (i-1)>>1
-      }
-      heap[i] = { edge,cost,rank,parent }
-    }
-    const entry = this.edges.get(approach)
-    if (entry) entry.next.forEach((e,i) => offer(e, undefined, entry.penalty[i]))
-    else for (const edge of this.outgoing.get(origin)!) offer(edge)
-    while (heap.length) {
-      const first = heap[0], last = heap.pop()!
-      if (heap.length) {
-        let i = 0
-        while (2*i+1 < heap.length) {
-          let j = 2*i+1
-          if (j+1 < heap.length && heap[j+1].rank < heap[j].rank) j++
-          if (heap[j].rank >= last.rank) break
-          heap[i] = heap[j]
-          i = j
-        }
-        heap[i] = last
-      }
-      if (first.edge.to === goal) {
-        const path: number[] = []
-        for (let v: Visit | undefined = first; v; v = v.parent) path.push(v.edge.id)
-        return path.reverse()
-      }
-      if (first.cost === best.get(first.edge.id)) {
-        first.edge.next.forEach((e,i) => offer(e,first,first.edge.penalty[i]))
-      }
-    }
-  }
 }

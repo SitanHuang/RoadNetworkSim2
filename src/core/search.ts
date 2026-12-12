@@ -1,0 +1,162 @@
+import type { Edge, Graph } from './routes.ts'
+
+// A single heap slot per directed link allows decrease-key without allocating
+// a new path prefix. Only touched entries are cleared after each query.
+class OpenSet {
+  private heap:Int32Array
+  private positions:Int32Array
+  private rank:Float64Array
+  private touched:Int32Array
+  private count=0
+  size=0
+  cost:Float64Array
+  parent:Int32Array
+
+  constructor(n:number) {
+    this.heap=new Int32Array(n)
+    this.positions=new Int32Array(n).fill(-1)
+    this.rank=new Float64Array(n)
+    this.touched=new Int32Array(n)
+    this.parent=new Int32Array(n)
+    this.cost=new Float64Array(n).fill(Infinity)
+  }
+
+  reset() {
+    for(let i=0;i<this.count;i++) {
+      const k=this.touched[i]
+      this.cost[k]=Infinity
+      this.positions[k]=-1
+    }
+    this.size=this.count=0
+  }
+
+  private place(i:number,k:number) {
+    this.heap[i]=k
+    this.positions[k]=i
+  }
+
+  offer(k:number, cost:number, estimate:number, parent:number) {
+    if(this.cost[k]===Infinity) this.touched[this.count++]=k
+    this.cost[k]=cost
+    this.parent[k]=parent
+    const rank=this.rank[k]=cost+estimate
+    let i=this.positions[k]
+    if(i<0) i=this.size++
+    while(i>0) {
+      const p=(i-1)>>1
+      if(this.rank[this.heap[p]]<=rank) break
+      this.place(i,this.heap[p])
+      i=p
+    }
+    this.place(i,k)
+  }
+
+  pop() {
+    const first=this.heap[0]
+    this.positions[first]=-1
+    const last=this.heap[--this.size]
+    if(!this.size) return first
+    let i=0
+    while(i*2+1<this.size) {
+      let j=i*2+1
+      if(j+1<this.size&&this.rank[this.heap[j+1]]<this.rank[this.heap[j]]) j++
+      if(this.rank[this.heap[j]]>=this.rank[last]) break
+      this.place(i,this.heap[j])
+      i=j
+    }
+    this.place(i,last)
+    return first
+  }
+}
+
+export class Search {
+  graph:Graph
+  private open:OpenSet
+  private links:Edge[]
+  private times:Float64Array
+  private goals:Float64Array
+  readonly count:number
+
+  constructor(graph:Graph) {
+    this.graph=graph
+    this.links=[...graph.edges.values()]
+    this.open=new OpenSet(this.links.length)
+    const corners=new Set<number>()
+    if(this.links.length>=750) {
+      for(let k=0;k<8;k++){
+        const x=Math.cos(k*Math.PI/4),y=Math.sin(k*Math.PI/4)
+        let best=-Infinity, id=0
+        for(const n of graph.nodes.values()) {
+          const rank=n.x*x+n.y*y
+          if(rank>best && graph.outgoing.get(n.id)!.length) {best=rank;id=n.id}
+        }
+        corners.add(id)
+      }
+    }
+    this.count=corners.size
+    this.times=new Float64Array(this.links.length*this.count)
+    this.goals=new Float64Array(this.count)
+    let i=0
+    for(const id of corners) this.landmark(id,i++)
+  }
+
+  private landmark(origin:number,column:number) {
+    const q=this.open
+    q.reset()
+    for(const e of this.graph.outgoing.get(origin)!) q.offer(e.index,e.length/e.limit,0,-1)
+    while(q.size) {
+      const k=q.pop(), e=this.links[k]
+      for(let j=0;j<e.next.length;j++) {
+        const exit=e.next[j]
+        const cost=q.cost[k]+e.penalty[j]+exit.length/exit.limit
+        if(cost<q.cost[exit.index]) q.offer(exit.index,cost,0,k)
+      }
+    }
+    for(let i=0;i<this.links.length;i++) this.times[i*this.count+column]=q.cost[i]
+  }
+
+  // A detour via the current approach cannot be faster than the shortest
+  // free-flow path from the same landmark to any arrival at the target.
+  private bound(k:number) {
+    let best=0
+    for(let j=0;j<this.count;j++){
+      const delta=this.goals[j]-this.times[k*this.count+j]
+      if(delta>best) best=delta
+    }
+    return best
+  }
+
+  find(origin:number,target:number,profile:number,approach:number) {
+    const q=this.open
+    q.reset()
+    this.goals.fill(Infinity)
+    for(const e of this.graph.incoming.get(target)!) {
+      for(let j=0;j<this.count;j++) {
+        this.goals[j]=Math.min(this.goals[j],this.times[e.index*this.count+j])
+      }
+    }
+    for(let j=0;j<this.count;j++) if(!isFinite(this.goals[j])) this.goals[j]=0
+    const delayWeight=profile===2?.4:profile===1?1.3:1
+    const incoming=this.graph.edges.get(approach)
+    const first=incoming?incoming.next:this.graph.outgoing.get(origin)!
+    let parent=-1
+    for(;;) {
+      const edge=parent===-1?incoming:this.links[parent]
+      const exits=parent===-1?first:edge!.next
+      const base=parent===-1?0:q.cost[parent]
+      for(let j=0;j<exits.length;j++) {
+        const next=exits[j], k=next.index
+        const time=next.length/next.limit*(profile===1&&next.road.kind==='street'?1.35:1)
+        const cost=base+(edge?edge.penalty[j]:0)+time+next.delay*delayWeight
+        if(cost<q.cost[k]) q.offer(k,cost,this.bound(k),parent)
+      }
+      if(!q.size) return
+      parent=q.pop()
+      if(this.links[parent].to.id===target) {
+        const path:number[]=[]
+        for(let k=parent;k>=0;k=q.parent[k]) path.push(this.links[k].id)
+        return path.reverse()
+      }
+    }
+  }
+}

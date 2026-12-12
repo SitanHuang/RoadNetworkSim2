@@ -43,3 +43,39 @@ test('opposing signal groups alternate and respect offsets', () => {
   assert.ok(green(g.edges.get(5),50))
   assert.ok(!green(g.edges.get(1),50))
 })
+
+test('landmark bounds agree with reference Dijkstra after delay changes', async () => {
+  const {beijing}=await import('../src/city/beijing.ts')
+  const c=beijing()
+  const g=new Graph(c)
+  assert.ok(g.landmarkCount>0)
+  const ref=(start:number, target:number) => {
+    const best=new Map()
+    const queue=[]
+    function relax(e,cost) {
+      cost+=e.length/e.limit+e.delay
+      if(cost<(best.get(e.id)??Infinity)) {
+        best.set(e.id,cost)
+        queue.push(e)
+      }
+    }
+    for(const e of g.outgoing.get(start)) relax(e,0)
+    for(const e of queue) e.next.forEach((exit,i)=>relax(exit,best.get(e.id)+e.penalty[i]))
+    return Math.min(...g.incoming.get(target).map(e=>best.get(e.id)??Infinity))
+  }
+  for(let n=1;n<=80;n++) {
+    const a=c.nodes[(n*101)%c.nodes.length].id,b=c.nodes[(n*67)%c.nodes.length].id
+    for(const e of g.edges.values()) e.delay=Math.abs(e.id*n)%27
+    g.refresh()
+    const result=g.route(a,b)
+    const expected=ref(a,b)
+    if(expected===Infinity) assert.equal(result,undefined)
+    else {
+      const cost=result.reduce((sum,id,i)=>{
+        const e=g.edges.get(id),prev=g.edges.get(result[i-1])
+        return sum+e.length/e.limit+e.delay+(prev?prev.penalty[prev.next.indexOf(e)]:0)
+      },0)
+      assert.ok(Math.abs(expected-cost)<1e-7)
+    }
+  }
+})
