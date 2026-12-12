@@ -142,6 +142,17 @@ export const city: Record<string, [string, string]> = {
       <tr><td>Failed</td><td>Trips abandoned in the minute</td></tr>
     </tbody></table>
     <p>For a growing backlog, open <b>Statistics → Waiting to enter</b> and select the origin. In a district, click a <b>Requested exit</b> to inspect its lanes. A road trip can fail after 15 minutes awaiting entry or 10 minutes at a standstill without an active lane blockage. Check <b>Recent failures</b> for missing access or illegal routes before adding lanes.</p>
+    <h3>Road entry after a queue clears</h3>
+    <p>In <b>Statistics</b>, choose a period and scroll to <b>Road entry</b>. Up to eight trip origins are ranked by total time spent waiting off the road. Select an origin to see the same period in the district or gateway. Under <b>Requested direction</b>, select a road to inspect its lanes and the other origins that requested entry there. You can also choose a period under <b>Completed journeys</b> in a district or <b>Queues</b> on a road.</p>
+    <table><thead><tr><th>Measure</th><th>Interpretation</th></tr></thead><tbody>
+    <tr><td>Veh·min</td><td>Time in the queue during the period, including requests still pending and those that eventually fail. Ten vehicles waiting for six minutes contribute 60 vehicle-minutes.</td></tr>
+    <tr><td>Peak waiting</td><td>Largest number waiting at once, measured every two seconds. Hover over the chart to read the highest count in each minute or group of minutes. Peaks at different entrances may occur at different times.</td></tr>
+    <tr><td>Entered / Mean s</td><td>Vehicles that entered during the period and their mean wait in seconds. Immediate starts count as zero. A wait that began before the period counts in full.</td></tr>
+    <tr><td>Timeout</td><td>Requests abandoned after more than 15 minutes. Check the receiving lane and nearby junctions before adding another exit.</td></tr>
+    <tr><td>No access / No route</td><td>A missing street connection or a route that could not be found. Check one-way streets, turn restrictions and vehicle policies at both ends.</td></tr>
+    </tbody></table>
+    <p>Counts include drives to and from station parking. The origin is the start of the whole journey, even if the car leaves from a station. Scheduled buses are excluded. Several driveways on one side of a section can share a row. A driver may use a nearby junction instead of the requested driveway. <b>Former section</b> covers directions removed or split since the request.</p>
+    <p>For an example, start <b>Chicago → Match end</b> and run until 22:30. Choose <b>3h</b> and select <b>Soldier Field</b>. Compare its peak and timeouts with the number still waiting. Reopen the checkpoint and try adding another way out of the stadium.</p>
     <h3>Driveways and merging</h3>
     <p>Select a street or district and zoom in to see its driveways. A teal arrow marks a driveway and points in the direction of travel. A cross indicates a restriction on private cars or a curb lane obstruction. Orange numbers count vehicles waiting off the road. On the Growth map only pending requests are marked. Zoom in if the symbols are hidden.</p>
     <p>In a district or under <b>Road → Queues</b>, click the distance to centre the driveway. It is measured from the junction at the start of that direction. <b>Oldest</b> is the current wait of the first request in seconds. The label below it describes the last entry attempt, checked every two seconds. After a closure, a driver can try another junction while the original request is still listed.</p>

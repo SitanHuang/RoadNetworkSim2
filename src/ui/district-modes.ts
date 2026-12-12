@@ -1,3 +1,4 @@
+import { entryBreakdown } from './roads/entry-report.ts'
 import type { Game } from '../city/game.ts'
 import { clock, tabs } from './html.ts'
 import { modeTable } from './mode-table.ts'
@@ -39,6 +40,7 @@ export function districtModesPanel(game: Game, id: number, minutes: number) {
   return (
     header +
     modeTable(columns) +
-    `<p>${note} Mixed covers park &amp; ride and trips that combine transit modes.</p>`
+    `<p>${note} Mixed covers park &amp; ride and trips that combine transit modes.</p>` +
+    (minutes ? entryBreakdown(game, minutes, { origin: id }) : '')
   )
 }

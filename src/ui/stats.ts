@@ -1,3 +1,4 @@
+import { entryReport } from './roads/entry-report.ts'
 import { queueReport } from './roads/queue-report.ts'
 import { transitStats } from '../transit/stats.ts'
 import { reasons } from '../core/losses.ts'
@@ -361,6 +362,7 @@ export function analytics(
   </section>
   <section>${tabs('series', series, key)}<div class="plots"><div class="row"><span>${series[key]} (${units[key] || 'veh'})</span><b class="readout" data-readout="${key}"></b></div>${chart(samples, key, 910, 180, base)}</div></section>
   ${queueReport(game, windowSize)}
+  ${entryReport(game, windowSize)}
   ${journeyPlot(game.sim.districtTrips, windowSize, mode, scope)}
   <section><div class="grid">
     <div><h3>Road arrivals by purpose · ${coverage(trips)}</h3>${

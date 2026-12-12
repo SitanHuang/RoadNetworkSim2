@@ -73,3 +73,20 @@ For each completed journey, a departure is counted at the source and an arrival 
 Inspect a district to see the number of vehicles waiting for space to enter the road network. These vehicles are absent from the on-road queue until a gap becomes available. The exit table groups requests by directed frontage or access junction. Choose a road to check its receiving lane or choose the downstream junction to inspect the movement rules. The requested frontage is retained even if a junction must be used instead.
 
 **Oldest** gives the longest current wait at that exit. **Lost at entry · all time** is the cumulative number of ordinary road requests from the district that exceeded the 15-minute admission limit. Scheduled vehicles and drives to stations are accounted for in public transport statistics. In older saves without origin totals, the district count begins at zero on first load.
+
+### Entry history
+
+In **Statistics → Road entry**, trip origins are ranked by vehicle-minutes spent waiting to enter. Choose an origin to inspect the requested directions. A direction refers to one side of a road section and can serve several driveways. Follow the direction to **Road → Queues** for the origins that requested either side of that section. The period is retained when following these links.
+
+The unit is a vehicle request. Drives to and from station parking are included and attributed to the origin of the whole journey. Scheduled buses and synthetic regional benchmark trips are excluded. The road refers to the requested entrance even if another junction was used. After a split, the earlier requests remain under **Former section** in the district.
+
+| Measure | Observation |
+| --- | --- |
+| Veh·min | Every two seconds, the number still waiting is multiplied by two seconds. The sum over the period is divided by 60. |
+| Peak waiting | Highest simultaneous queue at the selected origin, on the section or in the city. Ties use the first observation. |
+| Entered | Requests admitted in the period, regardless of when the trip started or ended. |
+| Mean s | Full wait for those admitted, including zero for immediate entry. |
+| Timeout | Requests abandoned after waiting more than 15 minutes. |
+| No access / No route | Missing street connections and unsuccessful route searches, respectively. Neither is a timeout. |
+
+The open minute is excluded until the next minute boundary. For a save without entry history, coverage begins on load. The [stadium comparison](chicago-day.md#entry-outcomes) gives an example of a queue that cleared after hundreds of requests timed out.

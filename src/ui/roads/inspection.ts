@@ -1,3 +1,4 @@
+import { entryBreakdown } from './entry-report.ts'
 import { roadEntries } from './entries.ts'
 import { storageShare } from './queue-pressure.ts'
 import { heading, junction } from './direction.ts'
@@ -212,7 +213,8 @@ function page(game: Game, rows: Direction[], tab: string, minutes: number) {
      <h3>Queue frequency and constraints</h3>` +
     roadWindowButtons(minutes) +
     rows.map((r) => queueCauses(game, r.edge.id, minutes)).join('') +
-    '<p>Frequency counts ten-second readings with a queue. Bars divide queued vehicle observations by the constraint on the first slow vehicle in each lane.</p>'
+    '<p>Frequency counts ten-second readings with a queue. Bars divide queued vehicle observations by the constraint on the first slow vehicle in each lane.</p>' +
+    entryBreakdown(game, minutes, { road: rows[0].edge.road.id })
   )
 }
 

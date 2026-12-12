@@ -1,3 +1,4 @@
+import { trackEntry } from './ui/roads/entry-report.ts'
 import { marketPreview } from './ui/market.ts'
 import { developmentOverview } from './ui/development-overview.ts'
 import { accessAction } from './ui/catchment.ts'
@@ -121,7 +122,7 @@ function update() {
     v.selection &&
     el('detail') &&
     !el('detail').querySelector(
-      'button:not([data-action^="roadstats/"],[data-action^="road-window/"],[data-action^="district-window/"]):hover, .road-chart:hover',
+      'button:not([data-action^="roadstats/"],[data-action^="road-window/"],[data-action^="district-window/"]):hover, .road-chart:hover, .entry-plot:hover',
     )
   )
     el('detail').innerHTML = detail(game, v.selection, v)
@@ -143,7 +144,11 @@ function update() {
   if (v.tool === 'transit') updateTransit(game, v)
   if (modal === 'events' && dialog.open) updateCalendar(game)
   if (modal === 'corridor-view' && dialog.open) corridor?.refresh(el('modal'))
-  if (modal === 'stats' && dialog.open && !dialog.querySelector('.plots:hover,tr[data-road]:hover'))
+  if (
+    modal === 'stats' &&
+    dialog.open &&
+    !dialog.querySelector('.plots:hover,tr[data-road]:hover,.entry-history:hover')
+  )
     el('modal').innerHTML = analytics(game, windowSize, series, journeyMode, journeyScope)
 }
 
@@ -243,7 +248,7 @@ async function startExample(key: string) {
 }
 
 async function action(command: string) {
-  const [key, arg] = command.split('/')
+  const [key, arg, context, period] = command.split('/')
   const id = Number(arg)
   switch (key) {
     case 'reach':
@@ -358,12 +363,17 @@ async function action(command: string) {
     case 'focus':
     case 'node-id':
     case 'zone-id':
-      if (key === 'focus' && dialog.open && modal === 'stats') v.roadMinutes = windowSize
+      if (context === 'entry') {
+        if (key === 'focus') v.roadMinutes = Number(period)
+        else v.districtMinutes = Number(period)
+      } else if (key === 'focus' && dialog.open && modal === 'stats') v.roadMinutes = windowSize
       dialog.close()
       editor.inspect(
         { type: key === 'focus' ? 'road' : key === 'zone-id' ? 'zone' : 'node', id },
         true,
       )
+      if (context === 'entry')
+        el('panel').querySelector('.entry-detail')?.scrollIntoView({ block: 'center' })
       break
     case 'queue-history':
       corridor = new Corridor(game, Math.abs(id), windowSize)
@@ -665,6 +675,8 @@ function bind() {
   document.addEventListener('pointermove', (e) => {
     const target = e.target as Element
     if (modal === 'corridor-view') corridor?.track(e)
+    const entry = target.closest<SVGSVGElement>('.entry-plot')
+    if (entry) trackEntry(entry, e.clientX)
     const plot = target.closest<SVGSVGElement>('.plot')
     if (plot) track(plot, e.clientX, game)
     if (target !== map.canvas) v.hover = undefined
