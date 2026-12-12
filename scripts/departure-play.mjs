@@ -1,0 +1,76 @@
+import assert from 'node:assert/strict'
+import { resolve } from 'node:path'
+import { pathToFileURL } from 'node:url'
+const { chromium } = await import(process.env.PLAYWRIGHT_MODULE ?? 'playwright')
+const browser = await chromium.launch({ executablePath: process.env.CHROME })
+
+try {
+  const page = await browser.newPage({ offline: true, viewport: { width: 1280, height: 800 } })
+  const errors = []
+  page.on('pageerror', (e) => errors.push(e.message))
+  page.setDefaultTimeout(12000)
+  const dialog = page.locator('dialog')
+  const click = (action) => page.locator(`[data-action="${action}"]`).first().click()
+  const field = (key) => dialog.locator(`[data-field="${key}"]`)
+  const details = dialog.locator('#cal-departures')
+  const venue = field('cal/venue')
+  const pattern = field('cal/groups')
+  const shot = async (name) => {
+    await page.waitForTimeout(150)
+    if (process.env.SCREENSHOTS)
+      await page.screenshot({ path: resolve(process.env.SCREENSHOTS, name + '.png') })
+    assert.ok(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth + 1))
+  }
+  await page.goto(pathToFileURL(resolve('index.html')).href)
+  await page.waitForSelector('#panel .values')
+  await click('pause')
+  await click('files')
+  await click('new/chicago-match')
+  await page.waitForFunction(() => document.querySelector('#name').textContent === 'Chicago')
+  await click('events')
+  assert.equal(await venue.inputValue(), '4636')
+  assert.match(await details.innerText(), /3,177\/h at 21:20/)
+  await shot('release-standard')
+  await pattern.selectOption('3')
+  assert.match(await details.innerText(), /1,647\/h at 21:53/)
+  assert.match(await details.innerText(), /22:45/)
+  const row = dialog.locator('#cal-rows tr').filter({ hasText: 'Soldier Field' }).first()
+  assert.match(await row.innerText(), /99%/)
+  await shot('release-groups')
+  await venue.selectOption('4645')
+  assert.equal(await pattern.inputValue(), '1')
+  await venue.selectOption('4636')
+  assert.equal(await pattern.inputValue(), '3')
+  await row.locator('button').click()
+  await page.locator('#panel [data-action="events/4636"]').click()
+  assert.equal(await pattern.inputValue(), '3')
+  await click('close')
+  await click('city')
+  await field('theme').selectOption('dark')
+  await dialog.locator('[data-action="close"]').click()
+  await page.setViewportSize({ width: 1024, height: 720 })
+  await click('events')
+  await shot('release-dark')
+  await click('close')
+  await click('rate/300')
+  await page.waitForFunction(
+    () => Number(document.querySelector('#clock').dataset.tick) * 0.4 >= 77520,
+    undefined,
+    { timeout: 90000 },
+  )
+  await click('pause')
+  await click('events')
+  await pattern.selectOption('1')
+  assert.match(await details.innerText(), /next match/)
+  assert.match(await details.innerText(), /22:45/)
+  await shot('release-frozen')
+  await details.locator('[data-action="zone-id/4636/entry/180"]').click()
+  const report = page.locator('#panel .entry-detail')
+  assert.match(await report.innerText(), /Requested direction/)
+  assert.match(await report.innerText(), /180 min/)
+  assert.equal(await page.locator('#panel [data-action="district-window/180"].on').count(), 1)
+  assert.deepEqual(errors, [])
+  console.log('Stadium forecasts, venue links and live release changes passed offline.')
+} finally {
+  await browser.close()
+}

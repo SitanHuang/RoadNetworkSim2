@@ -1,12 +1,18 @@
 // Repeat the last Chicago checkpoint with one change at a time.
 import { readFile, writeFile } from 'node:fs/promises'
 import assert from 'node:assert/strict'
+import { defaults } from '../src/events/calendar.ts'
+import { peakRate } from '../src/events/profile.ts'
 import { checkpoint } from '../src/city/checkpoint.ts'
 import { recordRoadStats } from '../src/city/road-history.ts'
 import { service } from '../src/transit/model.ts'
 import { dt } from '../src/core/simulation.ts'
 
 const data = await readFile('src/presets/chicago-match.json.gz', 'base64')
+
+const departures = process.argv[2] === '--departures'
+const minutes = departures ? 180 : 105
+const save = departures ? undefined : process.argv[2]
 
 function shuttle(game, city, venue) {
   const plan = city.transit
@@ -33,6 +39,10 @@ async function run(plan) {
   let bus
   if (plan !== 'original')
     game.edit((city) => {
+      if (typeof plan === 'number') {
+        const calendar = (city.calendar ??= defaults())
+        calendar.releaseGroups = { [site.id]: plan }
+      }
       if (plan === 'shuttle') bus = shuttle(game, city, site)
       if (plan === 'widen')
         for (const r of city.roads) if (r.name === 'Museum Campus Drive') r.lanes = 2
@@ -71,9 +81,9 @@ async function run(plan) {
       if (!trip.path) counts.beforeEntry++
     } else counts.arrived++
   }
-  for (let i = 0; i < (105 * 60) / dt; i++) {
+  for (let i = 0; i < (minutes * 60) / dt; i++) {
     game.step()
-    if (process.argv[2] && plan === 'original' && sim.tick % (60 / dt) === 0) recordRoadStats(game)
+    if (save && plan === 'original' && sim.tick % (60 / dt) === 0) recordRoadStats(game)
     if (i % 5 === 4) {
       const waiting = sim.pending.filter((t) => t.source === site.id && t.busRun === undefined)
       counts.pending = waiting.filter((t) => t.parkRide === undefined && t.start >= start).length
@@ -82,16 +92,23 @@ async function run(plan) {
       counts.peakPending = Math.max(counts.peakPending, counts.pending)
     }
   }
-  const { totals: entry, groups } = sim.entryHistory.report(105, { origin: site.id })
+  const { totals: entry, groups } = sim.entryHistory.report(minutes, { origin: site.id })
   assert.equal(entry.peak, peak)
   assert.equal(entry.seconds, vehicleSeconds)
   assert.equal(entry.entry + entry.route + entry.access, rejected)
   const busiest = [...groups].sort((a, b) => b[1].seconds - a[1].seconds)[0]
   const riders = sim.transit.state.counts[bus]
-  if (process.argv[2] && plan === 'original')
-    await writeFile(process.argv[2], JSON.stringify({ state: game.save() }))
+  if (save && plan === 'original') await writeFile(save, JSON.stringify({ state: game.save() }))
+  const peakForecast = peakRate(venue)
   return {
     ...counts,
+    ...(departures && {
+      groups: venue.groups,
+      peakPerHour: Math.round(peakForecast.rate),
+      peakSecond: peakForecast.time,
+      extraStayMinutes: (venue.duration - 3600) / 120,
+      lastStart: venue.start + venue.duration,
+    }),
     admitted: entry.admitted,
     entryTimeouts: entry.entry,
     noRoute: entry.route,
@@ -114,7 +131,7 @@ async function run(plan) {
 }
 
 let expected
-for (const plan of ['original', 'widen', 'shuttle']) {
+for (const plan of departures ? ['original', 2, 3] : ['original', 'widen', 'shuttle']) {
   const result = await run(plan)
   expected ??= result.forecast
   assert.equal(result.forecast, expected)

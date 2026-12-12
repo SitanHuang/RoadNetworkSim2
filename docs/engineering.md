@@ -77,6 +77,7 @@ Browser tests are optional development tools. Set `PLAYWRIGHT_MODULE` to an inst
 
 | Command | Evidence |
 | --- | --- |
+| `node scripts/departure-play.mjs` | Change the release pattern at Soldier Field, run past the final whistle and check the link to the latest queue measurements. |
 | `node scripts/entry-play.mjs save.json` | Check the 22:30 save from `chicago-match.mjs` in an offline browser. Follow an origin to a requested road and back in both themes. |
 | `node scripts/playtest.mjs` | Offline editing, selection, events, disruptions, charts, comparisons, sample cities and reload. Screenshots are written to `SCREENSHOTS` or /tmp. |
 | `node scripts/inspections.mjs` | Held demand, rolling map periods, road and district mode tables, right-click navigation and persistence |
@@ -87,6 +88,7 @@ Browser tests are optional development tools. Set `PLAYWRIGHT_MODULE` to an inst
 | `node scripts/themes.mjs` | Button and input contrast in both themes, including active and hovered transit controls |
 | `node scripts/chicago-play.mjs` | Offline Chicago startup, transfers, line choices and loads, map visibility, service colour edits and reload |
 | `STADIUM=1 node scripts/chicago-play.mjs` | Run the stadium checkpoint to 21:30, inspect the waiting vehicles and open the busiest requested exit |
+| `node --experimental-strip-types scripts/chicago-match.mjs --departures` | Compare three match departure patterns to 23:45 with the same attendance forecast |
 | `node --experimental-strip-types scripts/chicago-match.mjs [save.json]` | Replay stadium departures, verify the entry history against the live queue and optionally save the original plan at 22:30 |
 | `node --experimental-strip-types scripts/inspect-walk.mjs` | Pedestrian inspection and tracking |
 | `node --experimental-strip-types scripts/soak.mjs` | A day of lane occupancy checks and an independent 72 s replay from each hourly save |

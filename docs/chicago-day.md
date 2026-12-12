@@ -50,6 +50,20 @@ In the same runs, all the failed road trips from the venue exceeded the entry wa
 
 No requests were rejected for missing access or an unavailable route. The 712 timeouts in the first row include five station parking legs in addition to the 707 direct road trips. To find the same peak in the game, choose **Statistics → 3h** at 22:30 and select **Soldier Field** under **Road entry**. This window also includes the 75 minutes before the checkpoint.
 
+### Departure patterns at Soldier Field
+
+Run `node --experimental-strip-types scripts/chicago-match.mjs --departures` to compare the three [departure patterns](calendar.md#stadium-departures) from 20:45 to 23:45. All start with a forecast of 1,506 departures. Even the last group in the longest programme has an hour after its final scheduled departure before observations end. The road layout and transit services stay the same.
+
+| Groups | Mean extra stay | Forecast peak per hour | Last scheduled starts | Peak waiting | Timeouts | Vehicle-minutes waiting | Direct road arrivals | Still driving |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 0 min | 3,177 | 22:05 | 545 | 712 | 13,583 | 955 | 1 |
+| 2 | 10 min | 2,394 | 22:25 | 361 | 533 | 11,182 | 1,153 | 1 |
+| 3 | 20 min | 1,647 | 22:45 | 207 | 467 | 9,784 | 1,190 | 2 |
+
+Waiting measures include station parking legs. Direct road arrivals and vehicles still driving exclude them. Each row describes one run, and the actual number of requests varies. No vehicles were still awaiting entry from the venue at 23:45.
+
+The three-group peak of 1,647 starts per hour is about 99% of the estimated access rate. The 467 timeouts illustrate a limitation of that forecast. Nearby lanes are counted together even when a particular driveway has no gap for an entering vehicle. The time spectators choose to spend at the venue is separate from the vehicle-minutes spent in a queue.
+
 ## Junction and event changes
 
 At revision `ffe0b90`, all four arms of a skew crossing could receive the same green. In [the revised control](../src/core/routes.ts), opposite arms are paired in clockwise order at four-arm signals. A [following driver](../src/core/motion.ts) can now enter behind a moving leader from the same lane when enough room is expected on the far side. Conflicting movements are held while the platoon crosses.
