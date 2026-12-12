@@ -12,7 +12,7 @@ import { alignment, platformHit, roadside } from './rail.ts'
 import type { Mode, Stop } from './model.ts'
 
 export interface Editor {
-  page: 'lines' | 'stops' | 'journeys'
+  page: 'lines' | 'stops' | 'journeys' | 'matrix'
   line?: number
   stop?: number
   run?: number

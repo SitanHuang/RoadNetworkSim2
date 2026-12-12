@@ -5,6 +5,7 @@ import type { View } from '../ui/view.ts'
 import { editing, transitClick as place } from './editor.ts'
 import { block, ell, heading, paragraph, section, table, values } from './components.ts'
 import { controls } from './forms.ts'
+import { matrix } from './matrix.ts'
 import { chart } from './chart.ts'
 import { manifest, passengerDetail, transitInspect, vehicleDetail } from './inspect.ts'
 import type { Point } from '../core/model.ts'
@@ -224,6 +225,7 @@ function live(game: Game) {
   }
   if (line) return lineDetail(game, network.lines.get(line)!, frame)
   if (stop) return stopDetail(game, network.stops.get(stop)!, frame)
+  if (page === 'matrix') return ''
   if (page === 'journeys') return journeys(game, frame)
   if (page === 'stops') {
     const rows = Array.from(network.stops.values(), (s) => [
@@ -241,9 +243,15 @@ export function transitPanel(game: Game, v: View) {
   return (
     head('Public transport') +
     `<div class="transit-map">${input('tx/muted', 'Fade roads and hide traffic', v.muteRoads)}</div>` +
-    (draft ? '' : tabs('tx/tab', { lines: 'Lines', stops: 'Stops', journeys: 'Journeys' }, page)) +
+    (draft
+      ? ''
+      : tabs(
+          'tx/tab',
+          { lines: 'Lines', stops: 'Stops', matrix: 'Transfers', journeys: 'Journeys' },
+          page,
+        )) +
     (warning ? `<section class="bad">${esc(warning)}</section>` : '') +
-    controls(game) +
+    (page === 'matrix' && !draft ? matrix(game) : controls(game)) +
     `<div id="tx-live">${live(game)}</div>`
   )
 }

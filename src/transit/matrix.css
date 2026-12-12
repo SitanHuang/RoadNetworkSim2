@@ -1,0 +1,145 @@
+.tx-matrix {
+  overflow: auto;
+  max-height: min(48vh, 416px);
+  font-size: 11px;
+  border-bottom: 1px solid var(--line);
+}
+.tx-routes {
+  --label-width: 106px;
+  --time-width: 30px;
+  display: grid;
+  grid-template-columns: var(--label-width) repeat(var(--lines), minmax(var(--time-width), 1fr));
+  grid-template-rows: 28px;
+  width: max(100%, calc(var(--label-width) + var(--lines) * var(--time-width)));
+  text-align: center;
+  background: var(--paper);
+  box-shadow: inset 0 -1px var(--faint);
+}
+.tx-routes:nth-child(odd) {
+  background: var(--surface);
+}
+.tx-routes:hover {
+  background: var(--hover);
+}
+.tx-routes > * {
+  grid-row: 1;
+  line-height: 28px;
+}
+.tx-routes:not(.tx-top)::before {
+  content: '';
+  grid-row: 1;
+  grid-column: 2 / -1;
+  background: linear-gradient(to left, var(--faint) 1px, transparent 1px) 0 0 /
+    calc(100% / var(--lines)) 100%;
+}
+.tx-routes > span {
+  color: var(--mute);
+  background: var(--pale);
+}
+.tx-matrix .tx-top {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--pale);
+  border-bottom: 1px solid var(--line);
+}
+.tx-matrix .tx-axis {
+  position: sticky;
+  left: 0;
+  grid-column: 1;
+  z-index: 1;
+  background: inherit;
+  border-right: 1px solid var(--line);
+}
+.tx-matrix button,
+.tx-hub button {
+  padding: 0 2px;
+  min-height: 24px;
+  gap: 3px;
+  font-size: 11px;
+  border: none;
+}
+.tx-matrix .tx-routes button.tx-axis {
+  justify-content: flex-start;
+  min-width: 0;
+}
+.tx-top button,
+.tx-hub > div button {
+  justify-content: center;
+  text-align: center;
+}
+.tx-matrix .tx-axis .ell,
+.tx-hub .ell {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tx-number {
+  min-width: 20px;
+  font: 11px var(--mono);
+  text-align: center;
+  padding: 2px;
+  border-top: 3px solid var(--tint);
+}
+.tx-matrix .tx-same,
+.tx-key .tx-same {
+  background: var(--tool-selection);
+  color: var(--tool-text);
+}
+.tx-matrix .tx-walk,
+.tx-key .tx-walk,
+.tx-hub .tx-walk {
+  border: 1px dashed var(--mute);
+  background: var(--paper);
+}
+.tx-matrix .tx-routes > div button {
+  width: calc(100% - 2px);
+  font: 11px var(--mono);
+  vertical-align: middle;
+}
+.tx-matrix .tx-routes > div button:is(:hover, :focus-visible) {
+  background: var(--selected);
+  color: var(--selected-text);
+}
+.tx-key {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--label);
+}
+.tx-key span {
+  width: 18px;
+  height: 14px;
+}
+.tx-key span + span {
+  margin-left: 8px;
+}
+.tx-hub {
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(0, 1fr) 154px;
+  padding: 2px 7px;
+  border-bottom: 1px solid var(--faint);
+}
+.tx-hub > button {
+  justify-content: flex-start;
+  font-size: 12px;
+}
+.tx-hub > div {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 2px;
+}
+.tx-hub > div button {
+  width: auto;
+}
+.tx-hub > div button:not(.tx-walk) {
+  background: var(--tool-selection);
+  color: var(--tool-text);
+}
+.tx-hub > div button:is(:hover, :focus-visible) {
+  background: var(--selected);
+  color: var(--selected-text);
+}
