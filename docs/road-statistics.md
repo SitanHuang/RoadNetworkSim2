@@ -10,6 +10,12 @@ Press **T** and click a road name under **Queues by approach**. The direction in
 
 For a rolling period, the queue count is averaged over recorded minutes in each direction before the two directions are compared. The current length and lane count are used even when the layout has changed. Quiet minutes count towards the average and missing samples are omitted.
 
+## Directional maps
+
+Select **By direction** on Traffic or Volume. At 0.5 screen pixels per metre or closer, the [two bands](../src/ui/map/directions.ts) follow the right-hand side of each direction of travel. The signed section ID determines the speed, flow, queue or signal observation. Each direction has its own observation count, so sparse readings in one direction are still muted when the other is busy. One-way roads keep a single stroke. At smaller scales and in Timeline the usual combined readings are used.
+
+For example, on W Roosevelt Rd (3282) in the Chicago Friday start, the combined speed from 18:15 to 18:30 was 18% of the limit. Westbound vehicles contributed 17 observations at 92% of the limit. Eastbound vehicles contributed 335 at 14%. The combined result is weighted by vehicle observations. Drivers held in the eastbound queue could be observed at several consecutive samples.
+
 ## Spillback
 
 **Traffic → Spillback** highlights the road a driver could not enter because a queue occupied the receiving lane. At city scale, a dot marks the entry junction. Compare **Speed** with **Spillback** on a short street. One car at a red light can bring the average speed to zero and still leave room for incoming traffic. There can also be a long queue with no spillback readings if nobody tried to enter.
