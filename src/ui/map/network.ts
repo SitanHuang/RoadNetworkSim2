@@ -9,7 +9,7 @@ import { growthPaint } from '../development-overview.ts'
 import { drawLandmark, drawLot } from '../landmarks.ts'
 import { visibleZone } from './zones.ts'
 import { joinRamp, markings } from '../markings.ts'
-import { bridgeCasing, pavement } from '../roadways.ts'
+import { bridgeCasing, pavement, selectionLine } from '../roadways.ts'
 import { width } from '../scale.ts'
 import type { Context, Overlays } from './drawing.ts'
 import { accent, colors, dot, path, stroke } from './drawing.ts'
@@ -116,8 +116,11 @@ export function drawRoads(
         stroke(ctx, bridgeCasing(game.sim.graph, r, z), (w + Math.min(5, w * 0.55)) / z, '#fff')
         ctx.lineCap = 'round'
       }
-      if (highlight.has(r.id) || (chosen?.type === 'road' && chosen.id === r.id))
-        stroke(ctx, pavement(game.sim.graph, r), (w + 6) / z, accent)
+      if (highlight.has(r.id) || (chosen?.type === 'road' && chosen.id === r.id)) {
+        if (r.kind === 'ramp') ctx.lineCap = 'butt'
+        stroke(ctx, selectionLine(game.sim.graph, r), (w + 6) / z, accent)
+        ctx.lineCap = 'round'
+      }
     }
     for (const r of roads) {
       if (bridge !== r.bridge) continue

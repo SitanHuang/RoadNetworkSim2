@@ -121,20 +121,25 @@ export function joinRamp(
   const layout = rampLayout(graph, road)
   if (!layout?.connections.length) return
   const w = width(road, z, emphasis) / z
-  for (const { head, span, highway, side } of layout.connections) {
+  for (const { head, span, main, side } of layout.connections) {
     const path = trimLine(
       layout.points,
       head ? 0 : layout.length - span,
       head ? layout.length - span : 0,
     )
     // At a merge the two pavements touch even if only one is a bridge.
-    if (highway.road.bridge && !road.bridge) paint(ctx, path, w, color)
-    if (z <= 1.4 || highway.road.lanes < 2) continue
+    if (main.road.bridge && !road.bridge) paint(ctx, path, w, color)
+    if (z <= 1.4 || main.road.lanes < 2) continue
     const adjacent = head
-      ? highway.next.find((e) => e.road.kind === 'highway')
+      ? main.next.find((e) => e.road.kind === main.road.kind && Math.cos(e.start - main.end) > 0.75)
       : graph.incoming
           .get(road.b)!
-          .find((e) => e.road.kind === 'highway' && e.next.includes(highway))
+          .find(
+            (e) =>
+              e.road.kind === main.road.kind &&
+              Math.cos(main.start - e.end) > 0.75 &&
+              e.next.includes(main),
+          )
     if (!adjacent) continue
     const shoulder: Point[] = []
     for (let i = 0; i < path.length; i++) {

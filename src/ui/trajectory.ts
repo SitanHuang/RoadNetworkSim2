@@ -3,7 +3,7 @@ import { lateralPosition } from '../core/driving.ts'
 import type { Edge, Graph } from '../core/routes.ts'
 import type { Point } from '../core/model.ts'
 import { at, distance, mix } from '../core/geometry.ts'
-import { mergeLane } from '../core/ramps.ts'
+import { nearestLane } from '../junctions/connections.ts'
 import { rampLayout } from './roadways.ts'
 import { width } from './scale.ts'
 
@@ -50,6 +50,15 @@ export function lanePose(
   return { x: p.x - Math.sin(a) * offset, y: p.y + Math.cos(a) * offset, a }
 }
 
+// Before reservation, predict the nearest connected lane. Hold the current
+// lateral position when the driver is still changing lanes on approach.
+function predictedLane(from: Edge, to: Edge, lane: number) {
+  const mask = from.connections.get(to.id)?.[Math.round(lane)]
+  const aligned = Math.min(lane, to.road.lanes - 1)
+  if (!mask || mask & (1 << Math.round(aligned))) return aligned
+  return nearestLane(mask, Math.round(lane))
+}
+
 // Both sides of a link transition use the same two lane anchors and cubic,
 // so crossing the node changes the route index without moving the vehicle.
 function transition(
@@ -62,17 +71,19 @@ function transition(
   z: number,
   emphasis: boolean,
 ) {
-  const rampLane = mergeLane(from, to)
-  const taper = rampLane === undefined ? 0 : 15
+  const arriving = rampLayout(graph, from.road)
+  const departing = rampLayout(graph, to.road)
+  // A return ramp can join two tapers on opposite carriageways.
+  const taper =
+    arriving?.connections.some((c) => !c.head) || departing?.connections.some((c) => c.head)
+      ? 15
+      : 0
   const before = Math.min(from.length * 0.45, Math.max(taper, from.setback))
   const reverse = graph.edges.get(-to.id)
-  const after = Math.min(to.length * 0.45, Math.max(taper, reverse?.setback ?? before))
+  const exitDepth = departing?.startDepth ? departing.startDepth + 4 : 0
+  const after = Math.min(to.length * 0.45, Math.max(taper, exitDepth, reverse?.setback ?? before))
   if (offset <= -before || offset >= after) return
-  const target =
-    nextLane ??
-    (to.road.kind === 'highway' && rampLane !== undefined
-      ? rampLane
-      : Math.min(lane, to.road.lanes - 1))
+  const target = nextLane ?? predictedLane(from, to, lane)
   const start = lanePose(graph, from, from.length - before, lane, z, emphasis)
   const end = lanePose(graph, to, after, target, z, emphasis)
   return cross(start, end, (offset + before) / (before + after))
@@ -95,7 +106,7 @@ export function vehiclePose(
     const next = graph.edges.get(car.path[1])!
     p = transition(graph, edge, next, lane, car.committed, d - edge.length, z, emphasis)
     if (!p && d >= edge.length) {
-      const index = car.committed ?? Math.min(car.lane, next.road.lanes - 1)
+      const index = car.committed ?? predictedLane(edge, next, car.lane)
       p = lanePose(graph, next, Math.min(d - edge.length, next.length), index, z, emphasis)
     }
   }
