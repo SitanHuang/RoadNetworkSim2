@@ -189,14 +189,18 @@ export function updateOverview(panel: HTMLElement, game: Game, minutes: number, 
   }
 }
 
+export function activeEvents(game: Game) {
+  const { demand, time } = game.sim
+  const manual = demand.events.filter((e) => e.start <= time && e.start + e.duration > time)
+  const scheduled = demand.forecast(time).timeline(time, 1, game.scale)
+  return manual.length + scheduled.filter((w) => w.start <= time).length
+}
+
 function overview(game: Game, minutes: number) {
   const { speed, count, queue, population } = snapshot(game)
   const sim = game.sim,
     h = sim.history.samples.slice(-minutes),
     last = h.at(-1)
-  const events = sim.demand.events.filter(
-    (e) => e.start <= sim.time && e.start + e.duration > sim.time,
-  )
   const group = (title: string, extra = '') => `<div class="head"><h1>${title}</h1>${extra}</div>`
   const plot = (
     k: Series,
@@ -207,8 +211,8 @@ function overview(game: Game, minutes: number) {
   return `<div class="dock" data-live="network">${group('Network state', `<span class="mono">${game.city.roads.length} links</span>`)}
     <div class="values">
       ${row('On road', num(count))}${row('Queued', num(queue))}
-      ${row('Speed', speed.toFixed(1) + ' km/h')}${row('Waiting', num(sim.pending.length))}
-      ${row('Residents', num(population))}${row('Active events', events.length)}
+      ${row('Speed', speed.toFixed(1) + ' km/h')}${row('Awaiting entry', num(sim.pending.length))}
+      ${row('Residents', num(population))}${row('Active events', btn('events', num(activeEvents(game)), 'ref', 'Inspect active and upcoming demand waves'))}
       ${sim.incidents.active.length ? btn('events', sim.incidents.active.length + ' lane closures', 'danger') : ''}
       ${game.policy.mode === 'budget' ? row('Balance', num(game.policy.balance)) : ''}
     </div></div>

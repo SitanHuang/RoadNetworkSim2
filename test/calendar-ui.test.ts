@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { corridor } from './fixture.ts'
+import { activeEvents } from '../src/ui/stats.ts'
 import { Game } from '../src/city/game.ts'
 import { calendarPanel, calendarAction, calendarChange } from '../src/events/ui.ts'
 import { day } from '../src/events/calendar.ts'
@@ -45,4 +46,21 @@ test('bookings can be edited and removed with a fixed residential origin', () =>
   assert.equal(daily[2].volume, 900)
   calendarAction(g, 'cal/remove/' + booking.id)
   assert.equal(g.city.calendar!.bookings.length, 0)
+})
+
+test('the overview includes the automatic programme alongside manual waves', () => {
+  const city = corridor()
+  city.zones[1].use = 'stadium'
+  const game = new Game(city, 18 * 3600)
+  assert.equal(activeEvents(game), 1)
+  game.sim.demand.events.push({
+    start: game.sim.time,
+    zone: 9,
+    duration: 60,
+    volume: 15,
+    outbound: false,
+  })
+  assert.equal(activeEvents(game), 2)
+  game.scale = 0
+  assert.equal(activeEvents(game), 1)
 })
