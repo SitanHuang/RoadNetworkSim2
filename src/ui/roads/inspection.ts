@@ -1,4 +1,5 @@
 import { downstreamQueue } from './queue-trace.ts'
+import { spillSummary } from './spillback.ts'
 import { signalSummary } from './signals.ts'
 import { speedSummary } from './speed.ts'
 import { entryBreakdown } from './entry-report.ts'
@@ -190,6 +191,7 @@ function page(game: Game, rows: Direction[], tab: string, view: View) {
   return (
     roadWindowButtons(minutes) +
     speedSummary(game, rows[0].edge.road, minutes) +
+    spillSummary(game, rows[0].edge.road, minutes) +
     signalSummary(game, rows[0].edge.road, minutes) +
     '<h3>Live queues</h3>' +
     roadEntries(game, rows[0].edge.road.id) +

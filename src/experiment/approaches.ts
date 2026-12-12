@@ -1,3 +1,4 @@
+import { Spillback } from './spillback.ts'
 import { forEachSample } from '../core/road-samples.ts'
 import type { Edge } from '../core/routes.ts'
 import type { Simulation } from '../core/simulation.ts'
@@ -40,6 +41,7 @@ function changed(a: Edge, b: Edge) {
 // The two plans can have different incoming sections. A split may reuse
 // an ID, so an arm is paired only if its upstream junction also matches.
 export class Approaches {
+  readonly spillback = new Spillback()
   private before = new Map<number, Observation>()
   private after = new Map<number, Observation>()
   private junctions: JunctionComparison[] = []
@@ -83,6 +85,7 @@ export class Approaches {
   record(plan: Plan, frame: Int32Array) {
     const observations = this[plan]
     forEachSample(frame, (id, row) => {
+      if (row.spillback) this.spillback.record(plan, id, row.spillback)
       const arm = observations.get(id)
       if (!arm) return
       arm.queue += row.queue

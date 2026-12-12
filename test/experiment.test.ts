@@ -274,3 +274,33 @@ test('a quiet departure window still reports the queue left by warm-up traffic',
   assert.match(html, /No trips/)
   assert.match(html, /Signal approaches/)
 })
+
+test('more green on a short approach reduces spillback at the previous junction', () => {
+  const city = emptyCity()
+  const [first] = addRoad(city, [p(0), p(350)], 'street')
+  const [middle] = addRoad(city, [p(350), p(396)], 'street')
+  const [last] = addRoad(city, [p(396), p(800)], 'street')
+  const [cross] = addRoad(city, [p(396), p(396, 230)], 'street')
+  const node = city.nodes.find((n) => n.id === middle.b)!
+  Object.assign(node, { control: 'signal', cycle: 90, split: 0.6, offset: 0, priority: cross.id })
+  city.regional = { pairs: [first.a, last.b], hourly: 660 }
+  const after = structuredClone(city)
+  after.nodes.find((n) => n.id === node.id)!.split = 0.25
+  const spec = {
+    before: city,
+    after,
+    start: 28800,
+    scale: 1,
+    minutes: 10,
+    seed: 45,
+    warmup: 3,
+    limit: 6,
+  }
+  const result = compare(spec)
+  const row = result.spillback!.rows.find((r) => r.id === middle.id)!
+  assert.equal(result.spillback!.samples, 60)
+  assert.equal(row.from, first.b)
+  assert.ok(row.before! > row.after!)
+  assert.deepEqual(compare({ ...spec, limit: 2 }).spillback, result.spillback)
+  assert.match(results(new Game(after), result, false), /Spillback.*60 readings/s)
+})

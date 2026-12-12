@@ -1,3 +1,4 @@
+import type { SpillbackComparison } from './spillback.ts'
 import type { JunctionComparison } from './approaches.ts'
 import type { TravelMode } from '../core/demand.ts'
 import type { City } from '../core/model.ts'
@@ -47,6 +48,7 @@ export type Comparison = {
   origins: Origin[]
   modes?: ModeChange[]
   junctions: JunctionComparison[]
+  spillback?: SpillbackComparison
 }
 
 function summarize(samples: Sample[], scenario: 'before' | 'after', deadline: number): Outcome {

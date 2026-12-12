@@ -1,3 +1,4 @@
+import { spillBands, spillDefinition } from '../roads/spillback.ts'
 import { updateTimeline } from './timeline.ts'
 import { signalTotals, greenLabel, signalBands, greenDefinition } from '../roads/signals.ts'
 import { frequencyBands } from '../roads/queue-frequency.ts'
@@ -22,6 +23,7 @@ function legend(
   { aggregate, zoning, movement }: Overlays,
 ): readonly (readonly [string, string])[] {
   if (catchment) return catchment.legend
+  if (layer === 'speed' && trafficMetric === 'spillback') return spillBands
   if (layer === 'speed' && trafficMetric === 'signals') return signalBands
   if (layer === 'growth') return growthColours[growthMetric]
   if (layer === 'speed' && trafficMetric === 'frequency') return frequencyBands
@@ -66,13 +68,14 @@ const grouped =
 export function mapWindowButtons(v: View) {
   const frequency = v.layer === 'speed' && v.trafficMetric === 'frequency'
   const signals = v.layer === 'speed' && v.trafficMetric === 'signals'
+  const spill = v.layer === 'speed' && v.trafficMetric === 'spillback'
   const pressure = v.layer === 'speed' && v.trafficMetric === 'queue'
   const toggle =
     v.layer === 'speed'
       ? btn(
           'traffic-metric/speed',
           'Speed',
-          pressure || frequency || signals ? '' : 'on',
+          pressure || frequency || signals || spill ? '' : 'on',
           'Mean speed as a share of the limit. Slow roads appear pale with fewer than three vehicle observations. In historical views, they also appear pale when queues occur in under 10% of readings and use under 4% of storage on average in each direction.',
         ) +
         btn(
@@ -87,26 +90,29 @@ export function mapWindowButtons(v: View) {
           frequency ? 'on' : '',
           'Share of ten-second readings with a queue. The more frequently queued direction sets the colour.',
         ) +
-        btn('traffic-metric/signals', 'Signals', signals ? 'on' : '', greenDefinition)
+        btn('traffic-metric/signals', 'Signals', signals ? 'on' : '', greenDefinition) +
+        btn('traffic-metric/spillback', 'Spillback', spill ? 'on' : '', spillDefinition)
       : ''
   const live = pressure
     ? 'Queue at the latest ten-second sample'
     : v.layer === 'flow'
       ? 'Vehicle exits in the last complete minute, both directions'
       : 'Mean speed at the latest 10-second sample, relative to the speed limit'
-  const metric = signals
-    ? greenDefinition
-    : frequency
-      ? 'Share of ten-second readings with at least one vehicle under 5 km/h'
-      : pressure
-        ? 'Mean queue as a share of directional storage, including quiet minutes'
-        : v.layer === 'flow'
-          ? 'Mean exits per minute in both directions'
-          : 'Mean speed from ten-second readings, weighted by vehicle observations relative to each minute’s speed limit'
+  const metric = spill
+    ? spillDefinition
+    : signals
+      ? greenDefinition
+      : frequency
+        ? 'Share of ten-second readings with at least one vehicle under 5 km/h'
+        : pressure
+          ? 'Mean queue as a share of directional storage, including quiet minutes'
+          : v.layer === 'flow'
+            ? 'Mean exits per minute in both directions'
+            : 'Mean speed from ten-second readings, weighted by vehicle observations relative to each minute’s speed limit'
   return (
     toggle +
     [0, 15, 30, 60, 180, 360, 720, 1440]
-      .filter((duration) => duration || !(frequency || signals))
+      .filter((duration) => duration || !(frequency || signals || spill))
       .map((duration) =>
         btn(
           'map-window/' + duration,
@@ -130,14 +136,17 @@ function mapControls(v: View, samples: number, signalText: string) {
   controls.innerHTML = mapWindowButtons(v)
   if (v.mapMinutes) {
     const info = document.createElement('span')
-    const frequency = v.layer === 'speed' && v.trafficMetric === 'frequency'
+    const frequency =
+      v.layer === 'speed' && (v.trafficMetric === 'frequency' || v.trafficMetric === 'spillback')
     const signals = v.layer === 'speed' && v.trafficMetric === 'signals'
     info.textContent = signals
       ? signalText
       : frequency
         ? samples
           ? samples.toLocaleString('en-US') + ' samples'
-          : 'No ten-second history'
+          : v.trafficMetric === 'spillback'
+            ? 'No spillback readings'
+            : 'No ten-second history'
         : samples
           ? samples + '/' + v.mapMinutes + ' min'
           : 'Waiting for first minute'
@@ -165,10 +174,14 @@ export function updateGuides(game: Game, v: View, layers: Overlays) {
     return
   }
   key.classList.remove('timeline')
-  const frequency = v.layer === 'speed' && v.trafficMetric === 'frequency'
+  const frequency =
+    v.layer === 'speed' && (v.trafficMetric === 'frequency' || v.trafficMetric === 'spillback')
   const samples = frequency
-    ? history(game).constraints.report(0, firstRoadMinute(game, v.mapMinutes), history(game).minute)
-        .samples
+    ? history(game).constraints.report(
+        0,
+        firstRoadMinute(game, v.mapMinutes),
+        history(game).minute,
+      )[v.trafficMetric === 'spillback' ? 'spillSamples' : 'samples']
     : layers.thematic && v.mapMinutes
       ? recordedMinutes(game, v.mapMinutes)
       : 0

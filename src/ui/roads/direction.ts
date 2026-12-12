@@ -1,10 +1,14 @@
 import type { Edge } from '../../core/routes.ts'
 import { btn } from '../html.ts'
 
-export function heading(edge: Edge) {
+export function bearing(edge: Edge) {
   const angle = Math.atan2(edge.to.y - edge.from.y, edge.to.x - edge.from.x)
   const compass = ['E', 'SE', 'S', 'SW', 'W', 'NW', 'N', 'NE']
-  return compass[(8 + Math.round((4 * angle) / Math.PI)) % 8] + ' → ' + edge.to.id
+  return compass[(8 + Math.round((4 * angle) / Math.PI)) % 8]
+}
+
+export function heading(edge: Edge) {
+  return bearing(edge) + ' → ' + edge.to.id
 }
 
 export function junction(edge: Edge) {

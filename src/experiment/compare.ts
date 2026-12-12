@@ -142,6 +142,7 @@ export function compare(spec: TrialSpec, progress?: (fraction: number) => void):
     a.step()
     b.step()
     if (before.time > start && before.time <= end && before.tick % (60 / dt) === 0) {
+      approaches.spillback.minute(before.roadSamples.lastSamples)
       approaches.record('before', before.roadSamples.last)
       approaches.record('after', after.roadSamples.last)
     }
@@ -153,6 +154,7 @@ export function compare(spec: TrialSpec, progress?: (fraction: number) => void):
   }
   const result = report(spec.before, samples, limit)
   result.junctions = approaches.report()
+  result.spillback = approaches.spillback.report(before.graph, after.graph)
   progress?.(1)
   return result
 }

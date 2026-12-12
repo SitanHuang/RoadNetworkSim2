@@ -236,7 +236,9 @@ function syncRoadPeriod() {
   if (
     !v.mapMinutes &&
     v.layer === 'speed' &&
-    (v.trafficMetric === 'frequency' || v.trafficMetric === 'signals')
+    (v.trafficMetric === 'frequency' ||
+      v.trafficMetric === 'signals' ||
+      v.trafficMetric === 'spillback')
   )
     v.mapMinutes = 15
   if (!v.mapMinutes) return

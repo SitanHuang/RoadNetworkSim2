@@ -253,6 +253,7 @@
   }
 }
 .queue-report td:first-child button,
+.spill-report td:first-child button,
 .signal-report td:first-child button {
   max-width: 188px;
   overflow: hidden;
@@ -276,6 +277,7 @@
   width: 58px;
   text-align: right;
 }
+.spill-report .road-share,
 .signal-report .road-share,
 .road-stats .road-share {
   height: 7px;
@@ -430,9 +432,11 @@
   min-height: 18px;
   padding: 0;
 }
+.spill-report .road-share,
 .signal-report .road-share {
   min-width: 132px;
 }
+.spill-report .road-share i,
 .signal-report .road-share i {
   display: block;
   height: 100%;
