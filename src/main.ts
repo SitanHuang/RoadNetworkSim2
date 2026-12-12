@@ -1,9 +1,9 @@
-import { renameGenerated } from './city/names.ts'
-import type { Naming } from './city/names.ts'
-import { preset } from './presets/index.ts'
-import type { Region } from './presets/index.ts'
+import { example } from './city/examples.ts'
+import { Playback } from './ui/playback.ts'
+import { hints, initBar, bindShortcuts } from './ui/toolbar.ts'
+import { applySetting, restorePreferences } from './ui/settings.ts'
+import { referenceImage } from './ui/reference-image.ts'
 import { calendarAction,calendarChange,updateCalendar } from './events/ui.ts'
-import { controls } from './ui/navigation.ts'
 import { installTips } from './ui/tips.ts'
 import { walkAction, updateWalk } from './walk/ui.ts'
 import { disposeExperiment, experimentPanel, experimentAction } from './experiment/ui.ts'
@@ -11,16 +11,12 @@ import { incidentList } from './ui/incidents.ts'
 import { intentDetail } from './ui/intent.ts'
 import { terrainAction } from './terrain/ui.ts'
 import { transitAction, transitChange, updateTransit } from './transit/ui.ts'
-import { installTransit } from './transit/scenario.ts'
 import { junctionAction, junctionChange } from './junctions/ui.ts'
-import { emptyCity } from './core/model.ts'
 import { Clock } from './runtime/clock.ts'
-import { dt } from './core/simulation.ts'
 import { Game } from './city/game.ts'
-import { starter,metropolis } from './city/scenarios.ts'
-import { linton } from './city/linton.ts'
-import { beijing, importMap } from './city/beijing.ts'
-import { View, layers, tools } from './ui/view.ts'
+
+import { importMap } from './city/beijing.ts'
+import { View, tools } from './ui/view.ts'
 import type { Tool } from './ui/view.ts'
 import { MapRenderer } from './ui/map.ts'
 import { Editor, field } from './ui/editor.ts'
@@ -29,58 +25,17 @@ import { analytics, overview, strip, track } from './ui/stats.ts'
 import type { Series } from './ui/stats.ts'
 import { manual } from './ui/manual.ts'
 import { citySettings, files, events } from './ui/dialogs.ts'
-import { btn, clock, el, icon, notify, report } from './ui/html.ts'
-import { preferences } from './ui/preferences.ts'
+import { btn, clock, el, notify, report } from './ui/html.ts'
 import { restoreAuto,onStorageWarning,storageStatus,downloadRecovery,download, entries, read, store } from './ui/storage.ts'
 import type { Save } from './ui/storage.ts'
 
 const v=new View(), map=new MapRenderer(v)
 const dialog=document.querySelector('dialog')!
 let game:Game, editor:Editor, runtime:Clock
-let paused=false, speed=5, trend=30, series:Series='speed', windowSize=60
+const playback=new Playback()
+let trend=30, series:Series='speed', windowSize=60
 let modal='', lastSave=0, frames=0, accumulator=0, previous=0, lastUI=0, lastCount=0
-const speeds=[1,2,5,10,20,60,120,300]
-const hints:Record<Tool,string>={
-  inspect:'Click to inspect   ·   Drag to pan or move a junction   ·   Wheel to zoom',
-  road:'Click to build   ·   Shift locks angle   ·   Alt releases snap   ·   Right-click ends a road',
-  zone:'Click to assign land use   ·   Enter finishes a district',
-  route:'Select two junctions to compare distance and delay',
-  walk:'Click a path or trace a walk   ·   Enter applies   ·   Right-click clears',
-  transit:'Add stops or select a line   ·   Enter saves   ·   Backspace removes the last stop',
-  terrain:'Download a region or draw a polygon   ·   Enter applies   ·   Right-click clears',
-  measure:'Click points to measure   ·   Right-click to clear',
-  trace:'Drag to position the image   ·   Middle-drag to pan',
-  erase:'Click a road or district to remove it   ·   Ctrl + Z to undo',
-  search:'Find a road or district by name'
-}
-const hotkeys:Record<string,Tool>={v:'inspect',r:'road',z:'zone',d:'erase',p:'route',m:'measure',i:'trace',w:'walk',u:'transit',g:'terrain'}
-
-function initBar() {
-  for(const i of document.querySelectorAll<HTMLElement>('[data-icon]')) i.innerHTML=icon(i.dataset.icon!)
-  el('nav').innerHTML=Object.entries({city:'City',events:'Events',stats:'Statistics',help:'Help'})
-    .map(([key,title])=>btn(key,`<i>${icon(key)}</i>${title}`,'',title)).join('')
-  el('edit').innerHTML=btn('undo',icon('undo',16),'','Undo (Ctrl+Z)')+btn('redo',icon('redo',16),'','Redo (Ctrl+Y)')
-  el('tools').innerHTML=Object.entries(tools).map(([key,title],i)=>{
-    const hot=Object.keys(hotkeys).find(k=>hotkeys[k]===key)?.toUpperCase()??'Ctrl+F'
-    const short:Record<string,string>={inspect:'Select',road:'Road',zone:'Zone',erase:'Erase',route:'Route',measure:'Measure',terrain:'Terrain',walk:'Walk',transit:'Transit',trace:'Trace',search:'Find'}
-    return (i===4?'<div class="divider"></div>':'')+btn('tool/'+key,icon(key,17)+'<span>'+short[key]+'</span>','',title+' ('+hot+')')
-  }).join('')
-  el('layers').innerHTML=Object.entries(layers).map(([k,l])=>btn('layer/'+k,l)).join('')
-  el('zoom').innerHTML=btn('fit',icon('fit'),'','Fit map (F)')+btn('out',icon('minus'),'','Zoom out')+btn('in',icon('plus'),'','Zoom in')
-}
-
-let sampleStart=0, sampleTime=0
-function transport() {
-  el('transport').innerHTML=btn('pause',icon(paused?'play':'pause'),paused?'on':'',paused?'Play (Space)':'Pause (Space)')+
-    speeds.map(n=>btn('rate/'+n,n+'×',speed===n&&!paused?'on':'',n===1?'Resume in real time':'Resume at '+n+' simulated seconds per second')).join('')
-  sampleStart=performance.now()
-  sampleTime=game.sim.time
-  el('pace').classList.remove('bad')
-  el('pace').textContent=paused?'Paused':''
-}
-
 function render() {
-  if(!el('transport').children.length)transport()
   document.title=game.city.name+' · Road Network Sim'
   el('name').textContent=game.city.name
   el('mode').textContent=tools[v.tool]
@@ -125,8 +80,8 @@ function load(next:Game,camera?:Save['camera']) {
   if(game)disposeExperiment(game)
   runtime?.dispose()
   game=next
-  runtime=new Clock(game,report,()=>{if(paused)update()})
-  transport()
+  runtime=new Clock(game,report,()=>{if(playback.paused)update()})
+  playback.refresh(game.sim.time)
   if(!editor) editor=new Editor(game,v,render)
   editor.game=game
   if(camera) Object.assign(v,camera)
@@ -151,26 +106,6 @@ async function save(id=String(Date.now())) {
   if(id!=='auto') notify(storageStatus.temporary?'Saved in this tab only. Export JSON before closing.':'Snapshot saved in this browser.')
 }
 
-function example(key:string) {
-  const [region,kind]=key.split('-')
-  const geographic=['sf','vegas','capital'].includes(region)
-  const city=geographic?preset(region as Region,kind==='terrain'):key==='linton'?linton():key==='beijing'?beijing():key==='millbrook'?starter():key==='northmoor'?installTransit(metropolis()):emptyCity()
-  if(key!=='beijing')city.boundary=1
-  city.naming=region==='capital'||region==='beijing'?'zh':'en'
-  city.walk={enabled:true,share:.6,paths:[]}
-  const g=new Game(city,7.25*3600)
-  if(key!=='empty'&&kind!=='terrain') {
-    g.scale=geographic?.7:key==='linton'?1.45:key==='northmoor'?.4:1
-    for(let i=0;i<30*60/dt;i++)g.step()
-  }
-  return g
-}
-
-function setSpeed(index:number) {
-  speed=speeds[Math.max(0,Math.min(speeds.length-1,index))]
-  paused=false
-  transport()
-}
 function layer(key:typeof v.layer) {
   v.layer=key
   v.dirty=true
@@ -191,8 +126,9 @@ async function action(command:string) {
     case 'fit':editor.coast=undefined;v.follow=false;v.fit(game);break
     case 'in':v.zoomBy(1.4);break
     case 'out':v.zoomBy(1/1.4);break
-    case 'pause':paused=!paused;transport();break
-    case 'rate':setSpeed(speeds.indexOf(id));break
+    case 'pause':playback.toggle(game.sim.time);break
+    case 'rate':playback.select(id,game.sim.time);break
+    case 'shift':playback.shift(id,game.sim.time);break
 
     case 'series':series=arg as Series;update();break
     case 'window':windowSize=id;update();break
@@ -295,19 +231,12 @@ async function change(target:HTMLInputElement) {
       load(next,data.camera)
       await save('auto')
     } else {
-      const reader=new FileReader()
-      reader.onload=()=>{
-        const width=v.width*.88/v.zoom
-        const image=new Image()
-        image.onload=()=>{
-          game.underlay={src:image.src,width,opacity:.5,x:v.x-width/2,y:v.y-width*image.naturalHeight/image.naturalWidth/2}
-          editor.tool('trace')
-        }
-        image.onerror=()=>notify('Choose a PNG, JPEG or WebP image.')
-        image.src=String(reader.result)
+      const active=game
+      const underlay=await referenceImage(file,v)
+      if(game===active){
+        game.underlay=underlay
+        editor.tool('trace')
       }
-      reader.onerror=()=>report(reader.error)
-      reader.readAsDataURL(file)
     }
     return
   }
@@ -320,25 +249,8 @@ async function change(target:HTMLInputElement) {
   if(dialog.open) {
     if(key.startsWith('cal/')) {if(calendarChange(game,key,value))await action('events');return}
     if(modal!=='city') return
-    if(key==='naming'){
-      game.edit(city=>{city.naming=value as Naming;renameGenerated(city)})
-      v.dirty=true
-    }
-    if(key==='boundary'){game.edit(city=>city.boundary=Number(value));v.dirty=true}
-    if(key==='sensitivity'||key==='momentum') {
-      controls[key]=Number(value)
-      preferences.setItem(key,String(value))
-    }
-    if(key==='theme') {
-      preferences.setItem('theme',String(value))
-      document.documentElement.dataset.theme=String(value)
-    }
-    if(key==='mode') {game.policy.mode=value as typeof game.policy.mode;await action('city')}
-    if(key==='rain'||key==='frequency')game.sim.conditions[key]=Number(value)
-    if(key==='pace') game.policy.pace=Number(value)
-    if(key==='scale') game.scale=Number(value)
-    if(key==='detail') {v.detail=value as typeof v.detail;v.dirty=true}
-    if(key==='labels'||key==='vehicles'||key==='nodes'||key==='lots'||key==='lanesVisible') {v[key]=!!value;v.dirty=true}
+    applySetting(game,v,key,value)
+    if(key==='mode')await action('city')
     return
   }
   if(key.startsWith('junction/'))return junctionChange(key.slice(9),value,game,v,render)
@@ -382,53 +294,22 @@ function bind() {
   dialog.addEventListener('close',()=>{modal='';render()})
   new ResizeObserver(()=>map.resize()).observe(map.canvas)
   window.addEventListener('resize',()=>map.resize())
-  window.addEventListener('keydown',e=>{
-    const key=e.key.toLowerCase()
-    if(e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) {
-      if(key==='enter'||key==='escape') e.target.blur()
-      return
-    }
-    if(dialog.open) return
-    if(e.ctrlKey||e.metaKey) {
-      const cmd:Record<string,string>={s:'save',z:e.shiftKey?'redo':'undo',y:'redo',f:'tool/search',o:'open'}
-      if(cmd[key]) {e.preventDefault();execute(cmd[key])}
-      return
-    }
-    if(key===' ') {e.preventDefault();if(!e.repeat)execute('pause');return}
-    if(v.tool==='transit' && (key==='backspace'||key==='enter')) {e.preventDefault();execute(key==='enter'?'tx/save':'tx/back');return}
-    if(key==='escape') {editor.tool(v.points.length?v.tool:'inspect');return}
-    if(key==='enter'&&v.points.length) {e.preventDefault();execute(v.tool==='terrain'||v.tool==='walk'?v.tool+'/apply':'finish');return}
-    if(key==='backspace'&&v.points.length) {e.preventDefault();v.points.pop();render();return}
-    if(key==='backspace'&&v.tool==='inspect'&&v.selection&&editor.trail.length){e.preventDefault();editor.back();return}
-    if(key==='delete') execute('remove')
-    if(key==='f') execute('fit')
-    if(key==='t') layer(v.layer==='speed'?'network':'speed')
-    if(key==='['||key===']') setSpeed(speeds.indexOf(speed)+(key===']'?1:-1))
-    if(key==='b'&&v.tool==='road'){v.bridge=!v.bridge;render()}
-    if(key==='c'&&v.tool==='road') execute('shape/'+({line:'curve',curve:'arc',arc:'line'} as Record<string,string>)[v.shape])
-    if(hotkeys[key]) editor.tool(hotkeys[key])
-  })
+  bindShortcuts(editor,dialog,execute,render)
   document.addEventListener('visibilitychange',()=>{
     if(document.hidden) save('auto').catch(report)
     previous=performance.now()
-    transport()
+    playback.refresh(game.sim.time)
   })
 }
 
 function frame(now:number) {
   const delta=previous?Math.max(0,(now-previous)/1000):0
   previous=now
-  accumulator=runtime.update(paused||document.hidden?0:delta,speed)
+  accumulator=runtime.update(playback.paused||document.hidden?0:delta,playback.speed)
   editor.animate(delta)
   map.draw(game,accumulator)
-  if(!paused&&now-lastUI>=650&&!document.querySelector('button:active,tr:active')) {update();lastUI=now}
-  if(!paused && now-sampleStart>=4000) {
-    const actual=1000*(game.sim.time-sampleTime)/(now-sampleStart)
-    el('pace').textContent=actual.toFixed(actual<10?1:0)+'×'
-    el('pace').classList.toggle('bad',actual<speed*.8)
-    sampleStart=now
-    sampleTime=game.sim.time
-  }
+  if(!playback.paused&&now-lastUI>=650&&!document.querySelector('button:active,tr:active')) {update();lastUI=now}
+  playback.measure(now,game.sim.time)
   frames++
   if(now-lastCount>=1000) {
     el('fps').textContent=Math.round(frames*1000/(now-lastCount))+' fps'
@@ -447,9 +328,7 @@ async function start() {
     indicator.textContent=storageStatus.recovery?'Recovery':storageStatus.temporary?'Tab only':'Storage'
     notify(message)
   })
-  controls.momentum=Number(preferences.getItem('momentum')??1)
-  controls.sensitivity=Number(preferences.getItem('sensitivity')??1)
-  document.documentElement.dataset.theme=preferences.getItem('theme')??'light'
+  restorePreferences()
   initBar()
   installTips()
   const saved=await restoreAuto()
