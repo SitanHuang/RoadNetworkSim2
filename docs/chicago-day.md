@@ -159,6 +159,8 @@ mkdir -p /tmp/chicago-checkpoints
 node --experimental-strip-types scripts/chicago-day.mjs 13.5 7331 /tmp/chicago-checkpoints
 ```
 
+The Friday starts retain the historical queues available at revision `c3f4c0f`. To reproduce them, use that revision. Play resumes with the current driving rules. Individual vehicle counts for [initial queues](junctions.md#initial-queues) begin on resumption.
+
 Each start consists of a compressed simulation save and the road demand recorded up to that time. The morning records are shared across all three starts. For example, `chicago-rush.json.gz` is loaded with `chicago-demand-noon.json.gz` and `chicago-demand-rush.json.gz`. When regenerating the presets, copy all six files from the same run. **City files → Export JSON** includes the available records in a single portable file.
 
 To check the evening records, open the 18:30 start and search for **W 18th St · exit**. Under **Demand → Pairs → 15m**, the 97 exits from 18:15 to 18:30 comprise 92 private cars, four taxis and one truck. Of these exits, 61 were for events. Select the count of four beside Lincoln Park and Soldier Field to locate both districts and the ramp. The [offline browser test](../scripts/demand-play.mjs) repeats this inspection after a save and reload.
@@ -189,13 +191,15 @@ To repeat the comparison, export the starting state with `git show 8e3811d:src/p
 
 In the **18:30** start, select **Traffic → Spillback → 15m**. Four directions had at least one [blocked entry](road-statistics.md#spillback) from 18:15 to 18:30. Only one of them had a single lane. At the W North Ave exit, section 4410, entry was blocked in 14 of 90 readings. Of the 20 blocked readings in the preceding hour, 14 fell in the final 15 minutes.
 
-In the next ten minutes, the [street study](../scripts/street-study.mjs) found one reading at the W Roosevelt Rd entrance, section 4435. During those ten minutes, 2,393 occupied readings on single-lane sections were below 20% of the speed limit. Low speeds alone give little evidence that a queue is blocking another road.
+During the ten minutes after 18:30 at revision `c3f4c0f`, entry to the W Roosevelt Rd ramp, section 4435, was blocked in one [reading](../scripts/street-study.mjs). During those ten minutes, 2,393 occupied readings on single-lane sections were below 20% of the speed limit. Low speeds alone give little evidence that a queue is blocking another road.
 
 ## Single-lane approaches
 
 Run `node --experimental-strip-types scripts/street-study.mjs` from the repository root to resume the 18:30 save for ten minutes. The 1,325 open sections with one lane per direction include one-way ramps. At each of 60 ten-second samples, both directions are combined for speed, and the higher directional share is used for queue storage.
 
-In the 18:30 save with [driveway queues](model.md#driveway-queues), 2,393 of 11,553 occupied readings were below 20% of the speed limit. Only one vehicle was present in 1,905 of those slow readings. In 21 readings the queue exceeded 40% of directional storage. Only the West 18th Street exit, section 4440, ran below 20% of the limit in at least half the samples. Its queue peaked at 18 vehicles.
+With the [revised crossing rules](junctions.md#discharge-across-wide-junctions), speed was below 20% of the limit in 2,285 of 11,388 occupied readings. Only one vehicle was present in 1,844 of the slow readings. Queues exceeded 40% of storage in 13 readings. No single-lane road was below 20% of its limit in half the samples, and there were no blocked entries during these ten minutes.
+
+At revision `c3f4c0f`, in the 18:30 save with [driveway queues](model.md#driveway-queues), 2,393 of 11,553 occupied readings were below 20% of the speed limit. Only one vehicle was present in 1,905 of those slow readings. In 21 readings the queue exceeded 40% of directional storage. Only the West 18th Street exit, section 4440, ran below 20% of the limit in at least half the samples. Its queue peaked at 18 vehicles.
 
 For the 15 minutes ending at 18:30, 30 single-lane sections had at least three vehicle observations and a mean speed below 20% of the limit. On 24 of these, queues were in the lowest bands on both [queue maps](road-statistics.md#speed-queue-storage-and-flow), so only six sections appeared in full red. For example, West Washington Street (section 564) averaged 19% of the limit over seven vehicle observations. Two vehicles left the section. There was a queue in five of the 90 readings towards junction 563 and it occupied 0.3% of storage on average.
 
@@ -222,7 +226,7 @@ The Friday starts include the [missed green counts](junctions.md#missed-greens) 
 | Beijing Urban | 07:15–08:15 | 138 of 5,594 | 112 of 3,171 | 8 |
 | Beijing Inner city | 07:15–08:15 | 1,846 of 15,063 | 647 of 5,149 | 26 |
 
-Each denominator counts completed greens that began with a queue, separately for each incoming direction. The single-lane column includes ramps. The three morning runs use seed 7331 with new crashes disabled. The table describes the simulated networks. No field counts were used to calibrate the signal timings.
+Each denominator counts completed greens that began with a queue, separately for each incoming direction. The single-lane column includes ramps. The three morning runs at revision `c3f4c0f` use seed 7331 with new crashes disabled. The table describes the simulated networks. No field counts were used to calibrate the signal timings.
 
 ```sh
 node --experimental-strip-types scripts/green-study.mjs src/presets/chicago-noon.json.gz
@@ -234,7 +238,7 @@ node --experimental-strip-types scripts/green-study.mjs beijing-inner
 
 ### Speed and blocked entry
 
-The [same study](../scripts/green-study.mjs) also counts solid red sections with one lane per direction, including one-way ramps. Speed is below 20% of the limit and the [sparse traffic filter](road-statistics.md#speed-queue-storage-and-flow) has been applied. Each section counts once. The last three columns can overlap.
+At revision `c3f4c0f`, the [same study](../scripts/green-study.mjs) also counted solid red sections with one lane per direction, including one-way ramps. Speed is below 20% of the limit and the [sparse traffic filter](road-statistics.md#speed-queue-storage-and-flow) has been applied. Each section counts once. The last three columns can overlap.
 
 | Scenario | Period | Solid red | Red signal was the leading constraint | At least one missed green | Queue blocked entry at least once |
 | --- | --- | ---: | ---: | ---: | ---: |
@@ -246,3 +250,15 @@ The [same study](../scripts/green-study.mjs) also counts solid red sections with
 The leading constraint is the most frequent reason for waiting at the head of a lane, weighted by the number of queued vehicles in both directions. The last column includes queues across uninterrupted section boundaries. In the Chicago Friday start, S Wood St (3107) averaged 15% of the limit, but the initial queue cleared on all seven greens that began with a queue. The W North Ave exit (4410) averaged 13% and missed two of ten greens. Entry was blocked in 14 of 90 readings.
 
 In Beijing Inner city, the 阜成门桥 exit (2396) missed all 15 greens that began with a queue. The queue blocked entry in 59 of 90 readings. At 复兴门桥 (2404), the corresponding counts were 15 of 15 and 52 of 90. These ramps are useful starting points for testing junction changes on the [Second Ring Road](beijing.md).
+
+### Morning peaks with moving platoons
+
+The three morning runs were repeated with the [revised crossing rules](junctions.md#discharge-across-wide-junctions). The first two columns of counts cover 07:15–08:15. The last three cover 08:00–08:15 and include only open sections with one lane per direction.
+
+| Scenario | Misses on all approaches | Misses on single-lane approaches | Solid red | Red with a miss | Red with a blocked entry |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Chicago Urban | 257 of 39,271 | 65 of 9,391 | 9 | 1 | 1 |
+| Beijing Urban | 76 of 5,506 | 58 of 3,136 | 22 | 4 | 7 |
+| Beijing Inner city | 1,715 of 14,819 | 462 of 5,039 | 21 | 7 | 11 |
+
+The number of slow sections increased in Chicago even though fewer queues remained after green. In Beijing Inner city the number of solid red sections fell from 47 to 21. These runs began at 07:15, so the traffic present at 08:00 differed between runs. The [exit ramp study](beijing.md#exit-ramp-discharge) compares the two sets of rules from the same 08:00 queues.

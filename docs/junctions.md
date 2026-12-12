@@ -26,21 +26,21 @@ In the Friday 18:30 checkpoint, search for **Road 3282** and select **Signal tim
 
 | Plan | Offsets (s) | West / east band (s) | West queue | East queue | Other arms | Timely arrivals |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
-| Current | 18, 4, 59, 12, 9 | 0 / 0 | 201.2 | 65.0 | 59.7 | 2,916 |
-| Align greens | 18, 10, 27, 52, 81 | 40.4 / 0 | 204.8 | 88.8 | 61.8 | 2,899 |
-| Both ways | 18, 18, 18, 62, 62 | 11.4 / 11.4 | 203.8 | 91.2 | 59.8 | 2,908 |
+| Current | 18, 4, 59, 12, 9 | 0 / 0 | 203.0 | 98.2 | 59.8 | 2,903 |
+| Align greens | 18, 10, 27, 52, 81 | 40.4 / 0 | 197.3 | 105.0 | 54.2 | 2,921 |
+| Both ways | 18, 18, 18, 62, 62 | 11.4 / 11.4 | 230.8 | 83.8 | 62.8 | 2,845 |
 
-Run `node --experimental-strip-types scripts/progression-study.mjs 1729` to repeat the [paired comparison](comparison.md). Each plan starts empty five minutes before 18:30. All three use the same 2,988 citywide road requests over the next 15 minutes and a 30-minute deadline per request. The queues are estimated from ten-second samples during the departure window. In this run the widest westbound band still cost 3.6 more vehicle-minutes of westbound waiting. A vehicle entering from a side street or starting behind a queue may never reach the first light during the band.
+Run `node --experimental-strip-types scripts/progression-study.mjs 1729` to repeat the [paired comparison](comparison.md). Each plan starts empty five minutes before 18:30. All three use the same 2,988 citywide road requests over the next 15 minutes and a 30-minute deadline per request. The queues are estimated from ten-second samples during the departure window. In this run the widest westbound band saved 5.7 vehicle-minutes of westbound waiting. A vehicle entering from a side street or starting behind a queue may never reach the first light during the band.
 
 The projected arrivals on green in the same trial are given below. Each vehicle counts once at each detector it passes. The total can change when drivers take another route or reach a detector outside the observation period.
 
 | Plan | Westbound | Eastbound | Other arms |
 | --- | ---: | ---: | ---: |
-| Current | 125 / 248 | 63 / 129 | 159 / 305 |
-| Align greens | 144 / 268 | 100 / 163 | 182 / 335 |
-| Both ways | 127 / 258 | 97 / 165 | 159 / 304 |
+| Current | 123 / 255 | 77 / 159 | 167 / 319 |
+| Align greens | 154 / 275 | 80 / 135 | 175 / 310 |
+| Both ways | 139 / 281 | 102 / 180 | 173 / 318 |
 
-The eastbound share with **Align greens** rose from 48.8% to 61.3% even though the eastbound queue grew by 23.8 vehicle-minutes. A green arrival can still join a queue left over from the previous cycle.
+The eastbound share with **Align greens** rose from 48.4% to 59.3% even though the eastbound queue grew by 6.8 vehicle-minutes. A green arrival can still join a queue left over from the previous cycle.
 
 ## Arrivals on green
 
@@ -60,12 +60,12 @@ Run `node --experimental-strip-types scripts/canal-signal.mjs 37` for a single o
 
 | Approach | Replay on green, current → draft | Trial on green, A → B | Trial queue, veh·min A → B |
 | --- | ---: | ---: | ---: |
-| W 18th St eastbound | 11 → 359 of 377 | 7/109 → 106/114 | 44.5 → 0.3 |
-| W 18th St westbound | 103 → 47 of 156 | 27/45 → 15/46 | 8.0 → 9.7 |
-| S Canal St southbound | 64 → 120 of 174 | 20/44 → 26/44 | 3.2 → 12.8 |
-| S Canal St northbound | 14 → 34 of 47 | 0/8 → 8/8 | 2.0 → 0.0 |
+| W 18th St eastbound | 11 → 359 of 377 | 5/127 → 123/129 | 54.0 → 2.8 |
+| W 18th St westbound | 103 → 47 of 156 | 27/45 → 14/42 | 8.2 → 9.2 |
+| S Canal St southbound | 64 → 120 of 174 | 21/45 → 26/43 | 3.5 → 10.2 |
+| S Canal St northbound | 14 → 34 of 47 | 0/8 → 10/11 | 2.0 → 0.2 |
 
-In this trial eastbound waiting fell by 44.2 vehicle-minutes, but the southbound queue grew. Across the city 2,907 trips met the deadline after the edit, compared with 2,916 before it. The offset was chosen to illustrate a trade-off at one junction. A single seed gives little evidence about effects elsewhere in the city.
+In this trial eastbound waiting fell by 51.2 vehicle-minutes, but the southbound queue grew. Across the city 2,906 trips met the deadline after the edit, compared with 2,903 before it. The offset was chosen to illustrate a trade-off at one junction. A single seed gives little evidence about effects elsewhere in the city.
 
 ## Vehicle detection
 
@@ -87,11 +87,17 @@ At the start of clearance, a miss is recorded if any member of that initial queu
 
 Completed observations are attributed to the minute in which green ended. With vehicle detection, a green can remain open until the other group calls for service. Open observations are saved with the simulation. If a vehicle is removed from the queue before crossing or the signal plan changes, that incomplete observation is omitted. A save without this history has no observations until new greens have been recorded.
 
+### Initial queues
+
+**Through** is the number of vehicles from the initial queues that crossed the stop line during green, divided by the sum of the initial queue sizes. For example, if nine of ten drivers cross on one green and one of two on the next, both greens count as missed. Ten of twelve crossed, or 83.3%. A driver who waits through both greens counts in both queues. New arrivals during green are excluded.
+
+In the [minute frame](../src/core/road-samples.ts), a separate tag records how many greens have vehicle counts. The two following words contain the sum of the initial queue sizes and the number still waiting. In the [archive](../src/city/queue-history.ts), the number of measured greens is stored in bits 26–30 of the header. The two totals follow the arrival times, if present, and precede the reasons for waiting. Older minutes retain the number of missed greens but contribute no vehicles. An asterisk beside the percentage indicates that fewer greens were measured than appear in the Missed column.
+
 ## Approach history
 
 The period is shared with the selected road and historical traffic maps. Each bar represents queued vehicle-minutes estimated from [ten-second observations](road-statistics.md). Six observations of one queued vehicle contribute one vehicle-minute. The orange portion counts the entire queue in a lane if the first slow vehicle is held at red. It can include drivers who would have had to wait for space even under green. Exits include vehicles reaching driveways before the junction. Compare observation counts before comparing arms added at different times.
 
-For a test with the Chicago 18:30 checkpoint, run `node --experimental-strip-types scripts/signal-study.mjs`. Each run lasts 15 minutes. Only the selected junction was changed in each replay. The same graph rebuild was applied to the fixed plan. The script counts vehicles below 1.4 m/s on every simulation step, so the totals can differ from the estimates in the inspector.
+The table below predates the change to simultaneous movements at revision `d24426e`. For a new test with the Chicago 18:30 checkpoint, run `node --experimental-strip-types scripts/signal-study.mjs`. Each run lasts 15 minutes. Only the selected junction was changed in each replay. The same graph rebuild was applied to the fixed plan. The script counts vehicles below 1.4 m/s on every simulation step, so the totals can differ from the estimates in the inspector.
 
 | Approach | Timing | Green (s) | Peak queue | Queued vehicle-minutes | Exits |
 | --- | --- | ---: | ---: | ---: | ---: |
@@ -106,11 +112,17 @@ At junction 4230 the Jefferson Street approaches lost most of their green. There
 
 ## Simultaneous movements
 
-Incoming and outgoing lanes are ordered clockwise around the junction. Two movements with distinct arms conflict if their endpoints alternate. At a merge, both drivers cannot claim the same exit lane, and their paths must retain the lane order. At a split, a driver turning across another lane has to wait. A short reservation covers travel from the stop line into the junction. This is a topological approximation to the [movement conflicts described in the FHWA Traffic Signal Timing Manual](https://ops.fhwa.dot.gov/publications/fhwahop08024/chapter4.htm).
+Incoming and outgoing lanes are ordered clockwise around the junction. Two movements with distinct arms conflict if their endpoints alternate. At a merge, both drivers cannot claim the same exit lane, and their paths must retain the lane order. At a split, a driver turning across another lane has to wait. If a vehicle takes longer than estimated to reach the junction centre, conflicting movements remain blocked until it reaches the receiving road. This is a topological approximation to the [movement conflicts described in the FHWA Traffic Signal Timing Manual](https://ops.fhwa.dot.gov/publications/fhwahop08024/chapter4.htm).
 
 At a junction of two highway sections and one or more one-way bridge ramps, the ramp is treated as a grade-separated connection. A driver merging onto the highway needs a gap in the receiving lane. Through traffic on the opposite carriageway or in an adjacent lane can continue. For an exit, the same rule applies when the driver is already in the exit lane. Crossings with a surface street, movements between ramps and turns across lanes retain the clockwise conflict test.
 
 On priority approaches, gap checks use the planned exit of each approaching driver. A right turn into a free outside lane can therefore proceed beside through traffic on the opposite carriageway. At uncontrolled junctions there is no signal or priority wait. Occupied paths and insufficient downstream storage can still prevent entry. Successive vehicles from the same approach lane can follow each other through the same exit lane. Up to four seconds of projected motion are used to estimate exit space, and the current gap still limits each step.
+
+### Discharge across wide junctions
+
+Each following driver must obtain permission to cross the stop line. Once the leader has crossed the line and is moving faster than 1 m/s, a follower can enter before the leader reaches the junction centre. The receiving lane must have room for the follower as well as the committed drivers ahead who need that lane. For each such driver, the vehicle length and a 2 m standstill gap are deducted from available space. A truck therefore claims 14 m and a passenger car 7 m. A red light or occupied exit still limits travel within a step. If a driver could reach a second junction in the same 0.4 s step, travel ends just before its stop line and admission is evaluated on the next step. A clear section boundary alone does not set speed to zero.
+
+Following the [FHWA method](https://ops.fhwa.dot.gov/publications/fhwahop08024/chapter3.htm), mean departure headway is measured from the fourth departure onward to reduce the effect of startup. In the [discharge test](../test/green-platoon.test.ts), departures are counted as vehicles reach the receiving road. **Through** counts crossings at the stop line and includes startup. See the [Beijing ramp replay](beijing.md#exit-ramp-discharge) for a comparison from a common starting queue.
 
 ## Roundabouts
 

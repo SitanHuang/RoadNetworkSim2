@@ -66,11 +66,11 @@ Open Chicago at 18:30 on Friday. Under **Statistics → 1h → Missed greens**, 
 
 | Seed | Requests | Misses A | Misses B | Queue A (veh·min) | Queue B (veh·min) | Citywide capped mean B − A (s) |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1729 | 2,988 | 14 / 30 | 11 / 32 | 244.2 | 193.5 | +2.3 |
-| 1730 | 2,998 | 17 / 32 | 16 / 32 | 298.3 | 222.5 | −0.8 |
-| 1731 | 2,836 | 17 / 29 | 14 / 30 | 308.2 | 226.8 | +8.4 |
+| 1729 | 2,988 | 15 / 30 | 12 / 30 | 266.5 | 234.7 | +0.9 |
+| 1730 | 2,998 | 17 / 34 | 12 / 31 | 317.8 | 266.8 | −0.1 |
+| 1731 | 2,836 | 16 / 29 | 12 / 27 | 336.5 | 293.5 | +7.4 |
 
-In all three runs the total queue time at junction 3275 fell. The citywide change varied in sign. For seed 1729, queue time on the exit ramp alone rose from 9.2 to 13.7 vehicle-minutes. The [replay script](../scripts/green-plans.mjs) prints the underlying queue counts in ten-second units.
+In all three runs the total queue time at junction 3275 fell. The citywide change varied in sign. For seed 1729, queue time on the exit ramp alone rose from 8.7 to 16.3 vehicle-minutes. The [replay script](../scripts/green-plans.mjs) prints the underlying queue counts in ten-second units.
 
 ```sh
 node --experimental-strip-types scripts/green-plans.mjs 1729 1730 1731

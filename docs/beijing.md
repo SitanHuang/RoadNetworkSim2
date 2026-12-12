@@ -117,3 +117,27 @@ Run `node --experimental-strip-types scripts/beijing-inner.mjs 150 7331` from th
 At 09:00, 147 vehicles were queued on the southbound approach to the 阜成门桥 exit. By 09:45, 54,558 road trips had ended successfully, 146 requests had expired after 15 minutes without space to enter the network and 10 vehicles had timed out after a ten-minute standstill. Of the expired requests, 76 were from 月坛北里 and 56 from the 阜成路 gateway. Neither 月坛北里 nor the neighbouring 百万庄 had a driveway within an 800 m walk of a metro platform.
 
 To investigate the two queues separately, inspect **月坛北里** for entry waits and **阜成门桥出口** for the receiving junction. For a comparison, save the city before the peak and try a second way out of 月坛北里. Check both the number of expired requests and the delay on the streets that receive the diverted traffic.
+
+## Exit ramp discharge
+
+The [ramp study](../scripts/ramp-study.mjs) starts at 07:15 in Inner city with seed 7331 and new crashes disabled. Both runs below resumed the same 08:00 save from revision `c3f4c0f`. At that time 42 vehicles were on the 阜成门桥 ramp and 40 on the 复兴门桥 ramp. The signal splits, demand settings and geometry remained unchanged.
+
+| Ramp | Crossing rules | Exits | Queue (veh·min) | Blocked entry readings | Missed greens |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 阜成门桥 2396 | Earlier | 63 | 533.0 | 59 / 90 | 15 / 15 |
+| 阜成门桥 2396 | Moving platoons | 86 | 464.3 | 54 / 90 | 15 / 15 |
+| 复兴门桥 2404 | Earlier | 76 | 444.0 | 52 / 90 | 15 / 15 |
+| 复兴门桥 2404 | Moving platoons | 105 | 376.5 | 37 / 90 | 15 / 15 |
+
+With [moving platoons](junctions.md#discharge-across-wide-junctions), 83 of 436 vehicles counted in the initial queues at 阜成门桥 crossed during the corresponding greens. At 复兴门桥, 104 of 365 crossed. A driver waiting for three greens can count three times. Exits are counted at the junction centre and include drivers who arrived during green, so the numbers differ. The two runs share the initial traffic, but subsequent route choices and arrivals can diverge.
+
+To reproduce the comparison from the repository root, use a temporary directory for the earlier sources and the same script for both runs.
+
+```sh
+trial=$(mktemp -d)
+git archive c3f4c0f src package.json | tar -x -C "$trial"
+mkdir "$trial/scripts"
+cp scripts/ramp-study.mjs "$trial/scripts/"
+node --experimental-strip-types "$trial/scripts/ramp-study.mjs" --save "$trial/start.json"
+node --experimental-strip-types scripts/ramp-study.mjs "$trial/start.json"
+```
