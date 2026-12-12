@@ -70,3 +70,20 @@ test('online region placement is metric at the centre, west is negative and y in
   const sw=location(map,p(middle.x-100,middle.y+100))!
   assert.ok(sw.lon<origin.lon&&sw.lat<origin.lat)
 })
+
+test('a WGS 84 tie point can align a scaled crop without changing its metre width',async()=>{
+  const {pointAt,anchor}=await import('../src/terrain/model.ts')
+  const map={...relief,cell:13,location:{lat:40,lon:179.999,zoom:12,sourceCell:20}}
+  const world={x:1290,y:257}
+  const geo=location(map,world)!
+  const snapped=pointAt(map,geo)!
+  close(snapped.x,world.x)
+  close(snapped.y,world.y)
+  const moved=anchor(map,geo,p(800,-250))
+  close(moved.cell,map.cell)
+  const result=location(moved,p(800,-250))!
+  close(result.lat,geo.lat)
+  close(result.lon,geo.lon)
+  close(sample(moved,p(800,-250))!.elevation,sample(map,world)!.elevation)
+  assert.throws(()=>anchor(map,{lat:-34,lon:115},world),/outside/)
+})

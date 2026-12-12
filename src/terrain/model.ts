@@ -43,6 +43,25 @@ export function location(map:TerrainData|undefined,p:Point) {
   }
 }
 
+type Geographic={lat:number,lon:number}
+
+export function pointAt(map:TerrainData,geo:Geographic) {
+  if(!map.location)throw new Error('Choose a georeferenced region first.')
+  const {lat,lon,sourceCell=map.cell}=map.location
+  const scale=radius*Math.cos(lat*rad)*map.cell/sourceCell
+  const mercator=(degrees:number)=>Math.asinh(Math.tan(degrees*rad))
+  return {
+    x:map.x+map.cols*map.cell/2+((geo.lon-lon+540)%360-180)*rad*scale,
+    y:map.y+map.rows*map.cell/2+(mercator(lat)-mercator(geo.lat))*scale
+  }
+}
+
+export function anchor(map:TerrainData,geo:Geographic,p:Point) {
+  const current=pointAt(map,geo)
+  if(!sample(map,current))throw new Error('These coordinates are outside the terrain region.')
+  return {...map,x:map.x+p.x-current.x,y:map.y+p.y-current.y}
+}
+
 function encode(bytes:Uint8Array) {
   const chunks=[]
   for(let i=0;i<bytes.length;i+=8192)chunks.push(String.fromCharCode(...bytes.subarray(i,i+8192)))
@@ -99,6 +118,10 @@ export function sample(map:TerrainData|undefined,p:Point) {
 // single corner of a wet cell without crossing its interior stays dry.
 export function dryConnection(map:TerrainData|undefined,a:Point,b:Point) {
   if(!map)return true
+  return visitWater(map,a,b)
+}
+
+export function visitWater(map:TerrainData,a:Point,b:Point,onWater?:(start:number,end:number)=>void) {
   const {cols,rows,cell}=map
   const x=(a.x-map.x)/cell,y=(a.y-map.y)/cell
   const dx=(b.x-a.x)/cell,dy=(b.y-a.y)/cell
@@ -115,11 +138,18 @@ export function dryConnection(map:TerrainData|undefined,a:Point,b:Point) {
   const {water}=grid(map)
   let i=Math.floor(x+dx*start),j=Math.floor(y+dy*start)
   const sx=Math.sign(dx),sy=Math.sign(dy)
+  let dry=true
   for(;;) {
-    if(i>=0&&i<cols&&j>=0&&j<rows&&water[j*cols+i])return false
     const nextX=dx?(i+(dx>0?1:0)-x)/dx:Infinity
     const nextY=dy?(j+(dy>0?1:0)-y)/dy:Infinity
-    if(Math.min(nextX,nextY)>end)return true
+    const until=Math.min(nextX,nextY,end)
+    if(until>start&&i>=0&&i<cols&&j>=0&&j<rows&&water[j*cols+i]) {
+      if(!onWater)return false
+      onWater(start,until)
+      dry=false
+    }
+    if(until>=end)return dry
+    start=until
     if(nextX<=nextY)i+=sx
     if(nextY<=nextX)j+=sy
   }

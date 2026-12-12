@@ -1,20 +1,16 @@
 import { addRoad } from '../core/network.ts'
 import type { City, Kind, Point, Use } from '../core/model.ts'
 import { curve, distance, mix, project } from '../core/geometry.ts'
-import { radius } from '../terrain/model.ts'
+import { pointAt } from '../terrain/model.ts'
 
 export type Coordinate=[number,number]
-const rad=Math.PI/180
 
 export class Layout {
   private city:City
   constructor(city:City) {this.city=city}
 
   private point([lat,lon]:Coordinate):Point {
-    const origin=this.city.terrain!.location!
-    const factor=radius*Math.cos(origin.lat*rad)
-    const mercator=(y:number)=>Math.asinh(Math.tan(y*rad))
-    return {x:(lon-origin.lon)*rad*factor,y:(mercator(origin.lat)-mercator(lat))*factor}
+    return pointAt(this.city.terrain!,{lat,lon})
   }
 
   road(name:string,kind:Kind,coordinates:Coordinate[],bridge=false) {
