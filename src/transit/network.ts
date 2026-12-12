@@ -1,4 +1,6 @@
-import { center, distance, inside, project } from '../core/geometry.ts'
+import { center, distance, inside, length, project } from '../core/geometry.ts'
+import { motion, track } from './rail.ts'
+export { motion, progress } from './rail.ts'
 import type { City, Junction, Point, Zone } from '../core/model.ts'
 import type { Graph } from '../core/routes.ts'
 import { bounds, SpatialIndex } from '../core/space.ts'
@@ -10,25 +12,6 @@ export function nextDeparture(line: Line, time: number) {
   const end = start + (line.last>line.first ? line.last-line.first : line.last-line.first+day)
   const next = start + Math.ceil((time-start)/line.headway)*line.headway
   return next < end ? next : start+day
-}
-
-const acceleration = { metro:1, rail:.65, bus:.9 }
-const limit = { metro:80/3.6, rail:120/3.6, bus:50/3.6 }
-
-// The peak speed is limited by the distance required to brake to rest.
-export function motion(mode: Mode, metres: number) {
-  const a = acceleration[mode], v = Math.min(limit[mode], Math.sqrt(a*metres))
-  return v ? v/a + metres/v : 0
-}
-
-export function progress(mode: Mode, metres: number, elapsed: number) {
-  if (elapsed<=0) return 0
-  const duration = motion(mode, metres)
-  if (elapsed>=duration) return 1
-  const t = Math.min(elapsed,duration-elapsed)
-  const a = acceleration[mode], v = Math.min(limit[mode], Math.sqrt(a*metres))
-  const d = (t<v/a ? .5*a*t*t : v*(t-.5*v/a))/metres
-  return elapsed < duration/2 ? d : 1-d
 }
 
 export function roadTime(graph: Graph, path: number[], cap=Infinity) {
@@ -49,6 +32,7 @@ export type Pattern = {
   direction: Direction
   stops: number[]
   paths: number[][]
+  tracks: Point[][]
   duration: number[]
   offsets: number[]
 }
@@ -90,8 +74,9 @@ export class TransitNetwork {
       this.stops.set(stop.id,stop)
       this.stationIndex.insert(stop,bounds([stop]))
       let best=180
-      for(const node of junctions.within(bounds([stop],best))) {
-        const gap=distance(stop,node)
+      const gate=stop.entrance??stop
+      for(const node of junctions.within(bounds([gate],best))) {
+        const gap=distance(gate,node)
         if(gap<best) {
           best=gap
           this.nodes.set(stop.id,node.id)
@@ -113,9 +98,10 @@ export class TransitNetwork {
     }
     for(const stop of plan.stops) {
       const nearby=new Map<number,number>()
-      for(const other of this.stationIndex.within(bounds([stop],220))) {
-        const gap=distance(stop,other)
-        if(gap<=220) nearby.set(other.id,45+walking(gap))
+      for(const other of this.stationIndex.within(bounds([stop],280))) {
+        const a=stop.entrance??stop, b=other.entrance??other
+        const gap=distance(a,b)
+        if(gap<=220) nearby.set(other.id,stop===other?45:45+walking(gap+distance(a,stop)+distance(b,other)))
       }
       this.connections.set(stop.id,nearby)
     }
@@ -125,7 +111,7 @@ export class TransitNetwork {
 
   private pattern(line: Line,direction: Direction) {
     const stops = direction===1 ? line.stops : [...line.stops].reverse()
-    const pattern: Pattern={line,direction,stops,paths:[],duration:[],offsets:[0]}
+    const pattern: Pattern={line,direction,stops,paths:[],tracks:[],duration:[],offsets:[0]}
     for(let i=1;i<stops.length;i++) {
       const a=this.stops.get(stops[i-1])!, b=this.stops.get(stops[i])!
       if(line.mode==='bus') {
@@ -138,7 +124,11 @@ export class TransitNetwork {
           return
         }
         pattern.paths.push(path)
-      } else pattern.duration.push(motion(line.mode,distance(a,b)))
+      } else {
+        const path=track(a,b)
+        pattern.tracks.push(path)
+        pattern.duration.push(motion(line.mode,length(path)))
+      }
     }
     return pattern
   }
@@ -148,7 +138,7 @@ export class TransitNetwork {
     this.refreshed=time
     for(const p of this.patterns.values()) {
       for(let i=0;i<p.stops.length-1;i++) {
-        if(p.line.mode==='bus') p.duration[i]=roadTime(this.graph,p.paths[i],limit.bus)
+        if(p.line.mode==='bus') p.duration[i]=roadTime(this.graph,p.paths[i],50/3.6)
         p.offsets[i+1]=p.offsets[i]+p.duration[i]+p.line.dwell
       }
     }
@@ -165,7 +155,8 @@ export class TransitNetwork {
     if(!end) return cached
     const area=bounds('polygon' in end?end.polygon:[end],800)
     for(const stop of this.stationIndex.within(area)) {
-      const gap='polygon' in end?zoneDistance(end,stop):distance(end,stop)
+      const gate=stop.entrance??stop
+      const gap=('polygon' in end?zoneDistance(end,gate):distance(end,gate))+distance(gate,stop)
       if(gap<=800) cached.set(stop.id,gap)
     }
     return cached

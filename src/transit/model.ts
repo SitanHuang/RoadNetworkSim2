@@ -6,6 +6,9 @@ export interface Stop extends Point {
   id: number
   name: string
   parking: number
+  platform?: Mode
+  angle?: number
+  entrance?: Point
 }
 export interface Line {
   id: number
@@ -133,7 +136,13 @@ export function initialState(): TransitState {
     recent:[], history:[] }
 }
 
-export type RunFrame = Omit<ServiceRun, 'riders'> & { load:number }
+export type Intent = {
+  destinations: Record<number,number>
+  alight: Record<number,number>
+  transfer: number
+  examples: Record<number,Rider>
+}
+export type RunFrame = Omit<ServiceRun, 'riders'> & { load:number, intent:Intent }
 export interface TransitFrame {
   runs: RunFrame[]
   totals: TransitTotals
@@ -141,6 +150,8 @@ export interface TransitFrame {
   queues: Record<number, number>
   parking: Record<number, number>
   waiting: Record<number, number>
+  platforms: Record<number,Intent>
+  access: Record<number,Rider>
   samples: Rider[]
   history: Sample[]
   walking: number

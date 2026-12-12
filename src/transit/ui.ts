@@ -2,14 +2,22 @@ import type { Game } from '../city/game.ts'
 import { endpoint } from '../core/external.ts'
 import { btn, clock, esc, head, icon, input, num, row, tabs } from '../ui/html.ts'
 import type { View } from '../ui/view.ts'
-import { editing } from './editor.ts'
+import { editing, transitClick as place } from './editor.ts'
+import { manifest, transitInspect, vehicleDetail } from './inspect.ts'
+import { platform } from './rail.ts'
+import type { Point } from '../core/model.ts'
 import { counts, modes } from './model.ts'
 import type { Line, Stop, TransitFrame } from './model.ts'
 import { nextDeparture } from './network.ts'
 import { colour } from './render.ts'
 
 export { drawTransit } from './render.ts'
-export { transitAction, transitChange, transitClick } from './editor.ts'
+export { transitAction, transitChange } from './editor.ts'
+
+export function transitClick(game:Game,v:View,p:Point) {
+  const editor=editing(game)
+  if(editor.draft||editor.placing||!transitInspect(game,v,p)) place(game,v,p)
+}
 
 const buttons=(...items:string[])=>`<div class="buttons">${items.join('')}</div>`
 const block=(title:string,content:string)=>`<div class="dock">${head(title,'')}${content}</div>`
@@ -84,7 +92,7 @@ function lineDetail(game:Game,line:Line,frame:TransitFrame) {
     const index=r.index+(r.status==='moving'?1:0)
     const id=r.direction===1?line.stops[index]:line.stops[line.stops.length-index-1]
     const stop=network.stops.get(id)!
-    return [btn('tx/locate/'+id,(r.direction===1?'↓ ':'↑ ')+ell(stop.name),'flat','Locate stop'),
+    return [btn('tx/run/'+r.id,(r.direction===1?'↓ ':'↑ ')+ell(stop.name),'flat','Inspect vehicle '+r.id),
       r.status==='boarding'?'Dwell':line.mode==='bus'?'On road':clock(r.until),num(r.load)+' / '+num(line.capacity)]
   })
   const issue=network.issues.get(line.id)
@@ -110,6 +118,7 @@ function stopDetail(game:Game,stop:Stop,frame:TransitFrame) {
   return block('Station',`<section>${row('Waiting',num(frame.queues[stop.id]??0))}
       ${row('Parking · incl. reservations',num(frame.parking[stop.id]??0)+' / '+num(stop.parking))}
       ${row('Street access',network.nodes.has(stop.id)?'Junction '+network.nodes.get(stop.id):'No junction')}</section>`)+
+    (frame.platforms[stop.id]?manifest(game,frame.platforms[stop.id],editing(game).destination):'')+
     (rows.length?block('Scheduled departures',table(['Line','To','Next'],rows)):'')+
     (links.length?block('Walking transfers',table(['Stop','Time'],links.map(([id,seconds])=>
       [stopButton(network.stops.get(id)!),minutes(seconds)]))):'')
@@ -133,10 +142,14 @@ function journeys(game:Game,frame:TransitFrame) {
 }
 
 function live(game:Game) {
-  const {line,stop,page,draft}=editing(game)
+  const {line,stop,page,draft,run}=editing(game)
   const frame=game.sim.transit.frame()
   const {network}=game.sim.transit
   if(draft) return ''
+  if(run) {
+    const current=frame.runs.find(r=>r.id===run)
+    return current?vehicleDetail(game,current):'<section>This vehicle has finished its run. Select another vehicle on the map.</section>'
+  }
   if(line) return lineDetail(game,network.lines.get(line)!,frame)
   if(stop) return stopDetail(game,network.stops.get(stop)!,frame)
   if(page==='journeys') return journeys(game,frame)
@@ -149,8 +162,9 @@ function live(game:Game) {
 }
 
 function controls(game:Game) {
-  const {page,draft,line,stop,placing,catchment}=editing(game)
+  const {page,draft,line,stop,placing,catchment,run}=editing(game)
   const {network}=game.sim.transit
+  if(run) return ''
   if(draft) {
     const items=draft.stops.map((s,i)=>[String(i+1),ell(s.name),
       btn('tx/insert/'+(i+1),'After',draft.at===i+1?'on':'','Insert after this stop'),
@@ -181,15 +195,21 @@ function controls(game:Game) {
   if(stop) {
     const s=network.stops.get(stop)!
     const lines=[...network.lines.values()].filter(l=>l.stops.includes(stop))
+    const station=s.platform&&s.platform!=='bus'?
+      row(modes[s.platform],platform(s).length+' × '+platform(s).width+' m')+
+      field('angle','Heading (°)',s.angle??0,-180,180)+
+      row('Entrance',s.entrance?'Street side':'At platform'):''
     return `<section>${input('tx/name','Stop name',s.name,'maxlength="40"')}
+      ${station}
       ${field('parking','P+R spaces',s.parking,0,10000)}
       ${input('tx/catchment','Walk radius',catchment)}
       ${buttons(btn('tx/place/move','Move stop'),lines.length?'':btn('tx/delete','Remove stop','danger'))}
       <p>${lines.length?'Remove this stop from each line before deleting it. ':''}Walking transfers are available within 220 m. Parking needs a street junction within 180 m.</p></section>`
   }
   if(page==='journeys') return ''
-  if(page==='stops') return `<section>${btn('tx/place/new','Add stop','wide solid')}
-    <p>Select a stop to change its name, location or parking capacity.</p></section>`
+  if(page==='stops') return `<section><h3>Place a stop or station</h3>
+    ${buttons(btn('tx/place/new','Stop'),btn('tx/place/metro','Metro'),btn('tx/place/rail','Rail'))}
+    <p>Place a station within 100 m of a street to align the platform with the curb. Include the station when drawing a line.</p></section>`
   return `<section><h3>New line</h3>${buttons(btn('tx/new/bus','Bus'),btn('tx/new/metro','Metro'),btn('tx/new/rail','Rail'))}
     <p>Choose a mode and click the map to place stops. Reuse a stop to make an interchange. Click a line below to change its service.</p></section>`
 }

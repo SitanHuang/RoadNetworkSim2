@@ -4,6 +4,7 @@ import type { City, Point } from '../core/model.ts'
 import type { View } from '../ui/view.ts'
 import { notify } from '../ui/html.ts'
 import { service } from './model.ts'
+import { roadside } from './rail.ts'
 import type { Line, Mode, Stop } from './model.ts'
 
 type Draft = { mode:Mode, existing?:number, stops:Stop[], at:number, next:number }
@@ -12,7 +13,9 @@ interface Editor {
   page:'lines'|'stops'|'journeys'
   line?:number
   stop?:number
-  placing?:'new'|'move'
+  run?:number
+  destination?:number
+  placing?:'new'|'move'|'rail'|'metro'
   draft?: Draft
   revision:number
   catchment:boolean
@@ -45,6 +48,8 @@ export function snapStop(game:Game,v:View,p:Point) {
     if(gap<best) {match=stop;best=gap}
   }
   if(match) return {existing:match,point:match}
+  const mode=editor.placing==='move'&&editor.stop?game.sim.transit.network.stops.get(editor.stop)?.platform:editor.placing
+  if(mode==='metro'||mode==='rail') return {point:roadside(game.city,p,mode)}
   best=editor.draft?.mode==='bus'?180:Math.min(120,10/v.zoom)
   let point=p
   for(const node of game.sim.graph.nodes.values()) {
@@ -106,22 +111,29 @@ export function transitClick(game:Game,v:View,p:Point) {
     if(existing) return notify('There is already a stop here.')
     game.edit(city=>{
       const plan=city.transit??={stops:[],lines:[]}
-      if(placing==='new') {
+      if(placing!=='move') {
         editor.stop=city.next++
-        plan.stops.push(newStop(city,point,editor.stop,plan.stops.length+1))
+        const base=newStop(city,point,editor.stop,plan.stops.length+1)
+        plan.stops.push(placing==='new'?base:{...base,...roadside(city,p,placing),platform:placing})
       } else {
         const stop=plan.stops.find(s=>s.id===editor.stop)!
         stop.x=point.x
         stop.y=point.y
+        if(stop.platform && stop.platform!=='bus') {
+          delete stop.entrance
+          Object.assign(stop,roadside(city,p,stop.platform))
+        }
       }
     })
     editor.placing=undefined
     editor.page='stops'
   } else if(existing) {
+    editor.run=editor.destination=undefined
     editor.page='stops'
     editor.stop=existing.id
     editor.line=undefined
   } else {
+    editor.run=editor.destination=undefined
     editor.stop=editor.line=undefined
     editor.page='lines'
   }
@@ -134,6 +146,8 @@ export function transitAction(game:Game,v:View,command:string) {
   const {draft}=editor, id=Number(arg)
   const {network}=game.sim.transit
   v.dirty=true
+  if(key==='run'&&v.tool!=='transit') {v.reset();v.tool='transit'}
+  if(['line','stop','tab','run'].includes(key)) editor.run=editor.destination=undefined
   switch(key) {
     case 'tab':
       editor.page=arg as Editor['page']
@@ -149,6 +163,14 @@ export function transitAction(game:Game,v:View,command:string) {
       editor.line=id
       editor.stop=editor.placing=undefined
       editor.page='lines'
+      break
+    case 'run':
+      editor.run=id
+      editor.line=editor.stop=editor.placing=editor.draft=undefined
+      editor.page='lines'
+      break
+    case 'destination':
+      editor.destination=editor.destination===id?undefined:id
       break
     case 'locate':
       v.center(network.stops.get(id)!)
@@ -223,6 +245,7 @@ export function transitChange(game:Game,v:View,key:string,value:string|number|bo
       const stop=plan.stops.find(s=>s.id===editor.stop)!
       if(field==='name') stop.name=String(value).trim()||stop.name
       if(field==='parking') stop.parking=clamp(Number(value),0,10000)
+      if(field==='angle') stop.angle=clamp(Number(value),-180,180)
     }
   })
   v.dirty=true

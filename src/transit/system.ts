@@ -2,12 +2,27 @@ import type { City } from '../core/model.ts'
 import type { Trip, Random } from '../core/demand.ts'
 import type { Graph } from '../core/routes.ts'
 import { counts, initialState } from './model.ts'
-import type { TransitState, TransitFrame, Rider, ServiceRun, Direction, Line } from './model.ts'
+import type { TransitState, TransitFrame, Rider, ServiceRun, Direction, Line, Intent } from './model.ts'
 import { nextDeparture, TransitNetwork } from './network.ts'
 import { planJourney, transitShare } from './planner.ts'
 
 const stayHours:Record<string,number>={Work:9, Shift:8, School:7, Match:3, Event:3, Flight:12}
 const serviceId=(run:ServiceRun)=>run.line*run.direction
+
+function intents(riders:Rider[],now:number):Intent {
+  const destinations:Record<number,number>={}, alight:Record<number,number>={}, examples:Record<number,Rider>={}
+  let transfer=0
+  for(const r of riders) {
+    if(r.ready>now) continue
+    const target=r.legs[r.leg].to
+    alight[target]=(alight[target]??0)+1
+    destinations[r.destination]=(destinations[r.destination]??0)+1
+    if(r.leg+1<r.legs.length) transfer++
+    const prior=examples[r.destination]
+    if(!prior || prior.legs.length<r.legs.length) examples[r.destination]=r
+  }
+  return {destinations,alight,transfer,examples}
+}
 
 export class TransitSystem {
   state = initialState()
@@ -325,9 +340,11 @@ export class TransitSystem {
     if(this.cached) return this.cached
     const {runs,totals,counts,driving,recent,now}=this.state
     const queues:Record<number,number>={}, waiting:Record<number,number>={}
+    const platforms:Record<number,Intent>={}
     let walking=this.state.walking.length
     for(const [stop,queue] of Object.entries(this.state.queues)) {
       queues[+stop]=0
+      if(queue.length) platforms[+stop]=intents(queue,now)
       for(const rider of queue) {
         if(rider.ready>now) {walking++; continue}
         queues[+stop]++
@@ -335,7 +352,8 @@ export class TransitSystem {
         waiting[line]=(waiting[line]??0)+1
       }
     }
-    this.cached={runs:runs.map(({riders,...r})=>({...r,load:riders.length})),totals,counts,queues,
+    this.cached={runs:runs.map(({riders,...r})=>({...r,load:riders.length,intent:intents(riders,now)})),
+      totals,counts,queues,platforms,access:driving,
       parking:this.occupied,waiting,samples:recent,history:this.state.history,walking,driving:Object.keys(driving).length}
     return this.cached
   }
