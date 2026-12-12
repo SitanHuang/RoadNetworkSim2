@@ -27,7 +27,7 @@ test('mode selectors keep zero modes accessible and rescale the plot to one mode
   const stacked = journeyPlot(trips, 15, 'all')
   for (const mode of districtModes)
     assert.ok(stacked.includes('data-action="journey-mode/' + mode + '"'))
-  assert.match(stacked, /50%/)
+  assert.match(stacked, /50\.0%/)
   assert.equal(stacked.match(/class="journey-segment"/g)?.length, 2)
   const single = journeyPlot(trips, 15, 'mixed')
   assert.equal(single.match(/class="journey-segment"/g)?.length, 1)

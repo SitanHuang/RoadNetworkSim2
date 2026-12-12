@@ -28,7 +28,7 @@ function percent(n: number, sum: number) {
   const share = (100 * n) / sum
   if (share > 0 && share < 0.1) return '<0.1%'
   if (share < 100 && share > 99.9) return '>99.9%'
-  return +share.toFixed(1) + '%'
+  return share.toFixed(1) + '%'
 }
 
 function legend(counts: Counts, selected: JourneyMode) {
