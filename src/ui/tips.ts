@@ -50,6 +50,8 @@ const fields: Record<string, string> = {
   use: 'The land use determines the purpose, timing and direction of trips.',
   density:
     'Choose the capacity per unit of area. The same density can give different capacities for different uses.',
+  parkingSeconds:
+    'Time equivalent of parking search, fees and the walk from parking. Affects the choice between driving and transit to this district. Does not add time to the recorded drive.',
   capacity:
     'Maximum residents, jobs or visitors for this district. A capacity change preserves its occupancy ratio.',
   occupied:
@@ -123,8 +125,6 @@ const fields: Record<string, string> = {
     'Fade roads and hide ordinary traffic while planning public transport. Traffic and Volume layers still show road conditions.',
   'tx/color': 'Choose the colour of this service on the map and in the service list.',
   'tx/name': 'Change the name used on the transit map, timetable and passenger itineraries.',
-  'tx/enforce':
-    'Require space for full platforms and keep the curve radius above the minimum on every rail section.',
   'tx/headway':
     'Minutes between scheduled departures from each terminal. Shorter gaps add service and reduce expected waiting.',
   'tx/capacity':
@@ -257,6 +257,10 @@ const actions: Record<string, string> = {
   'tx/tab/journeys': 'Review complete journeys including access, transfers and the final walk.',
   'tx/save': 'Save the ordered stops as one edit. A line needs at least two stops.',
   'tx/back': 'Remove the stop before the insertion point.',
+  'tx/repair': 'Centre the affected section and edit the track between these stations.',
+  'tx/relax':
+    'Adjust the guides to ease this curve if the adjoining sections can still meet the limits.',
+  'tx/auto-angle': 'Remove the fixed heading and align the station with the track.',
   'tx/edit': 'Insert, remove or append stops. Saving a changed sequence cancels affected journeys.',
   'tx/cancel': 'Discard the current transit draft.',
   'tx/delete': 'Remove this line or unused stop. Removing a line cancels its remaining trips.',

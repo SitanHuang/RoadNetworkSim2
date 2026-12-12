@@ -47,7 +47,7 @@ const topics: Record<string, [string, string]> = {
     <li>Open <b>Statistics → Compare plans → Pin current plan</b>. Return to the map. At a signal, try increasing the main share by five percentage points or change the offset at the next signal.</li>
     <li>Run the comparison and check both directions. A lower mean trip time can hide a longer queue on a side street. Check how many travellers finished and how many missed the deadline.</li></ol>
     <h3>Other starting points</h3>
-    <p>Grow Millbrook, run a transfer experiment in Northmoor or extend the original Beijing streets. The three geographic maps also open with terrain alone. Switch cities from the city name. A snapshot is saved before the switch.</p>`,
+    <p>Grow Millbrook, run a transfer experiment in Northmoor or extend the original Beijing streets. The geographic maps also open with terrain alone. Switch cities from the city name. A snapshot is saved before the switch.</p>`,
   ],
   roads: [
     'Drafting roads',
@@ -86,13 +86,17 @@ const topics: Record<string, [string, string]> = {
   transit: [
     'Transit and transfers',
     `
+    <h3>Chicago at rush hour</h3>
+    <p>Open City files and choose the Chicago starter network. Press U for Transit. The roads fade on the Network and Land use maps. Clear <b>Fade roads and hide traffic</b> to see vehicles, or switch to Traffic to find delays along a bus route.</p>
+    <p>Click the Red Line between stops to isolate its stations and trains. Select a train to inspect the passengers on board. Zoom in on the Loop and select a station to see transfers. The two-way Loop Local is a fictional service and the branches terminate downtown.</p>
+    <p>Try connecting the western branches with a crosstown service. Save a snapshot first and compare boarding counts and waiting times after the next peak. The road plan comparison excludes public transport.</p>
     <h3>Airport interchange</h3>
     <ol><li>Open Northmoor and press U. At Exchange, inspect the passengers waiting for M1, B1 and the airport train. Click a train or choose a vehicle from a line to compare alighting stops with final destinations.</li>
     <li>Choose a destination for an example itinerary. Dashed legs cover walking. A passenger leaving a train at Exchange may still have a second boarding and a final walk.</li>
     <li>Try reducing M1 capacity for the peak. Compare the platform queue and denied boardings before and after shortening the headway. One person can be denied boarding several times.</li></ol>
     <h3>Build a service</h3>
     <p>Under Stops, place stations beside a street. Check the entrance and platform heading. Under Lines, choose the mode and click stops in order. Reuse an existing stop for a transfer. With at least three stops, click the first stop again to close the loop. Passengers can stay aboard through that stop.</p>
-    <p>Use the curve button next to a stop to shape the track to its successor. Click points in order and check the minimum radius, curve speed and running time. Enable Enforce rail limits to reject bends below the minimum radius and stations without enough platform space. Backspace removes a point. Choose Done to return to stop placement and press Enter to save.</p>
+    <p>Use the curve button next to a stop to shape the track to its successor. Click points in order and check the minimum radius, curve speed and running time. New tracks must meet the minimum radius and leave room for the platforms. Choose <b>Show section</b> to find a bend and <b>Ease curve</b> to try a gentler alignment. Older lines can finish their trips while you repair them. Backspace removes a point. Choose Done to return to stop placement and press Enter to save.</p>
     <p>Bus stops need nearby street or avenue junctions with legal routes in both directions. Buses queue with traffic. A late bus can take longer to board passengers and fall further behind. Try holding bunched buses at intermediate stops.</p>`,
   ],
   walk: [
