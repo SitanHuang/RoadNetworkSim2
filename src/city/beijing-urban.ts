@@ -138,6 +138,10 @@ function signExpressways(city: City) {
   label(127, 270, '北二环')
   label(270, 267, '西二环')
 
+  prioritizeRing(graph)
+}
+
+export function prioritizeRing(graph: Graph) {
   // At a shallow merge the main axis alone can give the slip road and
   // through lanes equal priority.
   for (const [id, approaches] of graph.incoming) {
