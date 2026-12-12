@@ -1,3 +1,4 @@
+import { mergeLane } from '../core/ramps.ts'
 import type { Edge } from '../core/routes.ts'
 
 // Approach and departure ports are numbered clockwise. In right-hand
@@ -12,6 +13,22 @@ export function conflicts(
   incoming: number,
   otherIncoming: number,
 ) {
+  // A bridge ramp joins a lane of the divided mainline. The clockwise
+  // order of the centre lines cannot identify the receiving carriageway.
+  if (from.interchange && other.interchange) {
+    const through = from.road.kind === 'highway' && to.road.kind === 'highway'
+    const otherThrough = other.road.kind === 'highway' && out.road.kind === 'highway'
+    if (through !== otherThrough) {
+      const approach = through ? other : from
+      const exit = through ? out : to
+      const entryLane = through ? otherIncoming : incoming
+      const merge = mergeLane(approach, exit)
+      if (merge !== undefined) {
+        if (approach.road.kind === 'ramp') return to === out && lane === otherLane
+        if (entryLane === merge) return from === other && incoming === otherIncoming
+      }
+    }
+  }
   if (from === other) {
     if (to === out) return lane === otherLane || (incoming - otherIncoming) * (lane - otherLane) < 0
     return between(from.arrival, to.departure, out.departure)

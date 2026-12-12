@@ -10,6 +10,7 @@ import { length } from './geometry.ts'
 import type { City, Junction, Road } from './model.ts'
 
 export interface Edge {
+  interchange?: boolean
   arrival: number
   departure: number
   disruption: number
@@ -175,6 +176,12 @@ export class Graph {
             : 'signal'
       const control = node.control === 'auto' ? automatic : node.control
       const axis = angle(main, main.b === id)
+      // Only a dedicated bridge connector can cross the opposite
+      // carriageway without competing for its lanes.
+      const interchange =
+        roads.length > 2 &&
+        roads.filter((r) => r.kind === 'highway').length === 2 &&
+        roads.every((r) => r.kind === 'highway' || (r.kind === 'ramp' && r.oneWay && r.bridge))
       // At skew crossings a 45° threshold can give all four approaches the
       // same green. Pair opposite arms in clockwise order, including one-ways.
       const opposite =
@@ -182,6 +189,7 @@ export class Graph {
           ? sorted[(sorted.indexOf(main) + 2) % 4]
           : undefined
       for (const edge of incoming) {
+        if (interchange) edge.interchange = true
         edge.control = control
         edge.primary = opposite
           ? edge.road === main || edge.road === opposite

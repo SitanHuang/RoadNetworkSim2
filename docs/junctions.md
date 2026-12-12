@@ -12,6 +12,8 @@ For a 60 s cycle with a 60% main share, main traffic gets 33 s of green and cros
 
 Incoming and outgoing lanes are ordered clockwise around the junction. Two movements with distinct arms conflict if their endpoints alternate. At a merge, both drivers cannot claim the same exit lane, and their paths must retain the lane order. At a split, a driver turning across another lane has to wait. A short reservation covers travel from the stop line into the junction. This is a topological approximation to the [movement conflicts described in the FHWA Traffic Signal Timing Manual](https://ops.fhwa.dot.gov/publications/fhwahop08024/chapter4.htm).
 
+At a junction of two highway sections and one or more one-way bridge ramps, the ramp is treated as a grade-separated connection. A driver merging onto the highway needs a gap in the receiving lane. Through traffic on the opposite carriageway or in an adjacent lane can continue. For an exit, the same rule applies when the driver is already in the exit lane. Crossings with a surface street, movements between ramps and turns across lanes retain the clockwise conflict test.
+
 On priority approaches, gap checks use the planned exit of each approaching driver. A right turn into a free outside lane can therefore proceed beside through traffic on the opposite carriageway. At uncontrolled junctions there is no signal or priority wait. Occupied paths and insufficient downstream storage can still prevent entry. Successive vehicles from the same approach lane can follow each other through the same exit lane. Up to four seconds of projected motion are used to estimate exit space, and the current gap still limits each step.
 
 ## Roundabouts

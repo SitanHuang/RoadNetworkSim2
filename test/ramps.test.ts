@@ -5,6 +5,9 @@ import { Graph } from '../src/core/routes.ts'
 import { Simulation } from '../src/core/simulation.ts'
 import { corridor } from './fixture.ts'
 import { mergeLane } from '../src/core/ramps.ts'
+import { conflicts } from '../src/junctions/conflicts.ts'
+import { RightOfWay } from '../src/junctions/priority.ts'
+import type { Car } from '../src/core/driving.ts'
 
 test('Linton has two off ramps and two on ramps with forward movements only', () => {
   const g = new Graph(linton())
@@ -62,4 +65,74 @@ test('a local trip can use just one driveway when its other end is a gateway', (
   sim.step(0)
   assert.ok(sim.cars.get(1)!.x >= 130)
   assert.equal(sim.cars.get(2)!.exit?.x, 90)
+})
+
+function flyover(atGrade = false, bridge = true, diverge = false) {
+  const city = corridor()
+  city.roads.length = 2
+  for (const road of city.roads) Object.assign(road, { kind: 'highway', bridge: true, lanes: 3 })
+  const junction = city.nodes[1]
+  const ramp = city.nodes[3]
+  ramp.x = 275
+  ramp.y = -75
+  city.roads.push({
+    ...city.roads[0],
+    id: 7,
+    kind: 'ramp',
+    bridge,
+    a: 4,
+    b: 2,
+    lanes: 1,
+    oneWay: true,
+    points: [ramp, junction],
+  })
+  if (diverge) {
+    ramp.x = 525
+    Object.assign(city.roads[2], { a: 2, b: 4, points: [junction, ramp] })
+  }
+  if (atGrade)
+    city.roads.push({
+      ...city.roads[1],
+      id: 10,
+      kind: 'street',
+      lanes: 1,
+      bridge: false,
+      points: [junction, city.nodes[2]],
+    })
+  return new Simulation(city, 0, 42)
+}
+
+test('a ramp crossing above the opposing carriageway merges only into the receiving lane', () => {
+  const sim = flyover()
+  const [on, up, down, opposing, away] = [7, 5, 6, -6, -5].map((id) => sim.graph.edges.get(id)!)
+  const rampLane = mergeLane(on, down)!
+  assert.equal(rampLane, 2)
+  for (let lane = 0; lane < 3; lane++) {
+    assert.equal(conflicts(on, down, rampLane, up, down, lane, 0, lane), lane === rampLane)
+    assert.equal(conflicts(up, down, lane, on, down, rampLane, lane, 0), lane === rampLane)
+    assert.equal(conflicts(on, down, rampLane, opposing, away, lane, 0, lane), false)
+    assert.equal(conflicts(opposing, away, lane, on, down, rampLane, lane, 0), false)
+  }
+  const junction = new RightOfWay()
+  const car = { lane: 0, speed: 12, standstill: 0 } as Car
+  junction.reserve(sim, opposing, away, 0, car)
+  junction.reserve(sim, up, down, 0, car)
+  assert.equal(junction.hold(sim, car, on, down, rampLane), 'clear')
+  junction.reserve(sim, up, down, 2, { ...car, lane: 2 })
+  assert.equal(junction.hold(sim, car, on, down, rampLane), 'conflict')
+})
+
+test('a ramp meeting a surface street still uses the crossing test', () => {
+  for (const sim of [flyover(true), flyover(false, false)]) {
+    const [on, down, opposing, away] = [7, 6, -6, -5].map((id) => sim.graph.edges.get(id)!)
+    assert.equal(conflicts(on, down, 2, opposing, away, 0, 0, 0), true)
+  }
+})
+
+test('a driver already in the exit lane leaves the opposing mainline clear', () => {
+  const sim = flyover(false, true, true)
+  const [off, up, down, opposing, away] = [7, 5, 6, -6, -5].map((id) => sim.graph.edges.get(id)!)
+  assert.equal(conflicts(up, off, 0, opposing, away, 1, 2, 1), false)
+  assert.equal(conflicts(up, off, 0, up, down, 1, 2, 1), false)
+  assert.equal(conflicts(up, off, 0, up, down, 2, 2, 2), true)
 })
