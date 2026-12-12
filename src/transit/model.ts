@@ -1,0 +1,130 @@
+import type { Point } from '../core/model.ts'
+
+export const modes = { bus:'Bus', metro:'Metro', rail:'Regional rail' }
+export type Mode = keyof typeof modes
+export interface Stop extends Point {
+  id: number
+  name: string
+  parking: number
+}
+export interface Line {
+  id: number
+  name: string
+  mode: Mode
+  stops: number[]
+  enabled: boolean
+  headway: number
+  dwell: number
+  capacity: number
+  /** Departure window in seconds of local day. */
+  first: number
+  last: number
+}
+export interface TransitPlan {
+  stops: Stop[]
+  lines: Line[]
+}
+
+export function service(id: number, name: string, mode: Mode, stops: number[]): Line {
+  const presets = {
+    bus: { headway: 480, dwell: 15, capacity: 70 },
+    metro: { headway: 240, dwell: 30, capacity: 720 },
+    rail: { headway: 720, dwell: 45, capacity: 440 }
+  }
+  return { id, name, mode, stops, enabled: true, first: 5*3600, last: 24*3600, ...presets[mode] }
+}
+
+export type Direction = 1 | -1
+export interface Leg {
+  line: number
+  from: number
+  to: number
+  direction: Direction
+  /** Time on foot before this boarding, including transfer time. */
+  walk: number
+}
+
+export interface Journey {
+  legs: Leg[]
+  egress: number
+  parkingNode?: number
+  cost: number
+}
+
+export interface Rider extends Journey {
+  id: number
+  source: number
+  destination: number
+  purpose: string
+  start: number
+  leg: number
+  ready: number
+}
+
+export interface ServiceRun {
+  id: number
+  line: number
+  direction: Direction
+  index: number
+  status: 'boarding' | 'moving'
+  since: number
+  until: number
+  riders: Rider[]
+}
+
+export interface Counts {
+  boarded: number
+  denied: number
+  wait: number
+  departures: number
+  peak: number
+}
+
+export function counts(): Counts {
+  return { boarded:0, denied:0, wait:0, departures:0, peak:0 }
+}
+
+export interface TransitTotals {
+  chosen: number
+  transfers: number
+  drive: number
+  completed: number
+  lost: number
+  elapsed: number
+}
+export type Sample = { time:number, boarded:number, waiting:number, denied:number }
+
+export interface TransitState {
+  now: number
+  next: number
+  runs: ServiceRun[]
+  departures: Record<number, number>
+  queues: Record<number, Rider[]>
+  driving: Record<number, Rider>
+  parked: Record<number, number[]>
+  walking: Rider[]
+  counts: Record<number, Counts>
+  totals: TransitTotals
+  recent: Rider[]
+  history: Sample[]
+}
+
+export function initialState(): TransitState {
+  return { now:0, next:1, runs:[], departures:{}, queues:{}, driving:{}, parked:{}, walking:[],
+    counts:{}, totals:{ chosen:0, transfers:0, drive:0, completed:0, lost:0, elapsed:0 }, recent:[], history:[] }
+}
+
+export type RunFrame = Omit<ServiceRun, 'riders'> & { load:number }
+export interface TransitFrame {
+  runs: RunFrame[]
+  totals: TransitTotals
+  counts: Record<number, Counts>
+  queues: Record<number, number>
+  parking: Record<number, number>
+  waiting: Record<number, number>
+  samples: Rider[]
+  history: Sample[]
+  walking: number
+  driving: number
+}
+

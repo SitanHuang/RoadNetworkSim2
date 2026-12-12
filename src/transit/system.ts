@@ -1,0 +1,295 @@
+import type { City } from '../core/model.ts'
+import type { Trip, Random } from '../core/demand.ts'
+import type { Graph } from '../core/routes.ts'
+import { counts, initialState } from './model.ts'
+import type { TransitState, TransitFrame, Rider, ServiceRun, Direction, Line } from './model.ts'
+import { nextDeparture, TransitNetwork } from './network.ts'
+import { planJourney, transitShare } from './planner.ts'
+
+const stayHours:Record<string,number>={Work:9, Shift:8, School:7, Match:3, Event:3, Flight:12}
+const serviceId=(run:ServiceRun)=>run.line*run.direction
+
+export class TransitSystem {
+  state = initialState()
+  network: TransitNetwork
+  private occupied:Record<number,number>={}
+  private preview?: TransitFrame
+  private cached?: TransitFrame
+  private city: City
+  private hour = -1
+
+  constructor(city:City, graph:Graph) {
+    this.city=city
+    this.network=new TransitNetwork(city,graph)
+    this.restore()
+  }
+
+  restore(state?:TransitState) {
+    this.state=state??initialState()
+    this.preview=this.cached=undefined
+    this.occupied={}
+    for(const [stop,times] of Object.entries(this.state.parked)) this.occupied[+stop]=times.length
+    for(const rider of Object.values(this.state.driving)) this.reserve(rider,1)
+    for(const line of this.network.lines.values()) this.state.counts[line.id]??=counts()
+  }
+
+  replace(city:City, graph:Graph) {
+    const previous=this.network, next=new TransitNetwork(city,graph)
+    this.city=city
+    this.network=next
+    const {departures,driving,queues,parked,totals}=this.state
+    const cancelled=new Set<number>()
+    for(const old of previous.lines.values()) {
+      const line=next.lines.get(old.id)
+      if(!line || !next.patterns.has(old.id) || line.mode!==old.mode ||
+        line.stops.length!==old.stops.length || line.stops.some((id,i)=>id!==old.stops[i] ||
+          (line.mode==='bus' && previous.nodes.get(id)!==next.nodes.get(id)))) cancelled.add(old.id)
+      if(cancelled.has(old.id) || line?.first!==old.first || line?.last!==old.last || line?.headway!==old.headway)
+        delete departures[old.id]
+      if(!line) delete this.state.counts[old.id]
+    }
+    const keep=(r:Rider)=>{
+      if(!r.legs.slice(r.leg).some(l=>cancelled.has(l.line))) return true
+      totals.lost++
+      return false
+    }
+    this.state.runs=this.state.runs.filter(run=>{
+      run.riders=run.riders.filter(keep)
+      return !cancelled.has(run.line)
+    })
+    for(const [id,r] of Object.entries(driving)) if(!keep(r)) delete driving[+id]
+    for(const [id,queue] of Object.entries(queues)) queues[+id]=queue.filter(keep)
+    for(const stop of Object.keys(parked)) if(!next.stops.has(+stop)) delete parked[+stop]
+    this.restore(this.state)
+  }
+
+  private reserve(rider:Rider, amount:number) {
+    const stop=rider.legs[0].from
+    this.occupied[stop]=(this.occupied[stop]??0)+amount
+  }
+
+  private approach(rider:Rider,time:number) {
+    const leg=rider.legs[rider.leg]
+    rider.ready=time+leg.walk
+    const queue=this.state.queues[leg.from]??=[]
+    // Order by arrival at the platform, since access walks have different lengths.
+    let pos=queue.length
+    while(pos>0 && queue[pos-1].ready>rider.ready) pos--
+    queue.splice(pos,0,rider)
+  }
+
+  assign(trips:Trip[], rng:Random) {
+    if(!trips.length || !this.network.patterns.size) return trips
+    const {state,network}=this
+    this.cached=undefined
+    const road:Trip[]=[]
+    for(const trip of trips) {
+      if(trip.vehicle && trip.vehicle!=='car' || trip.busRun || trip.parkRide) {
+        road.push(trip)
+        continue
+      }
+      network.refresh(trip.start)
+      const itinerary=planJourney(network,state,this.occupied,trip)
+      if(!itinerary || rng.draw()>=transitShare(network,trip,itinerary)) {
+        road.push(trip)
+        continue
+      }
+      const {source,destination,purpose,start}=trip
+      const r:Rider={...itinerary,id:state.next++,leg:0,source,destination,purpose,start,ready:start}
+      state.totals.chosen++
+      if(r.parkingNode) {
+        state.totals.drive++
+        state.driving[r.id]=r
+        this.reserve(r,1)
+        road.push({...trip,vehicle:'car',parkRide:r.id,target:r.parkingNode,exit:undefined})
+      } else this.approach(r,start)
+    }
+    return road
+  }
+
+  // A bus can enter its next stop only after the corresponding road agent arrives.
+  finish(trip:Trip, time:number, success:boolean) {
+    if(!trip.busRun && !trip.parkRide) return
+    this.cached=undefined
+    const {state}=this
+    if(trip.parkRide) {
+      const rider=state.driving[trip.parkRide]
+      if(!rider) return
+      delete state.driving[trip.parkRide]
+      if(success) {
+        const parking=state.parked[rider.legs[0].from]??=[]
+        parking.push(time+3600*(stayHours[rider.purpose]??2))
+        this.approach(rider,time)
+      } else {
+        this.reserve(rider,-1)
+        state.totals.lost++
+      }
+    } else {
+      const index=state.runs.findIndex(run=>run.id===trip.busRun)
+      if(index===-1) return
+      const run=state.runs[index]
+      if(!success) state.totals.lost+=run.riders.length
+      if(!success || !this.arrive(run,time)) state.runs.splice(index,1)
+    }
+  }
+
+  private arrive(run:ServiceRun,time:number) {
+    const p=this.network.patterns.get(serviceId(run))!
+    const stop=p.stops[++run.index]
+    const before=run.riders.length
+    run.riders=run.riders.filter(r=>{
+      if(r.legs[r.leg].to!==stop) return true
+      if(++r.leg===r.legs.length) {
+        r.ready=time+r.egress
+        this.state.walking.push(r)
+      } else this.approach(r,time)
+      return false
+    })
+    if(run.index===p.stops.length-1) return false
+    run.status='boarding'
+    run.since=time
+    const alighted=before-run.riders.length
+    const queue=this.state.queues[stop]
+    let boarding=0
+    if(queue) for(const rider of queue) {
+      if(rider.ready>time+p.line.dwell || boarding>=p.line.capacity-run.riders.length) break
+      const leg=rider.legs[rider.leg]
+      if(leg.line===run.line && leg.direction===run.direction) boarding++
+    }
+    const doors=p.line.mode==='bus'?4+Math.max(1.5*alighted,2*boarding):10+(alighted+boarding)/8
+    run.until=time+Math.max(p.line.dwell,doors)
+    return true
+  }
+
+  private depart(run:ServiceRun,time:number,pending:Trip[]) {
+    const p=this.network.patterns.get(serviceId(run))!
+    if(p.line.mode!=='bus' && this.state.runs.some(other=>other!==run &&
+      serviceId(other)===serviceId(run) && other.index===run.index && other.status==='moving')) return
+    const stop=p.stops[run.index], next=p.stops[run.index+1]
+    const stats=this.state.counts[run.line]
+    if(!run.index) stats.departures++
+    const bin=this.state.history.at(-1)!
+    const queue=this.state.queues[stop]
+    if(queue) this.state.queues[stop]=queue.filter(r=>{
+      if(r.ready>time) return true
+      const leg=r.legs[r.leg]
+      if(leg.line!==run.line || leg.direction!==run.direction) return true
+      if(run.riders.length>=p.line.capacity) {
+        stats.denied++
+        bin.denied++
+        return true
+      }
+      run.riders.push(r)
+      stats.boarded++
+      bin.boarded++
+      stats.wait+=time-r.ready
+      if(r.leg) this.state.totals.transfers++
+      return false
+    })
+    stats.peak=Math.max(stats.peak,run.riders.length)
+    run.status='moving'
+    run.since=time
+    run.until=time+p.duration[run.index]
+    if(p.line.mode==='bus') {
+      const origin=this.network.nodes.get(stop)!, target=this.network.nodes.get(next)!
+      pending.push({origin,target,source:-origin,destination:-target,vehicle:'bus',purpose:p.line.name,start:time,busRun:run.id})
+    }
+  }
+
+  private launch(line:Line,time:number) {
+    const {state}=this
+    const departure=state.departures[line.id]??=nextDeparture(line,time)
+    if(departure>time) return
+    state.departures[line.id]=nextDeparture(line,time+.01)
+    for(const direction of [1,-1] as Direction[]) {
+      // A blocked platform can hold one train. Drop further slots until it clears.
+      if(line.mode!=='bus' && state.runs.some(r=>r.line===line.id && r.direction===direction &&
+        r.index===0 && r.status==='boarding')) continue
+      state.runs.push({id:state.next++,line:line.id,direction,status:'boarding',index:0,since:time,until:time,riders:[]})
+    }
+    this.cached=undefined
+  }
+
+  private cleanup(time:number) {
+    const {queues,parked,totals}=this.state
+    for(const [stop,queue] of Object.entries(queues)) {
+      queues[+stop]=queue.filter(r=>{
+        const line=this.network.lines.get(r.legs[r.leg].line)!
+        if(time-r.ready<=Math.max(1800,3*line.headway)) return true
+        totals.lost++
+        return false
+      })
+    }
+    for(const [stop,times] of Object.entries(parked)) {
+      const active=times.filter(end=>end>time)
+      this.occupied[+stop]-=times.length-active.length
+      parked[+stop]=active
+    }
+  }
+
+  step(time:number,pending:Trip[]) {
+    if(!this.network.lines.size && !this.state.walking.length && !this.network.lots.length) return
+    const {state}=this
+    const hour=Math.floor(time/3600)
+    if(this.hour!==hour) {
+      if(this.city.transit?.lines.some(l=>l.mode==='bus'))
+        this.replace(this.city,this.network.graph)
+      this.hour=hour
+    }
+    if(Math.floor(state.now/5)!==Math.floor(time/5)) this.cached=undefined
+    if(Math.floor(state.now/60)!==Math.floor(time/60)) this.cleanup(time)
+    state.now=time
+    const start=Math.floor(time/300)*300
+    if(state.history.at(-1)?.time!==start) {
+      let waiting=0
+      for(const queue of Object.values(state.queues)) for(const rider of queue) {
+        if(rider.ready>time) break
+        waiting++
+      }
+      state.history.push({time:start,boarded:0,waiting,denied:0})
+      if(state.history.length>36) state.history.shift()
+      this.cached=undefined
+    }
+    for(const line of this.network.lines.values()) if(this.network.patterns.has(line.id)) this.launch(line,time)
+    for(let i=0;i<state.runs.length;i++) {
+      const run=state.runs[i]
+      if(run.until>time) continue
+      if(run.status==='boarding') this.depart(run,time,pending)
+      else if(this.network.lines.get(run.line)!.mode==='bus') continue
+      else if(!this.arrive(run,time)) state.runs.splice(i--,1)
+      this.cached=undefined
+    }
+    for(let i=state.walking.length-1;i>=0;i--) {
+      const rider=state.walking[i]
+      if(rider.ready>time) continue
+      state.walking.splice(i,1)
+      state.totals.completed++
+      state.totals.elapsed+=rider.ready-rider.start
+      state.recent.unshift(rider)
+      if(state.recent.length>5) state.recent.pop()
+      this.cached=undefined
+    }
+  }
+
+  display(frame:TransitFrame) { this.preview=frame }
+
+  frame():TransitFrame {
+    if(this.preview) return this.preview
+    if(this.cached) return this.cached
+    const {runs,totals,counts,driving,recent,now}=this.state
+    const queues:Record<number,number>={}, waiting:Record<number,number>={}
+    let walking=this.state.walking.length
+    for(const [stop,queue] of Object.entries(this.state.queues)) {
+      queues[+stop]=0
+      for(const rider of queue) {
+        if(rider.ready>now) {walking++; continue}
+        queues[+stop]++
+        const line=rider.legs[rider.leg].line
+        waiting[line]=(waiting[line]??0)+1
+      }
+    }
+    this.cached={runs:runs.map(({riders,...r})=>({...r,load:riders.length})),totals,counts,queues,
+      parking:this.occupied,waiting,samples:recent,history:this.state.history,walking,driving:Object.keys(driving).length}
+    return this.cached
+  }
+}
