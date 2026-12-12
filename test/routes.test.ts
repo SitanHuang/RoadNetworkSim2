@@ -79,3 +79,21 @@ test('landmark bounds agree with reference Dijkstra after delay changes', async 
     }
   }
 })
+
+test('driver routes stay within the perception budget',async()=>{
+  const {beijing}=await import('../src/city/beijing.ts')
+  const c=beijing(),g=new Graph(c)
+  const cost=(path:number[])=>path.reduce((sum,id,i)=>{
+    const e=g.edges.get(id)!,prev=g.edges.get(path[i-1])
+    return sum+e.seconds+e.delay+(prev?prev.penalty[prev.next.indexOf(e)]:0)
+  },0)
+  for(let n=1;n<=120;n++){
+    const a=c.nodes[n*41%c.nodes.length].id,b=c.nodes[n*107%c.nodes.length].id
+    for(const e of g.edges.values())e.delay=Math.abs(e.id*n)%12
+    g.refresh()
+    const best=g.route(a,b)
+    const choice=g.route(a,b,0,0,0,'car',1+n%32)
+    if(!best)assert.equal(choice,undefined)
+    else assert.ok(cost(choice!)<=cost(best)*1.14+1e-6)
+  }
+})
