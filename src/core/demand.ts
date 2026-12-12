@@ -19,6 +19,7 @@ export class Random {
 }
 
 export interface Trip {
+  driver?:{profile:number,style:number,perception:number}
   trial?:{id:number,profile:number,style:number}
   vehicle?:VehicleKind
   busRun?:number

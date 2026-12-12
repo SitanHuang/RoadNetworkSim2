@@ -83,7 +83,8 @@ export class Graph {
   private cache = new Map<string, number[] | undefined>()
   private policies:Map<number,PolicyRule[]>
   private hour=-1
-  private search:Search
+  private prepared?:Search
+  private get search(){return this.prepared??=new Search(this)}
   get landmarkCount() { return this.search.count }
 
   constructor(city: City) {
@@ -138,7 +139,6 @@ export class Graph {
     }
     this.policies=rules(city)
     this.setHour(0)
-    this.search=new Search(this)
   }
 
   setHour(hour:number) {
@@ -158,10 +158,10 @@ export class Graph {
 
   refresh() { this.cache.clear() }
 
-  route(origin: number, target: number, profile = 0, approach = 0, last = 0, vehicle:VehicleKind='car'): number[] | undefined {
+  route(origin: number, target: number, profile = 0, approach = 0, last = 0, vehicle:VehicleKind='car', perception=0): number[] | undefined {
     if (origin === target && !last) return []
-    const key = origin+'/'+target+'/'+profile+'/'+approach+'/'+last+'/'+vehicle
-    if (!this.cache.has(key)) this.cache.set(key, this.search.find(origin,target,profile,approach,last,bits[vehicle]))
+    const key = origin+'/'+target+'/'+profile+'/'+approach+'/'+last+'/'+vehicle+'/'+perception
+    if (!this.cache.has(key)) this.cache.set(key, this.search.find(origin,target,profile,approach,last,bits[vehicle],perception))
     return this.cache.get(key)
   }
 

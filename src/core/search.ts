@@ -69,6 +69,14 @@ export class OpenSet {
   }
 }
 
+// Fixed link errors keep the perceived cost stable during one driver's search.
+// Nonnegative multipliers preserve the free-flow lower bound used by A*.
+function perceived(edge:number,driver:number) {
+  const x=Math.imul(edge^Math.imul(driver,0x9e3779b9),0x85ebca6b)
+  const bits=Math.imul(x^(x>>>16),0xc2b2ae35)>>>0
+  return 1+.14*bits/4294967296
+}
+
 export class Search {
   graph:Graph
   private open:OpenSet
@@ -126,7 +134,7 @@ export class Search {
     return best
   }
 
-  find(origin:number,target:number,profile:number,approach:number,last:number,mask:number) {
+  find(origin:number,target:number,profile:number,approach:number,last:number,mask:number,perception=0) {
     const q=this.open
     q.reset()
     this.goals.fill(Infinity)
@@ -148,7 +156,8 @@ export class Search {
         const next=exits[j], k=next.index
         if(next.forbidden&mask)continue
         const time=next.seconds*(profile===1&&next.road.kind==='street'?1.35:1)
-        const cost=base+(edge?edge.penalty[j]:0)+time+next.delay*delayWeight+next.disruption
+        const weight=time+next.delay*delayWeight
+        const cost=base+(edge?edge.penalty[j]:0)+(perception?perceived(next.id,perception)*weight:weight)+next.disruption
         if(cost<q.cost[k]) q.offer(k,cost,this.bound(k),parent)
       }
       if(!q.size) return
