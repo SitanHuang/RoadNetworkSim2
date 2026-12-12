@@ -95,12 +95,17 @@ export const streets: Record<string, [string, string]> = {
       <li><b>Path occupied</b> means another movement conflicts with this one.</li>
       <li><b>Exit full</b> means the receiving lane lacks room. Follow the exit link downstream before adding green time here.</li>
     </ul>
-    <h3>Movements and trends</h3>
     <h3>Queue frequency and constraints</h3>
     <p>Choose a period under <b>Queues</b>. Each ten-second reading with at least one vehicle below 5 km/h counts towards frequency. The bars give more weight to a long queue. For example, four vehicles behind a red light count four times as much as one vehicle waiting to merge.</p>
     <p><b>Path occupied</b> means another movement has reserved the crossing or merge lane. <b>Yielding</b> means a driver is waiting for a gap. For <b>Exit full</b>, check the receiving road. For <b>Following</b> or <b>Starting</b>, the queue may already be clearing. These are observations at the front of each lane and may change several times in one stop.</p>
-    <p><b>Turns</b> groups vehicles by their next move. <b>Ahead</b> is the receiving queue at the last ten-second sample. <b>End</b> includes trips finishing at a driveway. <b>Demand</b> lists purposes and the top four origins and destinations per direction. Scheduled buses occupy lanes but are excluded from Demand.</p>
-    <p><b>Modes</b> compares vehicles present now with total exits by vehicle class. The time buttons apply to exits and to <b>History</b>. A line bus counts as one vehicle even if it carries 50 passengers.</p>
+    <h3>Turns and vehicle classes</h3>
+    <p><b>Turns</b> groups vehicles by their next move. <b>Ahead</b> is the receiving queue at the last ten-second sample. <b>End</b> includes trips finishing at a driveway.</p>
+    <p><b>Modes</b> compares vehicles present now with total exits by vehicle class. The time buttons apply to exits, <b>Demand</b> and <b>History</b>. A line bus counts as one vehicle even if it carries 50 passengers.</p>
+    <h3>Road demand by origin and destination</h3>
+    <p>Choose <b>Demand → Now</b> to see the purposes and the four most common origins and destinations of vehicles on the road. To investigate a queue that has cleared, choose <b>Pairs</b> and a period. Each exit from the section counts once, including arrivals at driveways. A vehicle still waiting to leave contributes to <b>Now</b> only.</p>
+    <p>For each direction, the six most frequent pairs are listed first. Select an exit count to locate the origin, the selected road and the destination. Only the selected section is known from these records. Choose <b>Back to road</b> to restore the view. <b>From / To</b> ranks origins and destinations separately, so the two places in a row may belong to different trips.</p>
+    <p>Select a purpose or vehicle class to narrow both directions. Choose <b>All</b> to clear the vehicle filter and <b>×</b> to clear the purpose. For park and ride, <b>From</b> and <b>To</b> are the start and end of the full journey. Scheduled buses are excluded from Demand. Check the minutes recorded before comparing directions. On very busy maps the oldest records can be dropped before 24 hours.</p>
+    <p>In Chicago at 18:30 on Friday, search for <b>W 18th St · exit</b>. Under <b>Demand → Pairs → 15m</b>, 97 vehicles left the ramp from 18:15 to 18:30. Choose <b>Event</b> to isolate 61 of them. Compare the destinations before deciding where to add another entrance.</p>
     <h3>Corridor history</h3>
     <p>Select a road and open <b>Corridor history</b>. Each row is a section in travel order. Time runs from left to right. Select a direction and compare <b>Speed</b> with <b>Queue</b>. For a queue that spills upstream, look for high values that begin near the bottom and spread towards the top in later columns. Hover over a cell for its time and reading. Select a section to inspect the downstream junction and turn rules.</p>
     <p>The corridor follows the straightest legal continuations in the same road class. The return direction can follow other streets when turns are banned. A grey gap may mean that a section had no observed speed or that its endpoints changed.</p>

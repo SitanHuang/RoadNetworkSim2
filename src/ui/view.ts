@@ -197,6 +197,10 @@ export class View {
         { x: -1100, y: -750 },
         { x: 1100, y: 750 },
       ]
+    this.fitPoints(points)
+  }
+
+  fitPoints(points: Point[]) {
     const xs = points.map((p) => p.x),
       ys = points.map((p) => p.y)
     const left = Math.min(...xs),

@@ -300,6 +300,12 @@ const actions: Record<string, string> = {
   'tx/group/destinations': 'See final destinations, alighting stops and onward lines.',
   'tx/origin': 'Show a passenger itinerary from this origin. Right-click to centre the map.',
   'district-window': 'Choose active journeys or totals for trips completed during this period.',
+  'roadstats/demand':
+    'Inspect trip purposes and the origins and destinations of vehicles using each direction.',
+  'od-view/live': 'Show trips on this road now.',
+  'od-view/pairs': 'Rank recorded origin and destination pairs by exits from this road.',
+  'od-view/ends': 'Rank trip origins and destinations separately over the selected period.',
+  'od-back': 'Return to the map position before inspecting this pair.',
   'roadstats/modes': 'Compare vehicles present now with exits during the selected period.',
   'tx/destination': 'Show a passenger itinerary to this destination. Select it again to clear.',
   'walk/path': 'Draw a pedestrian connection between local streets or paths.',

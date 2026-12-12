@@ -385,3 +385,46 @@
 .approach-history .road-share i:first-child {
   background: var(--halted);
 }
+
+.road-stats .od-modes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  margin: 6px 0;
+}
+.od-modes button {
+  padding: 1px 6px;
+  font-size: 11px;
+  min-height: 21px;
+}
+.od-coverage {
+  font-size: 11px;
+  color: var(--label);
+}
+.od-pairs {
+  margin-bottom: 7px;
+  table-layout: fixed;
+}
+.od-pairs th:not(:last-child),
+.od-pairs td:not(:last-child) {
+  text-align: left;
+}
+.od-pairs th:last-child {
+  width: 55px;
+}
+.od-pairs td:last-child .ref {
+  text-align: right;
+  min-width: 30px;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.od-active {
+  background: var(--faint);
+  box-shadow: inset 2px 0 var(--accent);
+}
+
+.road-stats .road-purposes button.ref {
+  font-size: 11px;
+  min-height: 18px;
+  padding: 0;
+}

@@ -1,3 +1,4 @@
+import { demandAction } from '../src/ui/roads/demand.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Game } from '../src/city/game.ts'
@@ -176,4 +177,40 @@ test('a road keeps its history across index changes but a split starts a new ser
     c.roads[0].a = 1
   })
   assert.ok(series(game, 6).every((s) => !s))
+})
+
+test('the demand panel ranks recorded pairs on an empty road and can fit both ends', () => {
+  const trip = { source: 8, destination: 9, purpose: 'Work', origin: 1, target: 4, start: 0 }
+  const game = new Game(corridor(), 0)
+  game.city.zones[0].name = 'West <Park>'
+  const v = new View()
+  v.width = 900
+  v.height = 500
+  v.selection = { type: 'road', id: 5 }
+  recordRoadStats(game)
+  game.sim.roadDemand.record(5, trip)
+  game.sim.roadDemand.record(5, { ...trip, vehicle: 'taxi', source: -2 })
+  game.sim.roadDemand.sample()
+  game.sim.tick = 150
+  recordRoadStats(game)
+  setRoadStats(v, 'demand')
+  const html = () => roadDetail(game, game.city.roads[0], v)
+  assert.match(html(), /West &lt;Park&gt;/)
+  assert.match(html(), /2 exits/)
+  assert.match(html(), /1 min recorded/)
+  assert.match(html(), /data-action="od-pair\/5\/8\/9"/)
+  assert.match(html(), /data-action="node-id\/2"/)
+  demandAction(game, v, 'od-mode', 'taxi')
+  assert.match(html(), /1 exit\b/)
+  assert.doesNotMatch(html(), /West &lt;Park&gt;/)
+  demandAction(game, v, 'od-mode', 'all')
+  demandAction(game, v, 'od-pair', '5', '8', '9')
+  assert.ok(v.screen({ x: 1200, y: 0 }).x < v.width)
+  assert.ok(v.screen({ x: 0, y: 0 }).x > 0)
+  assert.match(html(), /Back to road/)
+  demandAction(game, v, 'od-back', '')
+  assert.equal(v.zoom, 1)
+  assert.doesNotMatch(html(), /Back to road/)
+  demandAction(game, v, 'od-view', 'ends')
+  assert.match(html(), /<th>From<\/th><th>Exits<\/th>/)
 })

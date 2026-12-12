@@ -36,7 +36,15 @@ Each row links to the road, its downstream junction and the corridor chart for t
 
 **Turns** groups vehicles on the section by their next planned move. **Queue** counts the slow vehicles making that move. **Ahead** counts the queue in the direction they plan to join, sampled every ten seconds. **End** includes trips that finish at a driveway or at the end of the section.
 
-**Demand** groups current trips by purpose and lists up to four origins and four destinations in each direction. Click a district or gateway to locate it. Scheduled buses occupy road space and appear in the queue and turn counts. Their passengers are counted separately in **Transit**.
+### Origins and destinations
+
+**Demand → Now** lists purposes and the four most frequent origins and destinations in each direction among vehicles on the section. **Pairs** and **From / To** cover vehicles that left it during the selected period. Each section exit counts once, even when a trip ends at a driveway or later fails to reach its destination. A vehicle travelling along three sections contributes one exit to each. A vehicle still waiting at the light contributes to **Now** until it leaves.
+
+**Pairs** ranks the six most frequent combinations of origin and destination per direction. Choose an exit count to fit both places and the selected section on the map. The rest of the route cannot be recovered from these records. The selected pair stays visible when the period changes, even if the new count is zero. Choose **Back to road** to restore the previous view. In **From / To** the columns are ranked independently, so reading across a row can give a combination that never occurred.
+
+When more than one class is present, choose a vehicle class. Select a purpose to narrow both directions further. For park and ride, the endpoints refer to the whole journey. Scheduled buses occupy road space and appear under **Modes** and **Turns**. Their passengers are counted separately in **Transit**.
+
+Quiet minutes count towards coverage. An older save without trip pairs starts with the next full minute. At most 24 hours of records are available, and the period may be shorter if the 32 MiB limit on exit records is reached. Compare the reported minutes with **Modes** before subtracting scheduled buses from its totals.
 
 For example, if most vehicles waiting to turn left are bound for the same school, inspect that destination and its other entrances. Under **Road travel patterns**, select **Planned use** to include approaching vehicles in the map overlay.
 

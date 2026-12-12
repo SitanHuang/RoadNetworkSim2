@@ -4,7 +4,7 @@ import { roadEntries } from './entries.ts'
 import { storageShare } from './queue-pressure.ts'
 import { heading, junction } from './direction.ts'
 import type { Game } from '../../city/game.ts'
-import { endpoint } from '../../core/external.ts'
+import { demandPanel, clearDemandMap } from './demand.ts'
 import { length } from '../../core/geometry.ts'
 import type { Road } from '../../core/model.ts'
 import { green, turn, type Edge } from '../../core/routes.ts'
@@ -12,7 +12,7 @@ import { size } from '../../core/vehicles.ts'
 import { waitReason } from '../../junctions/queues.ts'
 import { btn, esc, metres, num, tabs } from '../html.ts'
 import type { Selection, View } from '../view.ts'
-import { examine, movements, trips, type Direction } from './analysis.ts'
+import { examine, movements, type Direction } from './analysis.ts'
 import { queueCauses } from './queue-frequency.ts'
 import { historyCharts, roadWindowButtons } from './charts.ts'
 import { roadModes } from './modes.ts'
@@ -27,6 +27,7 @@ const pages = {
 const active = new WeakMap<Selection, string>()
 
 export function setRoadStats(view: View, tab: string) {
+  if (tab !== 'demand') clearDemandMap(view)
   if (view.selection) active.set(view.selection, tab)
 }
 
@@ -164,28 +165,8 @@ function turnTable(game: Game, d: Direction) {
     <tbody>${rows.join('')}</tbody></table>`
 }
 
-function place(game: Game, id: number) {
-  const text = endpoint(game.city, id)
-  if (id < 0 && game.sim.graph.nodes.has(-id))
-    return btn('node-id/' + -id, esc(text ?? 'Junction ' + -id), 'ref')
-  return text === undefined ? 'Former district' : btn('zone-id/' + id, esc(text), 'ref')
-}
-
-function demandTable(game: Game, d: Direction) {
-  const purposes = trips(d, 'purpose')
-  const total = purposes.reduce((sum, p) => sum + p.count, 0)
-  if (!total) return ''
-  const groups = purposes.map((p) => `<span>${esc(p.key)} <b>${p.count}</b></span>`)
-  const columns = (['source', 'destination'] as const).map((field) => {
-    const entries = trips(d, field).slice(0, 4)
-    const name = field === 'source' ? 'From' : 'To'
-    return `<table><thead><tr><th>${name}</th><th>Veh</th></tr></thead><tbody>${entries.map((g) => `<tr><td>${place(game, g.key)}</td><td>${g.count}</td></tr>`).join('')}</tbody></table>`
-  })
-  return `<div class="road-line">${junction(d.edge)}<span>${total} road ${total === 1 ? 'trip' : 'trips'}</span></div>
-   <div class="road-purposes">${groups.join('')}</div><div class="road-demand">${columns.join('')}</div>`
-}
-
-function page(game: Game, rows: Direction[], tab: string, minutes: number) {
+function page(game: Game, rows: Direction[], tab: string, view: View) {
+  const minutes = view.roadMinutes
   if (tab === 'modes') return roadModes(game, rows, minutes)
   if (tab === 'history')
     return historyCharts(
@@ -200,13 +181,7 @@ function page(game: Game, rows: Direction[], tab: string, minutes: number) {
         .map((r) => turnTable(game, r))
         .join('') || '<p>No vehicles on this road.</p>'
     )
-  if (tab === 'demand') {
-    const groups = rows.map((r) => demandTable(game, r)).join('')
-    return groups
-      ? groups +
-          '<p>Top four origins and destinations of current trips. Scheduled buses are excluded.</p>'
-      : '<p>No trips to display. Scheduled buses are excluded.</p>'
-  }
+  if (tab === 'demand') return demandPanel(game, rows, view)
   return (
     roadWindowButtons(minutes) +
     speedSummary(game, rows[0].edge.road, minutes) +
@@ -227,5 +202,5 @@ export function roadDetail(game: Game, road: Road, v: View) {
   if (!rows.length)
     return `<div class="row"><span>${metres(distance)}</span><span>Closed to traffic</span></div>`
   const tab = (v.selection && active.get(v.selection)) ?? 'queues'
-  return `<div class="road-stats">${summary(rows, distance)}${tabs('roadstats', pages, tab)}${page(game, rows, tab, v.roadMinutes)}</div>`
+  return `<div class="road-stats">${summary(rows, distance)}${tabs('roadstats', pages, tab)}${page(game, rows, tab, v)}</div>`
 }

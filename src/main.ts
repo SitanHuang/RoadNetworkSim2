@@ -1,3 +1,4 @@
+import { demandAction, clearDemandMap } from './ui/roads/demand.ts'
 import { trackEntry } from './ui/roads/entry-report.ts'
 import { marketPreview } from './ui/market.ts'
 import { developmentOverview } from './ui/development-overview.ts'
@@ -440,6 +441,15 @@ async function action(command: string) {
       runtime.watchDistrict(id ? undefined : districtId(game, v.selection))
       el('detail').innerHTML = detail(game, v.selection!, v)
       break
+    case 'od-view':
+    case 'od-mode':
+    case 'od-purpose':
+    case 'od-pair':
+    case 'od-back':
+      demandAction(game, v, key, arg, context, period)
+      if (key === 'od-pair') render()
+      else el('detail').innerHTML = detail(game, v.selection!, v)
+      break
     case 'road-window':
     case 'roadstats':
       if (key === 'road-window') setRoadPeriod(id)
@@ -447,6 +457,7 @@ async function action(command: string) {
       el('detail').innerHTML = detail(game, v.selection!, v)
       break
     case 'intent':
+      clearDemandMap(v)
       v.intent = arg as typeof v.intent
       render()
       break

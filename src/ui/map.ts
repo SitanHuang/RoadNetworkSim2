@@ -1,3 +1,4 @@
+import { drawDemand } from './map/demand.ts'
 import { traceWalk, pedestrianPoint } from '../walk/inspect.ts'
 import { drawCrossings, drawPaths, drawWalkers } from '../walk/render.ts'
 import { drawIncidents } from './incidents.ts'
@@ -256,6 +257,7 @@ export class MapRenderer {
     if (!muted && v.vehicles) drawWalkers(ctx, sim.walk, sim.time + fraction, z)
     if (!v.catchment) drawTransit(ctx, game, v, fraction)
     drawIntent(ctx, game, v)
+    drawDemand(ctx, game, v)
     if (walker) traceWalk(ctx, walker, sim.time + fraction, z)
     if (target) transitHighlight(ctx, game, v, target)
     if (!muted) drawIncidents(ctx, game, z)
