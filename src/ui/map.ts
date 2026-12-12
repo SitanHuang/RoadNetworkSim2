@@ -1,3 +1,4 @@
+import { drawLandmark, drawLot, labels as landmarkInk } from './landmarks.ts'
 import { drawPaths, drawWalkers } from '../walk/render.ts'
 import { drawIncidents } from './incidents.ts'
 import { transitHighlight } from '../transit/inspect.ts'
@@ -134,16 +135,12 @@ export class MapRenderer {
         ctx.stroke()
       }
       if(!v.lots) continue
+      if(!thematic&&drawLandmark(ctx,zone,z))continue
       for(const lot of game.sim.demand.lots.get(zone.id)!) {
         if(lot.rank>zone.occupied/zone.capacity)continue
         if(Math.abs(lot.x-v.x)>v.width/2/z+60||Math.abs(lot.y-v.y)>v.height/2/z+60) continue
         const active=selected||v.selection?.type==='road'&&lot.road===v.selection.id
-        ctx.fillStyle=active?'#85b2c5':zoning?color+'ac':thematic?'#e7eaec':zone.use==='housing'?'#d8dcde':zone.use==='office'?'#bec6cb':'#cbd1d4'
-        ctx.save()
-        ctx.translate(lot.x,lot.y)
-        ctx.rotate(lot.angle)
-        ctx.fillRect(-lot.width/2,-lot.depth/2,lot.width,lot.depth)
-        ctx.restore()
+        drawLot(ctx,lot,zone.use,z,active?'#85b2c5':zoning?color+'ac':thematic?'#e7eaec':undefined)
       }
     }
     const chosen=v.selection, hover=v.hover
@@ -211,7 +208,7 @@ export class MapRenderer {
       if(!labels||size<42 || zone.automatic && size<130) continue
       if(zone.name.startsWith('Block ')&&!zoning) continue
       const text=zone.name.toUpperCase()
-      const tw=text.length*6.65
+      const tw=text.length*(/[^\x00-\x7F]/.test(text)?11:6.65)
       const th=zoning?26:14
       const xy=zone.polygon
       const spanX=Math.max(...xy.map(q=>q.x))-Math.min(...xy.map(q=>q.x))
@@ -219,7 +216,7 @@ export class MapRenderer {
       const candidates=[[0,0],[0,-.24],[0,.24],[-.24,0],[.24,0],[.22,.22],[-.22,-.22],[.22,-.22],[-.22,.22]]
       const label=candidates.map(([i,j])=>({x:p.x+spanX*i,y:p.y+spanY*j})).find(q=>{
         if(!inside(xy,q))return false
-        for(const road of city.roads) {
+        for(const road of v.nearby(city,q,Math.max(30,tw/z)).roads) {
           const snap=project(road.points,q)
           if(Math.abs(snap.point.x-q.x)*z<(tw+width(road,z,v.lanesVisible))/2+2 && Math.abs(snap.point.y-q.y)*z<(th+width(road,z,v.lanesVisible))/2+1) return false
         }
@@ -231,7 +228,7 @@ export class MapRenderer {
       ctx.lineWidth=2.25/z
       ctx.strokeStyle='#fbfbfaeb'
       ctx.strokeText(text,label.x,label.y)
-      ctx.fillStyle='#3c454c'
+      ctx.fillStyle=landmarkInk[zone.use]??'#3c454c'
       ctx.fillText(text,label.x,label.y)
       ctx.letterSpacing='0px'
       if(zoning && size>73) {
