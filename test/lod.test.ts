@@ -4,7 +4,10 @@ import { individual, corridorShade } from '../src/ui/scale.ts'
 
 test('automatic vehicle detail resolves a 7 m queue spacing as points or an aggregate',()=>{
   assert.equal(individual(.004,'auto'),false)
-  assert.equal(individual(.12,'auto'),true)
+  assert.equal(individual(.12,'auto'),false)
+  assert.equal(individual(.19,'auto'),false)
+  assert.equal(individual(.20,'auto'),true)
+  assert.equal(individual(.25,'auto'),true)
   assert.equal(individual(.01,'individual'),true)
   assert.equal(individual(4,'roads'),false)
 })
