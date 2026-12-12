@@ -5,7 +5,7 @@ type State = ReturnType<Game['save']>
 type Camera = { x: number; y: number; zoom: number }
 export type Save = { state: State; camera: Camera }
 
-type Archive = Pick<State, 'underlay' | 'baseline'> & {
+type Archive = Pick<State, 'underlay' | 'baseline' | 'roadHistory'> & {
   payload: Blob
   name: string
   time: number
@@ -17,19 +17,31 @@ export type StoredSave = { state: Snapshot; camera: Camera }
 // off the rendering thread until the player reopens the city.
 export function archive(state: State): Archive {
   return {
+    roadHistory: state.roadHistory,
     underlay: state.underlay,
     baseline: state.baseline,
     name: state.city.name,
     time: state.simulation.tick * dt,
-    payload: new Blob([JSON.stringify({ ...state, underlay: undefined, baseline: undefined })], {
-      type: 'application/json',
-    }),
+    payload: new Blob(
+      [
+        JSON.stringify({
+          ...state,
+          underlay: undefined,
+          baseline: undefined,
+          roadHistory: undefined,
+        }),
+      ],
+      {
+        type: 'application/json',
+      },
+    ),
   }
 }
 
 export async function unpack({ state, camera }: StoredSave): Promise<Save> {
   if (!('payload' in state)) return { state, camera }
   const restored: State = JSON.parse(await state.payload.text())
+  restored.roadHistory = state.roadHistory
   restored.underlay = state.underlay
   restored.baseline = state.baseline
   return { state: restored, camera }

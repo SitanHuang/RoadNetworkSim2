@@ -61,7 +61,7 @@ function chart(
   })
   const title = fields[field]
   return `<div class="road-chart">${title}
-    <svg viewBox="0 0 300 73" role="img" aria-label="${title} since load">
+    <svg viewBox="0 0 300 73" role="img" aria-label="${title} over the selected period">
       <g class="grid">${horizontal.join('')}${vertical.join('')}</g>${paths.join('')}${values.join('')}
     </svg></div>`
 }
@@ -93,6 +93,6 @@ export function historyCharts(
     )
   const step = minutes > 180 ? 15 : 1
   const labels = rows.map(({ label }, i) => `<span class="trace-${i}">${label}</span>`)
-  return `${buttons}<div class="road-legend">${labels.join('')}<span>Since load · ${step} min ${step === 1 ? 'samples' : 'means'}</span></div>
+  return `${buttons}<div class="road-legend">${labels.join('')}<span>${step} min ${step === 1 ? 'samples' : 'means'}</span></div>
     ${chart(rows, 'queue', last.time, step * 60)}${chart(rows, 'exits', last.time, step * 60)}${chart(rows, 'kmh', last.time, step * 60)}`
 }

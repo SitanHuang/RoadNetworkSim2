@@ -1,175 +1,21 @@
 import { classifyExits, roadCounts } from '../../core/road-mix.ts'
 import type { Game } from '../../city/game.ts'
 import type { Road } from '../../core/model.ts'
-import type { Edge, Graph } from '../../core/routes.ts'
-
-const detailed = 180
-const day = 1440
-const quarter = 15
-// Retain one expired minute so a visible road's moving average can advance
-// by subtraction after a new sample has been written.
-const ring = detailed + 1
-
-// The minute ring contains exits, queue, vehicles, speed in tenths of
-// km/h and the posted limit. The day ring holds quarter-hour sums of
-// the first three and vehicle-weighted speed. Speed relative to the posted
-// limit has its own sum since limits can change within a quarter hour.
-const minuteStride = 5
-const bucketStride = 4
-const buckets = day / quarter
-type Direction = {
-  from: number
-  to: number
-  first: number
-  data?: { minutes: Uint16Array; quarters: Uint32Array; relative: Float64Array }
-  window?: WindowTotals
-}
-
-type WindowTotals = {
-  minute: number
-  duration: number
-  samples: number
-  exits: number
-  count: number
-  relativeSpeed: number
-}
-
-type Average = { flow: number; count: number; ratio: number }
-type Log = {
-  start: number
-  minute: number
-  graph: Graph
-  directions: Map<number, Direction>
-  recorded: Float64Array
-  periods: { start: number; end: number; samples: number; index: number }[]
-  mix: Int32Array[]
-  mixBytes: number
-  mixStart: number
-  map: Map<number, Average>
-  mapMinutes: number
-}
-const readings = new WeakMap<Game, Log>()
-
-function direction(edge: Edge, first: number): Direction {
-  return { from: edge.from.id, to: edge.to.id, first }
-}
-
-// Follow the signed road ID across edits, since dense graph indices can
-// change. Splitting a road invalidates the old observations in both rings.
-function history(game: Game) {
-  const { graph, time } = game.sim
-  let log = readings.get(game)
-  if (!log) {
-    const minute = Math.floor(time / 60)
-    log = {
-      start: minute,
-      minute,
-      graph,
-      directions: new Map(),
-      mix: [],
-      mixBytes: 0,
-      mixStart: minute + 1,
-      recorded: new Float64Array(day).fill(-1),
-      periods: [],
-      map: new Map(),
-      mapMinutes: 0,
-    }
-    for (const edge of graph.edges.values())
-      log.directions.set(edge.id, direction(edge, minute + 1))
-    readings.set(game, log)
-  } else if (graph !== log.graph) {
-    log.graph = graph
-    log.map.clear()
-    for (const id of log.directions.keys()) if (!graph.edges.has(id)) log.directions.delete(id)
-    for (const edge of graph.edges.values()) {
-      const old = log.directions.get(edge.id)
-      if (!old || old.from !== edge.from.id || old.to !== edge.to.id)
-        log.directions.set(edge.id, direction(edge, log.minute + 1))
-    }
-  }
-  return log
-}
-
-function bucket(minute: number) {
-  return Math.floor((minute - 1) / quarter)
-}
-
-export function recordRoadStats(game: Game) {
-  const minute = Math.floor(game.sim.time / 60)
-  const log = history(game)
-  if (minute <= log.minute) return
-  log.minute = minute
-  // Keep the most recent complete breakdowns on large networks. A missing
-  // breakdown must never be interpreted as an all-car minute.
-  const mix = game.sim.roadMix.last
-  log.mixBytes += mix.byteLength
-  while (
-    log.mixStart < minute &&
-    (log.mixStart <= minute - day || log.mixBytes > 32 * 1024 * 1024)
-  ) {
-    const index = log.mixStart++ % day
-    log.mixBytes -= log.mix[index]?.byteLength ?? 0
-    delete log.mix[index]
-  }
-  log.mix[minute % day] = mix
-  log.recorded[minute % day] = minute
-  log.map.clear()
-  const k = (minute % ring) * minuteStride
-  // Share the sample counts across all directions. A gap in the display
-  // frames can leave a quarter partially sampled or skip it altogether.
-  const index = bucket(minute) % buckets
-  const last = log.periods.at(-1)
-  const newQuarter = !last || bucket(last.end) !== bucket(minute)
-  if (newQuarter) {
-    const cutoff = (bucket(minute) + 1) * quarter - day
-    while (log.periods.length && log.periods[0].end <= cutoff) log.periods.shift()
-    log.periods.push({ start: minute, end: minute, samples: 1, index })
-  } else {
-    last.end = minute
-    last.samples++
-  }
-  const q = index * bucketStride
-  for (const link of game.sim.traffic.values()) {
-    const slot = log.directions.get(link.edge.id)!
-    if (!slot.data && !link.flow && !link.count && !link.queue) continue
-    const { minutes, quarters, relative } = (slot.data ??= {
-      minutes: new Uint16Array(ring * minuteStride),
-      quarters: new Uint32Array(buckets * bucketStride),
-      relative: new Float64Array(buckets),
-    })
-    minutes[k] = link.flow
-    minutes[k + 1] = link.queue
-    minutes[k + 2] = link.count
-    minutes[k + 3] = Math.round(link.speed * 36)
-    minutes[k + 4] = link.edge.road.speed
-    if (newQuarter) {
-      quarters.fill(0, q, q + bucketStride)
-      relative[index] = 0
-    }
-    quarters[q] += link.flow
-    quarters[q + 1] += link.queue
-    quarters[q + 2] += link.count
-    quarters[q + 3] += link.count * minutes[k + 3]
-    relative[index] += (link.count * minutes[k + 3]) / minutes[k + 4]
-  }
-}
-
-// Minutes are labelled by their end. Exclude the oldest bucket if part of
-// it predates the requested window. The newest bucket may still be open.
-export function firstRoadMinute(game: Game, minutes: number) {
-  const log = history(game)
-  const cutoff = log.minute - minutes
-  const start = minutes > detailed ? Math.ceil(cutoff / quarter) * quarter : cutoff
-  return Math.max(log.start, start) + 1
-}
-
-export function recordedMinutes(game: Game, minutes: number) {
-  const log = history(game)
-  let samples = 0
-  for (let m = firstRoadMinute(game, minutes); m <= log.minute; m++)
-    if (log.recorded[m % day] === m) samples++
-  return samples
-}
+import {
+  history,
+  firstRoadMinute,
+  detailed,
+  day,
+  quarter,
+  ring,
+  minuteStride,
+  bucketStride,
+  bucket,
+  type Log,
+  type Direction,
+  type WindowTotals,
+} from '../../city/road-history.ts'
+export { recordRoadStats, firstRoadMinute, recordedMinutes } from '../../city/road-history.ts'
 
 export type Reading = { time: number; exits: number; queue: number; kmh?: number }
 
@@ -317,6 +163,7 @@ function mapTotals(log: Log, slot: Direction, duration: number, first: number) {
 export function historicalRoad(game: Game, road: Road, minutes: number) {
   const log = history(game)
   if (log.mapMinutes !== minutes) {
+    log.archive = undefined
     log.map.clear()
     log.mapMinutes = minutes
   }

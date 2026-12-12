@@ -4,6 +4,7 @@ import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { gzipSync } from 'node:zlib'
 import { scenario } from '../src/city/examples.ts'
+import { recordRoadStats } from '../src/city/road-history.ts'
 import { prepare } from '../src/city/prepare.ts'
 import { Random } from '../src/core/demand.ts'
 import { dt } from '../src/core/simulation.ts'
@@ -166,6 +167,7 @@ let from = 0
 for (let minute = 1; minute <= minutes; minute++) {
   const begin = performance.now()
   for (let i = 0; i < 60 / dt; i++) game.step()
+  if (output) recordRoadStats(game)
   const ms = performance.now() - begin
   durations.push(ms)
   const current = sample()

@@ -106,7 +106,7 @@ self.onmessage = ({ data }: MessageEvent<Request>) => {
       break
     }
     case 'snapshot': {
-      const state = game.save()
+      const state = game.save(false)
       scope.postMessage({
         type: 'snapshot',
         id: data.id,

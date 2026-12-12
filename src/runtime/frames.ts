@@ -74,6 +74,7 @@ export class FrameWriter {
       ? {
           access: game.access,
           balance: game.policy.balance,
+          development: game.development,
           districts: game.city.zones.map(({ occupied, capacity, construction, floorRatio }) => ({
             occupied,
             capacity,
@@ -163,6 +164,7 @@ export function applyFrame(game: Game, frame: Frame) {
   if (frame.roadMix) sim.roadMix.last = frame.roadMix
   if (frame.districtTrips) sim.districtTrips.display(frame.districtTrips, frame.reset)
   if (growth) {
+    game.development = growth.development
     game.policy.balance = growth.balance
     game.access = growth.access
     game.city.zones.forEach((z, i) => {

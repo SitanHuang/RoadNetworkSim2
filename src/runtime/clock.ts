@@ -1,3 +1,4 @@
+import { exportRoadHistory } from '../city/road-history.ts'
 import type { Snapshot } from './archive.ts'
 import { applyFrame } from './frames.ts'
 import { dt } from '../core/simulation.ts'
@@ -47,7 +48,7 @@ export class Clock {
       applyFrame(game, frame)
       onFrame()
     }
-    this.send({ type: 'init', state: { ...game.save(), underlay: undefined } })
+    this.send({ type: 'init', state: { ...game.save(false), underlay: undefined } })
   }
 
   private send(request: Request, buffers: ArrayBuffer[] = []) {
@@ -133,7 +134,12 @@ export class Clock {
     )
     this.send({ type: 'snapshot', id })
     const { underlay, baseline } = this.game
-    return promise.then((state) => ({ ...state, underlay, baseline }))
+    return promise.then((state) => ({
+      ...state,
+      underlay,
+      baseline,
+      roadHistory: exportRoadHistory(this.game),
+    }))
   }
 
   dispose() {

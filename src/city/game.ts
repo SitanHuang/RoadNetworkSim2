@@ -1,3 +1,5 @@
+import { exportRoadHistory, importRoadHistory } from './road-history.ts'
+import { growthBalance } from './development.ts'
 import type { activeJourneys } from './active-journeys.ts'
 import { reconcileTerminals, updateExternalDemand } from './boundary.ts'
 import { applyMetadata, type Metadata } from './metadata.ts'
@@ -41,7 +43,15 @@ export function corridorIds(city: City, id: number) {
   return found
 }
 
+export type DevelopmentSample = { time: number; residents: number; jobs: number }
+
+function observation(city: City, time: number): DevelopmentSample {
+  const { residents, jobs } = growthBalance(city)
+  return { time, residents: Math.round(residents), jobs: Math.round(jobs) }
+}
+
 export class Game {
+  development: DevelopmentSample[]
   city: City
   sim: Simulation
   activeJourneys?: ReturnType<typeof activeJourneys>
@@ -59,6 +69,7 @@ export class Game {
     this.city = city
     if (city.boundary) reconcileTerminals(city)
     this.sim = new Simulation(city, start)
+    this.development = [observation(city, this.sim.time)]
     this.access = accessibility(city, this.sim)
   }
 
@@ -67,6 +78,8 @@ export class Game {
     if (this.sim.tick % (300 / dt) === 0) {
       this.access = accessibility(this.city, this.sim)
       grow(this.city, this.policy, 300, this.access)
+      this.development.push(observation(this.city, this.sim.time))
+      if (this.development.length > 289) this.development.shift()
       updateExternalDemand(this.city)
       this.sim.demand.events = this.sim.demand.events.filter(
         (e) => e.start + e.duration > this.sim.time,
@@ -159,9 +172,11 @@ export class Game {
     this.revision++
   }
 
-  save() {
+  save(includeRoads = true) {
     return {
       version: 1,
+      roadHistory: includeRoads ? exportRoadHistory(this) : undefined,
+      development: this.development,
       city: this.city,
       policy: this.policy,
       scale: this.scale,
@@ -179,6 +194,8 @@ export class Game {
     game.baseline = data.baseline
     game.underlay = data.underlay
     game.sim.restore(data.simulation)
+    game.development = data.development ?? [observation(game.city, game.sim.time)]
+    importRoadHistory(game, data.roadHistory)
     game.access = accessibility(game.city, game.sim)
     return game
   }

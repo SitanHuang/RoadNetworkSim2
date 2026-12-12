@@ -1,3 +1,4 @@
+import { corridor } from './fixture.ts'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { Game } from '../src/city/game.ts'
@@ -38,4 +39,18 @@ test('a packed save can be listed and restored without persistent storage', asyn
   const loaded = await files.restoreAuto()
   assert.equal(loaded!.game.sim.time, 28800)
   assert.equal(loaded!.camera.zoom, 3)
+})
+
+test('road observations cover preparation and survive compressed and portable saves', async () => {
+  const { prepare } = await import('../src/city/prepare.ts')
+  const { recordedMinutes, exportRoadHistory } = await import('../src/city/road-history.ts')
+  const game = prepare({ city: corridor(), scale: 1, minutes: 15 })
+  assert.equal(recordedMinutes(game, 60), 15)
+  const state = game.save()
+  const large = { ...archive(state), roadHistory: exportRoadHistory(game) }
+  const data = await unpack({ state: large, camera: { x: 1, y: 1, zoom: 1 } })
+  for (const saved of [state, data.state]) {
+    const resumed = Game.load(JSON.parse(JSON.stringify(saved)))
+    assert.equal(recordedMinutes(resumed, 60), 15)
+  }
 })

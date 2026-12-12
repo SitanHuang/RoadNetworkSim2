@@ -22,13 +22,19 @@ For example, if most vehicles waiting to turn left are bound for the same school
 
 Vehicle counts, queues and mean speeds in the top table are based on the vehicles present when the inspector is refreshed. **Exits/min** counts departures from the section in the last completed minute, including trips that ended there. **Delay s** is the smoothed delay used in route choice. It is updated every ten seconds and can remain high after the queue clears.
 
-**History** covers up to 24 simulated hours since the city was opened. At each minute boundary, the last minute's exit count and a sample of queue size and mean speed are recorded. A gap in the speed trace means the section was empty or no reading was available. At high simulation speeds, skipped samples are left blank.
+**History** covers up to 24 simulated hours. At each minute boundary, the last minute's exit count and a sample of queue size and mean speed are recorded. A gap in the speed trace means the section was empty or no reading was available. At high simulation speeds, skipped samples are left blank.
 
 Up to three hours are available at one-minute resolution. For longer periods, observations are grouped into quarter hours. Queue size and exits per minute are averaged over recorded minutes. The speed for each minute is weighted by the vehicle count, so an empty minute contributes no weight. A quarter hour that straddles the start of the requested period is omitted. The current quarter hour includes only the minutes recorded so far.
 
 **Traffic** and **Volume** share a period in the map legend. Live speed is sampled every ten seconds and live volume counts exits in the last completed minute. For periods from 15 minutes to 24 hours, each speed observation is divided by the limit in effect at the time. The average is weighted by vehicles across both directions. For volume, the average exit rates of the two directions are added. A change of period affects road colours while vehicle positions remain live.
 
-History is kept in memory until the city is reopened. When a section is split, earlier readings for the longer section are omitted. Changing the signal plan or lane count preserves the readings for the same endpoints, so you can compare the queues before and after an edit.
+## Saved measurements
+
+Road history is included in browser saves and exported cities. After loading an older city without road history, resume the simulation until the next minute to start collecting readings. A period longer than the available history includes only the recorded minutes. For example, if a checkpoint contains readings from 07:15 to noon, **24h** covers those four hours and 45 minutes.
+
+The [road history](../src/city/road-history.ts) for each direction is matched to the signed road ID and the two junctions. When a section is split, earlier readings for the longer section are omitted. Changing a signal plan or lane count preserves measurements for the same endpoints, so you can compare the queues before and after an edit.
+
+In the [archive](../src/city/road-archive.ts), one list of recorded minutes is shared across the network. Empty road samples take no space in the individual records, so a quiet minute contributes zero exits while a skipped minute contributes no sample. Speed observations retain the limit in effect at the time. If the vehicle class breakdown reaches its 32 MiB memory limit, the period on **Modes** is shortened to the available breakdown. The longer totals remain available in **History**.
 
 ## Modes and directions
 

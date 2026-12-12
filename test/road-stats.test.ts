@@ -118,7 +118,7 @@ test('a one-minute reading keeps stopped and empty directions separate', () => {
   assert.equal(series(game, -6)[0]?.kmh, undefined)
   setRoadStats(v, 'history')
   const html = roadDetail(game, road, v)
-  assert.match(html, /Since load/)
+  assert.match(html, /1 min samples/)
   assert.match(html, /07:01/)
   assert.doesNotMatch(html, /NaN|Infinity/)
 })

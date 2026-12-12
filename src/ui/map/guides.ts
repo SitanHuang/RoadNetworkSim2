@@ -83,7 +83,7 @@ function mapControls(v: View, samples: number) {
     info.textContent = samples ? samples + '/' + v.mapMinutes + ' min' : 'Waiting for first minute'
     if (v.vehicles && individual(v.zoom, v.detail)) info.textContent += ' · Live vehicles'
     info.title =
-      'Minutes recorded since opening the city within this period. New roads may have fewer readings.' +
+      'Minutes recorded within this period. New roads may have fewer readings.' +
       (v.mapMinutes > 180 ? ' ' + grouped : '') +
       (v.layer === 'speed' ? ' Grey roads had no observed vehicles.' : '')
     controls.append(info)
