@@ -159,6 +159,8 @@ export function drawPlacePreview(ctx: CanvasRenderingContext2D, game: Game, v: V
   if (!place) return
   const { point, name, area, paths } = place
   const { x, y, offscreen } = markerPosition(v, point)
+  const endpoint = command.startsWith('tx/origin/') || command.startsWith('tx/destination/')
+  const below = y < 65
   ctx.save()
   ctx.setLineDash([])
   if (area) {
@@ -192,11 +194,20 @@ export function drawPlacePreview(ctx: CanvasRenderingContext2D, game: Game, v: V
     ctx.closePath()
     ctx.fillStyle = accent
     ctx.fill()
+  } else if (endpoint) {
+    // The passenger count occupies the centre of the endpoint.
+    if (below) ctx.scale(1, -1)
+    ctx.moveTo(-7, -20)
+    ctx.lineTo(0, -10)
+    ctx.lineTo(7, -20)
+    ctx.closePath()
+    ctx.fillStyle = '#154653'
+    ctx.fill()
   } else ctx.arc(0, 0, 12, 0, 2 * Math.PI)
   ctx.strokeStyle = 'white'
-  ctx.lineWidth = offscreen ? 2 : 5
+  ctx.lineWidth = offscreen || endpoint ? 2 : 5
   ctx.stroke()
-  if (!offscreen) {
+  if (!offscreen && !endpoint) {
     ctx.strokeStyle = accent
     ctx.lineWidth = 2.5
     ctx.stroke()
@@ -208,7 +219,7 @@ export function drawPlacePreview(ctx: CanvasRenderingContext2D, game: Game, v: V
   ctx.textAlign = 'left'
   const width = Math.min(ctx.measureText(label).width + 16, 310, v.width - 34)
   const left = Math.max(26 - x, Math.min(-width / 2, v.width - x - width - 6))
-  const top = y < 65 ? 19 : -40
+  const top = below ? 19 : -40
   ctx.fillStyle = '#154653'
   ctx.fillRect(left, top, width, 21)
   ctx.fillStyle = 'white'
