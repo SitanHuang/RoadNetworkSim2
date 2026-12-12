@@ -1,12 +1,13 @@
 import { controls, Flick, wheelFactor } from './navigation.ts'
 import { transitInspect } from '../transit/inspect.ts'
 import { transitClick } from '../transit/ui.ts'
-import { profile } from '../terrain/model.ts'
+import { buildRoad } from '../terrain/crossing.ts'
+import { terrainReadout, roadReadout } from '../terrain/ui.ts'
 import { editPolicy } from './policies.ts'
 import { area, at, center, distance, inside, length, project } from '../core/geometry.ts'
 import { classes } from '../core/model.ts'
 import type { Kind, Point, Road, Use } from '../core/model.ts'
-import { addRoad, moveNode, removeRoad, reverseRoad } from '../core/network.ts'
+import { moveNode, removeRoad, reverseRoad } from '../core/network.ts'
 import { develop, district, frontage } from '../city/growth.ts'
 import { nameNew } from '../city/names.ts'
 import { corridorIds } from '../city/game.ts'
@@ -105,11 +106,12 @@ export class Editor {
     if(v.shape==='curve' && v.points.length===1) {v.points.push(p);return}
     v.snap=p
     const line=v.preview()
-    const bridge=v.bridge||!!profile(game.city.terrain,line)?.water
+    let bridge=v.bridge
     let end=p
     game.edit(c=>{
-      const segments=addRoad(c,line,v.kind,{name:v.roadName,speed:v.speed,lanes:v.lanes,
+      const segments=buildRoad(c,line,v.kind,{name:v.roadName,speed:v.speed,lanes:v.lanes,
         oneWay:v.oneWay,bridge})
+      bridge=segments.some(r=>r.bridge)
       this.chainName=nameNew(c,segments,this.chainName)
       if(game.policy.auto) develop(c,segments)
       end=segments.at(-1)!.points.at(-1)!
@@ -355,6 +357,11 @@ export class Editor {
         const road=this.game.city.roads.find(r=>r.id===v.hover!.id)!
         tip.textContent=(road.name||classes[road.kind].title)+' · '+road.speed+' km/h'
       } else if(v.hover?.type==='car') tip.textContent='Vehicle '+v.hover.id
+      if(this.game.city.terrain) {
+        const info=v.tool==='road'&&v.points.length?roadReadout(this.game.city.terrain,v.preview(),v.bridge):
+          v.tool==='terrain'||v.tool==='measure'||v.tool==='trace'||v.tool==='road'?terrainReadout(this.game.city.terrain,v.snap??p):''
+        if(info)tip.textContent=[tip.textContent,info].filter(Boolean).join(' · ')
+      }
       tip.style.left=Math.min(q.x+16,v.width-tip.offsetWidth-8)+'px'
       tip.style.top=Math.max(5,q.y-35)+'px'
     }
