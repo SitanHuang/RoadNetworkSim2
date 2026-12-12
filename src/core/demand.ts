@@ -1,5 +1,6 @@
 import { center, distance, inside, project } from './geometry.ts'
-import type { City, Use, Zone } from './model.ts'
+import { SpatialIndex, bounds } from './space.ts'
+import type { City, Junction, Use, Zone } from './model.ts'
 import type { Graph } from './routes.ts'
 
 export class Random {
@@ -57,10 +58,11 @@ const activities: Record<Activity,[string,number]> = {
   airport:['Flight',.06], hospital:['Hospital',.045]
 }
 
-function access(zone: Zone, graph: Graph) {
+function access(zone: Zone, graph: Graph, nodes:SpatialIndex<Junction>) {
   const p = zone.polygon, boundary = [...p,p[0]], middle = center(p)
   const choices: [number,number][] = []
-  for (const [id,node] of graph.nodes) {
+  for (const node of nodes.within(bounds(p,320))) {
+    const id=node.id
     const links = [...graph.outgoing.get(id)!,...graph.incoming.get(id)!]
     if (!links.some(e => e.road.kind === 'street' || e.road.kind === 'avenue')) continue
     if (zone.frontage && !links.some(e => e.road.id === zone.frontage)) continue
@@ -75,7 +77,10 @@ type Stream = { pair: Pair, rate: number, outbound: boolean, purpose: string }
 export class Demand {
   gates = new Map<number,number[]>()
   events: Surge[] = []
+  private homes:Zone[]
+  private sites:Zone[]
   private pairs: Pair[] = []
+  get candidateCount() { return this.pairs.length }
   private streams: Stream[] = []
   private total = 0
   private period = -1
@@ -83,15 +88,30 @@ export class Demand {
 
   constructor(city: City, graph: Graph) {
     this.graph = graph
-    const homes = city.zones.filter(z => z.use === 'housing')
-    for (const z of city.zones) this.gates.set(z.id,access(z,graph))
-    const sites = city.zones.filter(z => z.use !== 'housing')
-    for (const home of homes) {
+    const nodes=new SpatialIndex<Junction>()
+    for(const node of graph.nodes.values()) nodes.insert(node,bounds([node]))
+    this.homes=city.zones.filter(z=>z.use==='housing')
+    this.sites=city.zones.filter(z=>z.use!=='housing')
+    for (const z of city.zones) this.gates.set(z.id,access(z,graph,nodes))
+    // Sample within each activity separately so rare destinations still
+    // compete for trips even in cities with thousands of street frontages.
+    const groups=new Map<Use,Zone[]>()
+    for(const site of this.sites) {
+      if(!groups.has(site.use)) groups.set(site.use,[])
+      groups.get(site.use)!.push(site)
+    }
+    for (const home of this.homes) {
       const origin = center(home.polygon)
-      for (const site of sites) {
-        const d = distance(origin,center(site.polygon))
-        const range = site.use === 'school' ? 1800 : site.use === 'retail' ? 3000 : 7000
-        this.pairs.push({home,site,weight:Math.exp(-d/range)})
+      const sampler=new Random(home.id)
+      for(const [use,sites] of groups) {
+        const range=use==='school'?1800:use==='retail'?3000:7000
+        const count=Math.min(48,sites.length)
+        const stride=sites.length/count
+        for(let i=0;i<count;i++) {
+          const site=sites[Math.floor((i+sampler.draw())*stride)]
+          const d=distance(origin,center(site.polygon))
+          this.pairs.push({home,site,weight:stride*Math.exp(-d/range)})
+        }
       }
     }
   }
@@ -162,11 +182,11 @@ export class Demand {
     for (const event of this.events) {
       const t = (time-event.start)/event.duration
       if (t<0 || t>=1) continue
-      const pairs = this.pairs.filter(p => p.site.id === event.zone)
-      if (!pairs.length) continue
+      const site=this.sites.find(z=>z.id===event.zone)
+      if(!site||!this.homes.length) continue
       const rate = event.volume/event.duration*6*t*(1-t)
       for (let n=count(rate); n>0; n--) {
-        const pair = pairs[Math.floor(rng.draw()*pairs.length)]
+        const pair = {home:this.homes[Math.floor(rng.draw()*this.homes.length)],site,weight:1}
         trips.push(this.trip(pair,event.outbound,'Event',time,rng))
       }
     }
