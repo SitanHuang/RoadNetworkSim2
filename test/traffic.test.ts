@@ -89,3 +89,11 @@ test('splitting a street preserves distance to the destination driveway', async 
     Math.abs(sim.history.samples.reduce((n, s) => n + s.distance * s.arrivals, 0) - 1000) < 0.01,
   )
 })
+
+test('free-road acceleration retains the fourth-power speed response above and below the limit', () => {
+  for (const speed of [0, 0.4, 9.5, 14, 18.75, 34]) {
+    const actual = acceleration(speed, 14, Infinity, 0, 1.4, 1.5)
+    const expected = 1.5 * (1 - (speed / 14) ** 4)
+    assert.ok(Math.abs(actual - expected) < 1e-12)
+  }
+})

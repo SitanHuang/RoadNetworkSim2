@@ -126,7 +126,8 @@ export function acceleration(
 ) {
   const dynamic = speed * headway + (speed * (speed - leader)) / (2 * Math.sqrt(power * 2))
   const safe = 2 + Math.max(0, dynamic)
-  return power * (1 - (speed / desired) ** 4 - (safe / Math.max(0.1, gap)) ** 2)
+  const speedRatioSquared = (speed / desired) ** 2
+  return power * (1 - speedRatioSquared * speedRatioSquared - (safe / Math.max(0.1, gap)) ** 2)
 }
 
 export function advance(
