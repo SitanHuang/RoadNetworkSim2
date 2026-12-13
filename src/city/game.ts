@@ -60,8 +60,18 @@ export class Game {
   activeJourneys?: ReturnType<typeof activeJourneys>
   policy = defaults()
   scale = 1
-  access = new Map<number, number>()
-  connections = new Map<number, Connection[]>()
+  private accessSurvey?: { access: Map<number, number>; connections: Map<number, Connection[]> }
+  get access() {
+    if (!this.accessSurvey) this.refreshAccess()
+    return this.accessSurvey!.access
+  }
+  get connections() {
+    if (!this.accessSurvey) this.refreshAccess()
+    return this.accessSurvey!.connections
+  }
+  applyAccess(access: Map<number, number>, connections: Map<number, Connection[]>) {
+    this.accessSurvey = { access, connections }
+  }
   baseline?: Summary[]
   baselineTrips?: Record<number, Pick<TripPeriod, 'delay' | 'p90'>>
 
@@ -91,7 +101,8 @@ export class Game {
   }
 
   refreshAccess() {
-    this.access = accessibility(this.city, this.sim, this.connections)
+    const connections = new Map<number, Connection[]>()
+    this.applyAccess(accessibility(this.city, this.sim, connections), connections)
   }
 
   measureLand() {
@@ -195,7 +206,9 @@ export class Game {
     this.city = city
     this.land.invalidate()
     this.sim.replace(city)
-    this.refreshAccess()
+    // The worker supplies the next survey. Compute it locally only when
+    // a report is opened before the first frame of this revision.
+    this.accessSurvey = undefined
     this.revision++
   }
 

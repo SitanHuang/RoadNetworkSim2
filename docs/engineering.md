@@ -39,6 +39,12 @@ Search state includes the incoming edge so the cost and legality of a turn can d
 
 ## Live road edits
 
+After a road edit, directed edges and junction rules are rebuilt. Grade profiles can be reused when the terrain, road level and centreline are unchanged. Directional travel times also depend on the speed limit. For [lot placement](../src/core/frontage.ts), the [affected cells](../src/core/layout-changes.ts) include both the old and new footprints of edited roads and zones. A street frontage takes precedence over a free-standing zone. Within either group, the lowest zone ID wins a tie, so an unrelated edit cannot change the result through spatial index traversal order.
+
+The first simulation frame after an edit includes a new accessibility survey. If a report is opened before that frame arrives, the survey is computed locally. Station transfer and parking paths are computed on first use.
+
+Run `node --experimental-strip-types scripts/edit-benchmark.mjs` to measure synchronous edits on a Chicago street. For each property, the median and range are reported over six changes after two warm-up changes. Worker processing and map redraws are excluded.
+
 A [road corridor](../src/city/road-corridors.ts) is stored in `City.corridors` with a name and optional defaults for speed, lanes and access. Each member carries a `Road.corridor` ID. Both fields are optional so older saves retain their layouts. The effective values are stored on each road at edit time, so no lookup is needed during simulation. A local exception is a value that differs from a defined default. For access, `null` means unrestricted and an absent default means the rules may vary. Before a default changes, exceptions are determined separately for each field on existing members.
 
 The [draft](../src/ui/roads/road-draft.ts) holds a set of section IDs. The physical alignment is traced from both ends of the selected road along continuations of the same class, regardless of closures or turn restrictions. Travel times are calculated separately from the current directed graph. In `corridorPaths`, each selected directed edge open to cars is visited once. Paths are split at ambiguous merges and forks, and remaining cycles are traversed from an arbitrary member. The draft is applied in one `Game.edit` call, so construction costs, graph updates and undo cover the selection together.

@@ -3,7 +3,8 @@ import { dryConnection } from '../terrain/model.ts'
 import { EventCalendar } from '../events/calendar.ts'
 import { External } from './external.ts'
 import type { Driveway } from './frontage.ts'
-import { streetLots, usableDriveway } from './frontage.ts'
+import { reusableLots } from './layout-changes.ts'
+import { streetLots, usableDriveway, type LotRows } from './frontage.ts'
 import { center, distance, inside, project } from './geometry.ts'
 import { SpatialIndex, bounds } from './space.ts'
 import type { City, Junction, Use, Zone, VehicleKind } from './model.ts'
@@ -176,9 +177,11 @@ export class Demand {
   private demandMinute?: number
   private graph: Graph
 
-  constructor(city: City, graph: Graph) {
+  readonly lotRows: LotRows
+  constructor(city: City, graph: Graph, before?: City, rows?: LotRows) {
     this.graph = graph
-    const frontage = streetLots(city)
+    const frontage = streetLots(city, rows, before && reusableLots(before, city))
+    this.lotRows = frontage.rows
     this.lots = frontage.lots
     this.driveways = frontage.access
     this.calendar = new EventCalendar(city, graph, this.driveways)

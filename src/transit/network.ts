@@ -90,11 +90,26 @@ export class TransitNetwork {
   // Keep the service intact and list the sections to repair in the editor.
   railExceptions = new Map<number, RailIssue[]>()
   nodes = new Map<number, number>()
-  connections = new Map<number, Map<number, number>>()
-  transfers = new Map<number, Map<number, Point[]>>()
-  parkingAccess = new Map<number, WalkRoute>()
+  private walks?: ReturnType<TransitNetwork['stationWalks']>
+
+  private get stationLinks() {
+    return (this.walks ??= this.stationWalks())
+  }
+
+  get connections() {
+    return this.stationLinks.connections
+  }
+  get transfers() {
+    return this.stationLinks.transfers
+  }
+  get parkingAccess() {
+    return this.stationLinks.parkingAccess
+  }
+  get lots() {
+    return this.stationLinks.lots
+  }
+
   serves = new Map<number, Pattern[]>()
-  lots: Stop[] = []
   private zones = new Map<number, Zone>()
   private stationIndex = new SpatialIndex<Stop>()
   private access = new Map<string, Map<number, WalkRoute>>()
@@ -128,14 +143,6 @@ export class TransitNetwork {
           this.nodes.set(stop.id, node.id)
         }
       }
-      if (stop.parking && this.nodes.has(stop.id)) {
-        const node = graph.nodes.get(this.nodes.get(stop.id)!)!
-        const link = foot.route(node, gate, 240)
-        if (link) {
-          this.lots.push(stop)
-          this.parkingAccess.set(stop.id, foot.sidewalk(link))
-        }
-      }
     }
     for (const line of plan.lines) {
       this.lines.set(line.id, line)
@@ -152,7 +159,29 @@ export class TransitNetwork {
       }
     }
     this.serves = servedStops(this.patterns.values())
-    for (const stop of plan.stops) {
+    this.refresh(0)
+  }
+
+  // The road editor needs stop positions and service patterns immediately.
+  // Build the sidewalk graph only for a transfer or parking access query.
+  private stationWalks() {
+    const { foot } = this
+    const lots: Stop[] = []
+    const parkingAccess = new Map<number, WalkRoute>()
+    const connections = new Map<number, Map<number, number>>()
+    const transfers = new Map<number, Map<number, Point[]>>()
+    for (const stop of this.stops.values()) {
+      const gate = stop.entrance ?? stop
+      if (stop.parking && this.nodes.has(stop.id)) {
+        const node = this.graph.nodes.get(this.nodes.get(stop.id)!)!
+        const link = foot.route(node, gate, 240)
+        if (link) {
+          lots.push(stop)
+          parkingAccess.set(stop.id, foot.sidewalk(link))
+        }
+      }
+    }
+    for (const stop of this.stops.values()) {
       const nearby = new Map<number, number>()
       const paths = new Map<number, Point[]>()
       for (const other of this.stationIndex.within(bounds([stop], 280))) {
@@ -169,10 +198,10 @@ export class TransitNetwork {
         nearby.set(other.id, transferSeconds + walking(metres))
         paths.set(other.id, [stop, ...link.points, other])
       }
-      this.connections.set(stop.id, nearby)
-      this.transfers.set(stop.id, paths)
+      connections.set(stop.id, nearby)
+      transfers.set(stop.id, paths)
     }
-    this.refresh(0)
+    return { lots, parkingAccess, connections, transfers }
   }
 
   private pattern(line: Line, direction: Direction, issues?: Map<number, string>) {

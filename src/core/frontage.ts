@@ -1,3 +1,4 @@
+import { lotCell, roadMargin, zoneMargin } from './layout-changes.ts'
 import { roadLevel } from './model.ts'
 import type { Graph } from './routes.ts'
 import { area, at, center, inside, length, mix, project } from './geometry.ts'
@@ -76,8 +77,10 @@ export function usableDriveway(graph: Graph, entry: Driveway) {
   )
 }
 
-export function streetLots(city: City) {
-  const zones = new SpatialIndex<Zone>(200)
+export type LotRows = Map<number, { zone: number; lot: Lot }[]>
+export function streetLots(city: City, previous?: LotRows, reuse?: (road: Road) => boolean) {
+  const rows: LotRows = new Map()
+  const zones = new SpatialIndex<Zone>(lotCell)
   const frontages = new Map<number, Zone[]>()
   const lots = new Map<number, Lot[]>()
   for (const z of city.zones) {
@@ -85,21 +88,20 @@ export function streetLots(city: City) {
     if (z.frontage) {
       if (!frontages.has(z.frontage)) frontages.set(z.frontage, [])
       frontages.get(z.frontage)!.push(z)
-    } else zones.insert(z, bounds(z.polygon, 75))
+    } else zones.insert(z, bounds(z.polygon, zoneMargin))
   }
   const access = new Map<number, Driveway[]>()
   for (const z of city.zones) access.set(z.id, [])
-  const roads = new SpatialIndex<Road>(200)
-  for (const r of city.roads) if (roadLevel(r) === 0) roads.insert(r, bounds(r.points, 80))
-  for (const r of city.roads) {
-    if (!hasFrontage(r)) continue
-    const total = length(r.points)
-    if (total < 32) continue
-    const adjacent = zones.within(bounds(r.points))
+  const roads = new SpatialIndex<Road>(lotCell)
+  for (const r of city.roads) if (roadLevel(r) === 0) roads.insert(r, bounds(r.points, roadMargin))
+  for (const zones of frontages.values()) zones.sort((a, b) => a.id - b.id)
+
+  function lotsForRoad(r: Road, count: number, frontage: number) {
+    const row: { zone: number; lot: Lot }[] = []
+    // Cell traversal order can change after an unrelated edit. Give the
+    // oldest zone priority wherever two polygons claim the same lot.
+    const adjacent = [...zones.within(bounds(r.points))].sort((a, b) => a.id - b.id)
     const others = [...roads.within(bounds(r.points))].filter((road) => road !== r)
-    const count = Math.max(1, Math.round((total - 26) / 23))
-    const frontage = (total - 26) / count
-    const entries = new Map<number, Lot[]>()
     for (let i = 0; i < count; i++) {
       const d = 13 + (i + 0.5) * frontage
       const p = at(r.points, d),
@@ -152,18 +154,34 @@ export function streetLots(city: City) {
           )
         )
           continue
-        lots.get(selected.id)!.push(lot)
-        const key = selected.id * side
-        if (!entries.has(key)) entries.set(key, [])
-        entries.get(key)!.push(lot)
+        row.push({ zone: selected.id, lot })
       }
+    }
+    return row
+  }
+
+  for (const r of city.roads) {
+    if (!hasFrontage(r)) continue
+    const total = length(r.points)
+    if (total < 32) continue
+    const count = Math.max(1, Math.round((total - 26) / 23))
+    const frontage = (total - 26) / count
+    const cached = reuse?.(r) ? previous?.get(r.id) : undefined
+    const row = cached ?? lotsForRoad(r, count, frontage)
+    rows.set(r.id, row)
+    const entries = new Map<number, Lot[]>()
+    for (const { zone, lot } of row) {
+      lots.get(zone)!.push(lot)
+      const key = zone * lot.side
+      if (!entries.has(key)) entries.set(key, [])
+      entries.get(key)!.push(lot)
     }
     if (!r.closed)
       for (const [id, row] of entries) {
         entrances(row, r, frontage, total, access.get(Math.abs(id))!)
       }
   }
-  return { lots, access }
+  return { lots, access, rows }
 }
 
 // Carry a frontage point's distance along the road and its offset from the

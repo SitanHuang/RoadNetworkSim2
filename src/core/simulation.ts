@@ -1,3 +1,4 @@
+import { sameTerrain } from './layout-changes.ts'
 import { Crosswalks } from '../junctions/crosswalks.ts'
 import { detectArrival } from '../junctions/arrivals.ts'
 import { SignalQueues } from '../junctions/signal-queues.ts'
@@ -597,8 +598,10 @@ export class Simulation {
     this.junctions = new RightOfWay()
     const previous = this.traffic
     this.traffic = new Map()
+    const previousCity = this.transit.network.city
     const previousGraph = this.graph
-    this.graph = new Graph(city)
+    const reuse = previousCity !== city && sameTerrain(previousCity.terrain, city.terrain)
+    this.graph = new Graph(city, reuse ? previousGraph : undefined)
     this.laneStats.replace(previousGraph, this.graph, this.tick % perMinute !== 0)
     this.signals = new ActuatedSignals(this.graph, this.time, previousGraph)
     this.graph.setHour(Math.floor(this.time / 3600) % 24)
@@ -610,7 +613,7 @@ export class Simulation {
     this.walk.replace(city, this.transit.network.foot)
     const events = this.demand.events
     const attendance = this.demand.calendar.attendance
-    this.demand = new Demand(city, this.graph)
+    this.demand = new Demand(city, this.graph, previousCity, this.demand.lotRows)
     this.demand.calendar.attendance = attendance
     this.demand.events = events.filter((event) => this.demand.gates.has(event.zone))
     this.init(this.signalQueues.save(this.graph))

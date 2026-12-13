@@ -1,3 +1,4 @@
+import { sameLine } from './layout-changes.ts'
 import { roadLevel } from './model.ts'
 import { compileConnections } from '../junctions/connections.ts'
 import { applyAdvanceGreen } from '../junctions/advance-green.ts'
@@ -113,7 +114,7 @@ export class Graph {
     return this.policies.size > 0
   }
 
-  constructor(city: City) {
+  constructor(city: City, previous?: Graph) {
     const arms = new Map<number, Road[]>()
     for (const n of city.nodes) {
       this.nodes.set(n.id, n)
@@ -126,10 +127,19 @@ export class Graph {
       arms.get(road.a)!.push(road)
       arms.get(road.b)!.push(road)
       const total = length(road.points)
-      const grade = profile(city.terrain, road.points, roadLevel(road) !== 0)
+      const old = previous?.edges.get(road.id)
+      const sameShape =
+        old && roadLevel(old.road) === roadLevel(road) && sameLine(old.road.points, road.points)
+      const grade = sameShape
+        ? old.profile
+        : profile(city.terrain, road.points, roadLevel(road) !== 0)
       for (const reverse of road.oneWay ? [false] : [false, true]) {
         const from = this.nodes.get(reverse ? road.b : road.a)!
         const to = this.nodes.get(reverse ? road.a : road.b)!
+        const prior =
+          sameShape && old.road.speed === road.speed
+            ? previous?.edges.get(reverse ? -road.id : road.id)
+            : undefined
         const edge: Edge = {
           arrival: 0,
           departure: 0,
@@ -142,7 +152,9 @@ export class Graph {
           to,
           length: total,
           profile: grade,
-          ...alignment(road, total, reverse, grade),
+          ...(prior
+            ? { seconds: prior.seconds, alignment: prior.alignment }
+            : alignment(road, total, reverse, grade)),
           setback: 2,
           limit: road.speed / 3.6,
           start: angle(road, reverse),

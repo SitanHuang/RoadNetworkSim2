@@ -216,8 +216,7 @@ export function applyFrame(game: Game, frame: Frame) {
   if (growth) {
     game.development = growth.development
     game.policy.balance = growth.balance
-    game.access = growth.access
-    game.connections = growth.connections
+    game.applyAccess(growth.access, growth.connections)
     game.city.zones.forEach((z, i) => {
       copyDevelopment(z, growth.districts[i])
     })
