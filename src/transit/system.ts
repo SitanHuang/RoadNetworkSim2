@@ -3,7 +3,9 @@ import { releaseMinutes } from '../events/profile.ts'
 import { expireBoardings } from './boarding.ts'
 import { expireActivity } from './activity.ts'
 import type { City } from '../core/model.ts'
-import type { Trip, Random } from '../core/demand.ts'
+import { completeMarket } from '../region/history.ts'
+import { chooseConnection } from '../region/assignment.ts'
+import type { Demand, Trip, Random } from '../core/demand.ts'
 import type { JourneyLog } from '../core/district-trips.ts'
 import type { Graph } from '../core/routes.ts'
 import { counts, initialState, loseRider } from './model.ts'
@@ -88,15 +90,15 @@ export class TransitSystem {
     this.occupied[stop] = (this.occupied[stop] ?? 0) + amount
   }
 
-  assign(trips: Trip[], rng: Random, pending?: readonly Trip[]) {
-    if (!trips.length || (!this.network.patterns.size && !trips.some((t) => t.commute)))
+  assign(trips: Trip[], rng: Random, pending?: readonly Trip[], demand?: Demand) {
+    if (!trips.length || (!this.network.patterns.size && !trips.some((t) => t.commute || t.market)))
       return trips
     const { state, network } = this
     this.cached = undefined
     const road: Trip[] = []
     const examined = new Set<number>()
     const waits = pending?.length ? new DrivewayForecast(pending) : undefined
-    for (const trip of trips) {
+    for (let trip of trips) {
       if (
         (trip.vehicle && trip.vehicle !== 'car' && trip.vehicle !== 'taxi') ||
         trip.busRun ||
@@ -111,7 +113,7 @@ export class TransitSystem {
         continue
       }
       const fallback: Trip = commute ? { ...trip, vehicle: 'taxi' } : trip
-      if (!network.patterns.size) {
+      if (!network.patterns.size && !trip.market) {
         road.push(fallback)
         continue
       }
@@ -119,39 +121,48 @@ export class TransitSystem {
       examined.clear()
       const trial = trip.trial?.passenger
       const preferences = trial?.preferences ?? rng
-      const itinerary = planJourney(
-        network,
-        state,
-        this.occupied,
-        trip,
-        preferences,
-        examined,
-        waits,
-      )
-      const choice = itinerary && !commute ? modeChoice(network, trip, itinerary, waits) : undefined
-      const chosen = commute
-        ? !!itinerary
-        : choice !== undefined && preferences.draw() < choice.probability
+      const regional =
+        trip.market && demand
+          ? chooseConnection(
+              demand.external.region,
+              network,
+              state,
+              this.occupied,
+              trip,
+              preferences,
+              examined,
+              waits,
+            )
+          : undefined
+      if (trip.market && !regional) {
+        trial?.choose('unavailable')
+        trial?.finish()
+        continue
+      }
+      if (regional) trip = regional.trip
+      const itinerary = regional
+        ? regional.journey
+        : planJourney(network, state, this.occupied, trip, preferences, examined, waits)
+      const choice =
+        itinerary && !commute && !regional ? modeChoice(network, trip, itinerary, waits) : undefined
+      const chosen =
+        regional || commute
+          ? !!itinerary
+          : choice !== undefined && preferences.draw() < choice.probability
       const survey = (state.survey ??= beginSurvey(trip.start))
       if (!survey.requests) survey.start = trip.start
-      observeChoice(
-        survey,
-        examined,
-        itinerary,
-        choice?.driving ?? Infinity,
-        chosen,
-        choice?.entryDelay,
-      )
-      observeChoice(
-        minuteSurvey(state, trip.start),
-        examined,
-        itinerary,
-        choice?.driving ?? Infinity,
-        chosen,
-        choice?.entryDelay,
-      )
+      for (const record of [survey, minuteSurvey(state, trip.start)])
+        observeChoice(
+          record,
+          examined,
+          regional?.proposal ?? itinerary,
+          regional?.drive ?? choice?.driving ?? Infinity,
+          chosen,
+          choice?.entryDelay,
+          regional?.inboundBoundary ?? trip.boundary?.inbound,
+        )
       if (!itinerary || !chosen) {
-        road.push(fallback)
+        road.push(regional?.trip ?? fallback)
         continue
       }
       const { source, destination, purpose, start } = trip
@@ -166,6 +177,11 @@ export class TransitSystem {
         ready: start,
         wait: 0,
         drive: 0,
+      }
+      if (trip.boundary) r.boundary = trip.boundary
+      if (trip.market) {
+        r.market = trip.market
+        r.marketLink = trip.marketLink
       }
       if (trip.fixture) r.fixture = trip.fixture
       r.districtMode = riderMode(r, network)
@@ -197,6 +213,10 @@ export class TransitSystem {
     if (!trip.busRun && !trip.parkRide) {
       if (trip.trial || (trip.vehicle !== 'car' && trip.vehicle !== 'taxi')) return
       if (success) {
+        if (trip.market) {
+          completeMarket(this.state, trip, time)
+          this.cached = undefined
+        }
         this.state.totals.roadCompleted++
         this.state.totals.roadElapsed += time - trip.start
       } else this.state.totals.roadLost++
@@ -273,7 +293,13 @@ export class TransitSystem {
   }
 
   step(time: number, pending: Trip[], trips?: JourneyLog) {
-    if (!this.network.lines.size && !this.state.walking.length && !this.network.lots.length) return
+    if (!this.network.lines.size && !this.state.walking.length && !this.network.lots.length) {
+      if (this.state.markets) {
+        if (Math.floor(this.state.now / 3600) !== Math.floor(time / 3600)) this.cached = undefined
+        this.state.now = time
+      }
+      return
+    }
     const { state } = this
     const hour = Math.floor(time / 3600)
     if (this.hour !== hour) {
@@ -348,6 +374,7 @@ export class TransitSystem {
   private complete(rider: Rider, trips?: JourneyLog) {
     const { state } = this
     rider.finishTrial?.(rider.ready)
+    completeMarket(state, rider, state.now)
     state.totals.completed++
     const parking = rider.parkedUntil
       ? { stop: rider.legs[0].from, until: rider.parkedUntil }

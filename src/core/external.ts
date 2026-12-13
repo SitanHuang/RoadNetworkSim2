@@ -1,3 +1,4 @@
+import { RegionalDemand } from '../region/demand.ts'
 import type { City, Junction, Zone } from './model.ts'
 import type { Driveway } from './frontage.ts'
 import type { Trip, Random } from './demand.ts'
@@ -12,19 +13,22 @@ function evening(hour: number) {
 
 export function endpoint(city: City, id: number) {
   return id < 0
-    ? city.nodes.find((n) => n.id === -id)?.gateway?.name
+    ? (city.nodes.find((n) => n.id === -id)?.gateway?.name ??
+        city.markets?.find((m) => m.id === -id)?.name)
     : city.zones.find((z) => z.id === id)?.name
 }
 
 // External endpoints use negative junction ids to keep them distinct from
 // local activity sites in the origin-destination counts.
 export class External {
+  readonly region: RegionalDemand
   private gateways: Junction[]
   private city: City
   private doors: Map<number, Driveway[]>
   private gates: Map<number, number[]>
 
   constructor(city: City, gates: Map<number, number[]>, doors: Map<number, Driveway[]>) {
+    this.region = new RegionalDemand(city, gates, doors)
     this.doors = doors
     this.city = city
     this.gates = gates
@@ -76,7 +80,7 @@ export class External {
           })
         }
       }
-      if (!this.city.zones.length) continue
+      if (!this.city.zones.length || this.region.roads.has(node.id)) continue
       for (const entering of [true, false]) {
         const flow = entering ? rate(inbound, outbound) : rate(outbound, inbound)
         for (let n = count(flow); n > 0; n--) {
@@ -111,6 +115,7 @@ export class External {
         }
       }
     }
+    this.region.generate(trips, start, hour, scale, rng, count)
   }
 
   private choose(work: boolean, rng: Random) {

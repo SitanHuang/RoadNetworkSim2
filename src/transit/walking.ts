@@ -7,7 +7,11 @@ export const parkingSeconds = 90
 
 export function walkingPath(network: TransitNetwork, rider: Rider, index: number) {
   if (index === rider.leg && rider.footpath) return rider.footpath
-  const { legs, source, destination, entry, exit } = rider
+  const { legs, source, destination, entry, exit, boundary } = rider
+  if (boundary && index === (boundary.inbound ? 0 : legs.length)) {
+    const stop = network.stops.get(boundary.stop)
+    return stop && [stop]
+  }
   if (index === legs.length) {
     if (rider.pickup) {
       const { stop, node } = rider.pickup

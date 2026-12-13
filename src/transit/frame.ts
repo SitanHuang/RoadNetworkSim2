@@ -1,3 +1,4 @@
+import { marketReports } from '../region/history.ts'
 import { activityFrame } from './activity.ts'
 import type { Rider, Intent, PassengerView, TransitFrame, TransitState } from './model.ts'
 import type { TransitNetwork } from './network.ts'
@@ -63,6 +64,7 @@ export function transitFrame(
       load: riders.length,
       intent: intents(riders, now),
     })),
+    markets: marketReports(state),
     watched,
     survey: state.survey,
     lineQueues,

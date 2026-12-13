@@ -105,6 +105,7 @@ export function observeChoice(
   driving: number,
   chosen: boolean,
   entryDelay = 0,
+  inboundBoundary = false,
 ) {
   survey.requests++
   for (const id of examined) {
@@ -119,7 +120,7 @@ export function observeChoice(
     line.best++
     if (chosen) line.chosen++
     const first = journey.legs[0]
-    if (!journey.parkingNode && first.line === id) {
+    if (!inboundBoundary && !journey.parkingNode && first.line === id) {
       const counts = walks(line)
       const band = accessBands.findIndex((limit) => first.walk * speed <= limit)
       counts[2 * band]++

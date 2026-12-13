@@ -458,7 +458,7 @@ export class Simulation {
 
   private assignModes(requests: Trip[]) {
     const remaining = this.walk.assign(requests, this.rng)
-    this.pending.push(...this.transit.assign(remaining, this.rng, this.pending))
+    this.pending.push(...this.transit.assign(remaining, this.rng, this.pending, this.demand))
   }
 
   step(scale = 1, controlled = false, demandMinute?: number) {

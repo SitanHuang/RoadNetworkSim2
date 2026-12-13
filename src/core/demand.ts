@@ -36,6 +36,9 @@ export interface PassengerTrial {
 }
 
 export interface Trip {
+  market?: number
+  marketLink?: number
+  boundary?: { line: number; stop: number; inbound: boolean }
   fixture?: Fixture
   inactiveEntry?: Driveway
   entryWait?: import('./driveway-gaps.ts').EntryWait
@@ -147,7 +150,7 @@ export class Demand {
   events: Surge[] = []
   calendar: EventCalendar
   private homes: Zone[]
-  private external: External
+  readonly external: External
   private sites: Zone[]
   private pairs: Pair[] = []
   get candidateCount() {

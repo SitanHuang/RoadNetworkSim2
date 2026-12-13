@@ -1,3 +1,4 @@
+import type { Market } from '../region/model.ts'
 import type { Generated, Naming } from '../city/names.ts'
 import type { CalendarPlan } from '../events/calendar.ts'
 import type { WalkPlan } from '../walk/model.ts'
@@ -104,6 +105,7 @@ export interface Zone {
   automatic?: boolean
 }
 export interface City {
+  markets?: Market[]
   name: string
   next: number
   nodes: Junction[]

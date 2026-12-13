@@ -75,11 +75,15 @@ export function compare(spec: TrialSpec, progress?: (fraction: number) => void):
       return place < 0 ? sim.graph.nodes.has(node) : sim.demand.gates.has(place)
     }
     function request(trip: Trip, sample?: Sample) {
-      if (!spec.multimodal) return sim.request(trip)
+      if (!spec.multimodal && !trip.market) return sim.request(trip)
       const { id } = trip.trial!
       const departure = trip.start
-      if (!exists(trip.source, trip.origin) || !exists(trip.destination, trip.target)) {
-        if (sample) sample.modes![plan] = 'unavailable'
+      if (
+        trip.market
+          ? !exists(Math.max(trip.source, trip.destination), -1)
+          : !exists(trip.source, trip.origin) || !exists(trip.destination, trip.target)
+      ) {
+        if (sample?.modes) sample.modes[plan] = 'unavailable'
         finish(id, departure)
         return
       }
@@ -92,7 +96,7 @@ export function compare(spec: TrialSpec, progress?: (fraction: number) => void):
           walkDraw: preferences.draw(),
           preferences,
           choose(mode) {
-            if (sample) sample.modes![plan] = mode
+            if (sample?.modes) sample.modes[plan] = mode
           },
           finish(arrival) {
             finish(id, departure, arrival)
@@ -104,7 +108,7 @@ export function compare(spec: TrialSpec, progress?: (fraction: number) => void):
     return {
       request,
       step() {
-        if (spec.multimodal) sim.stepWithPassengers(pending)
+        if (spec.multimodal || pending.length) sim.stepWithPassengers(pending)
         else sim.step(0, true)
         pending.length = 0
       },

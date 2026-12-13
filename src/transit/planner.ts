@@ -88,6 +88,16 @@ function parkingCost(network: TransitNetwork, trip: Trip) {
   return districtParking(end)
 }
 
+function drivingEstimate(network: TransitNetwork, trip: Trip, waits?: DrivewayForecast) {
+  const { seconds, entryDelay } = drivingTime(network, trip, waits)
+  return { driving: seconds + parkingCost(network, trip), entryDelay }
+}
+
+export function drivingCost(network: TransitNetwork, trip: Trip, waits?: DrivewayForecast) {
+  const { seconds } = drivingTime(network, trip, waits)
+  return seconds > 0 ? seconds + parkingCost(network, trip) : Infinity
+}
+
 // Compare the costs of the two alternatives without delaying actual arrivals.
 export function transitShare(network: TransitNetwork, trip: Trip, journey: Journey) {
   return modeChoice(network, trip, journey).probability
@@ -99,8 +109,7 @@ export function modeChoice(
   journey: Journey,
   waits?: DrivewayForecast,
 ) {
-  const { seconds, entryDelay } = drivingTime(network, trip, waits)
-  const driving = seconds + parkingCost(network, trip)
+  const { driving, entryDelay } = drivingEstimate(network, trip, waits)
   return {
     driving,
     entryDelay,
@@ -152,6 +161,7 @@ function parkingOptions(
       )
         continue
     } else if (
+      !trip.boundary &&
       trip.destination < 0 &&
       path.some((id) => network.graph.edges.get(id)!.to.id === trip.target)
     )
@@ -269,16 +279,29 @@ function search(
   examined?: Set<number>,
   waits?: DrivewayForecast,
 ): PlannedJourney | undefined {
+  const { boundary } = trip
+  const inbound = boundary?.inbound ? boundary : undefined
+  const outbound = boundary?.inbound ? undefined : boundary
+  if (boundary) {
+    const line = network.lines.get(boundary.line)
+    if (!line?.enabled || line.loop || line.mode === 'bus') return
+    if (line.stops[0] !== boundary.stop && line.stops.at(-1) !== boundary.stop) return
+  }
   const returnCar = retrieve(network, state, trip)
   if (trip.commute?.mode === 'park' && !returnCar) return
-  const exits = returnCar ? undefined : network.walkRoutes(trip.destination, trip.exit)
+  const exits = returnCar || outbound ? undefined : network.walkRoutes(trip.destination, trip.exit)
   if (exits && !exits.size) return
   const approaches =
-    inspection?.access === 'park' ? undefined : network.walkRoutes(trip.source, trip.entry)
+    inbound || inspection?.access === 'park'
+      ? undefined
+      : network.walkRoutes(trip.source, trip.entry)
   const pref = preferences(rng)
   const serves = inspection?.serves ?? network.serves
-  const parking = parkingOptions(network, trip, occupied, pref, waits, inspection?.access)
+  const parking = inbound
+    ? new Map<number, Label>()
+    : parkingOptions(network, trip, occupied, pref, waits, inspection?.access)
   let marked = new Map(parking)
+  if (inbound) marked.set(inbound.stop, { cost: 0, arrival: trip.start, walk: 0, legs: [] })
   for (const [stop, link] of approaches ?? []) {
     // The mode of the first ride determines the walk cost at boarding.
     marked.set(stop, { cost: 0, arrival: trip.start + link.seconds, walk: link.seconds, legs: [] })
@@ -286,7 +309,7 @@ function search(
   // A remote boarding followed by a walk back to a nearby destination
   // can otherwise appear as the only transit option on a short trip.
   function longerThanWalking(onboard: Label, stop: number) {
-    if (returnCar || onboard.parkingNode) return false
+    if (boundary || returnCar || onboard.parkingNode) return false
     const a = approaches!.get(onboard.legs[0].from)!
     const b = exits!.get(stop)!
     return !!network.foot.route(a.points[0], b.points[0], Math.min(4000, a.metres + b.metres))
@@ -299,6 +322,11 @@ function search(
     const next = new Map<number, Label>()
     for (const p of patterns) {
       const { stops, line } = p
+      if (!round && inbound && (line.id !== inbound.line || stops[0] !== inbound.stop)) continue
+      // The outbound line must be ridden through to its terminal. A transfer
+      // off this line would require a second boarding of the same service.
+      const terminal = outbound?.line === line.id ? outbound.stop : undefined
+      if (terminal !== undefined && stops.at(-1) !== terminal) continue
       let onboard: Label | undefined
       // A second pass allows alighting past the first stop without an
       // extra boarding. No ride can improve by returning to its origin.
@@ -313,14 +341,13 @@ function search(
           const run = p.duration[section]
           onboard.arrival += run
           onboard.cost += run * (line.mode === 'bus' ? pref.bus : 1)
-          const gap = exits?.get(id)
-          const egress =
+          let egress = exits?.get(id)?.seconds ?? Infinity
+          if (id === terminal) egress = 0
+          if (
             returnCar?.pickup.stop === id &&
             onboard.arrival + returnCar.walk < returnCar.pickup.until
-              ? returnCar.walk
-              : gap
-                ? gap.seconds
-                : Infinity
+          )
+            egress = returnCar.walk
           const cost =
             onboard.cost +
             (returnCar
@@ -335,7 +362,7 @@ function search(
             if (returnCar) best.pickup = returnCar.pickup
             if (onboard.parkingNode) best.parkingNode = onboard.parkingNode
           }
-          if (round < 2 && onboard.cost < (best?.cost ?? Infinity)) {
+          if (terminal === undefined && round < 2 && onboard.cost < (best?.cost ?? Infinity)) {
             for (const [other, walk] of network.connections.get(id)!) {
               improve(next, other, {
                 arrival: onboard.arrival + walk,

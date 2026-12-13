@@ -1,3 +1,4 @@
+import type { MarketReport } from '../region/model.ts'
 import type { Fixture } from '../events/visits.ts'
 import type { BoardingHistory } from './boarding.ts'
 import type { LineActivity, activityFrame } from './activity.ts'
@@ -81,6 +82,9 @@ export function loseRider(state: TransitState, rider: Rider) {
 }
 
 export interface Rider extends Journey {
+  market?: number
+  marketLink?: number
+  boundary?: import('../core/demand.ts').Trip['boundary']
   finishTrial?: (arrival?: number) => void
   parkedUntil?: number
   districtMode?: 'scheduledBus' | 'metro' | 'rail' | 'mixed'
@@ -164,6 +168,7 @@ export interface TransitTotals {
 export type Sample = { time: number; boarded: number; waiting: number; denied: number }
 
 export interface TransitState {
+  markets?: Record<number, MarketReport[]>
   observations?: Survey[]
   boardings?: BoardingHistory
   activity: Record<number, LineActivity>
@@ -247,6 +252,7 @@ export interface PassengerView {
   ahead?: number
 }
 export interface TransitFrame {
+  markets?: Record<number, MarketReport>
   activity: ReturnType<typeof activityFrame>
   survey?: Survey
   lineQueues?: Record<number, Record<number, number>>

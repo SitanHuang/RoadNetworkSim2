@@ -109,6 +109,7 @@ export type Attendance = {
 }
 
 export class EventCalendar {
+  private linkedAirports = new Set<number>()
   attendance: Attendance = { date: -1, volumes: {}, released: {} }
   plan: CalendarPlan
   private homes: Zone[]
@@ -124,11 +125,14 @@ export class EventCalendar {
   private share = new Map<number, number>()
 
   constructor(city: City, graph: Graph, driveways?: Map<number, Driveway[]>) {
+    for (const market of city.markets ?? [])
+      for (const link of market.links) if (link.kind === 'air') this.linkedAirports.add(link.ref)
     this.plan = city.calendar ?? defaults()
     this.homes = city.zones.filter((z) => z.use === 'housing')
     this.zones = new Map(city.zones.map((z) => [z.id, z]))
     this.managed = city.zones.filter(
       (s) =>
+        (s.use!=='airport'||!this.linkedAirports.has(s.id)) &&
         this.plan.intensity > 0 &&
         ['school', 'stadium', 'airport', 'leisure'].includes(s.use) &&
         !this.plan.disabled.includes(s.id),
@@ -153,6 +157,7 @@ export class EventCalendar {
   // Reallocate daily demand before the regular profile is applied. The
   // original flow per direction is retained for forecasts and later banks.
   regular(site: Zone, flow: number) {
+    if (this.linkedAirports.has(site.id) && site.use === 'airport') return 0
     const share = this.share.get(site.id)
     if (!this.managed.length) return flow
     if (

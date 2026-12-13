@@ -100,6 +100,7 @@ export function report(city: City, samples: Sample[], limit: number): Comparison
   for (const zone of city.zones) names.set(zone.id, zone.name)
   for (const n of city.nodes)
     if (groups.has(-n.id)) names.set(-n.id, n.gateway?.name || n.name || 'Junction ' + n.id)
+  for (const market of city.markets ?? []) names.set(-market.id, market.name)
   function metrics(rows: Sample[]) {
     return {
       trips: rows.length,

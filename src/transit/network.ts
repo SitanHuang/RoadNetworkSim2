@@ -99,6 +99,7 @@ export class TransitNetwork {
     this.foot = foot
     this.graph = graph
     const plan = city.transit
+    for (const z of city.zones) this.zones.set(z.id, z)
     if (!plan?.stops.length) return
     const junctions = new SpatialIndex<Junction>()
     for (const node of graph.nodes.values()) {
@@ -165,7 +166,6 @@ export class TransitNetwork {
       this.connections.set(stop.id, nearby)
       this.transfers.set(stop.id, paths)
     }
-    for (const z of city.zones) this.zones.set(z.id, z)
     this.refresh(0)
   }
 
