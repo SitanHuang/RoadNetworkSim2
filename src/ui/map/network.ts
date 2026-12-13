@@ -28,7 +28,7 @@ export function drawZones(ctx: Context, game: Game, v: View, layers: Overlays) {
     v.layer === 'growth'
       ? growthPaint(game, v.growthMetric)
       : v.layer === 'mobility'
-        ? mobilityPaint(game, v.mobilityMetric)
+        ? mobilityPaint(game, v.mobilityMetric, v.mobilityDirection, v.mobilityMeasure)
         : undefined
   for (const zone of game.city.zones) {
     // Allow for setbacks and buildings on both sides of a boundary road.

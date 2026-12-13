@@ -634,7 +634,13 @@ export class Editor {
       else if (v.hover?.type === 'zone' && v.layer === 'growth')
         tip.textContent = growthHint(this.game, v.hover.id, v.growthMetric)
       else if (v.hover?.type === 'zone' && v.layer === 'mobility')
-        tip.textContent = mobilityHint(this.game, v.hover.id, v.mobilityMetric)
+        tip.textContent = mobilityHint(
+          this.game,
+          v.hover.id,
+          v.mobilityMetric,
+          v.mobilityDirection,
+          v.mobilityMeasure,
+        )
       else tip.textContent = ''
       if (
         !v.roadEdit &&

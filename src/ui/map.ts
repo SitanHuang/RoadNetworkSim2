@@ -37,6 +37,8 @@ export function backgroundSettings(v: View, highlighted?: string) {
     v.layer,
     v.growthMetric,
     v.mobilityMetric,
+    v.mobilityDirection,
+    v.mobilityMeasure,
     v.catchment?.mode,
     v.catchment?.minutes,
     v.catchment?.origin,

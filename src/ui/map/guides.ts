@@ -25,7 +25,15 @@ function scaleInterval(z: number) {
 }
 
 function legend(
-  { layer, growthMetric, mobilityMetric, trafficMetric, catchment, mapMinutes }: View,
+  {
+    layer,
+    growthMetric,
+    mobilityMetric,
+    mobilityMeasure,
+    trafficMetric,
+    catchment,
+    mapMinutes,
+  }: View,
   { aggregate, zoning, movement }: Overlays,
   game: Game,
 ): readonly (readonly [string, string])[] {
@@ -37,7 +45,7 @@ function legend(
     return isLandMetric(growthMetric)
       ? landSurvey(game, growthMetric).legend
       : growthColours[growthMetric]
-  if (layer === 'mobility') return mobilityLegend(mobilityMetric)
+  if (layer === 'mobility') return mobilityLegend(mobilityMetric, mobilityMeasure)
   if (layer === 'speed' && trafficMetric === 'frequency') return frequencyBands
   if (layer === 'speed')
     return trafficMetric === 'queue'
@@ -255,6 +263,7 @@ export function updateGuides(game: Game, v: View, layers: Overlays) {
     v.layer === 'growth' && game.land.at,
     v.layer === 'growth' && game.revision,
     v.mobilityMetric,
+    v.mobilityMeasure,
     !!game.city.mobility,
     v.catchment?.minutes,
     v.trafficMetric,

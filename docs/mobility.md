@@ -34,3 +34,9 @@ The [state](../src/mobility/state.ts) contains reservation counts, timed stays a
 ## References
 
 [ActivitySim vehicle ownership](https://activitysim.github.io/activitysim/v1.6.0/dev-guide/components/auto_ownership.html) and [tour mode choice](https://activitysim.github.io/activitysim/v1.4.0/dev-guide/components/tour_mode_choice.html) distinguish household resources from trip decisions. The game approximates that distinction with an availability draw and return matching. The treatment of generalised cost and station parking follows [DfT TAG M3.2, sections 2 and 3](https://assets.publishing.service.gov.uk/media/666af32effd07973a043d110/tag-unit-m3.2-public-transport-assignment-modelling.pdf#page=19). The independent errors in a simple logit model can overstate the gain from similar options such as walking and driving to the same train.
+
+## Direction and rate
+
+Each local decision is recorded at request time. The combined rows use positive zone IDs and the city total uses zero, as in earlier saves. For a positive zone ID `z`, the origin row is keyed by `−2z` and the destination row by `−2z − 1`. Both directional views use the city count at `−1` since each decision has one origin and one destination. These keys are internal to the hourly counters and worker frames. A trip inside a zone increments both directional rows and the combined row once each.
+
+Old observations have no directional keys and remain available under Both until their hour expires. A smaller directional city count triggers a notice. The map colours and ranking use the selected count, its share of all requests in that direction or its ratio to current occupancy. Rates use residents in housing and occupied jobs in offices, retail and industry. A change in occupancy can therefore change the rate before another trip is requested. Special destinations and sites below one occupied place have no rate. Parking remains a separate measure of current reservations.

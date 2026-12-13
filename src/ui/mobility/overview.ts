@@ -1,3 +1,5 @@
+import type { Direction } from '../../mobility/state.ts'
+import { develops } from '../../city/development.ts'
 import type { Game } from '../../city/game.ts'
 import type { Zone } from '../../core/model.ts'
 import { btn, esc, head, num, row, tabs } from '../html.ts'
@@ -41,11 +43,40 @@ const descriptions = {
     'Share of local decisions to drive directly to the destination. Taxis and park &amp; ride are counted separately.',
   unserved: 'Share of local requests for which no available mode could be used.',
 }
-export function mobilityLegend(metric: MobilityMetric) {
+const directions = { both: 'Both', origin: 'Originating', destination: 'Destination' }
+const measures = { share: 'Mode share', volume: 'Volume', rate: 'Per resident / job' }
+export type Measure = keyof typeof measures
+const directionNotes = {
+  both: 'Each request to or from a zone counts once.',
+  origin: 'Requests starting in each zone.',
+  destination: 'Requests bound for each zone, counted before departure.',
+}
+
+function scale(metric: MobilityMetric, measure: Measure) {
+  if (metric === 'parking' || measure === 'share') return bands[metric]
+  const cuts = measure === 'volume' ? [0, 1, 10, 100, 1000] : [0, Number.EPSILON, 0.01, 0.1, 0.5]
+  const labels =
+    measure === 'volume'
+      ? ['0', '1–9', '10–99', '100–999', '≥1,000 requests']
+      : ['0', '<0.01', '0.01–0.1', '0.1–0.5', '≥0.5 per resident or job']
+  const colors = ['#e5eaec', ...bands[metric].map((b) => b[1])]
+  return cuts.map((cut, i) => [cut, colors[i], labels[i]] as const)
+}
+export function mobilityLegend(metric: MobilityMetric, measure: Measure = 'share') {
   return [
-    ...bands[metric].map(([, color, title]) => [color, title] as const),
-    ['#dadddf', metric === 'parking' ? 'Housing' : 'No requests'] as const,
+    ...scale(metric, measure).map(([, color, title]) => [color, title] as const),
+    [
+      '#dadddf',
+      metric === 'parking' ? 'Housing' : measure === 'rate' ? 'No data' : 'No requests',
+    ] as const,
   ]
+}
+
+function historyNote(game: Game, direction: Direction) {
+  const m = game.sim.mobility
+  return direction !== 'both' && m.report().total > m.report(0, direction).total
+    ? '<p>Older decisions have no direction and appear only under Both.</p>'
+    : ''
 }
 
 const period = 'Current and previous 23 clock hours'
@@ -84,14 +115,14 @@ function parking(game: Game, zone: Zone) {
   return { spaces, held }
 }
 
-export function districtReport(game: Game, zone: Zone) {
+export function districtReport(game: Game, zone: Zone, direction: Direction = 'both') {
   if (!game.city.mobility) return ''
-  const report = game.sim.mobility.report(zone.id)
+  const report = game.sim.mobility.report(zone.id, direction)
   const { spaces, held } = parking(game, zone)
   const use =
     zone.use === 'housing' ? '' : row('Reserved now / spaces', num(held) + ' / ' + num(spaces))
   return `<h3 class="journey">Local travel decisions</h3>${use}
-    <p>${period} · Each request to or from this zone counts once.</p>
+    <p>${period} · ${directionNotes[direction]}</p>${historyNote(game, direction)}
     ${distribution(report)}${indicators(report)}
     <p>Parking can be full even if another mode is chosen. ${scope}</p>`
 }
@@ -106,66 +137,103 @@ export function cityReport(game: Game) {
     <p>Choices are recorded before departure. ${scope}</p></div></div></section>`
 }
 
-type Reading = { zone: Zone; count: number; share: number; value: string }
-function reading(game: Game, zone: Zone, metric: MobilityMetric): Reading | undefined {
+type Reading = { zone: Zone; count: number; total: number; score: number; value: string }
+function base(zone: Zone) {
+  if (!develops(zone.use)) return 'Special sites have no resident or job count'
+  if (zone.occupied < 1) return zone.use === 'housing' ? 'No residents' : 'No occupied jobs'
+}
+
+function reading(
+  game: Game,
+  zone: Zone,
+  metric: MobilityMetric,
+  direction: Direction,
+  measure: Measure,
+): Reading | undefined {
   if (metric === 'parking') {
     if (zone.use === 'housing') return
     const { spaces, held } = parking(game, zone)
     return {
       zone,
       count: held,
-      share: spaces ? held / spaces : Infinity,
+      total: spaces,
+      score: spaces ? held / spaces : Infinity,
       value: spaces ? num(held) + ' / ' + num(spaces) : 'No spaces',
     }
   }
-  const r = game.sim.mobility.report(zone.id)
-  if (!r.total) return
+  const r = game.sim.mobility.report(zone.id, direction)
+  if (!r.total || (measure === 'rate' && base(zone))) return
   const count =
     metric === 'drive' ? r.car : metric === 'transit' ? r.transit + r.parkRide : r.unserved
-  return { zone, count, share: count / r.total, value: percent(count, r.total) }
+  const score =
+    measure === 'rate' ? count / zone.occupied : measure === 'share' ? count / r.total : count
+  const value =
+    measure === 'volume'
+      ? num(count)
+      : measure === 'share'
+        ? percent(count, r.total)
+        : score > 0 && score < 0.001
+          ? '<0.001'
+          : String(+score.toFixed(3))
+  return { zone, count, total: r.total, score, value }
 }
 
-export function mobilityHint(game: Game, id: number, metric: MobilityMetric) {
+export function mobilityHint(
+  game: Game,
+  id: number,
+  metric: MobilityMetric,
+  direction: Direction = 'both',
+  measure: Measure = 'share',
+) {
   const zone = game.city.zones.find((z) => z.id === id)!
   if (!game.city.mobility) return zone.name
-  const result = reading(game, zone, metric)
-  if (!result) return zone.name + (metric === 'parking' ? ' · Housing' : ' · No requests')
-  const amount =
-    metric === 'parking'
-      ? ''
-      : num(result.count) + ' of ' + num(game.sim.mobility.report(id).total) + ' · '
-  return zone.name + ' · ' + metrics[metric] + ' · ' + amount + result.value
+  const r = reading(game, zone, metric, direction, measure)
+  if (metric === 'parking') return zone.name + ' · ' + (r ? 'Parking · ' + r.value : 'Housing')
+  const title = zone.name + ' · ' + metrics[metric] + ' · ' + directions[direction] + ' · '
+  if (!r) return title + ((measure === 'rate' && base(zone)) || 'No requests')
+  const count = num(r.count) + ' of ' + num(r.total)
+  if (measure === 'volume') return title + r.value + ' requests'
+  if (measure === 'rate')
+    return title + r.value + ' per ' + (zone.use === 'housing' ? 'resident' : 'job') + ' · ' + count
+  return title + count + ' · ' + r.value
 }
 
 const cache = new WeakMap<Game, { key: string; colors: Map<number, string>; ranked: Reading[] }>()
-function overview(game: Game, metric: MobilityMetric) {
-  const key = [game.revision, Math.floor(game.sim.time / 10), metric].join('/')
+function overview(game: Game, metric: MobilityMetric, direction: Direction, measure: Measure) {
+  const key = [game.revision, Math.floor(game.sim.time / 10), metric, direction, measure].join('/')
   const old = cache.get(game)
   if (old?.key === key) return old
   const colors = new Map<number, string>()
   const ranked: Reading[] = []
+  const palette = scale(metric, measure)
   if (game.city.mobility)
     for (const zone of game.city.zones) {
-      const r = reading(game, zone, metric)
+      const r = reading(game, zone, metric, direction, measure)
       if (!r) continue
-      const band = bands[metric].findLast(([limit]) => r.share >= limit)!
+      const band = palette.findLast(([limit]) => r.score >= limit)!
       colors.set(zone.id, band[1])
       if (metric === 'parking' || r.count) ranked.push(r)
     }
-  ranked.sort((a, b) =>
-    metric === 'parking'
-      ? b.share - a.share || b.count - a.count
-      : b.count - a.count || b.share - a.share,
-  )
+  ranked.sort((a, b) => b.score - a.score || b.count - a.count || b.total - a.total)
   const current = { key, colors, ranked: ranked.slice(0, 10) }
   cache.set(game, current)
   return current
 }
-export function mobilityPaint(game: Game, metric: MobilityMetric) {
-  return overview(game, metric).colors
+export function mobilityPaint(
+  game: Game,
+  metric: MobilityMetric,
+  direction: Direction = 'both',
+  measure: Measure = 'share',
+) {
+  return overview(game, metric, direction, measure).colors
 }
 
-export function mobilityOverview(game: Game, metric: MobilityMetric) {
+export function mobilityOverview(
+  game: Game,
+  metric: MobilityMetric,
+  direction: Direction = 'both',
+  measure: Measure = 'share',
+) {
   const title = head('Mobility', '')
   if (!game.city.mobility)
     return (
@@ -174,28 +242,53 @@ export function mobilityOverview(game: Game, metric: MobilityMetric) {
       btn('city/mobility', 'City settings') +
       '</div></section>'
     )
-  const report = game.sim.mobility.report()
-  const { ranked } = overview(game, metric)
   const parking = metric === 'parking'
-  const empty = {
-    drive: 'No direct car trips in this period.',
-    transit: 'No public transport trips in this period.',
-    unserved: 'All requests had a travel option.',
-    parking: 'No destination zones yet.',
-  }
-  const caption = parking
-    ? 'Ranked by share reserved.'
-    : 'Ranked by the selected count. Trips to or from a zone count once.'
+  const report = game.sim.mobility.report(0, parking ? 'both' : direction)
+  const { ranked } = overview(game, metric, direction, measure)
+  const controls = parking
+    ? ''
+    : `<div class="mobility-options">${tabs('mobility-direction', directions, direction)}${tabs('mobility-measure', measures, measure)}</div>`
+  const note = parking
+    ? ''
+    : `<p>${directionNotes[direction]} ${period}.</p>${historyNote(game, direction)}`
+  const description = parking
+    ? descriptions.parking
+    : measure === 'share'
+      ? descriptions[metric]
+      : measure === 'volume'
+        ? 'Requests for the selected mode or outcome, ranked by count.'
+        : 'Requests per current resident in housing or per occupied job at workplaces. Special sites are excluded.'
+  const header = parking
+    ? '<th>Reserved / spaces</th>'
+    : measure === 'volume'
+      ? '<th>' + metrics[metric] + '</th><th>All</th>'
+      : '<th>' + metrics[metric] + '</th><th>' + (measure === 'rate' ? 'Rate' : 'Share') + '</th>'
   const rows = ranked
-    .map(
-      ({ zone, value, count }) =>
-        `<tr><td>${btn('zone-id/' + zone.id, `<span class="ell">${esc(zone.name)}</span>`, 'ref', zone.name)}</td>${parking ? '' : '<td>' + num(count) + '</td>'}<td>${value}</td></tr>`,
-    )
+    .map(({ zone, value, count, total }) => {
+      const name = btn(
+        'zone-id/' + zone.id,
+        '<span class="ell">' + esc(zone.name) + '</span>',
+        'ref',
+        mobilityHint(game, zone.id, metric, direction, measure),
+      )
+      return `<tr><td>${name}</td>${parking ? '' : '<td>' + num(count) + '</td>'}<td>${!parking && measure === 'volume' ? num(total) : esc(value)}</td></tr>`
+    })
     .join('')
+  const empty = parking
+    ? 'No destination zones yet.'
+    : !report.total
+      ? 'No requests yet.'
+      : measure === 'rate'
+        ? 'No qualifying requests at occupied homes or workplaces.'
+        : metric === 'unserved'
+          ? report.unserved
+            ? 'No unserved requests at current zones.'
+            : 'All requests had a travel option.'
+          : 'No requests for this mode.'
   return `${title}<section>
-      ${tabs('mobility-metric', metrics, metric)}
-      <p>${descriptions[metric]}</p>
-      ${rows ? `<table class="mobility-rank"><thead><tr><th>Zone</th>${parking ? '<th>Reserved / spaces</th>' : '<th>' + metrics[metric] + '</th><th>Share</th>'}</tr></thead><tbody>${rows}</tbody></table><p>${caption}</p>` : '<p>' + (!parking && !report.total ? 'No requests yet.' : empty[metric]) + '</p>'}
+      ${tabs('mobility-metric', metrics, metric)}${controls}
+      <p>${description}</p>${note}
+      ${rows ? `<table class="mobility-rank"><thead><tr><th>Zone</th>${header}</tr></thead><tbody>${rows}</tbody></table>` : '<p>' + empty + '</p>'}
     </section>
     <section><div class="row"><strong>Citywide</strong>${btn('city/mobility', 'City settings', 'ref')}</div>
       <p>${period}</p>

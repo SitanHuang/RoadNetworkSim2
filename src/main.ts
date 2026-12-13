@@ -158,12 +158,23 @@ function update() {
   const home = v.tool === 'inspect' && !v.selection
   if (home && v.layer === 'mobility') {
     const root = el('panel')
-    const stamp = [game.revision, Math.floor(game.sim.time / 10), v.mobilityMetric].join('/')
+    const stamp = [
+      game.revision,
+      Math.floor(game.sim.time / 10),
+      v.mobilityMetric,
+      v.mobilityDirection,
+      v.mobilityMeasure,
+    ].join('/')
     if (
       !root.firstElementChild ||
       (root.dataset.mobility !== stamp && !root.querySelector('button:hover,button:focus-visible'))
     ) {
-      root.innerHTML = mobilityOverview(game, v.mobilityMetric)
+      root.innerHTML = mobilityOverview(
+        game,
+        v.mobilityMetric,
+        v.mobilityDirection,
+        v.mobilityMeasure,
+      )
       root.dataset.mobility = stamp
     }
   } else if (home && v.layer === 'growth') {
@@ -266,6 +277,8 @@ function load(next: Game, camera?: Save['camera']) {
   accumulator = 0
   v.layer = 'network'
   v.mobilityMetric = 'parking'
+  v.mobilityDirection = 'both'
+  v.mobilityMeasure = 'share'
   v.timeline = undefined
   v.mapMinutes = 0
   v.trafficMetric = 'speed'
@@ -422,8 +435,12 @@ async function action(command: string) {
       dialog.close()
       layer('mobility')
       break
+    case 'mobility-direction':
+    case 'mobility-measure':
     case 'mobility-metric':
-      v.mobilityMetric = arg as typeof v.mobilityMetric
+      if (key === 'mobility-direction') v.mobilityDirection = arg as typeof v.mobilityDirection
+      else if (key === 'mobility-measure') v.mobilityMeasure = arg as typeof v.mobilityMeasure
+      else v.mobilityMetric = arg as typeof v.mobilityMetric
       v.dirty = true
       render()
       break

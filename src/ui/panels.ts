@@ -253,7 +253,11 @@ export function detail(game: Game, hit: Selection, v: View) {
       row('Street entrances', sim.demand.driveways.get(z.id)!.length) +
       densityReading(game.city, z) +
       entryDetail(sim, z.id) +
-      districtReport(game, z) +
+      districtReport(
+        game,
+        z,
+        v.layer === 'mobility' && v.mobilityMetric !== 'parking' ? v.mobilityDirection : 'both',
+      ) +
       growthPanel(game, z) +
       connectionsPanel(game, z.id) +
       districtModesPanel(game, z.id, v.districtMinutes)

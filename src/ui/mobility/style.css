@@ -36,3 +36,10 @@
     display: none;
   }
 }
+
+.mobility-options .tabs {
+  margin-top: 5px;
+}
+.mobility-options button {
+  padding-inline: 4px;
+}

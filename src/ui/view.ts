@@ -47,6 +47,8 @@ export class View {
   growthMetric:
     import('../city/growth-report.ts').GrowthMetric | import('./land/maps.ts').LandMetric =
     'forecast'
+  mobilityDirection: import('../mobility/state.ts').Direction = 'both'
+  mobilityMeasure: import('./mobility/overview.ts').Measure = 'share'
   mobilityMetric: import('./mobility/overview.ts').MobilityMetric = 'parking'
   roadEdit?: import('./roads/road-draft.ts').RoadDraft
   laneEdit?: import('../junctions/lane-editor.ts').LaneDraft

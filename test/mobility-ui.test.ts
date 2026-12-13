@@ -59,3 +59,29 @@ test('the transit layer includes park and ride while the district report keeps t
   assert.match(mobilityHint(game, 8, 'transit'), /2 of 3/)
   assert.doesNotMatch(mobilityOverview(game, 'unserved'), /mobility-rank/)
 })
+
+test('direction and measure drive the map colours, hover, population denominator and ranking', () => {
+  const city = corridor()
+  city.mobility = {}
+  const game = new Game(city)
+  const [home, office] = city.zones
+  home.occupied = 10
+  office.occupied = 40
+  const m = game.sim.mobility
+  m.record(8, 9, 'car', true, false)
+  m.record(9, 8, 'transit', false, false)
+  m.record(9, 8, 'parkRide', true, false)
+  assert.match(mobilityHint(game, 8, 'transit', 'origin', 'share'), /0 of 1/)
+  assert.match(mobilityHint(game, 8, 'transit', 'destination', 'share'), /2 of 2/)
+  assert.notEqual(
+    mobilityPaint(game, 'transit', 'origin').get(8),
+    mobilityPaint(game, 'transit', 'destination').get(8),
+  )
+  assert.match(mobilityHint(game, 8, 'transit', 'destination', 'rate'), /0.2.*resident/)
+  assert.match(mobilityHint(game, 9, 'transit', 'origin', 'rate'), /0.05.*job/)
+  assert.match(mobilityHint(game, 8, 'transit', 'destination', 'volume'), /2 requests/)
+  const html = mobilityOverview(game, 'transit', 'both', 'rate')
+  assert.ok(html.indexOf('zone-id/8') < html.indexOf('zone-id/9'))
+  office.occupied = 0
+  assert.match(mobilityHint(game, 9, 'transit', 'origin', 'rate'), /No occupied jobs/)
+})
