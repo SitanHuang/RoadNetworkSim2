@@ -1,3 +1,4 @@
+import type { Policy } from '../city/growth.ts'
 import type { Deliveries } from './deliveries.ts'
 import { activeLinks } from '../region/options.ts'
 import type { City, Zone } from '../core/model.ts'
@@ -29,6 +30,10 @@ export interface Enterprise {
 const elasticity = { industry: 0.024, retail: 0.024, office: 0.083 }
 export function productivity(sector: Sector, jobs: number) {
   return ((100 + jobs) / 5000) ** elasticity[sector]
+}
+
+export function regionalCompetition({ economy, mode, pace }: Policy) {
+  return economy !== false && (mode === 'access' || mode === 'budget') && pace > 0
 }
 
 export function business(zone: Zone) {

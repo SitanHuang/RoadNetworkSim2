@@ -92,6 +92,10 @@ export class View {
   tunnel = false
   underground = false
 
+  get hideOutputTraffic() {
+    return this.layer === 'growth' && this.growthMetric === 'output' && this.detail !== 'individual'
+  }
+
   get canViewTunnels() {
     return (
       ['road', 'inspect', 'erase', 'route', 'search', 'measure'].includes(this.tool) &&
@@ -362,6 +366,7 @@ export class View {
     if (
       this.timeline === undefined &&
       cars &&
+      !this.hideOutputTraffic &&
       this.vehicles &&
       individual(this.zoom, this.detail) &&
       this.tool === 'inspect'

@@ -1,9 +1,11 @@
+import type { OutputReading } from '../economy/output.ts'
 import type { Game } from '../city/game.ts'
 import type { Market } from '../city/development.ts'
 import { landStudy, type LandReading } from './model.ts'
 import { districtStudies } from './summary.ts'
 
 type Sample = {
+  output?: OutputReading
   time: number
   // Alternating zone ID and value in tenths of a point.
   values: number[]
@@ -51,8 +53,10 @@ export class LandBook {
     for (const { district, study } of districtStudies(game)) {
       if (study.value !== undefined) districts.push([district.id, study.value])
     }
-    this.history.push({ time: this.at, values, districts })
+    const sample: Sample = { time: this.at, values, districts }
+    this.history.push(sample)
     while (this.history[0].time < this.at - 86400) this.history.shift()
+    return sample
   }
 
   change(id: number) {

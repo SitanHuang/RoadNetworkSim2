@@ -1,3 +1,4 @@
+import { overlays } from '../src/ui/map/drawing.ts'
 import { inheritedScenario } from '../src/inherited/index.ts'
 import { Game } from '../src/city/game.ts'
 import test from 'node:test'
@@ -53,4 +54,16 @@ test('the map refreshes container stacks and counts as soon as the queue changes
   assert.notEqual(backgroundSettings(view, undefined, game.sim), before)
   game.sim.dispatch.step(game.sim.time + 1800)
   assert.equal(backgroundSettings(view, undefined, game.sim), before)
+})
+
+test('automatic vehicle detail keeps the district output charts clear', () => {
+  const view = new View()
+  view.layer = 'growth'
+  view.growthMetric = 'output'
+  assert.equal(overlays(view).muted, true)
+  view.detail = 'individual'
+  assert.equal(overlays(view).muted, false)
+  view.detail = 'auto'
+  view.growthMetric = 'orders'
+  assert.equal(overlays(view).muted, false)
 })

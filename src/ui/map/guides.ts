@@ -260,7 +260,9 @@ export function updateGuides(game: Game, v: View, layers: Overlays) {
     signalText,
     v.layer,
     v.growthMetric,
-    v.layer === 'growth' && game.land.at,
+    v.layer === 'growth' &&
+      isLandMetric(v.growthMetric) &&
+      landSurvey(game, v.growthMetric).legend.join('/'),
     v.layer === 'growth' && game.revision,
     v.mobilityMetric,
     v.mobilityMeasure,

@@ -1,6 +1,6 @@
 import { valueAdded } from '../../economy/output.ts'
 import { outputOverview } from './output.ts'
-import { business } from '../../economy/enterprise.ts'
+import { business, regionalCompetition } from '../../economy/enterprise.ts'
 import { tradeOverview } from '../enterprise.ts'
 import type { Game } from '../../city/game.ts'
 import { develops } from '../../city/development.ts'
@@ -22,7 +22,7 @@ type Definition = [string, string, Scale, (r: LandReading, z: Zone, g: Game) => 
 export const landMaps = {
   output: [
     'Economic output',
-    'Daily value added is estimated in worker-days from filled jobs and productivity. Filled regional orders are included in the total.',
+    'Daily value added in worker-days includes filled regional orders. District labels show the change over the recorded survey period.',
     counts,
     (_, z) => valueAdded(z),
   ],
@@ -215,7 +215,7 @@ function survey(game: Game, metric: LandMetric, active: boolean) {
         ? '≥' + cuts[i - 1]
         : cuts[i - 1] + '–' + cuts[i]) + unit,
   ])
-  return { rows, paint, hints, labels, legend, format }
+  return { rows, paint, hints, labels, legend: rows.length ? legend : [], format }
 }
 
 const cache = new WeakMap<
@@ -232,10 +232,9 @@ export function landSurvey(game: Game, metric: LandMetric) {
   const previous = cache.get(game)
   const at = game.development.at(-1)!.time
   const readings = game.land.readings
-  const { economy, mode, pace } = game.policy
   const active =
     (metric !== 'output' && metric !== 'orders' && metric !== 'productivity') ||
-    (economy !== false && mode !== 'fixed' && mode !== 'planned' && pace > 0)
+    regionalCompetition(game.policy)
   if (
     previous?.metric === metric &&
     previous.active === active &&

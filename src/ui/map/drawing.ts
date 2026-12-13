@@ -30,6 +30,7 @@ export const flows = [
 
 export function overlays(v: View, navigating = false) {
   const muted =
+    v.hideOutputTraffic ||
     (v.tool === 'districts' && (v.layer === 'network' || v.layer === 'zones')) ||
     (!!v.comparison?.current && v.comparison.mode !== 'car') ||
     !!v.stationWalk ||

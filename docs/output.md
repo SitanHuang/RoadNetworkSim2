@@ -17,3 +17,11 @@ Each workplace is counted once, in the district containing the centroid of its z
 After opening a station, compare changes in jobs with changes in output per job. A district can gain employment at another district’s expense, so check the city total as well. Nearby workplaces may become more productive before occupancy changes.
 
 Homes and special destinations such as hospitals and schools are excluded. These estimates cannot be used as city GDP or as a measure of residents’ income. [Budget revenue](growth.md) is calculated separately.
+
+## Output history
+
+The first survey in each quarter hour is retained for up to 24 city hours. When an occupancy update is due at the same time, it is applied before the output reading is recorded. Between surveys, current output can change as jobs are filled. A gap in coverage starts a new series. If regional competition is off at a scheduled survey, the next reading starts a new series. Districts are compared using their boundaries at the time of each survey.
+
+On **Growth → Output**, the chart below a district name shows daily value added over the recorded period. The percentage gives the change since the first reading. Select a district in the table for a larger chart and the contributions from employment and productivity. Hover over a reading for its time and value.
+
+If a district grows from 80 jobs at 1.10 worker-days per job to 100 jobs at 1.20, its output rises from 88 to 120. The additional 20 jobs are valued at the average rate of 1.15, giving 23 worker-days. The increase in output per job accounts for the remaining nine. If the starting or ending job count is zero, the full change is attributed to employment. Changes in the mix of workplaces also affect output per job, so this comparison alone cannot establish the effect of a transport project.

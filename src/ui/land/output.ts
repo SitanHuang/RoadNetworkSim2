@@ -1,14 +1,27 @@
 import type { Game } from '../../city/game.ts'
 import { uses, type Zone } from '../../core/model.ts'
 import { business } from '../../economy/enterprise.ts'
-import { outputSummary } from '../../economy/output.ts'
+import { trend } from './trend.ts'
+import { signed } from '../growth.ts'
+import { outputHistory, outputChange, outputSummary } from '../../economy/output.ts'
 import { btn, clock, esc, num, row } from '../html.ts'
 
 function index(productivity: number | undefined) {
   return productivity === undefined ? '—' : (100 * productivity).toFixed(1)
 }
 
-export function districtOutput(game: Game, zones: Zone[]) {
+function historyChart(game: Game, id?: number) {
+  const series = outputHistory(game.land.history, id)
+  if (series.length < 2) return ''
+  const split = outputChange(series[0], series.at(-1)!)
+  return (
+    trend('Output history', series, 'var(--accent)') +
+    row('Change from filled jobs', signed(split.jobs)) +
+    row('Change from output per job', signed(split.productivity))
+  )
+}
+
+export function districtOutput(game: Game, id: number, zones: Zone[]) {
   if (game.policy.economy === false || !zones.some(business)) return ''
   const totals = outputSummary(zones)
   return (
@@ -16,7 +29,8 @@ export function districtOutput(game: Game, zones: Zone[]) {
     row(
       btn('land-map/productivity', 'Output per job · reference 100', 'ref'),
       index(totals.productivity),
-    )
+    ) +
+    historyChart(game, id)
   )
 }
 
@@ -59,6 +73,7 @@ export function outputOverview(game: Game, sites: Zone[]) {
     ${row('Filled jobs', num(totals.jobs))}
     ${row('Output per job · reference 100', index(totals.productivity))}
     ${row('Productivity survey', clock(game.land.at))}
+    ${historyChart(game)}
     ${btn('help/output', 'Value added and regional orders', 'ref')}
     </section>
     ${comparison(

@@ -1,5 +1,8 @@
 import { area, inside } from '../../core/geometry.ts'
-import type { City, Point } from '../../core/model.ts'
+import { regionalCompetition } from '../../economy/enterprise.ts'
+import { outputHistory } from '../../economy/output.ts'
+import type { Game } from '../../city/game.ts'
+import type { Point } from '../../core/model.ts'
 import { centroid } from '../../districts/model.ts'
 import { accent, dot, path, type Context } from '../map/drawing.ts'
 import { visibleZone } from '../map/zones.ts'
@@ -31,7 +34,50 @@ function anchor(ring: Point[]) {
 
 type Reserve = (point: Point, width: number, height: number) => boolean
 
-export function drawDistricts(ctx: Context, city: City, v: View, reserve: Reserve) {
+function drawOutput(
+  ctx: Context,
+  samples: ReturnType<typeof outputHistory>,
+  p: Point,
+  zoom: number,
+) {
+  const first = samples[0],
+    last = samples.at(-1)!
+  const values = samples.map((s) => s.value)
+  const low = Math.min(...values),
+    high = Math.max(...values)
+  // Keep small fluctuations from filling the entire plot.
+  const range = Math.max(1, high - low, high * 0.02)
+  const middle = (low + high) / 2
+  ctx.save()
+  ctx.translate(p.x, p.y)
+  ctx.scale(1 / zoom, 1 / zoom)
+  ctx.fillStyle = '#fffffff2'
+  ctx.fillRect(-51, 0, 102, 18)
+  const delta = last.value - first.value
+  ctx.fillStyle = delta < 0 ? '#9c4928' : '#195e64'
+  ctx.strokeStyle = ctx.fillStyle
+  ctx.lineWidth = 1.4
+  ctx.beginPath()
+  for (const s of samples)
+    ctx.lineTo(
+      -47 + (47 * (s.time - first.time)) / (last.time - first.time),
+      9 - (12 * (s.value - middle)) / range,
+    )
+  ctx.stroke()
+  ctx.font = '600 11px monospace'
+  ctx.textAlign = 'right'
+  const percent = first.value ? (100 * delta) / first.value : undefined
+  let label = delta > 0 ? 'New' : '0%'
+  if (percent !== undefined) {
+    const rounded = Math.round(percent * 10) / 10
+    label = (rounded > 0 ? '+' : '') + rounded.toFixed(1) + '%'
+  }
+  ctx.fillText(label, 48, 9, 44)
+  ctx.restore()
+}
+
+export function drawDistricts(ctx: Context, game: Game, v: View, reserve: Reserve) {
+  const city = game.city
   if (!city.districts?.length) return
   const active = v.tool === 'districts'
   if (!active && (!v.labels || v.tool === 'transit' || v.stationWalk)) return
@@ -60,17 +106,28 @@ export function drawDistricts(ctx: Context, city: City, v: View, reserve: Reserv
     const p = anchor(d.polygon)
     ctx.font = '600 ' + 13 / zoom + 'px "Segoe UI", Arial, sans-serif'
     const name = d.name.toUpperCase()
-    const width = ctx.measureText(name).width * zoom
+    const readings =
+      v.layer === 'growth' &&
+      v.growthMetric === 'output' &&
+      span >= 112 &&
+      !active &&
+      regionalCompetition(game.policy)
+        ? outputHistory(game.land.history, d.id)
+        : []
+    const chart = readings.length > 1
+    const width = Math.max(chart ? 102 : 0, ctx.measureText(name).width * zoom)
     if (
       (!selected && width > Math.max(60, span * 1.5)) ||
-      !reserve(p, Math.min(250, width) + 8, 20)
+      !reserve(p, Math.min(250, width) + 8, chart ? 40 : 20)
     )
       continue
     ctx.strokeStyle = '#ffffffef'
     ctx.lineWidth = 3.5 / zoom
-    ctx.strokeText(name, p.x, p.y, 250 / zoom)
+    const y = chart ? p.y - 9 / zoom : p.y
+    ctx.strokeText(name, p.x, y, 250 / zoom)
     ctx.fillStyle = selected ? '#005665' : '#2e4855'
-    ctx.fillText(name, p.x, p.y, 250 / zoom)
+    ctx.fillText(name, p.x, y, 250 / zoom)
+    if (chart) drawOutput(ctx, readings, p, zoom)
   }
   ctx.restore()
 }

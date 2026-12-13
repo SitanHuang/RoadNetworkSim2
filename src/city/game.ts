@@ -1,6 +1,7 @@
 import { propose, type Proposal } from '../settlement/plan.ts'
 import { affordable, construct, type Settlement } from '../settlement/build.ts'
-import { compete } from '../economy/enterprise.ts'
+import { outputReading } from '../economy/output.ts'
+import { compete, regionalCompetition } from '../economy/enterprise.ts'
 import { LandBook } from '../land/history.ts'
 import { exportRoadHistory, importRoadHistory } from './road-history.ts'
 import { copyDevelopment, growthBalance } from './development.ts'
@@ -87,19 +88,24 @@ export class Game {
   }
 
   measureLand() {
+    this.updateDevelopment(0)
+  }
+
+  private updateDevelopment(developmentSeconds: number) {
     const before = this.land.readings
-    this.land.measure(this)
+    const sample = this.land.measure(this)
     if (before !== this.land.readings) this.updateMarkets()
+    if (developmentSeconds)
+      grow(this.city, this.policy, developmentSeconds, this.access, this.land.readings)
+    if (sample) {
+      const output = outputReading(this.city.zones, (id) => this.sim.districtTrips.districtFor(id))
+      if (output) sample.output = output
+    }
   }
 
   updateMarkets() {
     this.sim.demand.external.freight.invalidate()
-    if (
-      this.policy.economy !== false &&
-      this.policy.mode !== 'planned' &&
-      this.policy.mode !== 'fixed' &&
-      this.policy.pace
-    )
+    if (regionalCompetition(this.policy))
       compete(this.city, this.land.readings, this.land.at, this.sim.deliveries)
     else for (const zone of this.city.zones) delete zone.enterprise
   }
@@ -109,8 +115,7 @@ export class Game {
     this.sim.step(this.scale, false, this.policy.demandMinute)
     if (this.sim.tick % (300 / dt) === 0) {
       this.refreshAccess()
-      this.measureLand()
-      grow(this.city, this.policy, 300, this.access, this.land.readings)
+      this.updateDevelopment(300)
       this.development.push(observation(this.city, this.sim.time))
       if (this.development.length > 289) this.development.shift()
       updateExternalDemand(this.city)

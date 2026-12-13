@@ -277,7 +277,7 @@ export function drawLabels(ctx: Context, game: Game, v: View, roads: Road[], lay
   }
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
-  drawDistricts(ctx, game.city, v, reserve)
+  drawDistricts(ctx, game, v, reserve)
   if (!v.underground) drawZoneLabels(ctx, game, v, layers, reserve)
   drawRoadLabels(ctx, game, v, roads, layers, reserve)
   drawJunctionLabels(ctx, game, v, layers)

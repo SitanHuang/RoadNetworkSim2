@@ -8,7 +8,7 @@ import { speed } from './network.ts'
 import type { Walker } from './model.ts'
 
 export function walkerHit(game: Game, v: View, p: Point) {
-  if (!v.vehicles || v.zoom < 0.2) return
+  if (!v.vehicles || v.hideOutputTraffic || v.zoom < 0.2) return
   const { walk, time } = game.sim
   const positions = walk.positions(time + v.fraction)
   let best = 5,

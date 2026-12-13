@@ -78,7 +78,7 @@ export function districtStudy(game: Game, id: number, zones: Zone[]) {
  ${row(link('value', 'Land value'), d.value.toFixed(1) + ' · city 100')}
  ${row(link('pressure', 'Pressure'), percent(d.pressure!))}
  ${row(link('daytime', 'Daytime population'), num(d.daytime))}
- ${districtOutput(game, zones)}
+ ${districtOutput(game, id, zones)}
  ${row(link('vacancy', 'Vacant · residents / jobs'), num(d.vacantHomes) + ' / ' + num(d.vacantJobs))}
  ${row(link('potential', 'Expansion · residents / jobs'), num(d.potentialHomes) + ' / ' + num(d.potentialJobs))}
  ${row('Abandoned zones', num(d.abandoned))}
