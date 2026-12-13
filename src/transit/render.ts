@@ -1,6 +1,5 @@
 import type { Game } from '../city/game.ts'
 import type { Car } from '../core/driving.ts'
-import { at } from '../core/geometry.ts'
 import type { Point } from '../core/model.ts'
 import { bounds } from '../core/space.ts'
 import type { Bounds } from '../core/space.ts'
@@ -39,7 +38,7 @@ export function busCars(game: Game, runs: RunFrame[]) {
 }
 
 type Pose = { point: Point; angle: number }
-function position(
+export function busPose(
   game: Game,
   v: View,
   run: RunFrame,
@@ -47,21 +46,15 @@ function position(
   car: Car | undefined,
   fraction: number,
 ): Pose {
-  const { network } = game.sim.transit
-  const stops = network.patterns.get(line.id * run.direction)!.stops
-  const a = network.stops.get(stops[run.index])!,
-    b = network.stops.get(stops[run.index + 1])!
-  const angle = Math.atan2(b.y - a.y, b.x - a.x)
-  if (run.status === 'boarding') return { point: a, angle }
-  if (!car) return { point: a, angle }
-  const edge = game.sim.graph.edges.get(car.path[0])!
-  const point = v.locate(game, car, fraction)
-  const d = Math.min(edge.length, car.x + fraction * car.speed)
-  const ahead = at(
-    edge.road.points,
-    edge.id > 0 ? Math.min(d + 2, edge.length) : Math.max(0, edge.length - d - 2),
-  )
-  return { point, angle: Math.atan2(ahead.y - point.y, ahead.x - point.x) }
+  if (car && run.status !== 'boarding') {
+    const { x, y, a } = v.pose(game, car, fraction)
+    return { point: { x, y }, angle: a }
+  }
+  const { graph, transit } = game.sim
+  const pattern = transit.network.patterns.get(line.id * run.direction)!
+  const point = transit.network.stops.get(pattern.stops[run.index])!
+  const outgoing = graph.edges.get(pattern.paths[run.index][0])!
+  return { point, angle: outgoing.start }
 }
 
 function vehicle(
@@ -77,7 +70,7 @@ function vehicle(
   const bus = mode === 'bus'
   const length = Math.max(bus ? 10 : 2, size * zoom)
   const height = Math.max(show ? 5 : 4, zoom * 3)
-  ctx.translate(0, bus ? 2 : Math.max(0, 2 - 2.4 * zoom))
+  if (!bus) ctx.translate(0, Math.max(0, 2 - 2.4 * zoom))
   ctx.beginPath()
   ctx.roundRect(-length / 2, -height / 2, length, height, head ? [0.5, 3, 3, 0.5] : 0.5)
   ctx.strokeStyle = '#fff'
@@ -424,7 +417,7 @@ export function drawTransit(ctx: CanvasRenderingContext2D, game: Game, v: View, 
         continue
       const train =
         line.mode === 'bus'
-          ? [{ ...position(game, v, run, line, cars?.get(run.id), fraction), length: 11 }]
+          ? [{ ...busPose(game, v, run, line, cars?.get(run.id), fraction), length: 11 }]
           : trainCars(pattern, run, game.sim.time + fraction)
       const middle = train[Math.floor(train.length / 2)]
       if (selectedRun === run)
