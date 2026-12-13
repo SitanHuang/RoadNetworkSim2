@@ -1,3 +1,4 @@
+import { densityPlan } from './density.ts'
 import type { Game } from './game.ts'
 import type { Zone } from '../core/model.ts'
 import { area } from '../core/geometry.ts'
@@ -28,9 +29,10 @@ export function developmentReport(game: Game) {
   let building = 0
   for (const zone of game.city.zones) {
     const access = game.access.get(zone.id) ?? 0
-    const plan = growthTarget(zone, game.policy, balance, access)
+    const zoning = densityPlan(game.city, zone)
+    const plan = growthTarget(zone, game.policy, balance, access, zoning)
     if (!plan) continue
-    const change = projectedChange(zone, game.policy, balance, access)
+    const change = projectedChange(zone, game.policy, balance, access, zoning)
     const total = zone.use === 'housing' ? residents : jobs
     total.capacity += zone.capacity
     total.change += change

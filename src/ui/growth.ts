@@ -1,3 +1,4 @@
+import { densityPlan } from '../city/density.ts'
 import { growthBalance, growthTarget, phaseSeconds, projectedChange } from '../city/development.ts'
 import type { Game } from '../city/game.ts'
 import type { Zone } from '../core/model.ts'
@@ -12,8 +13,10 @@ export function growthPanel(game: Game, zone: Zone) {
   const { policy } = game
   const labour = growthBalance(game.city)
   const reach = game.access.get(zone.id)
-  const plan = growthTarget(zone, policy, labour, reach)
+  const zoning = densityPlan(game.city, zone)
+  const plan = growthTarget(zone, policy, labour, reach, zoning)
   if (!plan) return ''
+  if (plan.status === 'held') return row('Development', 'Held by district')
   if (policy.mode === 'fixed' || !policy.pace)
     return row('Development', policy.mode === 'fixed' ? 'Held' : 'Paused at 0×')
 
@@ -30,7 +33,7 @@ export function growthPanel(game: Game, zone: Zone) {
     ceiling: 'At density limit',
     building: progress + '% built',
   }
-  const change = projectedChange(zone, policy, labour, reach)
+  const change = projectedChange(zone, policy, labour, reach, zoning)
   const losses = [
     ['Access', plan.accessLoss],
     [jobs, plan.balanceLoss],

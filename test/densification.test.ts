@@ -19,6 +19,9 @@ function neighbourhood() {
     'office',
     1,
   )
+  // The original access tiers apply where no density has been assigned.
+  delete home.density
+  delete work.density
   home.capacity = 100
   home.occupied = 90
   work.capacity = 55

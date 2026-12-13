@@ -1,3 +1,4 @@
+import { densityPlan } from './density.ts'
 import { Random } from '../core/demand.ts'
 import { type Market, growthBalance, growthTarget, phaseSeconds } from './development.ts'
 import type { City } from '../core/model.ts'
@@ -26,7 +27,13 @@ export function prepare(
     const labour = growthBalance(city)
     for (const zone of city.zones) {
       const progress = Math.floor(phases.draw() * phaseSeconds)
-      const plan = growthTarget(zone, game.policy, labour, game.access.get(zone.id))
+      const plan = growthTarget(
+        zone,
+        game.policy,
+        labour,
+        game.access.get(zone.id),
+        densityPlan(city, zone),
+      )
       if (plan?.status === 'building') zone.construction = progress
     }
   }

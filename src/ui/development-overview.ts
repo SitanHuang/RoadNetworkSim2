@@ -5,7 +5,7 @@ import { uses } from '../core/model.ts'
 import { btn, clock, esc, num, row, tabs } from './html.ts'
 import { signed } from './growth.ts'
 
-type District = ReturnType<typeof developmentReport>['districts'][number]
+type ZoneReport = ReturnType<typeof developmentReport>['districts'][number]
 const labels = {
   forecast: 'Next hour',
   construction: 'Construction',
@@ -43,7 +43,7 @@ export const growthColours = {
 } as const
 
 type Report = ReturnType<typeof developmentReport>
-const reports = new WeakMap<Game, { key: string; report: Report; byId: Map<number, District> }>()
+const reports = new WeakMap<Game, { key: string; report: Report; byId: Map<number, ZoneReport> }>()
 
 function current(game: Game) {
   const { mode, market, pace, densify, balance } = game.policy
@@ -72,16 +72,16 @@ export function growthPaint(game: Game, metric: GrowthMetric) {
 
 const details = {
   forecast:
-    'Projected change in residents or jobs as a share of capacity. Districts are ranked by the number of people moving in or out.',
+    'Projected change in residents or jobs as a share of capacity. Zones are ranked by the number of people moving in or out.',
   construction:
-    'Progress towards adding floor space. Select a district to see its current constraints and density limit.',
+    'Progress towards adding floor space. Select a zone to see its current constraints and density limit.',
   access:
-    'Homes are scored by access to jobs and services, and workplaces by access to residents. Select a district to compare travel costs. Construction requires 80% access.',
+    'Homes are scored by access to jobs and services, and workplaces by access to residents. Select a zone to compare travel costs. Construction requires 80% access.',
   density:
-    'Residents in housing districts or occupied jobs in workplaces per hectare. Special destinations are excluded.',
+    'Residents in housing zones or occupied jobs in workplaces per hectare. Special destinations are excluded.',
 }
 
-function value(d: District, metric: GrowthMetric) {
+function value(d: ZoneReport, metric: GrowthMetric) {
   if (metric === 'access') return (Math.floor(d.access * 1000) / 10).toFixed(1) + '%'
   if (metric === 'density') return num(d.density) + '/ha'
   if (metric === 'forecast') return signed(d.change)
@@ -95,10 +95,11 @@ function value(d: District, metric: GrowthMetric) {
     disabled: 'Off',
     locked: 'Locked',
     paused: 'Paused',
+    held: 'District hold',
   }[d.plan.status]
 }
 
-function rank(d: District, metric: GrowthMetric) {
+function rank(d: ZoneReport, metric: GrowthMetric) {
   switch (metric) {
     case 'forecast':
       return Math.abs(d.change)
@@ -198,5 +199,5 @@ export function developmentOverview(game: Game, metric: GrowthMetric) {
   ${game.policy.mode === 'fixed' || !game.policy.pace ? '<p>Occupancy and construction are held.</p>' : ''}</section>
   <div class="head"><h1>Recorded change</h1><span class="mono">5 min · up to 24 h</span></div>
   ${trend}
-  <table class="growth-ranking"><thead><tr><th>District</th><th>In use</th><th>${labels[metric]}</th></tr></thead><tbody>${entries.join('')}</tbody></table></div>`
+  <table class="growth-ranking"><thead><tr><th>Zone</th><th>In use</th><th>${labels[metric]}</th></tr></thead><tbody>${entries.join('')}</tbody></table></div>`
 }

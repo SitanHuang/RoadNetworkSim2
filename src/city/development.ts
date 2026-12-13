@@ -1,3 +1,4 @@
+import { densities, type DensityPlan } from './density.ts'
 import type { City, Use, Zone } from '../core/model.ts'
 import { area } from '../core/geometry.ts'
 import type { Policy } from './growth.ts'
@@ -53,6 +54,7 @@ type Balance = ReturnType<typeof growthBalance>
 type ConstructionStatus =
   | 'locked'
   | 'disabled'
+  | 'held'
   | 'paused'
   | 'debt'
   | 'access'
@@ -79,7 +81,13 @@ function constructionStatus(
   return 'building'
 }
 
-export function growthTarget(zone: Zone, policy: Policy, balance: Balance, access?: number) {
+export function growthTarget(
+  zone: Zone,
+  policy: Policy,
+  balance: Balance,
+  access?: number,
+  density: DensityPlan = zone.density,
+) {
   const floor = floorSpace[zone.use]
   const planned = policy.mode === 'planned'
   if (!floor || (!planned && access === undefined)) return
@@ -90,9 +98,25 @@ export function growthTarget(zone: Zone, policy: Policy, balance: Balance, acces
   const supported = planned ? capacity : reachable * Math.min(1, 1.25 * demand)
   const debt = policy.mode === 'budget' && policy.balance < 0
   const target = debt ? Math.min(supported, occupied) : supported
-  const tier = reach >= 0.96 ? 2 : reach >= 0.9 ? 1 : 0
+  const tier =
+    density && density !== 'hold'
+      ? densities.indexOf(density)
+      : reach >= 0.96
+        ? 2
+        : reach >= 0.9
+          ? 1
+          : 0
   const floorArea = area(zone.polygon) * floor.ratios[tier]
   const limit = Math.max(capacity, Math.min(1_000_000, Math.floor(floorArea / floor.perPlace)))
+  if (density === 'hold')
+    return {
+      target: occupied,
+      accessLoss: 0,
+      balanceLoss: 0,
+      budgetLoss: 0,
+      limit: capacity,
+      status: 'held' as const,
+    }
   return {
     target,
     accessLoss: capacity - reachable,
@@ -109,9 +133,10 @@ export function advanceZone(
   seconds: number,
   balance: Balance,
   access?: number,
+  density: DensityPlan = zone.density,
 ) {
-  if (policy.mode === 'fixed' || !policy.pace) return
-  const plan = growthTarget(zone, policy, balance, access)
+  if (policy.mode === 'fixed' || !policy.pace || density === 'hold') return
+  const plan = growthTarget(zone, policy, balance, access, density)
   if (!plan) return
   const elapsed = seconds * policy.pace
   const gap = plan.target - zone.occupied
@@ -130,9 +155,15 @@ export function advanceZone(
   }
 }
 
-export function projectedChange(zone: Zone, policy: Policy, balance: Balance, access?: number) {
+export function projectedChange(
+  zone: Zone,
+  policy: Policy,
+  balance: Balance,
+  access?: number,
+  density: DensityPlan = zone.density,
+) {
   // Hold access, labour supply and the budget constant during the forecast.
   const projected = { ...zone }
-  for (let i = 0; i < 12; i++) advanceZone(projected, policy, 300, balance, access)
+  for (let i = 0; i < 12; i++) advanceZone(projected, policy, 300, balance, access, density)
   return projected.occupied - zone.occupied
 }

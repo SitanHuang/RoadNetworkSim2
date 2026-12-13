@@ -1,3 +1,4 @@
+import { type Density, densities, densityPlan, frontagePlan, initialCapacity } from './density.ts'
 import type { City, Kind, Point, Road, Use, Zone } from '../core/model.ts'
 import { type Market, advanceZone, develops, growthBalance, workerShare } from './development.ts'
 import { nameDistrict } from './names.ts'
@@ -22,19 +23,6 @@ export type Policy = {
 
 const DAY = 86400
 
-// Occupants per hectare at low density, multiplied by intensity for medium and high density.
-const perHectare: Record<Use, number> = {
-  housing: 30,
-  office: 60,
-  retail: 25,
-  industry: 20,
-  school: 60,
-  stadium: 200,
-  airport: 20,
-  leisure: 15,
-  hospital: 60,
-}
-const intensity = [1, 3, 8]
 const tax: Partial<Record<Use, number>> = { housing: 10, office: 15, retail: 12, industry: 12 }
 
 const perLaneMetre: Record<Kind, number> = { street: 50, avenue: 60, highway: 100, ramp: 80 }
@@ -76,14 +64,21 @@ export function grow(city: City, policy: Policy, seconds: number, access: Map<nu
     policy.balance += ((income - maintenance) * seconds) / DAY
   }
   const balance = growthBalance(city)
-  for (const zone of city.zones) advanceZone(zone, policy, seconds, balance, access.get(zone.id))
+  for (const zone of city.zones)
+    advanceZone(zone, policy, seconds, balance, access.get(zone.id), densityPlan(city, zone))
 }
 
 export function district(city: City, polygon: Point[], use: Use, density: number): Zone {
-  const capacity = Math.max(
-    1,
-    Math.round((area(polygon) / 10000) * perHectare[use] * intensity[density - 1]),
-  )
+  const preset = densities[density - 1]
+  const inherited = !preset && develops(use) ? frontagePlan(city, polygon) : undefined
+  const tier = preset ?? (inherited && inherited !== 'hold' ? inherited : 'medium')
+  const zone = createZone(city, polygon, use, tier)
+  if (preset && develops(use)) zone.density = preset
+  return zone
+}
+
+function createZone(city: City, polygon: Point[], use: Use, tier: Density) {
+  const capacity = initialCapacity(polygon, use, tier)
   const id = city.next++
   const occupied = develops(use) ? Math.round(capacity * 0.4) : capacity
   const zone: Zone = { id, name: `${uses[use]} ${id}`, use, polygon, capacity, occupied }
@@ -94,7 +89,7 @@ export function district(city: City, polygon: Point[], use: Use, density: number
 
 export function frontage(city: City, road: Road, use: Use, density: number, side: 1 | -1): Zone {
   if (!local(road)) throw new Error('Choose a street or avenue at ground level.')
-  const polygons = strips(city, road, density, side, false)
+  const polygons = strips(city, road, density || 2, side, false)
   if (!polygons.length) throw new Error('Choose a longer, dry stretch of road.')
   return polygons
     .map((polygon) => {
@@ -111,14 +106,17 @@ function local(road: Road) {
 
 // Shops and offices go on avenues and homes on streets after the functional road hierarchy,
 // unless workers or jobs would then exceed the other by more than half citywide. Industry is left to
-// drawn districts since it is usually kept apart from homes.
+// drawn zones since it is usually kept apart from homes.
 export function develop(city: City, roads: Road[]) {
   for (const road of roads) {
     if (!local(road)) continue
     const density = road.kind === 'avenue' ? 2 : 1
     for (const side of [1, -1] as const) {
       for (const polygon of strips(city, road, density, side, true)) {
-        const zone = district(city, polygon, pick(city, road.kind === 'avenue'), density)
+        const plan = frontagePlan(city, polygon)
+        if (plan === 'hold') continue
+        const initial = plan ?? densities[density - 1]
+        const zone = createZone(city, polygon, pick(city, road.kind === 'avenue'), initial)
         zone.frontage = road.id
         zone.automatic = true
       }
@@ -138,7 +136,7 @@ function pick(city: City, avenue: boolean): Use {
 }
 
 // Test roughly one lot at a time and join consecutive available parcels. A short
-// inlet or an existing district need only interrupt part of a street side.
+// inlet or an existing zone need only interrupt part of a street side.
 function strips(city: City, road: Road, density: number, side: 1 | -1, automatic: boolean) {
   const lanes = road.oneWay ? road.lanes : 2 * road.lanes
   const near = (lanes * laneWidth) / 2 + verge,
