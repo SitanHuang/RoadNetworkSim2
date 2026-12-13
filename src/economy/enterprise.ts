@@ -1,3 +1,5 @@
+import type { Deliveries } from './deliveries.ts'
+import { activeLinks } from '../region/options.ts'
 import type { City, Zone } from '../core/model.ts'
 import type { LandAccess } from '../land/access.ts'
 
@@ -9,6 +11,10 @@ export interface Enterprise {
   origin?: number
   mean: number
   variance: number
+  survey?: { mean: number; variance: number }
+  delivered: number
+  failed: number
+  observedSeconds?: number
   sampled: number
   /** Regional orders per day, in units of one typical worker's output. */
   awarded: number
@@ -33,16 +39,49 @@ function service(previous: Enterprise | undefined, sample: LandAccess, time: num
   if (!previous || !sample.gateway || previous.gateway !== sample.gateway)
     return { mean: cost, variance: 0 }
   const weight = 1 - Math.exp(-Math.max(0, time - previous.sampled) / 7200)
-  const delta = cost - previous.mean
+  const last = previous.survey ?? previous
+  const delta = cost - last.mean
   return {
-    mean: previous.mean + weight * delta,
-    variance: (1 - weight) * (previous.variance + weight * delta ** 2),
+    mean: last.mean + weight * delta,
+    variance: (1 - weight) * (last.variance + weight * delta ** 2),
+  }
+}
+
+// Four equivalent trips keep a single delivery from deciding a small site's bids.
+function reliability(
+  survey: { mean: number; variance: number },
+  actual?: ReturnType<Deliveries['summary']>,
+) {
+  const { count, seconds, squares, failed } = actual ?? {
+    count: 0,
+    seconds: 0,
+    squares: 0,
+    failed: 0,
+  }
+  const n = 4 + count
+  const mean = (4 * survey.mean + seconds) / n
+  const variance = Math.max(0, (4 * (survey.mean ** 2 + survey.variance) + squares) / n - mean ** 2)
+  const cost = mean + 0.58 * Math.sqrt(variance)
+  return {
+    attraction: (Math.exp(-cost / 900) * n) / (n + failed),
+    stats: {
+      mean,
+      variance,
+      delivered: count,
+      failed,
+      observedSeconds: count ? seconds / count : undefined,
+    },
   }
 }
 
 // A finite pool of orders is divided between local sites and an outside
 // supplier. Served orders cannot exceed the workforce at the winning site.
-export function compete(city: City, readings: ReadonlyMap<number, LandAccess>, time: number) {
+export function compete(
+  city: City,
+  readings: ReadonlyMap<number, LandAccess>,
+  time: number,
+  deliveries?: Deliveries,
+) {
   const pools = new Map<string, { outside: number; total: number; size: number }>()
   const sites: {
     zone: Zone
@@ -51,7 +90,9 @@ export function compete(city: City, readings: ReadonlyMap<number, LandAccess>, t
     pool: { outside: number; total: number; size: number }
   }[] = []
   const gateways = new Map(city.nodes.filter((n) => n.gateway).map((n) => [n.id, n.gateway!]))
-  const regional = (city.markets ?? []).reduce((sum, m) => sum + m.inbound + m.outbound, 0)
+  const regional = (city.markets ?? [])
+    .filter((m) => activeLinks(city, m).length)
+    .reduce((sum, m) => sum + m.inbound + m.outbound, 0)
   const linked = new Set(
     city.markets?.flatMap((m) => m.links.filter((l) => l.kind === 'road').map((l) => l.ref)),
   )
@@ -69,12 +110,15 @@ export function compete(city: City, readings: ReadonlyMap<number, LandAccess>, t
     const factory = sector === 'industry'
     const gateway = factory ? a.gateway : undefined
     const gate = gateway ? gateways.get(gateway) : undefined
-    const { mean, variance } = service(business(zone), a, time)
+    const survey = service(business(zone), a, time)
     const efficiency = productivity(sector, a.jobs)
-    const reliability = mean + Math.sqrt(variance)
+    const delivery = reliability(
+      survey,
+      gateway ? deliveries?.summary(zone.id, gateway, time) : undefined,
+    )
     const catchment = sector === 'retail' ? a.customers : a.workers
     const access = catchment / (catchment + 1200)
-    const attraction = factory ? (gate ? Math.exp(-reliability / 900) : 0) : access
+    const attraction = factory ? (gate ? delivery.attraction : 0) : access
     const weight = zone.capacity * efficiency ** 4 * attraction * (0.3 + 0.7 * access)
     const key = sector + '-' + (gateway ?? 0)
     let pool = pools.get(key)
@@ -93,8 +137,8 @@ export function compete(city: City, readings: ReadonlyMap<number, LandAccess>, t
       productivity: efficiency,
       gateway,
       origin: factory ? a.freightOrigin : undefined,
-      mean,
-      variance,
+      survey,
+      ...delivery.stats,
       sampled: time,
       awarded: 0,
       orders: 0,

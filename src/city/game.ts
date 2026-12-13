@@ -125,7 +125,7 @@ export class Game {
       this.policy.mode !== 'fixed' &&
       this.policy.pace
     )
-      compete(this.city, this.land.readings, this.land.at)
+      compete(this.city, this.land.readings, this.land.at, this.sim.deliveries)
     else for (const zone of this.city.zones) delete zone.enterprise
   }
 

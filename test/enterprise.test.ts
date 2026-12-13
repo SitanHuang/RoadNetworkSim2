@@ -1,3 +1,4 @@
+import { Deliveries } from '../src/economy/deliveries.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { emptyCity } from '../src/core/model.ts'
@@ -64,6 +65,7 @@ test('a road export order is lost to outside competitors if freight is barred', 
 test('repeated swings in delivery time lose orders relative to a stable route with the same mean', () => {
   const { city, game, factory } = works()
   const sample = game.land.readings.get(factory.id)!
+  factory.occupied = factory.capacity
   for (let i = 0; i < 50; i++) {
     sample.freight = Math.exp(-600 / 1200)
     compete(city, game.land.readings, i * 900)
@@ -108,4 +110,46 @@ test('a site adjoining the gateway still dispatches on a real section', () => {
   game.measureLand()
   assert.equal(factory.enterprise!.gateway, city.nodes[1].id)
   assert.equal(factory.enterprise!.origin, city.nodes[0].id)
+})
+
+test('delivery failures and observed slow trucks reduce awards for the next survey', () => {
+  const { city, game, factory } = works()
+  const initial = factory.enterprise!
+  const deliveries = new Deliveries()
+  for (let i = 0; i < 12; i++)
+    deliveries.record(factory.id, initial.gateway!, game.sim.time, i < 10 ? 1200 : undefined)
+  compete(city, game.land.readings, game.sim.time + 900, deliveries)
+  assert.ok(factory.enterprise!.awarded < initial.awarded * 0.7)
+  assert.equal(factory.enterprise!.delivered, 10)
+  assert.equal(factory.enterprise!.failed, 2)
+  const copy = new Deliveries()
+  copy.restore(JSON.parse(JSON.stringify(deliveries.save())))
+  assert.deepEqual(
+    copy.summary(factory.id, initial.gateway!, game.sim.time + 901),
+    deliveries.summary(factory.id, initial.gateway!, game.sim.time + 901),
+  )
+  assert.equal(copy.summary(factory.id, initial.gateway!, game.sim.time + 86401).count, 0)
+})
+test('the survey traces a legal freight route over each part of the network', () => {
+  const { game, factory } = works()
+  const { freightPath } = game.land.readings.get(factory.id)!
+  const edges = freightPath!.map((id) => game.sim.graph.edges.get(id)!)
+  assert.ok(edges.length)
+  assert.equal(edges[0].from.id, factory.enterprise!.origin)
+  assert.equal(edges.at(-1)!.to.id, factory.enterprise!.gateway)
+  for (let i = 1; i < edges.length; i++) assert.ok(edges[i - 1].next.includes(edges[i]))
+})
+test('a completed outbound truck contributes its elapsed travel time after a reload', () => {
+  const { game, factory } = works()
+  const sim = game.sim
+  const trip = sim.demand
+    .generate(sim.time, 3600, 10, new Random(19))
+    .find((t) => t.purpose === 'Export')!
+  sim.pending.push(trip)
+  for (let i = 0; i < 2400 && !sim.completed; i++) sim.step(0)
+  const copy = Game.load(JSON.parse(JSON.stringify(game.save())))
+  const row = copy.sim.deliveries.summary(factory.id, trip.target, copy.sim.time)
+  assert.equal(row.count, 1)
+  assert.equal(row.failed, 0)
+  assert.ok(row.seconds > 30)
 })

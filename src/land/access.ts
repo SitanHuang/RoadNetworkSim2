@@ -9,6 +9,8 @@ import { surroundings } from './surroundings.ts'
 export interface LandAccess {
   gateway?: number
   freightOrigin?: number
+  freightPath?: number[]
+  bottleneck?: { road: number; seconds: number }
   jobs: number
   workers: number
   customers: number

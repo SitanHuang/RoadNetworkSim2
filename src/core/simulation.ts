@@ -29,6 +29,7 @@ import type { Car, Traffic } from './driving.ts'
 import { lossLog, recordLoss } from './losses.ts'
 import type { Reason } from './losses.ts'
 import { History } from './history.ts'
+import { Deliveries } from '../economy/deliveries.ts'
 import { Residents } from '../residents/book.ts'
 import { Commutes } from './commutes.ts'
 import { DistrictTrips, type JourneyLog } from './district-trips.ts'
@@ -69,6 +70,7 @@ export class Simulation {
   districtTrips: DistrictTrips
   entryHistory: EntryHistory
   commutes: Commutes
+  readonly deliveries = new Deliveries()
   readonly residents: Residents
   matches = new MatchVisits()
   private heldDemand = false
@@ -220,6 +222,13 @@ export class Simulation {
     if (car.holdsParking && this.mobility.release(car.destination)) {
       this.mobility.reserve(car.destination, parkedUntil(car, this.time + dt))
     }
+    if (car.purpose === 'Export' && !car.trial)
+      this.deliveries.record(
+        car.source,
+        -car.destination,
+        this.time + dt,
+        this.time + dt - car.start,
+      )
     this.observeTrip?.(car, this.time + dt)
     this.transit.finish(car, this.time + dt, true, this.journeys)
     if (car.busRun !== undefined || car.parkRide !== undefined) return
@@ -230,6 +239,8 @@ export class Simulation {
 
   private fail(trip: Trip, reason: Reason) {
     if (trip.holdsParking) this.mobility.release(trip.destination)
+    if (trip.purpose === 'Export' && !trip.trial)
+      this.deliveries.record(trip.source, -trip.destination, this.time)
     this.observeTrip?.(trip, undefined)
     this.transit.finish(trip, this.time, false)
     if (trip.busRun !== undefined || trip.parkRide !== undefined) return
@@ -760,6 +771,7 @@ export class Simulation {
       attendance: this.demand.calendar.attendance,
       history: this.history.save(),
       commutes: this.commutes.save(),
+      deliveries: this.deliveries.save(),
       residents: this.residents.save(),
       matchSince: this.matches.since,
       matches: this.matches.save(),
@@ -800,6 +812,7 @@ export class Simulation {
     this.losses.entryByOrigin ??= {}
     this.history = History.restore(this.time, state.history)
     this.commutes.restore(state.commutes)
+    this.deliveries.restore(state.deliveries)
     this.residents.restore(state.residents)
     this.matches = MatchVisits.restore(state.matches)
     this.matches.since = state.matchSince

@@ -83,10 +83,15 @@ export function driving(city: City, sim: Simulation) {
     const { end, offset, to, delay } = reverse ? backward : forward
     const incident = reverse ? graph.incoming : graph.outgoing
     const terminal = mask === bits.truck ? new Map<number, number>() : undefined
-    function offer(i: number, time: number, root: number) {
+    const first = terminal && new Map<number, number>()
+    const next = terminal && new Int32Array(edges.length)
+    function offer(i: number, time: number, root: number, via = -1) {
       if (forbidden[i] & mask) return
       const cost = time + weights[i]
-      if (cost <= 5400 && cost < open.cost[i]) open.offer(i, cost, 0, root)
+      if (cost <= 5400 && cost < open.cost[i]) {
+        open.offer(i, cost, 0, root)
+        if (next) next[i] = via
+      }
     }
     for (const { id, seconds } of starts) {
       times[slots.get(id)!] = seconds
@@ -98,15 +103,22 @@ export function driving(city: City, sim: Simulation) {
       if (cost < times[end[i]]) {
         times[end[i]] = cost
         terminal?.set(end[i], open.parent[i])
+        first?.set(end[i], i)
       }
-      for (let j = offset[i]; j < offset[i + 1]; j++) offer(to[j], cost + delay[j], open.parent[i])
+      for (let j = offset[i]; j < offset[i + 1]; j++)
+        offer(to[j], cost + delay[j], open.parent[i], i)
     }
     const lookup = (ends: Gate[]) => {
       let best = Infinity
       for (const { id, seconds } of ends) best = Math.min(best, seconds + times[slots.get(id)!])
       return best
     }
-    return Object.assign(lookup, { terminal })
+    function path(slot: number) {
+      const ids: number[] = []
+      for (let i = first?.get(slot) ?? -1; i >= 0; i = next![i]) ids.push(edges[i].id)
+      return ids
+    }
+    return Object.assign(lookup, { terminal, path })
   }
   const gateways = city.nodes.filter((n) => n.gateway).map((n) => ({ id: n.id, seconds: 0 }))
   const trucks = travel(gateways, true, bits.truck)
@@ -119,7 +131,18 @@ export function driving(city: City, sim: Simulation) {
       const entry = entries.find((e) => trucks([e]) === trucks(entries))
       if (!entry) return {}
       const gateway = trucks.terminal?.get(slots.get(entry.id)!)
-      return gateway ? { gateway, freightOrigin: entry.id } : {}
+      if (!gateway) return {}
+      const freightPath = trucks.path(slots.get(entry.id)!)
+      let bottleneck
+      for (const [i, id] of freightPath.entries()) {
+        const edge = graph.edges.get(id)!
+        const next = graph.edges.get(freightPath[i + 1])
+        const seconds =
+          congestion(edge) + edge.disruption + (next ? edge.penalty[edge.next.indexOf(next)] : 0)
+        if (seconds >= 1 && seconds > (bottleneck?.seconds ?? 0))
+          bottleneck = { road: edge.road.id, seconds }
+      }
+      return { gateway, freightOrigin: entry.id, freightPath, bottleneck }
     },
     freight: (z: Zone) =>
       gateways.length ? trucks(z.use === 'industry' ? exports(z) : gates(z, 'truck')) : Infinity,
