@@ -46,6 +46,10 @@ test('search resolves player questions, control names and diagnostic messages in
   for (const [query, page] of Object.entries({
     'how to build platforms like in Chicago': 'stations',
     'differences between regional and metro': 'transit',
+    'right on red': 'junctions',
+    'U-turn': 'junctions',
+    intercity: 'region',
+    'outside minutes': 'region',
     headway: 'schedule',
     'Exit full': 'traffic',
     'empty line': 'riders',

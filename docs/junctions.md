@@ -8,6 +8,18 @@ Under **Priority**, each arrival can inherit the axis rule, take priority, yield
 
 For a 60 s cycle with a 60% main share, main traffic gets 33 s of green and cross traffic gets 21 s. Each group gives up 3 s for clearance. The offset is added to the simulation clock before taking the remainder modulo the cycle, so a larger offset advances the phase. The vertical line marks the current phase and the amber strips mark times when both groups are held. This combines the separate change and clearance intervals discussed in [FHWA's Traffic Signal Timing Manual, chapter 5](https://ops.fhwa.dot.gov/publications/fhwahop08024/chapter5.htm) into a fixed game interval.
 
+## Right turns on red
+
+At a signal, permitted right turns may proceed after stopping unless the incoming road is listed in `noRightOnRed`. This default also applies to earlier saves. The directional rule follows the approach when a section is split. An exit ban or lane restriction still applies. The stop and yield behaviour is based on the [FHWA MUTCD, 11th edition, section 4A.03](https://mutcd.fhwa.dot.gov/pdfs/11th_Edition/mutcd11thedition.pdf#page=684). The timing constants are simulation assumptions.
+
+A vehicle must be stationary at the line for at least one second. Entry remains blocked during clearance. Before entry, the [priority check](../src/junctions/priority.ts) accounts for occupied paths, traffic about to enter on green and the receiving lane. The [crosswalk check](../src/junctions/crosswalks.ts) uses the signed road end at each marked crossing. The approach and exit crossings are checked for walkers already crossing or within one second of starting. A transit passenger approaching a platform, changing trains or leaving a stop is included. The check is confined to crossings in the sidewalk graph. No pedestrian signal phases are simulated.
+
+For red duration R and cycle C in seconds, the ordinary waiting term is `R² / (2C)`. For a permitted right turn, the [movement cost](../src/junctions/movements.ts) instead includes a five-second stop allowance weighted by `R / C`. The two-second turn penalty and measured excess congestion remain. For detector control the initial estimate uses minimum green times. On the Linton route from junction 6 to 43, the penalty at junction 12 is 4.8 s with permission and 11.1 s without it. A particular driver can wait through the entire red if no suitable gap opens.
+
+## U-turns
+
+An entry in `uTurns` connects the selected incoming road to its reverse edge. The movement uses the innermost lane in both directions. A one-way street has no reverse edge. At a signal the ordinary green and delay rules apply. A U-turn yields to conflicting movements and pedestrians crossing the arm. The turn costs eight seconds in route planning and the approach speed target falls to 2.2 m/s. The slower movement relative to a left turn is motivated by the [FHWA Signalized Intersections Informational Guide](https://highways.fhwa.dot.gov/sites/fhwa.dot.gov/files/2022-06/fhwasa13027.pdf#page=292). Both values are game settings. The displayed semicircle joins the two lane centres and does not establish swept clearance for a particular vehicle.
+
 ## Advance green
 
 A fixed signal can give one incoming approach the first few seconds of its axis green. As in the [Ontario Ministry of Transportation description of advance green](https://www.ontario.ca/document/official-ministry-transportation-mto-truck-handbook/traffic-lights), all legal turns and through movements on the leading approach can start while oncoming traffic still has red. This is a game option for any city. The Chicago preset uses simultaneous starts.

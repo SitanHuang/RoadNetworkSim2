@@ -65,7 +65,7 @@ export const groups: Record<string, string[]> = {
   Overview: ['index', 'start', 'examples', 'keys', 'controls', 'files'],
   'Streets and traffic': Object.keys(streets),
   'Public transport': [...Object.keys(transit), ...Object.keys(passengers)],
-  'City development': ['town', 'growth', 'gateways', 'events'],
+  'City development': ['town', 'growth', 'gateways', 'region', 'events'],
   Maps: ['maps', 'world', 'trace'],
   Analysis: ['stats', 'access', 'split', 'comparison', 'demand', 'vehicles', 'models'],
 }
@@ -85,7 +85,8 @@ export const related: Record<string, string[]> = {
   town: ['growth', 'demand', 'gateways', 'parking'],
   access: ['growth', 'schedule', 'walk', 'route'],
   growth: ['town', 'stats', 'models'],
-  gateways: ['town', 'events', 'interchanges'],
+  gateways: ['region', 'town', 'events', 'interchanges'],
+  region: ['gateways', 'growth', 'lines', 'riders'],
   events: ['gateways', 'restrictions', 'examples'],
   transit: ['stations', 'lines', 'schedule'],
   stations: ['transit', 'lines', 'rail', 'transfers'],

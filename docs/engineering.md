@@ -15,6 +15,7 @@ The two allowed network paths in [the content security policy](../src/index.html
 | [junctions](../src/junctions/) | Approach rules, roundabout geometry, gap acceptance and junction editing |
 | [transit](../src/transit/) | Service patterns, trip choice, boarding, transfers, parking and transit inspection |
 | [walk](../src/walk/) | Pedestrian graph, route costs, direct walking trips and footpath editing |
+| [region](../src/region/) | [Outside markets](region.md), link assignment, seat inventory and demand reports |
 | [events](../src/events/) | Venue calendar, recurring bookings and forecasts |
 | [terrain](../src/terrain/) and [presets](../src/presets/) | Georeferencing, terrain samples, water crossings, profiles and bundled maps |
 | [experiment](../src/experiment/) | Matched trip generation, endpoint mapping, paired travel times and comparison controls |

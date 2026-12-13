@@ -61,11 +61,36 @@ export const city: Record<string, [string, string]> = {
     <h3>Road costs</h3>
     <p>Each lane metre costs 50 credits for streets, 60 for avenues, 80 for ramps or 100 for expressways. Bridges cost four times as much. A signal adds 20,000. Only increases in replacement cost are charged. Daily upkeep is 0.2% of replacement cost. Compare it with <b>Daily tax</b> before building. Occupancy can fall in debt but cannot rise.</p>`,
   ],
+  region: [
+    'Regional markets and intercity trips',
+    `<p>Use <b>Region</b> in the top bar to give two or more routes to the same outside city a shared pool of travellers. A market can also have a single connection. Gateways and airports keep their usual traffic until you assign them to a market.</p>
+    <h3>Commuter example</h3>
+    <ol>
+      <li>Enable <b>External connection</b> on the junction where the road leaves town. Run a metro or regional line from an outer station towards occupied offices. Include a stop within walking distance of the offices.</li>
+      <li>Open <b>Region → Add market</b>. Name the neighbouring town and choose <b>Commuter</b>. Try 600 visitors and 200 residents per day.</li>
+      <li>Under <b>Available links</b>, select the road gateway and click <b>Add link</b>. Repeat for the outer end of the train line. Enter the minutes needed beyond the map by road and by train. Click <b>Apply changes</b>.</li>
+      <li>Watch the morning peak near 08:00. Compare the shares and inspect the train’s origins. Shorten the headway or increase the road’s outside time, then compare the next full day. Earlier assignments remain in the report until they age out.</li>
+    </ol>
+    <p>With no markets, <b>Use suggestions</b> applies a starting layout immediately. It groups nearby line ends with road gateways and gives airports their own markets. Undo restores the previous layout. Manual changes take effect together when applied. Close discards pending edits.</p>
+    <h3>Demand and growth</h3>
+    <p><b>Visitors / day</b> counts people based outside the city. <b>Residents / day</b> counts local people travelling out. With the trip multiplier set to 1 and occupied housing and workplaces, expect about 800 trips away from home and 800 returns a day. The return flows are sampled separately, so both the number of people and their routes can differ. The city trip multiplier applies to both.</p>
+    <p>Commuters visit occupied offices and industry. Returns peak around 17:30. <b>Intercity</b> spreads travel across several peaks and attracts visitors to offices, shops, stadiums and attractions. Residents need occupied housing. In a district’s access report, compare the best outside opportunity with the local one. Several connections to one market can improve access without multiplying its size.</p>
+    <h3>Connections and outside minutes</h3>
+    <table><thead><tr><th>Link</th><th>Part simulated on the map</th></tr></thead><tbody>
+    <tr><td>Road</td><td>Cars enter or leave at the gateway. Regional demand replaces its ordinary inbound and outbound rates. Through traffic continues.</td></tr>
+    <tr><td>Metro or rail</td><td>Choose either end of a line without a loop. Incoming passengers board there and use seats on that line. Departing passengers must reach that end on the named line. Walking, transfers, parking on the way out, operating hours and queues matter.</td></tr>
+    <tr><td>Air</td><td>Zone an airport and connect it to streets or transit. Compare a taxi from the airport or a car to it with public transport. The daily flight seat limit applies separately in each direction and resets at midnight. Automatic flights are replaced. Manual bookings still add trips.</td></tr>
+    </tbody></table>
+    <p><b>Outside min</b> is the one-way cost beyond the endpoint. Include check-in, security and time in the air for flights. These minutes influence choice but do not advance the city clock or appear as vehicles outside the map. Each endpoint belongs to one market. Remove a link with × before assigning it elsewhere. If you extend a line past its boundary stop, the original link is marked unavailable until you restore the terminus or replace the link.</p>
+    <h3>Trip report</h3>
+    <p>The current clock hour and the preceding 23 are included. <b>Requests</b> counts generated journeys with a local district. <b>Assigned</b> counts choices, including trips still under way. <b>No route</b> means no viable alternative was found. Check line hours, entrances and one-way streets. <b>No seats</b> means a flight was full and no other route was available.</p>
+    <p><b>Into city</b> and <b>Out</b> include returns. <b>Share</b> is the percentage of assignments. <b>Transit</b> includes rail, metro and airport trips with a public transport leg. <b>Cost min</b> averages weighted minutes at assignment, including time outside the map. <b>Completed</b> counts arrivals during the period, so a journey can start in one period and finish in another. Airport trips appear under the airport district in local statistics.</p>`,
+  ],
   gateways: [
     'External connections',
     `
     <h3>Gateways and airports</h3>
-    <p>A gateway represents travel beyond the simulated area. Trips begin or end at its junction. An airport district is a local destination with timed arrivals and departures. For an airport outside the map, name the connecting road’s gateway after the airport. For a terminal inside the map, zone an Airport and give it local street access.</p>
+    <p>A gateway represents travel beyond the simulated area. Trips begin or end at its junction. An airport district has timed arrivals and departures unless assigned to a market under <b>Region</b>. For an airport outside the map, name the connecting road’s gateway after the airport. For a terminal inside the map, zone an Airport and give it local street access.</p>
     <h3>Automatic gateways</h3>
     <p>Under <b>City → Expressway gateways</b>, automatic connections are made at open ends of two-way expressways pointing away from the network centre. Only one road may meet the end. It must lie at least 350 m from the centre and at least 34% of the larger map dimension away, measured across the road network.</p>
     <p>Traffic depends on occupied homes and jobs and is shared among automatic connections. Low halves the demand setting and high doubles it. <b>Manual only</b> removes automatic gateways and retains edited ones.</p>
