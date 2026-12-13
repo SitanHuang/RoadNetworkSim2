@@ -1,3 +1,4 @@
+import { crosses, RailReserve } from './rail.ts'
 import { distance, inside, mix, project } from '../core/geometry.ts'
 import { roadLevel, type City, type Point, type Road } from '../core/model.ts'
 import { districtAt } from '../districts/model.ts'
@@ -28,16 +29,10 @@ export function buildable(city: City, p: Point, mode: Control) {
   )
 }
 
-function turn(a: Point, b: Point, c: Point) {
-  return (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x)
-}
-function crosses(a: Point, b: Point, c: Point, d: Point) {
-  return turn(a, b, c) * turn(a, b, d) < 0 && turn(c, d, a) * turn(c, d, b) < 0
-}
-
 // Only approach existing streets at their ends. Keep the corridor clear
 // of occupied sites, including narrow polygons between samples.
-function available(city: City, a: Point, b: Point, mode: Control) {
+function available(city: City, a: Point, b: Point, mode: Control, rail: RailReserve) {
+  if (!rail.streetFits(a, b)) return false
   if (!dryConnection(city.terrain, a, b)) return false
   if (
     city.terrain &&
@@ -82,13 +77,19 @@ function available(city: City, a: Point, b: Point, mode: Control) {
   return true
 }
 
-function sites(city: City, mode: Control, readings: ReadonlyMap<number, LandReading>, rng: Random) {
+function sites(
+  city: City,
+  mode: Control,
+  readings: ReadonlyMap<number, LandReading>,
+  rng: Random,
+  rail: RailReserve,
+) {
   const result: Site[] = []
   const used = new Set(
     city.transit?.lines.filter((l) => l.enabled && l.mode !== 'bus').flatMap((l) => l.stops),
   )
   const stops = city.transit?.stops.filter((s) => used.has(s.id)) ?? []
-  function seed(p: Point, angle: number, anchor: string, station?: number) {
+  function seed(p: Point, angle: number, anchor: string, station?: number, preference = 0) {
     const a = offset(p, angle, -82)
     result.push({
       a,
@@ -96,13 +97,28 @@ function sites(city: City, mode: Control, readings: ReadonlyMap<number, LandRead
       starter: true,
       anchor,
       station,
-      score: 5 + rng.draw(),
+      score: 5 + rng.draw() + preference,
     })
   }
   for (const stop of stops) {
     if (city.nodes.some((n) => distance(n, stop) < 230)) continue
-    const angle = ((stop.angle ?? 0) * Math.PI) / 180
-    seed(stop.entrance ?? offset(stop, angle + Math.PI / 2, 36), angle, stop.name, stop.id)
+    const angle = rail.heading(stop)
+    const normal = angle + Math.PI / 2
+    // Allow 12 m from the platform centre to its edge, 50 m for a deep
+    // lot and 7.5 m to the centre of the street. Prefer the entrance side.
+    const gate = stop.entrance
+    const side = gate
+      ? Math.sign((gate.x - stop.x) * Math.cos(normal) + (gate.y - stop.y) * Math.sin(normal))
+      : 0
+    for (const direction of [1, -1]) {
+      seed(
+        offset(stop, normal, 72 * direction),
+        angle,
+        stop.name,
+        stop.id,
+        side === direction ? 1 : 0,
+      )
+    }
   }
   if (!city.roads.length && !result.length) {
     if (mode === 'guided' && city.districts?.length) {
@@ -170,7 +186,8 @@ export function propose(
   const mode = policy.settlement ?? 'manual'
   if (mode === 'manual' || policy.mode === 'fixed' || !policy.pace) return
   const rng = new Random(Math.imul(city.next, 104729) ^ period)
-  const options = sites(city, mode, readings, rng)
+  const rail = new RailReserve(city)
+  const options = sites(city, mode, readings, rng, rail)
   let capacity = 0,
     occupied = 0
   for (const zone of city.zones) {
@@ -190,13 +207,13 @@ export function propose(
       const angle = theta + (side * Math.PI) / 2
       const c = offset(a, angle, spacing)
       const d = offset(b, angle, spacing)
-      if (!available(city, a, c, mode)) continue
+      if (!available(city, a, c, mode, rail)) continue
       if (
         distance(a, b) >= 96 &&
         distance(a, b) <= 300 &&
-        available(city, c, d, mode) &&
-        available(city, d, b, mode) &&
-        (!starter || available(city, b, a, mode))
+        available(city, c, d, mode, rail) &&
+        available(city, d, b, mode, rail) &&
+        (!starter || available(city, b, a, mode, rail))
       ) {
         return { points: starter ? [a, c, d, b, a] : [a, c, d, b], anchor, station, policy: mode }
       }
@@ -204,7 +221,7 @@ export function propose(
     }
     if (!starter && !fallback) {
       const end = offset(a, theta + Math.PI, spacing)
-      if (available(city, a, end, mode))
+      if (available(city, a, end, mode, rail))
         fallback = { points: [a, end], anchor, station, policy: mode }
     }
   }
