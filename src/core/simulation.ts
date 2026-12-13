@@ -103,6 +103,7 @@ export class Simulation {
     this.signals = new ActuatedSignals(this.graph, this.time)
     this.history = new History(this.time)
     this.districtTrips = new DistrictTrips(this.time)
+    this.districtTrips.replace(city, this.time)
     this.entryHistory = new EntryHistory(this.time)
     this.graph.setHour(Math.floor(this.time / 3600) % 24)
     this.init()
@@ -504,7 +505,11 @@ export class Simulation {
     if (!controlled || requests) {
       const log = controlled ? undefined : this.journeys
       this.walk.step(this.time, log)
+      const departures = this.transit.state.boardings?.total ?? 0
       this.transit.step(this.time, this.pending, log)
+      const history = this.transit.state.boardings
+      if (log && history && history.total > departures)
+        this.districtTrips.boardings(history, departures)
     }
     if (this.tick % admissionTicks === 0) {
       this.mobility.step(this.time)
@@ -576,6 +581,7 @@ export class Simulation {
     this.signals = new ActuatedSignals(this.graph, this.time, previousGraph)
     this.graph.setHour(Math.floor(this.time / 3600) % 24)
     this.commutes.replace(city)
+    this.districtTrips.replace(city, this.time)
     const { relocate, restoreCar } = relocation(previous, this.graph, this.traffic)
     this.transit.replace(city, this.graph, relocate)
     this.mobility.replace(city)
@@ -731,6 +737,7 @@ export class Simulation {
     this.matches = MatchVisits.restore(state.matches)
     this.matches.since = state.matchSince
     this.districtTrips = DistrictTrips.restore(this.time, state.districtTrips)
+    this.districtTrips.replace(this.transit.network.city, this.time)
     this.entryHistory = EntryHistory.restore(this.time, state.entryHistory)
     this.transit.restore(state.transit)
     this.mobility.restore(state.mobility)

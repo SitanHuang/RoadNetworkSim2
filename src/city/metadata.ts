@@ -4,7 +4,7 @@ import { renameGenerated, type Generated, type Naming } from './names.ts'
 
 type Label =
   | { type: 'line'; id: number; name?: string; color?: string }
-  | { type: 'stop'; id: number; name: string }
+  | { type: 'stop' | 'district'; id: number; name: string }
   | { type: 'node'; id: number; name?: string }
   | { type: 'road'; id: number; name: string; generated?: Generated }
   | { type: 'zone' | 'gateway'; id: number; name: string; automatic?: boolean }
@@ -24,6 +24,8 @@ function target(city: City, change: Label): Fields {
   switch (change.type) {
     case 'line':
       return city.transit!.lines.find(match)!
+    case 'district':
+      return city.districts!.find(match)!
     case 'stop':
       return city.transit!.stops.find(match)!
     case 'node':

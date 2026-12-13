@@ -1,4 +1,6 @@
 import type { Market } from '../region/model.ts'
+import type { District } from '../districts/model.ts'
+import type { Density } from '../city/density.ts'
 import type { Generated, Naming } from '../city/names.ts'
 import type { CalendarPlan } from '../events/calendar.ts'
 import type { WalkPlan } from '../walk/model.ts'
@@ -88,6 +90,7 @@ export const uses = {
 }
 export type Use = keyof typeof uses
 export interface Zone {
+  density?: Density
   carAvailability?: number
   parkingSpaces?: number
   parkingFee?: number
@@ -112,6 +115,7 @@ export interface Zone {
   automatic?: boolean
 }
 export interface City {
+  districts?: District[]
   mobility?: import('../mobility/model.ts').MobilitySettings
   markets?: Market[]
   name: string
