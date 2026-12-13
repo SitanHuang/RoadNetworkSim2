@@ -45,14 +45,18 @@ export const streets: Record<string, [string, string]> = {
     <p>Press <kbd>V</kbd> to drag a junction or inspect a section. <b>Use name on … sections</b> follows the straightest continuation of the same class. <kbd>Ctrl+Z</kbd> restores the layout while the clock and trips continue.</p>`,
   ],
   interchanges: [
-    'Ramps, bridges and roundabouts',
+    'Ramps, bridges, tunnels and roundabouts',
     `
     <h3>Surface crossings and overpasses</h3>
     <p>Two surface roads form a junction where they cross, even if one is an expressway. In Road, press <kbd>B</kbd> before drawing a span to connect only at its ends. Press it again to resume surface construction. Changing an existing section to <b>Overpass</b> leaves its junctions in place. To separate an existing crossing, redraw one road across it with endpoints clear of the junction.</p>
     <p>Where a surface road crosses mapped water, a deck is added over the wet part automatically. Use <b>Overpass</b> for the entire section if it must also clear a road on the bank.</p>
+    <h3>Road tunnels</h3>
+    <p>In <b>Road</b>, press <kbd>N</kbd> or select <b>Tunnel</b>. Place the two ends where traffic should join the surface network. Intermediate crossings stay separate, even under water. Press <kbd>N</kbd> again to continue at street level. Changing an existing section to a tunnel preserves its end junctions.</p>
+    <p>Press <kbd>H</kbd> or click the tunnel arch beside the zoom controls to switch between surface and underground views. A dashed line marks the tunnel on the surface until you zoom out. Underground, you can select the tunnel, inspect its traffic and use the Traffic and Volume maps. The view and construction settings are independent.</p>
+    <p>Tunnels carry road traffic only. They provide no sidewalks or frontage. If you convert a street, its zones remain in place and need another surface street for access. Grade is estimated from the elevations at the two ends of each section. In budget mode the same construction multiplier applies to tunnels and overpasses.</p>
     <h3>Diamond interchange</h3>
     <p>An avenue crosses an expressway on a bridge. On each side of the bridge, connect the avenue to the near carriageway with two ramps. Draw the exit from the expressway to the avenue and the entrance from the avenue to the expressway. <b>Reverse direction</b> corrects a one-way section drawn backwards.</p>
-    <p>Use shallow angles at the expressway. Where two highway sections meet only one-way bridge ramps, traffic on the other carriageway can pass under the ramp. A merging driver still needs space in the receiving lane. A ramp that would send traffic back against the direction of travel is excluded from that movement. On a two-way expressway ramps use the outside lane. Separate one-way carriageways also allow median ramps. Test each movement with <b>Route</b>.</p>
+    <p>Use shallow angles at the expressway. Where two highway sections meet only one-way ramps on bridges or in tunnels, traffic on the other carriageway can pass under the ramp. A merging driver still needs space in the receiving lane. A ramp that would send traffic back against the direction of travel is excluded from that movement. On a two-way expressway ramps use the outside lane. Separate one-way carriageways also allow median ramps. Test each movement with <b>Route</b>.</p>
     <h3>Chicago · I-290 to the Kennedy Expressway</h3>
     <p>In the Friday 18:30 start, pause and press <kbd>Ctrl+F</kbd>. Find <b>Junction 4427</b>. Eastbound drivers on I-290 turning left here share the crossing with through traffic. Try giving them a separate ramp.</p>
     <ol>

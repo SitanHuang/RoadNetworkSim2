@@ -21,6 +21,14 @@ Use **Align** to set the width and the world coordinates of the northwest corner
 
 A surface road drawn across water is divided at the banks. Each deck normally extends 4 m onto dry land. A short island can be part of the same span when a separate approach would be too short. A junction beside a bank can serve as the abutment. Streets under the span do not connect to it. Turning on **Overpass** before construction keeps the entire alignment elevated. Changing the shoreline after construction leaves existing road structures unchanged.
 
+## Road tunnels
+
+Select **Tunnel** in Road or press **N**. A tunnel can start and end on surface streets. Its interior passes under roads and water without a junction or automatic bridge. To branch underground, press **H** and end another tunnel on the first one. Use **H** again for surface traffic.
+
+The road level is stored per section. A missing tunnel flag in older saves denotes a surface road or bridge. A level change preserves the two junctions and is rejected if it would overlap a road on the same level. Zones previously attached to that section remain in place as independent zones. Surface access is recalculated when the layout changes.
+
+Tunnel depth, vertical clearance and excavation costs are simplified. A constant grade between the two endpoints is used for each section, so a tunnel beneath a hill avoids the climb. The bridge multiplier is used for construction costs. Underground roads contribute no surface road noise, sidewalks or driveways. Their traffic is simulated in both views.
+
 ## Terrain model
 
 Each city has one rectangular region. Outside it the terrain is unspecified. Heights are stored in quarter metres with a lower bound of −1,024 m. Water is stored as one bit per cell. The maximum 1,024 × 1,024 grid adds about 2.83 MiB to a JSON export.
