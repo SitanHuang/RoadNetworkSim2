@@ -6,7 +6,14 @@ import { nameExtension } from '../city/names.ts'
 import { neighbourhood } from './land.ts'
 import type { Proposal } from './plan.ts'
 
-export type Expansion = { road: number; anchor: string; time: number; blocks: number }
+export type Expansion = {
+  road: number
+  anchor: string
+  time: number
+  blocks: number
+  station?: number
+  sites?: number[]
+}
 export type Settlement = { remaining: number; recent: Expansion[]; message?: string }
 
 export function affordable(plan: Proposal, policy: Policy) {
@@ -22,5 +29,13 @@ export function construct(city: City, plan: Proposal, time: number): Expansion {
     roads.push(...pieces)
   }
   develop(city, roads, neighbourhood(city, plan))
-  return { road: roads[0].id, anchor: plan.anchor, time, blocks: city.zones.length - count }
+  const sites = city.zones.slice(count).map((zone) => zone.id)
+  return {
+    road: roads[0].id,
+    anchor: plan.anchor,
+    time,
+    blocks: sites.length,
+    sites,
+    ...(plan.station !== undefined && { station: plan.station }),
+  }
 }

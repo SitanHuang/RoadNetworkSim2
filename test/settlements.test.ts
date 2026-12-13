@@ -1,3 +1,4 @@
+import { recentLots } from '../src/ui/settlement.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Game } from '../src/city/game.ts'
@@ -75,6 +76,12 @@ test('a rural rail station attracts an independent town even without local stree
   advance(g)
   assert.ok(g.city.roads.length >= 4)
   assert.ok(g.city.zones.length)
+  const growth = g.settlement.recent[0]
+  assert.equal(growth.station, c.transit.stops.find((stop) => stop.name === growth.anchor)?.id)
+  assert.deepEqual(
+    growth.sites,
+    g.city.zones.map((zone) => zone.id),
+  )
   g.policy.pace = 48
   for (let i = 0; i < 3; i++) advance(g)
   assert.ok(
@@ -279,4 +286,22 @@ test('automatic lots stop before a neighbouring carriageway', () => {
   )
   assert.ok(c.zones.length)
   assert.ok(c.zones.every((z) => z.polygon.every((p) => p.y < 38.5)))
+})
+
+test('the station line colour marks new lots for one city hour', () => {
+  const game = village()
+  const line = service(12, 'North', 'metro', [42, 43])
+  line.color = '#155481'
+  game.city.transit = { lines: [line], stops: [] }
+  game.settlement.recent = [
+    { road: 1, anchor: 'North', station: 42, sites: [99], time: 0, blocks: 1 },
+    { road: 2, anchor: 'Old', time: 0, blocks: 2 },
+  ]
+  const first = recentLots(game)
+  assert.equal(first.size, 1)
+  assert.equal(first.get(99)?.colour, line.color)
+  game.sim.tick += 4500
+  assert.ok(recentLots(game).get(99)!.alpha < first.get(99)!.alpha)
+  game.sim.tick += 4500
+  assert.equal(recentLots(game).size, 0)
 })

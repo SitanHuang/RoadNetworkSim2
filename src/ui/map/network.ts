@@ -1,3 +1,4 @@
+import { recentLots } from '../settlement.ts'
 import { densityAlpha } from '../density.ts'
 import { paintDirections, separateDirections } from './directions.ts'
 import { progressionTotals, progressionBands } from '../roads/progression.ts'
@@ -24,6 +25,14 @@ export { roadColor, roadHint, roadMetrics } from './road-readings.ts'
 export function drawZones(ctx: Context, game: Game, v: View, layers: Overlays) {
   const { zoning, thematic } = layers
   const z = v.zoom
+  const recent =
+    v.lots &&
+    v.layer === 'network' &&
+    v.tool === 'inspect' &&
+    !layers.muted &&
+    game.settlement.recent.length
+      ? recentLots(game)
+      : undefined
   const shading =
     v.layer === 'growth'
       ? growthPaint(game, v.growthMetric)
@@ -45,6 +54,19 @@ export function drawZones(ctx: Context, game: Game, v: View, layers: Overlays) {
       ctx.stroke()
     }
     if (!v.lots) continue
+    const mark = recent?.get(zone.id)
+    if (mark && !selected) {
+      ctx.save()
+      ctx.globalAlpha *= mark.alpha
+      path(ctx, zone.polygon)
+      ctx.closePath()
+      ctx.fillStyle = mark.colour + '24'
+      ctx.fill()
+      ctx.lineWidth = 1 / z
+      ctx.strokeStyle = mark.colour + 'ac'
+      ctx.stroke()
+      ctx.restore()
+    }
     if (
       (!shading || (zone.hub && v.layer === 'growth' && v.growthMetric === 'orders')) &&
       !thematic &&
