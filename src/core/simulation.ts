@@ -94,7 +94,7 @@ export class Simulation {
 
   constructor(city: City, start = 7 * 3600, seed = Math.random() * 2 ** 32) {
     this.commutes = new Commutes(city)
-    this.residents = new Residents(city)
+    this.residents = new Residents(city, () => this)
     this.graph = new Graph(city)
     this.demand = new Demand(city, this.graph)
     this.transit = new TransitSystem(city, this.graph)
