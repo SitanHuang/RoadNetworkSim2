@@ -39,7 +39,8 @@ export function overlays(v: View, navigating = false) {
     muted,
     navigating,
     thematic: !v.stationWalk && !v.catchment && (v.layer === 'speed' || v.layer === 'flow'),
-    zoning: v.layer === 'growth' || v.layer === 'zones' || v.tool === 'zone',
+    zoning:
+      v.layer === 'growth' || v.layer === 'mobility' || v.layer === 'zones' || v.tool === 'zone',
     aggregate,
     movement: aggregate && v.detail === 'auto',
     labels: v.labels && (v.tool !== 'transit' || v.zoom > 1.5),

@@ -5,6 +5,7 @@ import { demandAction, clearDemandMap } from './ui/roads/demand.ts'
 import { trackEntry } from './ui/roads/entry-report.ts'
 import { marketPreview } from './ui/market.ts'
 import { developmentOverview } from './ui/development-overview.ts'
+import { mobilityOverview } from './ui/mobility/overview.ts'
 import { accessAction } from './ui/catchment.ts'
 import { bindPreviews, previewPlace } from './ui/preview.ts'
 import { districtId } from './ui/district-modes.ts'
@@ -140,7 +141,17 @@ function render() {
 function update() {
   displayClock(game)
   const home = v.tool === 'inspect' && !v.selection
-  if (home && v.layer === 'growth') {
+  if (home && v.layer === 'mobility') {
+    const root = el('panel')
+    const stamp = [game.revision, Math.floor(game.sim.time / 10), v.mobilityMetric].join('/')
+    if (
+      !root.firstElementChild ||
+      (root.dataset.mobility !== stamp && !root.querySelector('button:hover,button:focus-visible'))
+    ) {
+      root.innerHTML = mobilityOverview(game, v.mobilityMetric)
+      root.dataset.mobility = stamp
+    }
+  } else if (home && v.layer === 'growth') {
     const root = el('panel')
     const stamp = game.development.at(-1)!.time
     if (
@@ -164,6 +175,9 @@ function update() {
     const zone = game.city.zones.find((z) => z.id === v.selection!.id)!
     const capacity = field('capacity')
     const occupied = field('occupied')
+    const parking = field('parkingSpaces')
+    if (parking && zone.parkingSpaces === undefined)
+      parking.placeholder = String(game.sim.mobility.spaces(game.city, zone))
     if (capacity !== document.activeElement) capacity.value = String(zone.capacity)
     if (occupied !== document.activeElement) {
       occupied.max = String(zone.capacity)
@@ -226,6 +240,7 @@ function load(next: Game, camera?: Save['camera']) {
   else v.fit(game)
   accumulator = 0
   v.layer = 'network'
+  v.mobilityMetric = 'parking'
   v.timeline = undefined
   v.mapMinutes = 0
   v.trafficMetric = 'speed'
@@ -283,6 +298,7 @@ function layer(key: typeof v.layer) {
   v.stationWalk = undefined
   if (key !== 'speed' && key !== 'flow') v.timeline = undefined
   v.layer = key
+  if (key === 'mobility' && (v.selection || v.tool !== 'inspect')) return editor.tool('inspect')
   syncRoadPeriod()
   if (key === 'growth' && v.tool === 'inspect' && v.selection) return editor.tool('inspect')
   v.dirty = true
@@ -359,6 +375,15 @@ async function action(command: string) {
       break
     case 'growth-metric':
       v.growthMetric = arg as typeof v.growthMetric
+      v.dirty = true
+      render()
+      break
+    case 'mobility-map':
+      dialog.close()
+      layer('mobility')
+      break
+    case 'mobility-metric':
+      v.mobilityMetric = arg as typeof v.mobilityMetric
       v.dirty = true
       render()
       break
@@ -671,6 +696,7 @@ async function action(command: string) {
       break
     case 'city':
       show(key, citySettings(game, v))
+      if (arg === 'mobility') field('mobility/enabled').scrollIntoView({ block: 'center' })
       break
     case 'trial':
       if (arg === 'open') show('trial', experimentPanel(game))
@@ -779,6 +805,12 @@ async function change(target: HTMLInputElement) {
     return
   }
   if (!key || key.startsWith('section/')) return
+  if (
+    (key === 'carAvailability' || key === 'parkingFee' || key === 'parkingSpaces') &&
+    target.value === '' &&
+    target.validity.valid
+  )
+    return editor.change(key, '')
   if (!target.reportValidity() || (target.type === 'number' && !target.value)) return
   const value =
     target.type === 'checkbox'
@@ -815,7 +847,7 @@ async function change(target: HTMLInputElement) {
     const preview = document.getElementById('market-preview')
     if (preview && ['market', 'pace', 'densify', 'boundary'].includes(key))
       preview.innerHTML = marketPreview(game)
-    if (key === 'mode' || key === 'holdDemand') await action('city')
+    if (key === 'mode' || key === 'holdDemand' || key === 'mobility/enabled') await action('city')
     if (key === 'holdDemand' || key === 'demandTime') displayClock(game)
     return
   }

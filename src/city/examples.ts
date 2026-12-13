@@ -27,6 +27,8 @@ export function scenario(key: string): Scenario {
   const city = geographic && kind !== 'urban' ? preset(region, terrainOnly) : layouts[key]()
   if (key !== 'beijing') city.boundary = 1
   city.naming = region === 'capital' || region === 'beijing' ? 'zh' : 'en'
+  // Linton starts with a 1.45× morning peak and no scheduled service.
+  city.mobility = key === 'linton' ? { parkingRate: 75 } : {}
   city.walk = { enabled: true, share: 0.6, paths: [] }
 
   const rates: Record<string, number> = {

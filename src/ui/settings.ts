@@ -11,6 +11,16 @@ export function restorePreferences() {
 }
 
 export function applySetting(game: Game, v: View, key: string, value: string | number | boolean) {
+  if (key.startsWith('mobility/')) {
+    const field = key.slice('mobility/'.length)
+    game.edit((city) => {
+      if (field === 'enabled' && !value) delete city.mobility
+      else if (field === 'enabled') city.mobility = {}
+      else city.mobility = { ...city.mobility, [field]: Number(value) }
+    })
+    v.dirty = true
+    return
+  }
   if (key === 'naming') {
     game.metadata({ type: 'naming', naming: value as Naming })
     v.dirty = true

@@ -6,6 +6,8 @@ import { growthPanel } from './growth.ts'
 import { develops } from '../city/development.ts'
 import { routePanel } from './route-panel.ts'
 import { districtModesPanel } from './district-modes.ts'
+import { districtControls } from './mobility/controls.ts'
+import { districtReport } from './mobility/overview.ts'
 import { walkerDetail } from '../walk/inspect.ts'
 import { walkPanel } from '../walk/ui.ts'
 import { incidentTools } from './incidents.ts'
@@ -197,6 +199,7 @@ export function panel(game: Game, v: View) {
       ${market ? row('Flight market', btn('region/' + market.id, esc(market.name), 'ref')) : ''}
       ${numeric('occupied', 'In use', Math.round(z.occupied), 0, z.capacity)}
       ${numeric('parkingSeconds', 'Parking penalty (s)', z.parkingSeconds ?? (z.use === 'airport' ? 420 : 210), 0, 7200)}</section>
+      ${districtControls(game, z)}
       <section id="detail">${detail(game, hit, v)}</section>
       ${intentPanel(game, v)}
       ${policyPanel(z)}
@@ -233,6 +236,7 @@ export function detail(game: Game, hit: Selection, v: View) {
       ) +
       row('Street entrances', sim.demand.driveways.get(z.id)!.length) +
       entryDetail(sim, z.id) +
+      districtReport(game, z) +
       growthPanel(game, z) +
       connectionsPanel(game, z.id) +
       districtModesPanel(game, z.id, v.districtMinutes)

@@ -77,7 +77,7 @@ const fields: Record<string, string> = {
   density:
     'Choose the capacity per unit of area. The same density can give different capacities for different uses.',
   parkingSeconds:
-    'Time equivalent of parking search, fees and the walk from parking. Affects the choice between driving and transit to this district. Does not add time to the recorded drive.',
+    'Time allowance for finding a space and walking from it. The fee per visit is added separately. Neither changes recorded driving time.',
   capacity:
     'Maximum residents, jobs or visitors for this district. An edit preserves the occupancy ratio and locks the new capacity.',
   occupied:

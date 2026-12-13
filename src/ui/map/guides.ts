@@ -7,6 +7,7 @@ import { signalTotals, greenLabel, signalBands, greenDefinition } from '../roads
 import { frequencyBands } from '../roads/queue-frequency.ts'
 import { pressureBands } from '../roads/queue-pressure.ts'
 import { growthColours } from '../development-overview.ts'
+import { mobilityLegend } from '../mobility/overview.ts'
 import { uses, type Use } from '../../core/model.ts'
 import type { Game } from '../../city/game.ts'
 import { btn, el, metres } from '../html.ts'
@@ -22,7 +23,7 @@ function scaleInterval(z: number) {
 }
 
 function legend(
-  { layer, growthMetric, trafficMetric, catchment, mapMinutes }: View,
+  { layer, growthMetric, mobilityMetric, trafficMetric, catchment, mapMinutes }: View,
   { aggregate, zoning, movement }: Overlays,
 ): readonly (readonly [string, string])[] {
   if (catchment) return catchment.legend
@@ -30,6 +31,7 @@ function legend(
   if (layer === 'speed' && trafficMetric === 'signals') return signalBands
   if (layer === 'speed' && trafficMetric === 'progression') return progressionBands
   if (layer === 'growth') return growthColours[growthMetric]
+  if (layer === 'mobility') return mobilityLegend(mobilityMetric)
   if (layer === 'speed' && trafficMetric === 'frequency') return frequencyBands
   if (layer === 'speed')
     return trafficMetric === 'queue'
@@ -244,6 +246,8 @@ export function updateGuides(game: Game, v: View, layers: Overlays) {
     signalText,
     v.layer,
     v.growthMetric,
+    v.mobilityMetric,
+    !!game.city.mobility,
     v.catchment?.minutes,
     v.trafficMetric,
     v.byDirection,
@@ -260,14 +264,16 @@ export function updateGuides(game: Game, v: View, layers: Overlays) {
   key.dataset.version = version
   key.classList.toggle('thematic', layers.thematic)
   key.replaceChildren(
-    ...legend(v, layers).map(([color, title]) => {
-      const entry = document.createElement('span')
-      const dot = document.createElement('i')
-      dot.className = 'dot'
-      dot.style.background = color
-      entry.append(dot, title)
-      return entry
-    }),
+    ...(v.layer === 'mobility' && !game.city.mobility && !v.catchment ? [] : legend(v, layers)).map(
+      ([color, title]) => {
+        const entry = document.createElement('span')
+        const dot = document.createElement('i')
+        dot.className = 'dot'
+        dot.style.background = color
+        entry.append(dot, title)
+        return entry
+      },
+    ),
   )
   if (layers.thematic) key.append(mapControls(v, samples, signalText))
 }

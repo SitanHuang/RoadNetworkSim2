@@ -1,5 +1,6 @@
 import { entryReport } from './roads/entry-report.ts'
 import { queueReport } from './roads/queue-report.ts'
+import { cityReport } from './mobility/overview.ts'
 import { transitStats } from '../transit/stats.ts'
 import { reasons } from '../core/losses.ts'
 import type { Reason } from '../core/losses.ts'
@@ -367,6 +368,7 @@ export function analytics(
   ${queueReport(game, windowSize)}
   ${entryReport(game, windowSize)}
   ${journeyPlot(game.sim.districtTrips, windowSize, mode, scope)}
+  ${cityReport(game)}
   <section><div class="grid">
     <div><h3>Road arrivals by purpose · ${coverage(trips)}</h3>${
       trips.purposes.map(([p, n]) => row(esc(p), num(n))).join('') || '<p>No recorded arrivals.</p>'

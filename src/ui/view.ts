@@ -29,6 +29,7 @@ export const layers = {
   flow: 'Volume',
   zones: 'Land use',
   growth: 'Growth',
+  mobility: 'Mobility',
 }
 export type Tool = keyof typeof tools
 export type Selection = { type: 'node' | 'road' | 'zone' | 'car' | 'walker'; id: number }
@@ -42,6 +43,7 @@ export class View {
   dirty = true
   layer: keyof typeof layers = 'network'
   growthMetric: import('../city/growth-report.ts').GrowthMetric = 'forecast'
+  mobilityMetric: import('./mobility/overview.ts').MobilityMetric = 'parking'
   roadEdit?: import('./roads/road-draft.ts').RoadDraft
   laneEdit?: import('../junctions/lane-editor.ts').LaneDraft
   section?: import('./roads/section.ts').SectionDraft
@@ -313,7 +315,7 @@ export class View {
     if (
       !this.roadEdit &&
       this.tool === 'inspect' &&
-      (this.layer === 'growth' || this.layer === 'zones')
+      (this.layer === 'growth' || this.layer === 'zones' || this.layer === 'mobility')
     ) {
       const district = city.zones.findLast((zone) => inside(zone.polygon, p))
       if (district) return { type: 'zone', id: district.id }

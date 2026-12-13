@@ -1,0 +1,38 @@
+.choice-table,
+.mobility-rank {
+  margin: 8px 0;
+  table-layout: fixed;
+}
+.choice-table th:first-child {
+  width: 46%;
+}
+.choice-table td:last-child {
+  background: linear-gradient(
+    to right,
+    var(--hover) var(--share, 0%),
+    transparent var(--share, 0%)
+  );
+}
+.choice-table tfoot {
+  background: var(--pale);
+}
+.mobility-rank th:first-child {
+  width: 52%;
+}
+.mobility-rank .ref {
+  max-width: 100%;
+}
+.mobility-rank td,
+.mobility-rank th {
+  padding: 2px 5px;
+}
+.mobility-stats .grid {
+  grid-template-columns: 1fr 1fr;
+  align-items: center;
+  margin-top: 4px;
+}
+@media (max-width: 1200px) {
+  #tools button span {
+    display: none;
+  }
+}

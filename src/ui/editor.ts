@@ -6,6 +6,7 @@ import { laneMarkerAt } from '../junctions/lane-overlay.ts'
 import { laneAction } from '../junctions/lane-editor.ts'
 import { SectionDraft } from './roads/section.ts'
 import { growthHint } from './development-overview.ts'
+import { mobilityHint } from './mobility/overview.ts'
 import { controls, Flick, wheelFactor } from './navigation.ts'
 import { roadHint } from './map/network.ts'
 import { walkerHit } from '../walk/inspect.ts'
@@ -469,6 +470,11 @@ export class Editor {
         if (hit.type === 'zone') {
           const zone = c.zones.find((z) => z.id === hit.id)!
           if (key.startsWith('allow/')) return editPolicy(zone, key.slice(6), value)
+          if (key === 'carAvailability' || key === 'parkingSpaces' || key === 'parkingFee') {
+            if (value === '') delete zone[key]
+            else zone[key] = Number(value)
+            return
+          }
           if (key === 'parkingSeconds') {
             zone.parkingSeconds = Number(value)
             return
@@ -605,6 +611,8 @@ export class Editor {
       } else if (v.hover?.type === 'car') tip.textContent = 'Vehicle ' + v.hover.id
       else if (v.hover?.type === 'zone' && v.layer === 'growth')
         tip.textContent = growthHint(this.game, v.hover.id, v.growthMetric)
+      else if (v.hover?.type === 'zone' && v.layer === 'mobility')
+        tip.textContent = mobilityHint(this.game, v.hover.id, v.mobilityMetric)
       else tip.textContent = ''
       if (
         !v.roadEdit &&

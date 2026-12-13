@@ -35,6 +35,7 @@ export function backgroundSettings(v: View, highlighted?: string) {
   return [
     v.layer,
     v.growthMetric,
+    v.mobilityMetric,
     v.catchment?.mode,
     v.catchment?.minutes,
     v.catchment?.origin,
@@ -263,7 +264,7 @@ export class MapRenderer {
     if (v.follow && target) v.center(v.locate(game, target, fraction))
     const { muted, aggregate, thematic, movement } = overlays(v)
     const dots = !muted && v.vehicles && individual(z, v.detail)
-    this.drawBackground(game, aggregate || thematic, highlighted)
+    this.drawBackground(game, aggregate || thematic || v.layer === 'mobility', highlighted)
     if (v.stationWalk) {
       this.traffic.hidden = true
       drawAccess(ctx, game, v)

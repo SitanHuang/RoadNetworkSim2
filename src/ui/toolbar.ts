@@ -113,6 +113,7 @@ function helpTopic(editor: Editor) {
     return 'transit'
   }
   if (tool === 'inspect') {
+    if (layer === 'mobility' && (!selection || selection.type === 'zone')) return 'mobility'
     if (selection)
       return { node: 'junctions', road: 'traffic', car: 'vehicles', zone: 'town', walker: 'walk' }[
         selection.type
