@@ -30,14 +30,15 @@ export function developmentReport(game: Game) {
   for (const zone of game.city.zones) {
     const access = game.access.get(zone.id) ?? 0
     const zoning = densityPlan(game.city, zone)
-    const plan = growthTarget(zone, game.policy, balance, access, zoning)
+    const bid = game.land.readings.get(zone.id)?.bid
+    const plan = growthTarget(zone, game.policy, balance, access, zoning, bid)
     if (!plan) continue
-    const change = projectedChange(zone, game.policy, balance, access, zoning)
+    const change = projectedChange(zone, game.policy, balance, access, zoning, bid)
     const total = zone.use === 'housing' ? residents : jobs
     total.capacity += zone.capacity
     total.change += change
     total.target += plan.target
-    if (plan.status === 'building') building++
+    if (plan.status === 'building' || plan.status === 'restoring') building++
     const density = (10000 * zone.occupied) / Math.max(1, area(zone.polygon))
     const progress = Math.floor((100 * (zone.construction ?? 0)) / phaseSeconds)
     districts.push({
@@ -64,11 +65,13 @@ export function growthBand(district: District, metric: GrowthMetric) {
   if (metric === 'forecast')
     return band(zone.capacity ? change / zone.capacity : 0, [-0.02, -0.005, 0.005, 0.02, 0.05])
   switch (plan.status) {
+    case 'restoring':
     case 'building':
       return 3
     case 'ceiling':
       return 2
     case 'access':
+    case 'competition':
     case 'balance':
     case 'occupancy':
     case 'debt':

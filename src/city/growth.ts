@@ -15,6 +15,7 @@ export type Policy = {
   pace: number
   market?: Market
   densify?: boolean
+  competition?: boolean
   /** Minute of day used for routine and gateway demand when the profile is held. */
   demandMinute?: number
   auto: boolean
@@ -57,7 +58,13 @@ export function finances(city: City) {
   return { income, maintenance: value(city) * upkeep }
 }
 
-export function grow(city: City, policy: Policy, seconds: number, access: Map<number, number>) {
+export function grow(
+  city: City,
+  policy: Policy,
+  seconds: number,
+  access: Map<number, number>,
+  readings?: ReadonlyMap<number, { bid: number }>,
+) {
   if (policy.mode === 'fixed') return
   if (policy.mode === 'budget') {
     const { income, maintenance } = finances(city)
@@ -65,7 +72,15 @@ export function grow(city: City, policy: Policy, seconds: number, access: Map<nu
   }
   const balance = growthBalance(city)
   for (const zone of city.zones)
-    advanceZone(zone, policy, seconds, balance, access.get(zone.id), densityPlan(city, zone))
+    advanceZone(
+      zone,
+      policy,
+      seconds,
+      balance,
+      access.get(zone.id),
+      densityPlan(city, zone),
+      readings?.get(zone.id)?.bid,
+    )
 }
 
 export function district(city: City, polygon: Point[], use: Use, density: number): Zone {

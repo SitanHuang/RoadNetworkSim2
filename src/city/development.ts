@@ -53,6 +53,9 @@ export function growthBalance(city: City) {
 type Balance = ReturnType<typeof growthBalance>
 type ConstructionStatus =
   | 'locked'
+  | 'abandoned'
+  | 'restoring'
+  | 'competition'
   | 'disabled'
   | 'held'
   | 'paused'
@@ -87,6 +90,7 @@ export function growthTarget(
   balance: Balance,
   access?: number,
   density: DensityPlan = zone.density,
+  bid = 1,
 ) {
   const floor = floorSpace[zone.use]
   const planned = policy.mode === 'planned'
@@ -96,8 +100,10 @@ export function growthTarget(
   const demand = zone.use === 'housing' ? balance.ratio : 1 / balance.ratio
   const reachable = capacity * reach
   const supported = planned ? capacity : reachable * Math.min(1, 1.25 * demand)
+  const allocated =
+    planned || policy.competition === false ? supported : Math.min(capacity, supported * bid)
   const debt = policy.mode === 'budget' && policy.balance < 0
-  const target = debt ? Math.min(supported, occupied) : supported
+  const target = debt ? Math.min(allocated, occupied) : allocated
   const tier =
     density && density !== 'hold'
       ? densities.indexOf(density)
@@ -114,16 +120,28 @@ export function growthTarget(
       accessLoss: 0,
       balanceLoss: 0,
       budgetLoss: 0,
+      locationLoss: 0,
       limit: capacity,
       status: 'held' as const,
     }
+  let status = constructionStatus(zone, policy, reach, target, limit)
+  if (status === 'balance' && supported >= minimumFill * capacity) status = 'competition'
+  if (
+    zone.abandoned &&
+    !planned &&
+    policy.mode !== 'fixed' &&
+    policy.pace &&
+    policy.competition !== false
+  )
+    status = target >= capacity * 0.5 ? 'restoring' : 'abandoned'
   return {
     target,
     accessLoss: capacity - reachable,
     balanceLoss: reachable - supported,
-    budgetLoss: supported - target,
+    locationLoss: supported - allocated,
+    budgetLoss: allocated - target,
     limit,
-    status: constructionStatus(zone, policy, reach, target, limit),
+    status,
   }
 }
 
@@ -134,14 +152,45 @@ export function advanceZone(
   balance: Balance,
   access?: number,
   density: DensityPlan = zone.density,
+  bid = 1,
 ) {
   if (policy.mode === 'fixed' || !policy.pace || density === 'hold') return
-  const plan = growthTarget(zone, policy, balance, access, density)
+  const plan = growthTarget(zone, policy, balance, access, density, bid)
   if (!plan) return
   const elapsed = seconds * policy.pace
+  if (plan.status === 'restoring' || plan.status === 'abandoned') {
+    zone.construction = plan.status === 'restoring' ? (zone.construction ?? 0) + elapsed : 0
+    if (zone.construction >= phaseSeconds) {
+      delete zone.abandoned
+      delete zone.construction
+    }
+    return
+  }
+  if (zone.abandoned) {
+    delete zone.abandoned
+    delete zone.construction
+  }
   const gap = plan.target - zone.occupied
   const time = gap > 0 ? occupancyTime : 4 * occupancyTime
   zone.occupied += gap * (1 - Math.exp(-elapsed / time))
+
+  // After a week below 10%, vacate the remaining space over the
+  // following day. A recovery during that day cancels the closure.
+  if (
+    policy.competition !== false &&
+    !zone.capacityLocked &&
+    Math.max(zone.occupied, plan.target) < zone.capacity * 0.1
+  ) {
+    zone.vacancyTime = (zone.vacancyTime ?? 0) + elapsed
+    const remaining = Math.max(0, 8 - zone.vacancyTime / phaseSeconds)
+    if (remaining < 1) zone.occupied = Math.min(zone.occupied, zone.capacity * 0.1 * remaining)
+    if (zone.vacancyTime >= 7 * phaseSeconds && zone.occupied < 1) {
+      zone.occupied = 0
+      zone.abandoned = true
+      delete zone.vacancyTime
+      delete zone.construction
+    }
+  } else if (zone.vacancyTime) delete zone.vacancyTime
 
   // Construction pauses if demand or access drops. New places become
   // available for occupancy from the following five-minute update.
@@ -161,9 +210,29 @@ export function projectedChange(
   balance: Balance,
   access?: number,
   density: DensityPlan = zone.density,
+  bid = 1,
 ) {
   // Hold access, labour supply and the budget constant during the forecast.
   const projected = { ...zone }
-  for (let i = 0; i < 12; i++) advanceZone(projected, policy, 300, balance, access, density)
+  for (let i = 0; i < 12; i++) advanceZone(projected, policy, 300, balance, access, density, bid)
   return projected.occupied - zone.occupied
+}
+
+// Growth runs in the worker. A restored or reopened site also needs to clear
+// the previous state in the inspector and any layout restored through undo.
+export function copyDevelopment(
+  to: Zone,
+  from: Pick<
+    Zone,
+    'occupied' | 'capacity' | 'construction' | 'floorRatio' | 'abandoned' | 'vacancyTime'
+  >,
+) {
+  to.occupied = from.occupied
+  to.capacity = from.capacity
+  for (const key of ['construction', 'floorRatio', 'vacancyTime'] as const) {
+    if (from[key] === undefined) delete to[key]
+    else to[key] = from[key]
+  }
+  if (from.abandoned) to.abandoned = true
+  else delete to.abandoned
 }

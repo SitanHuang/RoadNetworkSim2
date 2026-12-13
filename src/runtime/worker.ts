@@ -73,6 +73,7 @@ self.onmessage = ({ data }: MessageEvent<Request>) => {
       applyMetadata(game.city, data.changes)
       break
     case 'edit':
+      game.land.invalidate()
       game.city = data.city
       game.sim.replace(game.city)
       game.refreshAccess()

@@ -1,3 +1,4 @@
+import { copyDevelopment } from '../city/development.ts'
 import { surveyDelta, displaySurvey } from '../transit/survey.ts'
 import { boardingDelta, mergeBoardings } from '../transit/boarding.ts'
 import { activeJourneys, matchActivity } from '../city/active-journeys.ts'
@@ -18,6 +19,8 @@ export class FrameWriter {
   private next = 0
   private nextWalker = 0
   private sentBoardings = -1
+  private landThrough?: number
+  private land?: Game['land']['readings']
 
   // After a street edit the display may have discarded an in-flight frame.
   // Vehicle routes must be replaced, but closed minutes are still valid.
@@ -79,18 +82,26 @@ export class FrameWriter {
         links[k++] = t.queue
       }
     }
+    game.measureLand()
+    const land = this.land === game.land.readings ? undefined : game.land.save(this.landThrough)
+    if (land) this.landThrough = game.land.at
+    this.land = game.land.readings
     const growth = due(750)
       ? {
           access: game.access,
           connections: game.connections,
           balance: game.policy.balance,
           development: game.development,
-          districts: game.city.zones.map(({ occupied, capacity, construction, floorRatio }) => ({
-            occupied,
-            capacity,
-            construction,
-            floorRatio,
-          })),
+          districts: game.city.zones.map(
+            ({ occupied, capacity, construction, floorRatio, vacancyTime, abandoned }) => ({
+              abandoned,
+              vacancyTime,
+              occupied,
+              capacity,
+              construction,
+              floorRatio,
+            }),
+          ),
           events: sim.demand.events,
         }
       : undefined
@@ -119,6 +130,7 @@ export class FrameWriter {
       links,
       mobility: links ? sim.mobility.frame(reset) : undefined,
       growth,
+      land,
       history,
       districtTrips,
       entryHistory: history ? sim.entryHistory.frame(after) : undefined,
@@ -200,17 +212,14 @@ export function applyFrame(game: Game, frame: Frame) {
   }
   if (frame.entryHistory) sim.entryHistory.display(frame.entryHistory, frame.resetHistory)
   if (frame.districtTrips) sim.districtTrips.display(frame.districtTrips, frame.resetHistory)
+  if (frame.land) game.land.restore(frame.land)
   if (growth) {
     game.development = growth.development
     game.policy.balance = growth.balance
     game.access = growth.access
     game.connections = growth.connections
     game.city.zones.forEach((z, i) => {
-      const district = growth.districts[i]
-      z.occupied = district.occupied
-      z.capacity = district.capacity
-      if (district.construction !== undefined) z.construction = district.construction
-      if (district.floorRatio !== undefined) z.floorRatio = district.floorRatio
+      copyDevelopment(z, growth.districts[i])
     })
     sim.demand.events = growth.events
     updateExternalDemand(game.city)

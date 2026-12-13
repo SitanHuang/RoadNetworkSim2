@@ -14,7 +14,8 @@ export function growthPanel(game: Game, zone: Zone) {
   const labour = growthBalance(game.city)
   const reach = game.access.get(zone.id)
   const zoning = densityPlan(game.city, zone)
-  const plan = growthTarget(zone, policy, labour, reach, zoning)
+  const bid = game.land.readings.get(zone.id)?.bid
+  const plan = growthTarget(zone, policy, labour, reach, zoning, bid)
   if (!plan) return ''
   if (plan.status === 'held') return row('Development', 'Held by district')
   if (policy.mode === 'fixed' || !policy.pace)
@@ -23,6 +24,9 @@ export function growthPanel(game: Game, zone: Zone) {
   const jobs = zone.use === 'housing' ? 'Jobs' : 'Workers'
   const progress = Math.floor(((zone.construction ?? 0) * 100) / phaseSeconds)
   const status = {
+    abandoned: 'Vacant · needs 50% demand',
+    restoring: progress + '% reopened',
+    competition: 'Competing locations',
     locked: 'Locked',
     disabled: policy.mode === 'planned' ? 'Planned growth' : 'Off',
     paused: 'Paused',
@@ -33,15 +37,16 @@ export function growthPanel(game: Game, zone: Zone) {
     ceiling: 'At density limit',
     building: progress + '% built',
   }
-  const change = projectedChange(zone, policy, labour, reach, zoning)
+  const change = projectedChange(zone, policy, labour, reach, zoning, bid)
   const losses = [
     ['Access', plan.accessLoss],
     [jobs, plan.balanceLoss],
+    ['Location', plan.locationLoss],
     ['Debt', plan.budgetLoss],
   ] as const
   const limits = losses
-    .filter(([, n]) => n >= 0.5)
-    .map(([label, n]) => label + ' −' + num(n))
+    .filter(([, n]) => Math.abs(n) >= 0.5)
+    .map(([label, n]) => label + ' ' + signed(-n))
     .join(' · ')
   const showLimit = ['building', 'occupancy', 'balance'].includes(plan.status)
   const ceiling = showLimit ? ' · max ' + num(plan.limit) : ''

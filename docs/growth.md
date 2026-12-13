@@ -79,14 +79,16 @@ Both Urban maps use City. Other maps and saves without a market retain Local. Th
 
 In **Access and jobs** and **Access with budget**, the target for each zone depends on its access score and the citywide labour market. Let `H` be the number of residents, `J` the number of occupied jobs, `A` the access score and `C` the current capacity. The ratio `R = (J + 100) / (0.55 H + 100)` compares jobs with resident workers. The allowance of 100 on each side reduces the effect of the first few zones in a small town.
 
-| Zone                       | Occupancy target           |
+| Zone                       | Target before competition  |
 | ------------------------------ | -------------------------- |
 | Residential                    | `C × A × min(1, 1.25 R)`   |
 | Office, commercial, industrial | `C × A × min(1, 1.25 / R)` |
 
 The 0.55 resident worker share is also used for [gateway flows](../src/city/boundary.ts). For comparison, the [Chicago Metropolitan Agency for Planning](https://www.cmap.illinois.gov/wp-content/uploads/dlm_uploads/Lake-View.pdf) reports 1,395,899 employed residents out of 2,711,226 Chicago residents in the 2020–24 American Community Survey, or 51.5%. Local jobs and employed residents can differ because people commute across the city boundary. The allowance and the 1.25 multiplier are game settings. Labour supply is estimated for the city as a whole, without matching individuals to jobs.
 
-In a housing zone with room for 1,000 residents, 90% access and a citywide ratio of 0.60, the target is 675 residents. In **Constraints**, 100 places are attributed to access and another 225 to the shortage of jobs. When the city is in debt under **Access with budget**, the target cannot exceed current occupancy. The remaining reduction is attributed to debt.
+In a housing zone with room for 1,000 residents, 90% access and a citywide ratio of 0.60, the target before competition is 675 residents. In **Constraints**, 100 places are attributed to access and another 225 to the shortage of jobs. The [location multiplier](land.md#competition) then adjusts the target according to the relative suitability of sites of the same use. When the city is in debt under **Access with budget**, the target cannot exceed current occupancy. The remaining reduction is attributed to debt.
+
+A sustained vacancy can lead to [closure and restoration](land.md#vacancy-and-construction). Under **City → Compete for locations**, clearing the checkbox disables both competition and closure.
 
 **Planned growth** fills existing capacity regardless of access or jobs. **Hold occupancy** freezes both occupancy and construction. Under either setting, automatic frontage can still be created when roads are drawn.
 
@@ -94,7 +96,7 @@ In a housing zone with room for 1,000 residents, 90% access and a citywide ratio
 
 The time used for development is city time multiplied by **Development pace**. With a constant target, the fraction of the occupancy gap closed after `t` hours of development is `1 − exp(−t / 48)` for an increase and `1 − exp(−t / 192)` for a decrease. At the default pace of 8×, about 63% of an increase takes place in six city hours. Traffic, timetables, taxes and road maintenance follow the city clock. At zero pace, occupancy and construction are paused.
 
-**Next hour** is the projected change in occupancy over the next twelve updates. The current access score, citywide labour balance and budget are held constant for this projection. A phase of construction due within the hour can raise the target before the end of the projection.
+**Next hour** is the projected change in occupancy over the next twelve updates. The current access score, location multiplier, citywide labour balance and budget are held constant for this projection. A phase of construction due within the hour can raise the target before the end of the projection.
 
 ## Density plans
 

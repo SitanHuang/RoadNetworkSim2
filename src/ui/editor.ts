@@ -493,6 +493,11 @@ export class Editor {
             zone.occupied = (Number(value) * zone.occupied) / zone.capacity
             zone.capacityLocked = true
           }
+          if (key === 'occupied' || key === 'use') {
+            delete zone.vacancyTime
+            if (zone.abandoned) delete zone.construction
+            delete zone.abandoned
+          }
           if (key === 'capacity' || key === 'use') {
             delete zone.construction
             delete zone.floorRatio

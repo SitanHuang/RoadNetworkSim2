@@ -1,5 +1,6 @@
+import { LandBook } from '../land/history.ts'
 import { exportRoadHistory, importRoadHistory } from './road-history.ts'
-import { growthBalance } from './development.ts'
+import { copyDevelopment, growthBalance } from './development.ts'
 import type { activeJourneys } from './active-journeys.ts'
 import { reconcileTerminals, updateExternalDemand } from './boundary.ts'
 import { applyMetadata, type Metadata } from './metadata.ts'
@@ -52,6 +53,7 @@ function observation(city: City, time: number): DevelopmentSample {
 }
 
 export class Game {
+  land = new LandBook()
   development: DevelopmentSample[]
   city: City
   sim: Simulation
@@ -79,10 +81,11 @@ export class Game {
   revision = 0
   private pendingMetadata: Metadata[] = []
 
-  constructor(city: City, start?: number) {
+  constructor(city: City, start?: number, saved?: ReturnType<Simulation['save']>) {
     this.city = city
     if (city.boundary) reconcileTerminals(city)
     this.sim = new Simulation(city, start)
+    if (saved) this.sim.restore(saved)
     this.development = [observation(city, this.sim.time)]
     this.refreshAccess()
   }
@@ -91,11 +94,17 @@ export class Game {
     this.access = accessibility(this.city, this.sim, this.connections)
   }
 
+  measureLand() {
+    this.land.measure(this)
+  }
+
   step() {
+    if (this.land.at < 0 || this.land.market !== this.policy.market) this.measureLand()
     this.sim.step(this.scale, false, this.policy.demandMinute)
     if (this.sim.tick % (300 / dt) === 0) {
       this.refreshAccess()
-      grow(this.city, this.policy, 300, this.access)
+      this.measureLand()
+      grow(this.city, this.policy, 300, this.access, this.land.readings)
       this.development.push(observation(this.city, this.sim.time))
       if (this.development.length > 289) this.development.shift()
       updateExternalDemand(this.city)
@@ -172,10 +181,7 @@ export class Game {
     for (const z of entry.city.zones) {
       const old = current.get(z.id)
       if (!old || entry.editedZones.has(z.id)) continue
-      z.occupied = old.occupied
-      z.capacity = old.capacity
-      if (old.construction !== undefined) z.construction = old.construction
-      if (old.floorRatio !== undefined) z.floorRatio = old.floorRatio
+      copyDevelopment(z, old)
     }
     // Undo restores the layout while trip records still refer to later IDs.
     entry.city.next = Math.max(entry.city.next, this.city.next)
@@ -187,6 +193,7 @@ export class Game {
     this.pendingMetadata = []
     this.policy.balance -= charge
     this.city = city
+    this.land.invalidate()
     this.sim.replace(city)
     this.refreshAccess()
     this.revision++
@@ -195,6 +202,7 @@ export class Game {
   save(includeRoads = true) {
     return {
       version: 1,
+      land: this.land.save(),
       roadHistory: includeRoads ? exportRoadHistory(this) : undefined,
       development: this.development,
       city: this.city,
@@ -209,16 +217,15 @@ export class Game {
 
   static load(data: ReturnType<Game['save']>) {
     if (data.version !== 1) throw new Error('Unsupported city file version.')
-    const game = new Game(data.city)
+    const game = new Game(data.city, undefined, data.simulation)
     game.policy = data.policy
+    if (data.land) game.land.restore(data.land)
     game.scale = data.scale
     game.baseline = data.baseline
     game.baselineTrips = data.baselineTrips
     game.underlay = data.underlay
-    game.sim.restore(data.simulation)
     game.development = data.development ?? [observation(game.city, game.sim.time)]
     importRoadHistory(game, data.roadHistory)
-    game.refreshAccess()
     return game
   }
 }

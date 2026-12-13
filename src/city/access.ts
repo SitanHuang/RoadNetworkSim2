@@ -27,7 +27,12 @@ export type AccessOption = {
 
 export type Connection = AccessOption & { share: number; alternative?: AccessOption }
 
-export function accessibility(city: City, sim: Simulation, details?: Map<number, Connection[]>) {
+export function accessibility(
+  city: City,
+  sim: Simulation,
+  details?: Map<number, Connection[]>,
+  refresh = true,
+) {
   details?.clear()
   const scores = new Map<number, number>()
   if (!city.zones.length) return scores
@@ -39,7 +44,7 @@ export function accessibility(city: City, sim: Simulation, details?: Map<number,
     const k = z.use === 'office' || z.use === 'industry' ? 1 : z.use === 'retail' ? 2 : 3
     groups[k].push(z)
   }
-  sim.transit.network.refresh(sim.time)
+  if (refresh) sim.transit.network.refresh(sim.time)
   const patterns = [...sim.transit.network.patterns.values()]
   const markets = regionalAccess({ city, sim, roads, patterns }, penalty)
   let weight = 0

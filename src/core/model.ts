@@ -91,6 +91,9 @@ export const uses = {
 export type Use = keyof typeof uses
 export interface Zone {
   density?: Density
+  /** Development seconds with both occupancy and demand below 10%. */
+  vacancyTime?: number
+  abandoned?: boolean
   carAvailability?: number
   parkingSpaces?: number
   parkingFee?: number

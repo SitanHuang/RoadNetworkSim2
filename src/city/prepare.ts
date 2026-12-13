@@ -21,6 +21,7 @@ export function prepare(
   const game = new Game(city, 7.25 * 3600)
   game.scale = scale
   if (market) game.policy.market = market
+  game.measureLand()
   if (ongoingProjects) {
     // A separate stream keeps opening construction dates independent of trip generation.
     const phases = new Random(1211)
@@ -33,6 +34,7 @@ export function prepare(
         labour,
         game.access.get(zone.id),
         densityPlan(city, zone),
+        game.land.readings.get(zone.id)?.bid,
       )
       if (plan?.status === 'building') zone.construction = progress
     }

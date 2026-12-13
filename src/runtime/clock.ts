@@ -20,7 +20,8 @@ export class Clock {
   private serial = 0
   private elapsed = 0
   private busy = false
-  private edited = false
+  private edited = true
+  private market?: string
   private buffer?: ArrayBuffer
   private failure?: Error
 
@@ -63,6 +64,10 @@ export class Clock {
 
   private sync() {
     const g = this.game
+    if (this.market !== g.policy.market) {
+      this.market = g.policy.market
+      this.edited = true
+    }
     if (g.revision !== this.sentRevision) {
       this.sentRevision = g.revision
       this.edited = true
