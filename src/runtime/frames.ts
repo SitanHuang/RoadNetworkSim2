@@ -136,6 +136,7 @@ export class FrameWriter {
     game.proposal = undefined
     return {
       proposal,
+      dispatch: sim.hubs.length ? sim.dispatch.save() : undefined,
       residents,
       walk,
       incidents: sim.incidents,
@@ -232,6 +233,7 @@ export function applyFrame(game: Game, frame: Frame) {
   }
   if (frame.entryHistory) sim.entryHistory.display(frame.entryHistory, frame.resetHistory)
   if (frame.districtTrips) sim.districtTrips.display(frame.districtTrips, frame.resetHistory)
+  if (frame.dispatch) sim.dispatch.restore(frame.dispatch)
   if (frame.land) game.land.restore(frame.land)
   if (growth) {
     game.settlement = growth.settlement

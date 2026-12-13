@@ -104,6 +104,8 @@ export const uses = {
 }
 export type Use = keyof typeof uses
 export interface Zone {
+  building?: import('../city/buildings.ts').Building
+  hub?: 'dock' | 'rail'
   enterprise?: import('../economy/enterprise.ts').Enterprise
   density?: Density
   /** Development seconds with both occupancy and demand below 10%. */

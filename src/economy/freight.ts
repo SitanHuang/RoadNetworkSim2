@@ -26,6 +26,7 @@ export class Freight {
       this.services = []
       this.total = 0
       const gateways = new Set(city.nodes.filter((n) => n.gateway).map((n) => n.id))
+      for (const zone of city.zones) if (zone.hub && zone.use === 'industry') gateways.add(-zone.id)
       for (const zone of city.zones) {
         const volume = shipments(zone)
         if (!volume) continue
@@ -42,12 +43,14 @@ export class Freight {
       const { zone } = this.services.find((s) => s.through > draw)!
       const { origin, gateway } = zone.enterprise!
       const entries = doors.get(zone.id)!
+      const exits = gateway! < 0 ? doors.get(-gateway!) : undefined
       trips.push({
         vehicle: 'truck',
         purpose: 'Export',
         start: time,
         origin: origin!,
-        target: gateway!,
+        target: zone.enterprise!.target ?? gateway!,
+        exit: exits?.length ? exits[Math.floor(rng.draw() * exits.length)] : undefined,
         entry: entries[Math.floor(rng.draw() * entries.length)],
         source: zone.id,
         destination: -gateway!,

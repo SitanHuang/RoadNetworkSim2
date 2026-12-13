@@ -29,6 +29,8 @@ import type { Car, Traffic } from './driving.ts'
 import { lossLog, recordLoss } from './losses.ts'
 import type { Reason } from './losses.ts'
 import { History } from './history.ts'
+import { Dispatch } from '../freight/dispatch.ts'
+import { hubs, type Hub } from '../freight/hubs.ts'
 import { Deliveries } from '../economy/deliveries.ts'
 import { Residents } from '../residents/book.ts'
 import { Commutes } from './commutes.ts'
@@ -70,6 +72,8 @@ export class Simulation {
   districtTrips: DistrictTrips
   entryHistory: EntryHistory
   commutes: Commutes
+  hubs: Hub[]
+  readonly dispatch = new Dispatch()
   readonly deliveries = new Deliveries()
   readonly residents: Residents
   matches = new MatchVisits()
@@ -95,6 +99,8 @@ export class Simulation {
   }
 
   constructor(city: City, start = 7 * 3600, seed = Math.random() * 2 ** 32) {
+    this.hubs = hubs(city)
+    this.dispatch.configure(city, this.hubs)
     this.commutes = new Commutes(city)
     this.residents = new Residents(city, () => this)
     this.graph = new Graph(city)
@@ -222,13 +228,15 @@ export class Simulation {
     if (car.holdsParking && this.mobility.release(car.destination)) {
       this.mobility.reserve(car.destination, parkedUntil(car, this.time + dt))
     }
-    if (car.purpose === 'Export' && !car.trial)
+    if (car.purpose === 'Export' && !car.trial) {
+      if (car.destination > 0) this.dispatch.arrive(car.destination, this.time + dt)
       this.deliveries.record(
         car.source,
         -car.destination,
         this.time + dt,
         this.time + dt - car.start,
       )
+    }
     this.observeTrip?.(car, this.time + dt)
     this.transit.finish(car, this.time + dt, true, this.journeys)
     if (car.busRun !== undefined || car.parkRide !== undefined) return
@@ -580,6 +588,7 @@ export class Simulation {
       if (entry.end <= this.time) this.clearIncident(entry.id)
       else if (this.tick % 25 === 0) this.attach(entry)
     }
+    if (this.hubs.length) this.dispatch.step(this.time)
     this.returnToTraffic(dt)
     if (this.tick % 9000 === 0) this.refreshPolicies()
     if (!controlled) {
@@ -654,6 +663,8 @@ export class Simulation {
     this.laneStats.replace(previousGraph, this.graph, this.tick % perMinute !== 0)
     this.signals = new ActuatedSignals(this.graph, this.time, previousGraph)
     this.graph.setHour(Math.floor(this.time / 3600) % 24)
+    this.hubs = hubs(city)
+    this.dispatch.configure(city, this.hubs)
     this.commutes.replace(city)
     this.residents.replace(city)
     this.districtTrips.replace(city, this.time)
@@ -771,6 +782,7 @@ export class Simulation {
       attendance: this.demand.calendar.attendance,
       history: this.history.save(),
       commutes: this.commutes.save(),
+      dispatch: this.dispatch.save(),
       deliveries: this.deliveries.save(),
       residents: this.residents.save(),
       matchSince: this.matches.since,
@@ -812,6 +824,7 @@ export class Simulation {
     this.losses.entryByOrigin ??= {}
     this.history = History.restore(this.time, state.history)
     this.commutes.restore(state.commutes)
+    this.dispatch.restore(state.dispatch)
     this.deliveries.restore(state.deliveries)
     this.residents.restore(state.residents)
     this.matches = MatchVisits.restore(state.matches)

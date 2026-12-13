@@ -1,3 +1,4 @@
+import { schedule } from '../freight/dispatch.ts'
 import { center, distance } from '../core/geometry.ts'
 import type { City, Zone } from '../core/model.ts'
 import type { Edge, Graph } from '../core/routes.ts'
@@ -94,13 +95,15 @@ export function driving(city: City, sim: Simulation) {
       }
     }
     for (const { id, seconds } of starts) {
-      times[slots.get(id)!] = seconds
+      // A factory and a yard can share both junctions. Their trucks
+      // still have to travel along a road to reach a different entrance.
+      if (!terminal) times[slots.get(id)!] = Math.min(seconds, times[slots.get(id)!])
       for (const e of incident.get(id)!) offer(e.index, seconds, id)
     }
     while (open.size) {
       const i = open.pop(),
         cost = open.cost[i]
-      if (cost < times[end[i]]) {
+      if (cost < times[end[i]] && (!terminal || slots.get(open.parent[i]) !== end[i])) {
         times[end[i]] = cost
         terminal?.set(end[i], open.parent[i])
         first?.set(end[i], i)
@@ -121,17 +124,38 @@ export function driving(city: City, sim: Simulation) {
     return Object.assign(lookup, { terminal, path })
   }
   const gateways = city.nodes.filter((n) => n.gateway).map((n) => ({ id: n.id, seconds: 0 }))
+  // A negative gateway is a transfer at an industrial zone. The routing
+  // graph still ends on a street, at the least costly entrance of the hub.
+  const transfers = new Map<number, { hub: number; handling: number }>()
+  if (sim.hubs.length) {
+    const roadGates = new Set(gateways.map((g) => g.id))
+    const sites = new Map(city.zones.map((z) => [z.id, z]))
+    for (const hub of sim.hubs) {
+      const { headway, capacity } = schedule[hub.kind]
+      const queue = sim.dispatch.report(hub.id).queued
+      const handling = 20 + headway * Math.floor(queue / capacity)
+      for (const gate of gates(sites.get(hub.id)!, 'truck').slice(0, 2)) {
+        if (roadGates.has(gate.id)) continue
+        const transfer = transfers.get(gate.id)
+        if (transfer && transfer.handling <= handling + gate.seconds) continue
+        transfers.set(gate.id, { hub: hub.id, handling: handling + gate.seconds })
+      }
+    }
+    for (const [id, transfer] of transfers) gateways.push({ id, seconds: transfer.handling })
+  }
   const trucks = travel(gateways, true, bits.truck)
   const exports = (z: Zone) =>
     gates(z, 'truck').filter((e) => trucks.terminal!.has(slots.get(e.id)!))
   return {
     exportRoute(z: Zone) {
-      if (z.use !== 'industry' || !gateways.length) return {}
+      if (z.use !== 'industry' || z.hub || !gateways.length) return {}
       const entries = exports(z)
       const entry = entries.find((e) => trucks([e]) === trucks(entries))
       if (!entry) return {}
-      const gateway = trucks.terminal?.get(slots.get(entry.id)!)
-      if (!gateway) return {}
+      const freightTarget = trucks.terminal?.get(slots.get(entry.id)!)
+      if (!freightTarget) return {}
+      const transfer = transfers.get(freightTarget)
+      const gateway = transfer ? -transfer.hub : freightTarget
       const freightPath = trucks.path(slots.get(entry.id)!)
       let bottleneck
       for (const [i, id] of freightPath.entries()) {
@@ -142,7 +166,14 @@ export function driving(city: City, sim: Simulation) {
         if (seconds >= 1 && seconds > (bottleneck?.seconds ?? 0))
           bottleneck = { road: edge.road.id, seconds }
       }
-      return { gateway, freightOrigin: entry.id, freightPath, bottleneck }
+      return {
+        gateway,
+        freightOrigin: entry.id,
+        freightTarget,
+        handling: transfer?.handling,
+        freightPath,
+        bottleneck,
+      }
     },
     freight: (z: Zone) =>
       gateways.length ? trucks(z.use === 'industry' ? exports(z) : gates(z, 'truck')) : Infinity,

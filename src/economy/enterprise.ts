@@ -9,6 +9,7 @@ export interface Enterprise {
   productivity: number
   gateway?: number
   origin?: number
+  target?: number
   mean: number
   variance: number
   survey?: { mean: number; variance: number }
@@ -35,7 +36,9 @@ export function business(zone: Zone) {
 }
 
 function service(previous: Enterprise | undefined, sample: LandAccess, time: number) {
-  const cost = sample.freight ? -1200 * Math.log(sample.freight) : 0
+  const cost = sample.freight
+    ? Math.max(0, -1200 * Math.log(sample.freight) - (sample.handling ?? 0))
+    : 0
   if (!previous || !sample.gateway || previous.gateway !== sample.gateway)
     return { mean: cost, variance: 0 }
   const weight = 1 - Math.exp(-Math.max(0, time - previous.sampled) / 7200)
@@ -90,6 +93,9 @@ export function compete(
     pool: { outside: number; total: number; size: number }
   }[] = []
   const gateways = new Map(city.nodes.filter((n) => n.gateway).map((n) => [n.id, n.gateway!]))
+  const terminals = new Map(
+    city.zones.filter((z) => z.hub && z.use === 'industry').map((z) => [-z.id, z]),
+  )
   const regional = (city.markets ?? [])
     .filter((m) => activeLinks(city, m).length)
     .reduce((sum, m) => sum + m.inbound + m.outbound, 0)
@@ -110,6 +116,7 @@ export function compete(
     const factory = sector === 'industry'
     const gateway = factory ? a.gateway : undefined
     const gate = gateway ? gateways.get(gateway) : undefined
+    const hub = gateway ? terminals.get(gateway) : undefined
     const survey = service(business(zone), a, time)
     const efficiency = productivity(sector, a.jobs)
     const delivery = reliability(
@@ -118,15 +125,21 @@ export function compete(
     )
     const catchment = sector === 'retail' ? a.customers : a.workers
     const access = catchment / (catchment + 1200)
-    const attraction = factory ? (gate ? delivery.attraction : 0) : access
+    const attraction = factory
+      ? gate || hub
+        ? delivery.attraction * Math.exp(-(a.handling ?? 0) / 900)
+        : 0
+      : access
     const weight = zone.capacity * efficiency ** 4 * attraction * (0.3 + 0.7 * access)
     const key = sector + '-' + (gateway ?? 0)
     let pool = pools.get(key)
     if (!pool) {
       const size = factory
-        ? gate
-          ? 250 + 2 * (gate.inbound + gate.outbound)
-          : 0
+        ? hub
+          ? 250 + 2 * hub.occupied
+          : gate
+            ? 250 + 2 * (gate.inbound + gate.outbound)
+            : 0
         : (sector === 'office' ? 1.4 : 0.7) * (regional / 10 + connections)
       pool = { size, outside: size * 0.65, total: 0 }
       pools.set(key, pool)
@@ -137,6 +150,7 @@ export function compete(
       productivity: efficiency,
       gateway,
       origin: factory ? a.freightOrigin : undefined,
+      target: factory ? a.freightTarget : undefined,
       survey,
       ...delivery.stats,
       sampled: time,
@@ -156,7 +170,9 @@ export function compete(
     firm.share = pool.size ? firm.orders / pool.size : 0
     const reach = awarded / Math.max(1, zone.capacity * exposure)
     firm.demand =
-      !pool.size && firm.sector !== 'industry' ? 1 : 1 - exposure + exposure * Math.min(2, reach)
+      zone.hub || (!pool.size && firm.sector !== 'industry')
+        ? 1
+        : 1 - exposure + exposure * Math.min(2, reach)
     zone.enterprise = firm
   }
 }

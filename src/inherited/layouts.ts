@@ -127,11 +127,28 @@ export const railway: Origin = {
         entrance: index === 1 ? north(i, 0) : south(i, 0),
       })),
     )
+    const city = s.city
+    const train = city.transit!.lines[0]
+    city.markets = [
+      {
+        id: city.next++,
+        name: 'Valley towns',
+        profile: 'intercity',
+        inbound: 320,
+        outbound: 210,
+        links: [
+          { id: city.next++, kind: 'rail', ref: train.id, stop: train.stops[0], minutes: 25 },
+        ],
+      },
+    ]
+    const terminal = city.zones.filter((z) => z.use === 'industry').at(-1)!
+    terminal.hub = 'rail'
+    terminal.name = 'Works Yard'
     s.terrain((x, y) => 10 + Math.abs(y) * 0.021 * (1 + 0.34 * Math.cos(x / 500)))
     return {
       crossing: 'Station Viaduct',
       history:
-        'Warehouses followed the railway east from Exchange. Southgate was built on the far side of the tracks. Valley line trains still call at three platforms, but the viaduct is the only road across.',
+        'Works Yard sends freight west past Exchange. Southgate was built on the far side of the tracks. Valley line trains still call at three platforms, but the viaduct is the only road across.',
       question: 'Would a second crossing help more than a frequent shuttle to Exchange?',
     }
   },
@@ -204,6 +221,24 @@ export const coast: Origin = {
       { ...bluff(0, 1), name: 'East Cliff' },
       { ...bluff(3, 1), name: 'High Street' },
     ])
+    const quay = west + 2 * spacing
+    const start = quay + 25
+    const end = quay + spacing - 25
+    const site = [
+      point(start, shore(start) - 100),
+      point(end, shore(end) - 100),
+      point(end, shore(end) - 28),
+      point(start, shore(start) - 28),
+    ]
+    s.city.zones.push({
+      id: s.city.next++,
+      use: 'industry',
+      hub: 'dock',
+      polygon: site,
+      name: 'Salt Quay',
+      capacity: 250,
+      occupied: 210,
+    })
     s.terrain((x, y) => {
       const inland = shore(x) - y
       return inland < 0

@@ -269,6 +269,7 @@ export function splitFrontage(city: City, line: Point[], pieces: Road[], clearan
         city.zones.push({
           ...z,
           ...change,
+          hub: undefined,
           splitFrom: z.id,
           id: city.next++,
           policy: structuredClone(z.policy),
