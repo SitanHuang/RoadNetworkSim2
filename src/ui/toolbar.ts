@@ -39,6 +39,7 @@ export function initBar() {
   el('nav').innerHTML = Object.entries({
     city: 'City',
     region: 'Region',
+    residents: 'Residents',
     events: 'Events',
     stats: 'Statistics',
     help: 'Help',

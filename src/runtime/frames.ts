@@ -19,6 +19,7 @@ export class FrameWriter {
   private next = 0
   private nextWalker = 0
   private sentBoardings = -1
+  private residentVersion = -1
   private landThrough?: number
   private land?: Game['land']['readings']
 
@@ -128,10 +129,14 @@ export class FrameWriter {
     this.nextWalker = sim.walk.state.next
     const boardings = boardingDelta(sim.transit.state.boardings, this.sentBoardings)
     if (boardings) this.sentBoardings = boardings.total
+    const residents =
+      this.residentVersion === sim.residents.version ? undefined : sim.residents.save()
+    this.residentVersion = sim.residents.version
     const proposal = game.proposal
     game.proposal = undefined
     return {
       proposal,
+      residents,
       walk,
       incidents: sim.incidents,
       transit: sim.transit.frame(),
@@ -177,6 +182,7 @@ export type Frame = ReturnType<FrameWriter['write']>
 export function applyFrame(game: Game, frame: Frame) {
   const { sim } = game
   const { positions, links, growth, history } = frame
+  if (frame.residents) sim.residents.restore(frame.residents, true)
   game.activeJourneys = frame.activeJourneys
   sim.demand.calendar.attendance = frame.attendance
   sim.transit.display(frame.transit)

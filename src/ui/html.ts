@@ -1,4 +1,6 @@
 const paths: Record<string, string> = {
+  residents:
+    'M12 8a3.5 3.5 0 1 1 -7 0a3.5 3.5 0 0 1 7 0M2 20v-2a6.5 5 0 0 1 13 0v2M16 5a3 3 0 0 1 0 6M17 14a5 4 0 0 1 5 4v2',
   files: 'M2 6h8l2 2h10l-3 12H3zM3 9V4h6l2 2',
   expand: 'M14 4h6v6M20 4l-7 7M4 14v6h6M4 20l7-7',
   down: 'M6 9l6 6 6-6',

@@ -11,6 +11,7 @@ import type { TrialSpec } from '../experiment/compare.ts'
 import { FrameWriter } from './frames.ts'
 
 type Settings = {
+  residentPins?: number[]
   transitWatch?: number
   conditions: { rain: number; frequency: number }
   name: string
@@ -90,6 +91,7 @@ self.onmessage = ({ data }: MessageEvent<Request>) => {
       break
     case 'settings': {
       const { policy, events, name, scale } = data.settings
+      game.sim.residents.pins = data.settings.residentPins ?? []
       game.sim.transit.watch(data.settings.transitWatch)
       game.sim.conditions = data.settings.conditions
       const changed =

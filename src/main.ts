@@ -14,6 +14,7 @@ import { districtAction, districtChange } from './ui/districts/editor.ts'
 import { updateDistricts } from './ui/districts/panel.ts'
 import { estimates } from './ui/roads/road-edit.ts'
 import { displayClock, demandClock } from './ui/demand-clock.ts'
+import { residentAction, residentDetails, residentDirectory } from './ui/residents/panel.ts'
 import { inheritance } from './ui/inherited/index.ts'
 import { inheritedScenario } from './inherited/index.ts'
 import { cityHistory, openHistory } from './ui/history/index.ts'
@@ -233,6 +234,20 @@ function update(refreshStats = true) {
   if (v.tool === 'walk') updateWalk(game)
   if (v.tool === 'districts') updateDistricts(game, v)
   if (v.tool === 'transit') updateTransit(game, v)
+  if (
+    modal === 'residents' &&
+    dialog.open &&
+    !dialog.querySelector('button:hover,button:focus-visible')
+  ) {
+    const root = el('modal')
+    const p = game.sim.residents.people.get(Number(root.dataset.resident))
+    const position = dialog.scrollTop
+    updateReport(
+      root,
+      p ? residentDetails(game, p) : residentDirectory(game, Number(root.dataset.neighborhood)),
+    )
+    dialog.scrollTop = position
+  }
   if (modal === 'events' && dialog.open) updateCalendar(game)
   if (modal === 'region' && dialog.open) region?.update()
   if (modal === 'corridor-view' && dialog.open) corridor?.refresh(el('modal'))
@@ -247,6 +262,7 @@ function update(refreshStats = true) {
 
 function show(key: string, html: string) {
   modal = key
+  reports.delete(el('modal'))
   el('modal').innerHTML = html
   dialog.classList.toggle(
     'large',
@@ -725,6 +741,11 @@ async function action(command: string) {
       break
     case 'recovery':
       downloadRecovery()
+      break
+    case 'residents':
+      residentAction(command, game, v, editor, dialog, show, render)
+      el('modal').dataset.resident = ['open', 'pin'].includes(arg) ? context : ''
+      el('modal').dataset.neighborhood = arg === 'zone' ? context : ''
       break
     case 'inherit':
       show(

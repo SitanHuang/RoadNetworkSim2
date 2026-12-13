@@ -87,6 +87,7 @@ export class Clock {
       this.watching = transitWatch
     }
     const settings = {
+      residentPins: g.sim.residents.pins,
       transitWatch,
       conditions: g.sim.conditions,
       name: g.city.name,
