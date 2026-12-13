@@ -131,6 +131,7 @@ function updateToolbar() {
 }
 
 function render() {
+  cityHistory(game).recordOpening(game)?.catch(report)
   updateToolbar()
   runtime.watchDistrict(v.districtMinutes ? undefined : districtId(game, v.selection))
   if (v.timeline !== undefined && v.tool === 'inspect') updateTimelinePanel(game, v)
