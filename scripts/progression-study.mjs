@@ -26,6 +26,7 @@ for (const offsets of [alignGreens(outward), balanceGreens(outward, back)]) {
   const after = structuredClone(city)
   for (const node of after.nodes) if (offsets.has(node.id)) node.offset = offsets.get(node.id)
   const result = compare({
+    multimodal: false,
     before: city,
     after,
     start: sim.time,

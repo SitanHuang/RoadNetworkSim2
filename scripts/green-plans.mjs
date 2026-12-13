@@ -13,6 +13,7 @@ if (seconds) signal.advanceGreen = { road: 3282, seconds }
 const seeds = process.argv.slice(2).map(Number)
 for (const seed of seeds.length ? seeds : [1729]) {
   const result = compare({
+    multimodal: false,
     before,
     after,
     minutes: 15,

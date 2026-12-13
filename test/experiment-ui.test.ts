@@ -117,6 +117,11 @@ test('the worker receives a frozen reference, survives dialog closure and ignore
   assert.ok(two.stopped)
   assert.match(panel(), /Unserved/)
   assert.match(panel(), /trial\/run/)
+  game.edit((city) => {
+    city.roads[0].closed = false
+  })
+  assert.match(panel(), /Plan B has changed/)
+  assert.doesNotMatch(panel(), /Unserved/)
   action('run')
   TrialWorker.current.onerror({ message: '<failure>' })
   assert.match(panel(), /&lt;failure&gt;/)

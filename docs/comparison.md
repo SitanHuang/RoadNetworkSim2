@@ -1,32 +1,76 @@
 # Plan comparison
 
-Open **Statistics → Compare plans** and pin plan A before making edits. Return to the same dialog after editing plan B. To test a single edit already made, use the layout before the last edit. Both options capture the current trip multiplier and scheduled event waves. With the last-edit shortcut, the earlier occupancy and gateway settings come from the undo history.
+Open **Statistics → Compare plans** and pin plan A before making edits. Return to the same dialog after editing plan B. For a single change already made, choose **Use previous layout**. The last layout or service edit is taken from the undo history. Changes to names or colours are skipped. To compare several edits together, pin A before the first one. Both options capture the current trip multiplier and scheduled event waves. With the last-edit shortcut, the earlier occupancy and gateway settings come from the undo history.
 
-The comparison runs in a separate offline worker. You can close the window, keep editing and reopen the results. Each result refers to the revision of B at the start of that run. Cancel stops the worker. Switching cities, clearing the reference or reloading the page discards the comparison.
+The comparison runs in a separate offline worker. You can close the window, keep editing and reopen the results. Each result refers to the revision of B at the start of that run. The tables are hidden after a new edit, even when the comparison finished in the background. Run again to include the changes. If only the trial settings have changed, restoring those settings reveals the earlier result. Cancel stops the worker. Switching cities, clearing the reference or reloading the page discards the comparison.
 
 ## Trial design
 
-Both networks start empty. The requests on both networks come from a single draw of demand for A, including trips to or from a gateway. Departure time, origin and destination districts, purpose, fallback vehicle class, routing profile and driver preferences are paired. Drivers choose routes under each plan's restrictions and congestion, so they can arrive by different roads.
+Both networks start empty. The requests on both networks come from a single draw of demand for A, including trips to or from a gateway. Departure time, origin and destination zones, purpose, fallback vehicle class, routing profile and driver preferences are paired. Drivers choose routes under each plan's restrictions and congestion, so they can arrive by different roads.
 
-If a road is divided or replaced, a driveway is matched to the closest available driveway in the same district. A junction that still serves the district is retained where possible, with another nearby junction as a fallback. A deleted district has no access, and so its requests still count toward the total. Imported regional trips retain their original junction IDs.
+If a road is divided or replaced, a driveway is matched to the closest available driveway in the same zone. A junction that still serves the zone is retained where possible, with another nearby junction as a fallback. A deleted zone has no access, and so its requests still count toward the total. Imported regional trips retain their original junction IDs.
 
-After a frontage split, the original district ID stays on the largest part. Other parts retain a reference to the district they came from. The [entrance match](../src/experiment/access.ts) uses the nearest driveway across those parts and assigns the trip to its district in B. Results by origin retain the district from A. A change in driveway spacing can still move an entrance.
+After a frontage split, the original zone ID stays on the largest part. Other parts retain a reference to the zone they came from. The [entrance match](../src/experiment/access.ts) uses the nearest driveway across those parts and assigns the trip to its zone in B. Results by origin retain the zone from A. A change in driveway spacing can still move an entrance.
 
 Growth, rain and incident generation are disabled during the run. Adding a new destination to B alone produces no additional demand. A comparison measures short-term changes under fixed demand. It cannot predict relocation or induced travel. Return trips are sampled from A without matching them to individual outward journeys.
 
 ## Mode choice
 
-By default, all requests travel by road. Select **Include walking and scheduled transit** to test a path, station, parking or timetable change. Each plan retains its own walking settings and scheduled services. With [Mobility](mobility.md) enabled, travellers choose among the feasible modes together. Otherwise walking is sampled before transit. Both plans use the same preference draws for a given request. For instance, if the trip is short enough to walk in B, the next traveller in B still has the same preferences as their counterpart in A. Service availability, parking occupancy, road queues and actual waiting times can differ.
+**Include walking and scheduled transit** is selected by default. Clear the checkbox for a **Roads only** trial. Timetable edits, pedestrian links and local parking changes have no effect on mode choice in a roads-only trial. With all modes selected, each plan retains its own walking settings and scheduled services. With [Mobility](mobility.md) enabled, travellers choose among the feasible modes together. Otherwise walking is sampled before transit. Both plans use the same preference draws for a given request. For instance, if the trip is short enough to walk in B, the next traveller in B still has the same preferences as their counterpart in A. Service availability, parking occupancy, road queues and actual waiting times can differ.
 
-Under **Mode choice by origin**, select a district or external connection to filter the two mode tables. The upper table counts each request once under each plan. Transfers between metro lines count as Metro, while a bus followed by a metro counts as Mixed transit. Drivers who park before boarding count as Park and ride. Bus covers scheduled services. With Mobility enabled, local private car and taxi choices appear separately. Road covers other road trips and No usable mode counts requests with no feasible option at departure. A removed district or external connection appears under No endpoint.
+Under **Mode choice by origin**, select a zone or external connection to filter the two mode tables. The upper table counts each request once under each plan. Transfers between metro lines count as Metro, while a bus followed by a metro counts as Mixed transit. Drivers who park before boarding count as Park and ride. Bus covers scheduled services. With Mobility enabled, local private car and taxi choices appear separately. Road covers other road trips and No usable mode counts requests with no feasible option at departure. A removed zone or external connection appears under No endpoint.
 
 Each row in the lower table follows a group of travellers through both plans. For instance, Road in A and Metro in B means that all travellers on this row would drive or use another road vehicle in A and take the metro in B. The arrivals column counts those who reached the destination within their own deadline. Capped times are means in seconds across the entire row. Walking, waiting, transfers and any initial driving leg count towards elapsed time. Scheduled buses use road space but generate no additional passenger requests. A rider still on board at the deadline is unfinished. A rider who abandoned the queue before the deadline is counted as failed.
 
 A separate random stream is used for each departure in the [experiment worker](../src/experiment/compare.ts). A walk or transit choice is recorded at assignment. The arrival is recorded after the last leg. Parking and intermediate boardings therefore cannot count as arrivals. Only the aggregate [outcomes](../src/experiment/outcomes.ts) are returned to the interface. The live city and its saved journeys are unchanged.
 
+## Transit service
+
+**Service changes** lists edited lines before a run. In the results, these lines come first in the **Transit service** selector. The same line ID is used to pair the two plans, so a line deleted and redrawn with the same name appears twice. A dash can mean the line is absent from one layout or that there were no observations for a mean or peak. The origin filter below the line table applies only to mode choice.
+
+Both directions are included in the [line measurements](../src/experiment/lines.ts). The reporting window includes the first instant and ends just before the stated end time. The individual deadlines used for arrival statistics do not extend it.
+
+| Measure | Interpretation |
+| --- | --- |
+| Headway | Scheduled minutes between departures in one direction. |
+| Departures | Actual starts at either terminal or at stop 1 on a loop. |
+| Stop departures | Departures from all boarding stops, including those with no passengers. |
+| Requests using line | Journeys requested in the window and assigned to this line. A transfer counts on each line used. |
+| Boardings | People who boarded in the window, including anyone already waiting at the start. |
+| Denied boardings | Attempts to board a full vehicle. One passenger can be denied several times. |
+| Mean wait | Seconds from arrival at the platform to boarding, averaged over those who boarded. |
+| Mean load | Sum of passengers aboard at stop departures divided by the sum of available capacity at those departures. |
+| Peak aboard | Largest number aboard a single vehicle at any stop departure. |
+| Warm-up coverage | Share of boarding stops with at least one departure before the window, counted separately by direction. |
+
+For example, a passenger who requests a trip at 07:44 and boards at 07:46 contributes a boarding and their wait to a 07:45–08:00 window. Their request belongs to an earlier period. A passenger who requests a trip at 07:59 and boards at 08:02 contributes a request to the same window. A change of lines can alter the line totals even if the traveller still uses the metro under both plans.
+
+On a long line, the first departure at a distant stop can occur well after the first dispatch. The guide above the run button uses the largest scheduled offset to a boarding stop in B plus one headway. The shortcut rounds this estimate up to the next quarter hour with a maximum of 60 minutes. Check the operating hours and warm-up coverage in both plans. Full coverage alone does not establish that queues have settled.
+
+### Beijing Line 2
+
+In **Beijing · Inner city**, change the headway of **2号线** from three minutes to two, then choose **Use previous layout**. Check the headways under **Service changes**. Compare 07:45–08:00 with 45 minutes of warm-up, a 30-minute limit and seed 1729.
+
+The [replay script](../scripts/headway-study.mjs) uses the initial populations before the opening half hour of growth, so the in-game results can differ. Run `node --experimental-strip-types scripts/headway-study.mjs 1729 45` for this trial. Both plans received 7,327 requests citywide.
+
+| Line 2, both directions | A · 3 min | B · 2 min |
+| --- | ---: | ---: |
+| Departures at stop 1 | 10 | 14 |
+| Stop departures | 180 | 269 |
+| Requests using line | 475 | 500 |
+| Boardings | 402 | 435 |
+| Denied boardings | 0 | 0 |
+| Mean wait (s) | 86.6 | 60.4 |
+| Mean load | 1.36% | 0.97% |
+| Peak aboard | 38 | 29 |
+
+The shorter headway reduced the mean wait on Line 2 by 26.2 seconds. Across the city, the capped mean rose from 875.6 to 882.0 seconds. The two means cover different groups of people. A change that saves time for people boarding one line can coincide with longer trips elsewhere. Repeat with other seeds before drawing a citywide conclusion.
+
+With 30 minutes of warm-up the mean waits were 140.8 and 167.9 seconds. The first trains take over 30 minutes to reach the last boarding stops on the loop, so both measurements include passengers who waited for the initial service. Changing the warm-up also changes how many random draws precede the reporting window. The 30-minute run had 7,369 requests, paired within that run only.
+
 ## Parking experiment
 
-Run `node --experimental-strip-types scripts/parking-trial.mjs` to compare a full day in Northmoor. Both plans use the same departures from midnight with seed 1729, no warm-up and a 60-minute limit. The fee in plan B is 5 per visit. At the default value of time, that adds 15 weighted minutes to parking away from home. In the game, pin the original layout, change **City → Mobility → Parking fee per visit**, then check **Include walking and scheduled transit** and use a 1,440-minute window. The script uses the initial layout before the game’s opening half hour of development.
+Run `node --experimental-strip-types scripts/parking-trial.mjs` to compare a full day in Northmoor. Both plans use the same departures from midnight with seed 1729, no warm-up and a 60-minute limit. The fee in plan B is 5 per visit. At the default value of time, that adds 15 weighted minutes to parking away from home. In the game, pin the original layout, change **City → Mobility → Parking fee per visit**, then leave **Include walking and scheduled transit** selected and use a 1,440-minute window. The script uses the initial layout before the game’s opening half hour of development.
 
 | Northmoor, 76,159 requests | Free parking | Fee of 5 |
 | --- | ---: | ---: |
@@ -57,9 +101,9 @@ All requests within the selected departure window are counted, including those s
 | Still travelling or waiting | Trips unresolved when their allowance expired, including vehicles waiting to enter. |
 | Arrival mean and P90 | Elapsed time from the scheduled start for completed trips, including the entry queue. P90 is the 90th percentile of those times. |
 | Paired change | Mean change for the same travellers arriving under both plans. |
-| Origin impact | Difference in total capped minutes for all departures from that district or gateway. |
+| Origin impact | Difference in total capped minutes for all departures from that zone or gateway. |
 
-A positive change means more time or more unserved trips under B. The capped mean and the unserved count should be read together, since arrival times alone can improve when a plan cuts off a slow district. Increasing the limit helps distinguish long regional trips from failures.
+A positive change means more time or more unserved trips under B. The capped mean and the unserved count should be read together, since arrival times alone can improve when a plan cuts off a slow zone. Increasing the limit helps distinguish long regional trips from failures.
 
 The seed is fixed between A and B. Repeat the run with several different seeds to see whether the effect holds across demand realisations. The game reports a single paired trial each time. For formal alternatives analysis, [FHWA Traffic Analysis Toolbox, volume III, chapter 6](https://ops.fhwa.dot.gov/publications/fhwahop18036/chapter6.htm) recommends replicated runs and analysis of variability.
 
@@ -79,7 +123,7 @@ In the [short approach test](../test/experiment.test.ts), a 46 m section ends at
 
 ### Roosevelt Road
 
-Open Chicago at 18:30 on Friday. Under **Statistics → 1h → Missed greens**, inspect junction 3275 on W Roosevelt Rd. Change **Main share** from 50% to 60%. In **Statistics → Compare plans**, select **Use previous layout**. Run a 15-minute comparison with a five-minute warm-up and a 30-minute deadline. Both plans start with empty roads at 18:25, so the result can differ from the live Friday queues.
+Open Chicago at 18:30 on Friday. Under **Statistics → 1h → Missed greens**, inspect junction 3275 on W Roosevelt Rd. Change **Main share** from 50% to 60%. In **Statistics → Compare plans**, select **Use previous layout**. Clear **Include walking and scheduled transit** for the roads-only trial. Run a 15-minute comparison with a five-minute warm-up and a 30-minute deadline. Both plans start with empty roads at 18:25, so the result can differ from the live Friday queues.
 
 | Seed | Requests | Misses A | Misses B | Queue A (veh·min) | Queue B (veh·min) | Citywide capped mean B − A (s) |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -95,9 +139,9 @@ node --experimental-strip-types scripts/green-plans.mjs 1729 1730 1731
 
 ## Fuchengmen footbridge
 
-In **Beijing · Inner city**, build the [footbridge to 阜成门](walking.md#footbridge-trial-at-阜成门) from (15250, 11709) to the station entrance. Select **Statistics → Compare plans → Use previous layout**, then check **Include walking and scheduled transit**. Set the start to 07:45 and the seed to 7331. Keep the 15-minute window, five-minute warm-up and 30-minute limit. Select 月坛北里 in the origin list to compare trips on foot with those by metro.
+In **Beijing · Inner city**, build the [footbridge to 阜成门](walking.md#footbridge-trial-at-阜成门) from (15250, 11709) to the station entrance. Select **Statistics → Compare plans → Use previous layout**, then leave **Include walking and scheduled transit** selected. Set the start to 07:45 and the seed to 7331. Keep the 15-minute window, five-minute warm-up and 30-minute limit. Select 月坛北里 in the origin list to compare trips on foot with those by metro.
 
-The citywide figures below were measured at revision `22fc5ca` with the [replay script](../scripts/footbridge-plans.mjs), the initial district populations and a demand multiplier of 0.55. The city in the game has already grown for 30 minutes by the time it opens at 07:45, so the requests in a new game can differ from those in the table.
+The citywide figures below were measured at revision `22fc5ca` with the [replay script](../scripts/footbridge-plans.mjs), the initial zone populations and a demand multiplier of 0.55. The city in the game has already grown for 30 minutes by the time it opens at 07:45, so the requests in a new game can differ from those in the table.
 
 ```sh
 node --experimental-strip-types scripts/footbridge-plans.mjs 7331 7332 7333

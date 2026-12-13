@@ -1,3 +1,4 @@
+import type { LineComparison } from './lines.ts'
 import type { SpillbackComparison } from './spillback.ts'
 import type { JunctionComparison } from './approaches.ts'
 import type { TravelMode } from '../core/demand.ts'
@@ -47,6 +48,7 @@ export type Comparison = {
   lost: number
   origins: Origin[]
   modes?: ModeChange[]
+  lines?: LineComparison[]
   junctions: JunctionComparison[]
   spillback?: SpillbackComparison
 }
@@ -125,7 +127,7 @@ export function report(city: City, samples: Sample[], limit: number): Comparison
   }
   const origins = Array.from(groups, ([id, rows]) => ({
     id,
-    name: names.get(id) || 'District ' + id,
+    name: names.get(id) || 'Zone ' + id,
     ...metrics(rows),
     modes: breakdown(rows),
   }))

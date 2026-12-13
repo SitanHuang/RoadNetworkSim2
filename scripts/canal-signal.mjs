@@ -21,6 +21,7 @@ console.table(replay)
 const after = structuredClone(city)
 after.nodes.find((n) => n.id === junction).offset = offset
 const result = compare({
+  multimodal: false,
   before: city,
   after,
   start: sim.time,

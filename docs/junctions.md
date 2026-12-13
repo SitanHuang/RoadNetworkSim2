@@ -191,7 +191,7 @@ In the game a driver's preferred following gap also affects the accepted headway
 
 ## Paired departures at Roosevelt Road
 
-To isolate the effect of the four-second head start, set **Main share** to 60% at J3275, then choose **Statistics → Compare plans → Pin current plan**. Give B a four-second head start and run the comparison. **Use previous layout** would compare the last two edits, since selecting B first applies the default head start.
+To isolate the effect of the four-second head start, set **Main share** to 60% at J3275, then choose **Statistics → Compare plans → Pin current plan**. Give B a four-second head start. Clear **Include walking and scheduled transit** and run the comparison. **Use previous layout** would compare the last two edits, since selecting B first applies the default head start.
 
 Both columns of each pair below use a 60% main share. The first uses simultaneous starts, the second a four-second head start for B. Queue times are in vehicle-minutes. The last column includes all incoming roads. Each seed has its own departure list, shared between the plans.
 

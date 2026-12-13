@@ -73,7 +73,7 @@ export const passengers: Pages = {
     <p>Open <b>Mobility</b> on the map. Parking shows the current share reserved. Drive, Transit and Unserved cover the current clock hour and the previous 23. Transit on the map includes park and ride. Each request is counted once in each district where it starts or ends, and once citywide under <b>Statistics</b>. Matched returns, service vehicles and regional connections are excluded.</p>
     <p><b>Parking full</b> counts people with a car who found no space at their destination, even if they chose another mode. <b>Transit without a car</b> counts people who chose transit without access to a private car. These counts describe decisions before departure. The number of passengers who boarded is available under <b>Transit → Lines</b>.</p>
     <h3>Parking experiment</h3>
-    <p>In Northmoor, open <b>Statistics → Compare plans</b> and pin the current plan. Set the city parking fee to 5. Return to the comparison and check <b>Include walking and scheduled transit</b>. Try a morning peak or a full day of 1,440 minutes. Under <b>Mode choice by origin</b>, check how many former drivers walked, rode transit or could no longer travel. Compare arrivals as well as ridership.</p>`,
+    <p>In Northmoor, open <b>Statistics → Compare plans</b> and pin the current plan. Set the city parking fee to 5. Return to the comparison and leave <b>Include walking and scheduled transit</b> selected. Try a morning peak or a full day of 1,440 minutes. Under <b>Mode choice by origin</b>, check how many former drivers walked, rode transit or could no longer travel. Compare arrivals as well as ridership.</p>`,
   ],
   parking: [
     'Parking and park and ride',

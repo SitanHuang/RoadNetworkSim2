@@ -1,4 +1,5 @@
 import { admissionSeconds } from '../core/entry-queues.ts'
+import { measureLines } from './lines.ts'
 import { Approaches } from './approaches.ts'
 import type { City } from '../core/model.ts'
 import { Random } from '../core/demand.ts'
@@ -33,18 +34,14 @@ function assign(trip: Trip, id: number, rng: Random) {
 // draws are independent of admissions, rerouting and all other network state.
 export function compare(spec: TrialSpec, progress?: (fraction: number) => void): Comparison {
   progress?.(0)
-  const { start, minutes, seed, scale, warmup = 5, limit = 30 } = spec
+  const { start, minutes, seed, scale, warmup = 5, limit = 30, multimodal = true } = spec
   const begin = Math.max(0, start - warmup * 60)
   const end = start + minutes * 60,
     deadline = limit * 60
   function network(city: City) {
-    const sim = new Simulation(
-      spec.multimodal ? city : { ...city, transit: undefined },
-      begin,
-      seed,
-    )
+    const sim = new Simulation(multimodal ? city : { ...city, transit: undefined }, begin, seed)
     // Trial cars keep their request IDs. Scheduled buses use a separate range.
-    if (spec.multimodal) sim.next = 1 << 30
+    if (multimodal) sim.next = 1 << 30
     return sim
   }
   const before = network(spec.before)
@@ -75,7 +72,7 @@ export function compare(spec: TrialSpec, progress?: (fraction: number) => void):
       return place < 0 ? sim.graph.nodes.has(node) : sim.demand.gates.has(place)
     }
     function request(trip: Trip, sample?: Sample) {
-      if (!spec.multimodal && !trip.market) return sim.request(trip)
+      if (!multimodal && !trip.market) return sim.request(trip)
       const { id } = trip.trial!
       const departure = trip.start
       if (
@@ -108,7 +105,7 @@ export function compare(spec: TrialSpec, progress?: (fraction: number) => void):
     return {
       request,
       step() {
-        if (spec.multimodal || pending.length) sim.stepWithPassengers(pending)
+        if (multimodal || pending.length) sim.stepWithPassengers(pending)
         else sim.step(0, true)
         pending.length = 0
       },
@@ -118,9 +115,13 @@ export function compare(spec: TrialSpec, progress?: (fraction: number) => void):
   const b = participant(after, 'after')
 
   const duration = end + deadline - begin
+  let readLines: ReturnType<typeof measureLines> | undefined
+  let lines: Comparison['lines']
   let percent = 0
   while (before.time < end + deadline && (before.time < end || unresolved)) {
     const time = before.time
+    if (multimodal && time >= start && !readLines)
+      readLines = measureLines(before.transit, after.transit, start)
     if (before.tick % (admissionSeconds / dt) === 0) {
       const requests = before.demand.generate(
         time,
@@ -135,7 +136,7 @@ export function compare(spec: TrialSpec, progress?: (fraction: number) => void):
         if (time >= start && time < end) {
           first ||= sequence
           sample = { source: trip.source }
-          if (spec.multimodal) sample.modes = { before: 'road', after: 'road' }
+          if (multimodal) sample.modes = { before: 'road', after: 'road' }
           samples.push(sample)
           unresolved += 2
         }
@@ -145,6 +146,7 @@ export function compare(spec: TrialSpec, progress?: (fraction: number) => void):
     }
     a.step()
     b.step()
+    if (readLines && time < end && before.time >= end) lines = readLines()
     if (before.time > start && before.time <= end && before.tick % (60 / dt) === 0) {
       approaches.spillback.minute(before.roadSamples.lastSamples)
       approaches.record('before', before.roadSamples.last)
@@ -157,6 +159,7 @@ export function compare(spec: TrialSpec, progress?: (fraction: number) => void):
     }
   }
   const result = report(spec.before, samples, limit)
+  if (lines) result.lines = lines
   result.junctions = approaches.report()
   result.spillback = approaches.spillback.report(before.graph, after.graph)
   progress?.(1)

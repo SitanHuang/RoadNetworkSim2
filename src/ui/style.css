@@ -883,6 +883,13 @@ dialog.large {
   padding: 8px 12px;
   background: var(--pale);
 }
+#trial-options:has(input[name='multimodal']:checked) .trial-roads,
+#trial-options:has(input[name='multimodal']:not(:checked)) .trial-all {
+  display: none;
+}
+#trial-line-results .grid {
+  align-items: start;
+}
 table {
   border-collapse: collapse;
   font-size: 12px;

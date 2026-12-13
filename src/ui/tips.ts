@@ -209,7 +209,8 @@ const fields: Record<string, string> = {
   'trial/start': 'Simulated start of the measured departures. Warm-up traffic starts earlier.',
   'trial/minutes':
     'Count trips requested within this window, even if they have to wait for road space.',
-  'trial/warmup': 'Load both road plans with unmeasured trips before the comparison starts.',
+  'trial/warmup':
+    'Allow time for traffic to build up and scheduled vehicles to reach the stops before the reporting window.',
   'trial/limit':
     'Maximum travel time counted per request. Unserved trips receive this full time in the capped mean.',
   'trial/seed':
@@ -367,9 +368,9 @@ const actions: Record<string, string> = {
   baseline: 'Capture this period for comparison with later measurements in the same city.',
   unpin: 'Remove the comparison period from the traffic charts.',
   csv: 'Download the recorded road statistics as a CSV file.',
-  'trial/open': 'Compare two road layouts against the same sampled trip requests.',
-  'trial/pin': 'Freeze the current road plan, demand and events as the comparison reference.',
-  'trial/previous': 'Use the layout from before the most recent edit as the reference.',
+  'trial/open': 'Compare two transport plans with the same trip requests.',
+  'trial/pin': 'Keep the current layout, services, demand and events as the comparison reference.',
+  'trial/previous': 'Use the plan before the last layout or service edit as the reference.',
   'trial/run': 'Run both plans in a separate simulation using paired departures and driver traits.',
   'trial/cancel': 'Stop the current comparison without changing your city.',
   'trial/clear': 'Discard the reference and results so another plan can be pinned.',

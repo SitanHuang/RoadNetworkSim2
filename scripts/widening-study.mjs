@@ -18,6 +18,7 @@ const continued = structuredClone(after)
 continued.roads.find((r) => r.id === last.id).lanes = 2
 for (let seed = 45; seed < 50; seed++) {
   const trial = {
+    multimodal: false,
     before: city,
     start: 28800,
     scale: 1,

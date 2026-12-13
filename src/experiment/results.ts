@@ -1,3 +1,4 @@
+import { lineResults } from './line-results.ts'
 import { modeResults } from './mode-results.ts'
 import { junctionResults } from './junction-results.ts'
 import type { Comparison, Origin } from './outcomes.ts'
@@ -69,18 +70,21 @@ export function results(
   improvements: boolean,
   junction?: number,
   origin?: number,
+  line?: number,
 ) {
   const { before: a, after: b, matched, pairedDelta: delta, trips, gained, lost, limit } = result
+  const transit = lineResults(result.lines, line)
   const signals =
     junctionResults(game, result.junctions, junction) + spillbackTable(game, result.spillback)
   if (!trips)
     return (
       '<section>No trips were requested in this window. Check the reference demand or select a different start time.</section>' +
+      transit +
       signals
     )
   return `<section class="grid">
     <div>
-      <h3>${num(trips)} departures · ${limit} min per trip</h3>
+      <h3>${num(trips)} requests · ${limit} min per trip</h3>
       <table><thead><tr><th>Outcome</th><th>Reference A</th><th>Plan B</th><th>B − A</th></tr></thead>
         <tbody>${row('Capped mean (s)', a.capped, b.capped, decimal)}
           ${row('Unserved', trips - a.completed, trips - b.completed)}
@@ -93,5 +97,5 @@ export function results(
       <p>The capped mean includes every request. Failed and unfinished trips count as ${limit} min each. Arrival times include the wait to enter the network.</p>
       <p>${num(matched)} arrived in both plans${delta === null ? '' : ', with a mean change of ' + shift(delta, decimal) + ' s'}. ${num(gained)} arrived only in B and ${num(lost)} only in A.</p>
     </div><div>${zones(game, result.origins, improvements)}</div>
-  </section>${modeResults(result, origin)}${signals}`
+  </section>${transit}${modeResults(result, origin)}${signals}`
 }

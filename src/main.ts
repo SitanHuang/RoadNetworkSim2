@@ -24,6 +24,8 @@ import { installTips } from './ui/tips.ts'
 import { walkAction, updateWalk } from './walk/ui.ts'
 import {
   selectTrialJunction,
+  selectTrialLine,
+  updateTrialSettings,
   selectTrialOrigin,
   disposeExperiment,
   experimentPanel,
@@ -836,6 +838,7 @@ async function change(target: HTMLInputElement) {
     if (key.startsWith('timing/') && target.tagName === 'SELECT')
       return timing?.change(key.slice(7), Number(value))
     if (key === 'trial-origin') return selectTrialOrigin(game, Number(value))
+    if (key === 'trial-line') return selectTrialLine(game, Number(value))
     if (key === 'trial-junction') return selectTrialJunction(game, Number(value))
     if (key.startsWith('cal/')) {
       if (calendarChange(game, key, value)) await action('events')
@@ -900,6 +903,7 @@ function bind() {
   document.addEventListener('change', (e) => change(e.target as HTMLInputElement).catch(report))
   document.addEventListener('input', (e) => {
     const target = e.target as HTMLInputElement
+    if (modal === 'trial' && target.closest('#trial-options')) return updateTrialSettings(game)
     if (
       target.dataset.field?.startsWith('timing/') &&
       target.type === 'number' &&

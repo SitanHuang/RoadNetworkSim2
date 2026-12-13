@@ -123,6 +123,7 @@ try {
   await click('stats')
   await click('trial/open')
   await click('trial/previous')
+  await page.locator('input[name=multimodal]').uncheck()
   if (!process.env.FULL_TRIAL) {
     await page.locator('input[name=minutes]').fill('2')
     await page.locator('input[name=warmup]').fill('2')
