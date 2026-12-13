@@ -1,4 +1,5 @@
 import type { LineComparison } from './lines.ts'
+import type { DistrictImpact } from './districts.ts'
 import type { SpillbackComparison } from './spillback.ts'
 import type { JunctionComparison } from './approaches.ts'
 import type { TravelMode } from '../core/demand.ts'
@@ -49,6 +50,7 @@ export type Comparison = {
   origins: Origin[]
   modes?: ModeChange[]
   lines?: LineComparison[]
+  districts?: DistrictImpact[]
   junctions: JunctionComparison[]
   spillback?: SpillbackComparison
 }

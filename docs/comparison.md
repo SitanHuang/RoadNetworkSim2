@@ -14,6 +14,22 @@ After a frontage split, the original zone ID stays on the largest part. Other pa
 
 Growth, rain and incident generation are disabled during the run. Adding a new destination to B alone produces no additional demand. A comparison measures short-term changes under fixed demand. It cannot predict relocation or induced travel. Return trips are sampled from A without matching them to individual outward journeys.
 
+## District impacts
+
+With all modes enabled, choose a district under **District impacts** or leave the selector on **Citywide**. To isolate a neighbourhood after pinning A, draw its boundary before running the trial. In the [district comparison](../src/experiment/districts.ts), B’s boundaries apply to both plans. A zone is assigned by its centre in A, or by its centre in B if it is new. Parts of a split zone stay with their original centre.
+
+**Trips from here** covers departures from zones in the selected area, including trips from a zone later removed in B. External origins count only in the citywide result. Each request is followed to its own deadline. A short window can yield few journeys from a particular neighbourhood.
+
+**Access at window end** is estimated from the two networks when the departure window closes, before the remaining trips have been followed to their deadlines. Even a district with no departures can be assessed. The [access estimates](land-access.md) use weighted travel time and a sample of opportunities on larger maps. A change in the number or location of jobs can affect both the opportunities and the sample.
+
+The same resident weights from A are used for both plans, so a fall in population alone cannot remove a neighbourhood’s influence on the mean. Workers within 45 minutes are averaged across jobs in A. Only zones with a corresponding use in B receive a weight. For a split, the original weight is divided between parts with the same use in proportion to occupancy, or capacity if all are vacant. A dash means there is no corresponding population or no trip sample.
+
+Car dependence is the average share of weighted job access lost without a car, computed at each home before averaging. It can be low where access is poor by every mode, so check the two weighted job counts as well. Noise and severance are relative indices from 0 to 100. Higher scores indicate greater exposure to road traffic or longer walking detours.
+
+**Existing use** and **Expansion potential** cover the full inventory of each plan, including additions and removals. Land value and demand pressure in these rows are weighted by site area across housing, offices, shops and industry. The land index has a separate citywide mean of 100 in each plan, so a change measures relative standing. The index at homes uses the reference residents instead.
+
+Pressure estimates the share of current capacity in demand if district holds were lifted. The market size is fixed when A is pinned. Access, competition between sites and the balance between workers and jobs affect pressure. Extra residents and jobs estimate how many more places construction could support at the density limit if demand held. District holds and capacity locks prevent expansion. The estimates assume construction is enabled and ignore the current budget, pace and time to build. No new traffic from expansion is included.
+
 ## Mode choice
 
 **Include walking and scheduled transit** is selected by default. Clear the checkbox for a **Roads only** trial. Timetable edits, pedestrian links and local parking changes have no effect on mode choice in a roads-only trial. With all modes selected, each plan retains its own walking settings and scheduled services. With [Mobility](mobility.md) enabled, travellers choose among the feasible modes together. Otherwise walking is sampled before transit. Both plans use the same preference draws for a given request. For instance, if the trip is short enough to walk in B, the next traveller in B still has the same preferences as their counterpart in A. Service availability, parking occupancy, road queues and actual waiting times can differ.

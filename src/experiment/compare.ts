@@ -1,5 +1,8 @@
 import { admissionSeconds } from '../core/entry-queues.ts'
 import { measureLines } from './lines.ts'
+import { districtImpacts } from './districts.ts'
+import { landStudy } from '../land/model.ts'
+import type { Market } from '../city/development.ts'
 import { Approaches } from './approaches.ts'
 import type { City } from '../core/model.ts'
 import { Random } from '../core/demand.ts'
@@ -22,6 +25,7 @@ export interface TrialSpec {
   warmup?: number
   limit?: number
   multimodal?: boolean
+  market?: Market
 }
 
 function assign(trip: Trip, id: number, rng: Random) {
@@ -117,6 +121,7 @@ export function compare(spec: TrialSpec, progress?: (fraction: number) => void):
   const duration = end + deadline - begin
   let readLines: ReturnType<typeof measureLines> | undefined
   let lines: Comparison['lines']
+  let land: Record<Plan, ReturnType<typeof landStudy>> | undefined
   let percent = 0
   while (before.time < end + deadline && (before.time < end || unresolved)) {
     const time = before.time
@@ -146,7 +151,16 @@ export function compare(spec: TrialSpec, progress?: (fraction: number) => void):
     }
     a.step()
     b.step()
-    if (readLines && time < end && before.time >= end) lines = readLines()
+    if (readLines && time < end && before.time >= end) {
+      lines = readLines()
+      // Travellers may still be followed for up to one trip deadline. Use
+      // the state at the end of the shared window for both land readings.
+      const options = { market: spec.market }
+      land = {
+        before: landStudy(spec.before, before, options),
+        after: landStudy(spec.after, after, options),
+      }
+    }
     if (before.time > start && before.time <= end && before.tick % (60 / dt) === 0) {
       approaches.spillback.minute(before.roadSamples.lastSamples)
       approaches.record('before', before.roadSamples.last)
@@ -160,6 +174,14 @@ export function compare(spec: TrialSpec, progress?: (fraction: number) => void):
   }
   const result = report(spec.before, samples, limit)
   if (lines) result.lines = lines
+  if (land)
+    result.districts = districtImpacts(
+      spec.before,
+      spec.after,
+      land.before,
+      land.after,
+      result.origins,
+    )
   result.junctions = approaches.report()
   result.spillback = approaches.spillback.report(before.graph, after.graph)
   progress?.(1)

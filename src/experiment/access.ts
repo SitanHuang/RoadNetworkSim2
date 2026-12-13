@@ -9,19 +9,26 @@ function entrance(sim: Simulation, where: Driveway) {
   return at(edge.road.points, edge.id > 0 ? where.x : edge.length - where.x)
 }
 
-// A split or a roundabout can change the road under a driveway. Match by
-// position across the resulting pieces. Stop at the nearest ancestor
-// that already existed in the reference plan.
-export function matchAccess(before: Simulation, after: Simulation, zones: Zone[]) {
+// A frontage may have been split more than once since the reference was pinned.
+export function referenceZone(zones: Zone[], original: ReadonlyMap<number, unknown>) {
   const parents = new Map(zones.map((z) => [z.id, z.splitFrom]))
-  const pieces = new Map<number, number[]>()
-  for (const z of zones) {
-    let id = z.id
-    while (!before.demand.gates.has(id)) {
+  return (id: number) => {
+    while (!original.has(id)) {
       const parent = parents.get(id)
       if (parent === undefined || parent >= id) break
       id = parent
     }
+    return id
+  }
+}
+
+// A split or a roundabout can change the road under a driveway. Match by
+// position across the resulting pieces.
+export function matchAccess(before: Simulation, after: Simulation, zones: Zone[]) {
+  const original = referenceZone(zones, before.demand.gates)
+  const pieces = new Map<number, number[]>()
+  for (const z of zones) {
+    const id = original(z.id)
     if (id !== z.id) {
       if (!pieces.has(id)) pieces.set(id, [id])
       pieces.get(id)!.push(z.id)

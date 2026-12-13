@@ -25,6 +25,7 @@ import { RegionPanel } from './region/ui.ts'
 import { installTips } from './ui/tips.ts'
 import { walkAction, updateWalk } from './walk/ui.ts'
 import {
+  selectTrialDistrict,
   selectTrialJunction,
   selectTrialLine,
   updateTrialSettings,
@@ -858,6 +859,7 @@ async function change(target: HTMLInputElement) {
       return timing?.change(key.slice(7), Number(value))
     if (key === 'trial-origin') return selectTrialOrigin(game, Number(value))
     if (key === 'trial-line') return selectTrialLine(game, Number(value))
+    if (key === 'trial-district') return selectTrialDistrict(game, Number(value))
     if (key === 'trial-junction') return selectTrialJunction(game, Number(value))
     if (key.startsWith('cal/')) {
       if (calendarChange(game, key, value)) await action('events')

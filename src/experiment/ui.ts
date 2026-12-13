@@ -8,6 +8,7 @@ import type { Request } from '../runtime/worker.ts'
 import { btn, clock, el, esc, head, num } from '../ui/html.ts'
 import type { Comparison, TrialSpec } from './compare.ts'
 import { results } from './results.ts'
+import { districtRows } from './district-results.ts'
 
 import { startWorker } from '../runtime/launch.ts'
 
@@ -21,12 +22,14 @@ type Run = {
   junction?: number
   origin?: number
   line?: number
+  district?: number
 }
 type State = {
   reference: City
   events: Surge[]
   scale: number
   demandMinute?: number
+  market?: TrialSpec['market']
   source: string
   settings: Settings
   previous?: Run
@@ -58,6 +61,7 @@ function pin(game: Game, previous: boolean) {
     reference: structuredClone(city),
     scale: game.scale,
     demandMinute: game.policy.demandMinute,
+    market: game.policy.market,
     events: structuredClone(game.sim.demand.events),
     source: previous ? 'Layout before revision ' + game.revision : 'Revision ' + game.revision,
     settings: { start, minutes: 15, warmup: 5, limit: 30, seed: 1729, multimodal: true },
@@ -81,7 +85,7 @@ function parameters(settings: Settings, game: Game) {
     </div><label class="line" title="Apply car availability, parking, walking settings and scheduled services in each plan to the same travellers. Longer runs may be needed for transfers.">
     <input type="checkbox" name="multimodal" ${settings.multimodal ? 'checked' : ''}> Include walking and scheduled transit</label>
     <p class="trial-all">All modes · Each plan uses its own services, walking links and parking rules.${startupGuide(game.sim.transit.network)}</p>
-    <p class="trial-roads bad"><strong>Roads only</strong> · Changes to line headways, stations, walking links and local parking rules are excluded.</p></section>`
+    <p class="trial-roads bad"><strong>Roads only</strong> · Changes to line headways, stations, walking links and local parking rules are excluded. District impacts require all modes.</p></section>`
 }
 
 function readSettings(validate = true): Settings | undefined {
@@ -145,6 +149,7 @@ function startTrial(game: Game, state: State, settings: Settings, render: () => 
     after: game.city,
     scale: state.scale,
     demandMinute: state.demandMinute,
+    market: state.market,
     events: state.events,
   }
   try {
@@ -173,6 +178,14 @@ export function selectTrialLine(game: Game, id: number) {
   if (!run || !line) return
   run.line = id
   el('trial-line-results').innerHTML = lineRows(line)
+}
+
+export function selectTrialDistrict(game: Game, id: number) {
+  const run = sessions.get(game)?.previous
+  const area = run?.result.districts?.find((d) => d.id === id)
+  if (!run || !area) return
+  run.district = id
+  el('trial-district-results').innerHTML = districtRows(area)
 }
 
 export function selectTrialJunction(game: Game, id: number) {
@@ -215,7 +228,7 @@ export function experimentPanel(game: Game) {
     </div>
     ${state.demandMinute === undefined ? '' : `<p>Routine and gateway demand held at ${clock(state.demandMinute * 60)} in both plans. Events follow the selected day and time.</p>`}
     ${serviceChanges(state.reference, game.city)}
-    <p>Both plans start empty with demand from A. Growth and incidents are off. A full day can take several minutes.</p>
+    <p>Both plans start empty with demand from A. Growth and incidents are off. The ${state.market ?? 'local'} market is used for both expansion estimates. A full day can take several minutes.</p>
     </section>
     ${parameters(state.settings, game)}
     <section><div class="line">${back}${btn('trial/clear', 'Clear reference')}
@@ -225,7 +238,7 @@ export function experimentPanel(game: Game) {
       ${edited ? '<p class="bad">Plan B has changed. Run again to include the edits.</p>' : ''}
       ${previous && !edited ? `<p id="trial-changed" class="bad" ${stale ? '' : 'hidden'}>The comparison settings have changed. Run again or restore the previous settings to see the results.</p>` : ''}
     </section>
-    ${previous && !edited ? `<div id="trial-output" ${stale ? 'hidden' : ''}>${results(game, previous.result, state.improvements, previous.junction, previous.origin, previous.line)}</div>` : ''}`
+    ${previous && !edited ? `<div id="trial-output" ${stale ? 'hidden' : ''}>${results(game, previous.result, state.improvements, previous.junction, previous.origin, previous.line, previous.district)}</div>` : ''}`
 }
 
 export function experimentAction(command: string, game: Game, render: () => void) {
