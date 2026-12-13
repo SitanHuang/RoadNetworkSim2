@@ -2,7 +2,7 @@ export const maps: Record<string, [string, string]> = {
   maps: [
     'Terrain, grades and bridges',
     `
-    <p>Each city has room for one rectangular terrain layer. In <b>City files → Geographic maps</b>, choose <b>Starter network</b> for a city with roads or <b>Terrain only</b> for the same landscape without development. Both work offline. <b>Beijing · original</b> is a separate import of the earlier street layout.</p>
+    <p>Each city has room for one rectangular terrain layer. In <b>City files → New city… → Geographic maps</b>, choose <b>Starter network</b> for a city with roads or <b>Terrain only</b> for the same landscape without development. Both work offline. <b>Beijing · original</b> is a separate import of the earlier street layout.</p>
     <h3>Surface edits</h3>
     <p>Press <kbd>G</kbd> for Terrain. On a blank map, <b>Flat</b> creates a square at the centre of the view. Set the width in kilometres and the base elevation in metres. Once a region exists, <b>Edit</b> and <b>Align</b> become available.</p>
     <ul>
@@ -44,14 +44,17 @@ export const maps: Record<string, [string, string]> = {
   files: [
     'City files, saves and recovery',
     `
-    <p>Click the city name at the top left to open <b>City files</b>. Change <b>City name</b> before saving to distinguish a new plan. The same name is used for the JSON download.</p>
-    <h3>Browser storage</h3>
-    <ul>
-      <li><b>Auto</b> is the most recent autosave. A save is attempted every 45 seconds and when the tab is hidden. The city resumes from this copy when you reopen the game.</li>
-      <li><b>Save snapshot</b> (<kbd>Ctrl+S</kbd>) adds a dated copy under <b>Local saves</b> and updates Auto. Select a row to restore it. A snapshot of the current city is made before switching cities or opening another save.</li>
-    </ul>
+    <p>Click the city name at the top left to open <b>City files</b>. Use <b>New city…</b> for examples and blank maps. The open city is saved before you switch.</p>
+    <h3>Snapshots and checkpoints</h3>
+    <p>Press <kbd>Ctrl+S</kbd> to save a snapshot. To name it, press <kbd>Ctrl+Shift+S</kbd>, enter a <b>Snapshot name</b> such as “Before the east bypass” and press Enter. Changing the <b>City name</b> renames the current city. Use <b>Open as copy</b> to keep two cities that you can edit independently.</p>
+    <p>An autosave is attempted every 45 seconds outside City files and when the tab is hidden. The latest city is resumed when you reopen the game. Under <b>Checkpoints</b>, choose how often to keep an autosave. The interval is measured in real time. Up to six checkpoints are kept per city. Choose <b>Off</b> to stop adding checkpoints. Autosaves continue and snapshots are kept separately.</p>
+    <h3>Earlier versions</h3>
+    <p>Search by city or snapshot name. Select a city, then a version. The date and time on the left refer to the save, and the day and time on the right refer to the simulation. Files from earlier releases are grouped by name under <b>Legacy</b>. Click <b>Read counts from this version</b> to see the population and network size of an older save.</p>
+    <p>Use <b>Open</b> to resume another city. <b>Restore</b> makes an earlier version current. The version it replaces is kept under its snapshot name or as <b>Before restore</b>. For a comparison without switching, open <b>Statistics → Compare plans → Choose saved plans</b>. Select A or B above the list and click a saved version. B can also be the current map.</p>
+    <p><b>Delete version…</b> removes one earlier save. To delete an entire city, open a different city first, select the latest version of the city to remove and click <b>Delete city…</b>.</p>
     <h3>Portable copies</h3>
-    <p>Browser saves may become inaccessible if you move the HTML file, change browser profiles or clear site data. <b>Export JSON</b> downloads the current city, trips in progress, map view, terrain and tracing image. Keep the game HTML as well. Use <b>Open file</b> (<kbd>Ctrl+O</kbd>) to load the JSON, including offline.</p>
+    <p>Browser saves may become inaccessible if you move the HTML file, change profiles or clear site data. <b>Request persistent storage</b> asks the browser to keep saves when storage space runs low. You can still lose them if you clear site data.</p>
+    <p><b>Export JSON</b> downloads the current city, trips in progress, map view, terrain and tracing image. To download an earlier save, select it and click <b>Export version as JSON</b>. Keep the game HTML as well. Use <b>Open file</b> (<kbd>Ctrl+O</kbd>) to load the JSON offline.</p>
     <p>Original RoadNetworkSim files are accepted as layouts. Each old grid interval represents 75 m. Roadside buildings are grouped into zones, and a new simulation starts on the imported network.</p>
     <h3>Storage warnings</h3>
     <p><b>Tab only</b> means new saves will be lost on reload or close. Export JSON before leaving. <b>Recovery</b> means the previous autosave could not be opened. Use <b>Export unreadable autosave</b> to preserve the original data for repair. Save new work separately with a snapshot or JSON export.</p>`,

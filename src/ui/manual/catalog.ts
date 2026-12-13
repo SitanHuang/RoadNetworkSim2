@@ -13,7 +13,7 @@ import type { Pages } from './search.ts'
 const examples: Pages = {
   examples: [
     'Example cities and scenarios',
-    `<p>Click the city name at top left for <b>City files</b>. Your current city is saved before switching. The geographic examples use simplified networks and simulated demand. Each can also be opened with terrain alone.</p>
+    `<p>Click the city name at the top left and choose <b>New city…</b>. Your current city is saved before switching. The geographic examples use simplified networks and simulated demand. Each can also be opened with terrain alone.</p>
     <h3>Urban morning</h3>
     <p><b>Beijing · Urban</b> extends the original northern and eastern Second Ring streets with paired gateways. Traffic between gateways competes with local trips. Use Volume to follow the approaches into the city. <b>Chicago · Urban</b> adds neighbourhoods near stations and increases residential and job density. Compare a train’s peak load with queues on parallel roads. Both cities start at 07:15 and open at 07:45 after a fresh half hour of demand.</p>
     <h3>Beijing · Inner city</h3>
@@ -61,7 +61,7 @@ export const pages: Pages = {
   ...output,
   freight: [
     'Freight trains, docks and factories',
-    `<p>Open <b>City files → Inherited cities</b>. Try layout 73 of Railway city or Coastal towns. Open <b>Growth → Orders</b> and select Works Yard or Salt Quay. Truck routes to the terminal appear in teal. Select a supplier to trace a single route. The section with the largest delay is marked in orange. You can also select a freight train or a ship on Network to inspect its terminal.</p>
+    `<p>Open <b>City files → New city… → Inherited cities</b>. Try layout 73 of Railway city or Coastal towns. Open <b>Growth → Orders</b> and select Works Yard or Salt Quay. Truck routes to the terminal appear in teal. Select a supplier to trace a single route. The section with the largest delay is marked in orange. You can also select a freight train or a ship on Network to inspect its terminal.</p>
     <h3>Construction</h3>
     <p>Use Zone → Industrial. Select the site and set Freight role to Rail freight terminal or Dock. The terminal employs workers and handles loads from other factories. Leave some industrial land as factories. Turn on Regional competition in City and choose access-based development.</p>
     <p>For rail, build a regional line with at least two stops. Under Region, link the far end to an outside market. Place the terminal within 220 m of another stop on that service. For a dock, the centre of a water cell connected to the map edge must lie within 100 m of the site boundary.</p>
