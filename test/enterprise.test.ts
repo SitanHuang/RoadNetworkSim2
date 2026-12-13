@@ -1,3 +1,4 @@
+import { FrameWriter } from '../src/runtime/frames.ts'
 import { Deliveries } from '../src/economy/deliveries.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -152,4 +153,17 @@ test('a completed outbound truck contributes its elapsed travel time after a rel
   assert.equal(row.count, 1)
   assert.equal(row.failed, 0)
   assert.ok(row.seconds > 30)
+})
+
+test('a saved survey from before regional competition is refreshed on the first paused frame', () => {
+  const { game, factory } = works()
+  const save = structuredClone(game.save())
+  delete save.land.version
+  for (const site of save.city.zones) delete site.enterprise
+  for (const [, reading] of save.land.readings) delete reading.freightPath
+  const old = Game.load(save)
+  new FrameWriter().write(old)
+  assert.ok(old.land.readings.get(factory.id)?.freightPath?.length)
+  assert.ok(old.city.zones.find((z) => z.id === factory.id)?.enterprise?.orders)
+  assert.deepEqual(old.land.history, game.land.history)
 })

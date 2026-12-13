@@ -10,12 +10,14 @@ type Sample = {
   districts: [number, number][]
 }
 type Survey = {
+  version?: number
   since?: number
   at: number
   market?: Market
   readings: [number, LandReading][]
   history: Sample[]
 }
+const surveyVersion = 2
 const interval = 900
 const bucket = (time: number) => Math.floor(time / interval)
 
@@ -70,13 +72,24 @@ export class LandBook {
 
   save(since?: number): Survey {
     const history = since === undefined ? this.history : this.history.filter((s) => s.time > since)
-    return { since, at: this.at, market: this.market, readings: [...this.readings], history }
+    return {
+      version: surveyVersion,
+      since,
+      at: this.at,
+      market: this.market,
+      readings: [...this.readings],
+      history,
+    }
   }
 
   restore(snapshot: Survey) {
-    this.at = snapshot.at
-    this.market = snapshot.market
-    this.readings = new Map(snapshot.readings)
+    // Older surveys have land values but no freight paths for regional bids.
+    if (snapshot.version !== surveyVersion) this.invalidate()
+    else {
+      this.at = snapshot.at
+      this.market = snapshot.market
+      this.readings = new Map(snapshot.readings)
+    }
     if (snapshot.since === undefined) this.history = snapshot.history
     else {
       this.history.push(...snapshot.history)
