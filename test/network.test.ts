@@ -294,3 +294,34 @@ test('two disjoint pieces of a radial road retain the gap between them', () => {
   assert.equal(city.roads.length, 2)
   check(city)
 })
+
+// A new street in mill town 73 approaches the far end of an existing road.
+// The two parameters estimated from the cross products place the intersection
+// at 95.65% of the extension and 100% of the original, over six metres apart.
+test('a nearly collinear extension meets the existing street only at the shared end', () => {
+  const city = emptyCity()
+  const shared = p(1395.365175667298, -884.7341015156817)
+  const [first] = addRoad(city, [p(1101.335175667298, -854.8050294590794), shared], 'street')
+  const [next] = addRoad(city, [p(1540.6146471618654, -899.5189258483836), shared], 'street')
+  assert.equal(next.b, first.b)
+  assert.equal(city.nodes.length, 3)
+  assert.equal(city.roads.length, 2)
+  check(city)
+})
+
+test('disagreeing intersection projections do not join streets on opposite sides of a gap', () => {
+  const city = emptyCity()
+  addRoad(
+    city,
+    [p(1101.335175667298, -854.8050294590794), p(1389.190545667298, -884.105591002493)],
+    'street',
+  )
+  addRoad(
+    city,
+    [p(1540.6146471618654, -899.5189258483836), p(1395.365175667298, -884.7341015156817)],
+    'street',
+  )
+  assert.equal(city.nodes.length, 4)
+  assert.equal(city.roads.length, 2)
+  check(city)
+})

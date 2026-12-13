@@ -390,7 +390,11 @@ function intersect(p: Point, p2: Point, q: Point, q2: Point): [number, number] |
   const t = (qx * sy - qy * sx) / d,
     u = (qx * ry - qy * rx) / d
   const e = 1e-9
-  return t >= -e && t <= 1 + e && u >= -e && u <= 1 + e ? [t, u] : undefined
+  if (t < -e || t > 1 + e || u < -e || u > 1 + e) return
+  // On nearly parallel lines, both parameters can lie in range even when
+  // the projected points disagree by metres. Check both coordinates.
+  if (Math.abs(t * rx - u * sx - qx) > 1e-6 || Math.abs(t * ry - u * sy - qy) > 1e-6) return
+  return [t, u]
 }
 
 function crossings(a: Point[], b: Point[]) {
