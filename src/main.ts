@@ -14,6 +14,8 @@ import { districtAction, districtChange } from './ui/districts/editor.ts'
 import { updateDistricts } from './ui/districts/panel.ts'
 import { estimates } from './ui/roads/road-edit.ts'
 import { displayClock, demandClock } from './ui/demand-clock.ts'
+import { inheritance } from './ui/inherited/index.ts'
+import { inheritedScenario } from './inherited/index.ts'
 import { cityHistory, openHistory } from './ui/history/index.ts'
 import { example, scenario } from './city/examples.ts'
 import { checkpoint } from './city/checkpoint.ts'
@@ -364,8 +366,10 @@ async function startExample(key: string) {
       .map((id) => el(id.replace('chicago-', 'chicago-demand-')).textContent!)
     return checkpoint(el(key).textContent!, demand)
   }
-  if (key !== 'chicago' && key !== 'beijing-inner' && !key.endsWith('-urban')) return example(key)
-  const setup = scenario(key)
+  const inherited = key.startsWith('inherit-')
+  if (!inherited && key !== 'chicago' && key !== 'beijing-inner' && !key.endsWith('-urban'))
+    return example(key)
+  const setup = inherited ? inheritedScenario(key) : scenario(key)
   show(
     'prepare',
     `<div class="head"><h1>${esc(setup.city.name)}</h1></div>
@@ -720,6 +724,16 @@ async function action(command: string) {
       break
     case 'recovery':
       downloadRecovery()
+      break
+    case 'inherit':
+      show(
+        key,
+        inheritance(
+          arg,
+          context === 'enter' ? (el('inherit-seed') as HTMLInputElement).value : context,
+        ),
+      )
+      dialog.scrollTop = 0
       break
     case 'history':
       show(key, '')

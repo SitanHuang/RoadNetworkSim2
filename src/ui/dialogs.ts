@@ -17,6 +17,7 @@ export function files(game: Game, saves: Entry[]) {
     <div class="buttons">${btn('save', 'Save snapshot', 'solid')}${btn('export', 'Export JSON')}${btn('open', 'Open file')}</div><div class="buttons">${btn('history', 'City history', '', 'Replay old layouts, compare streets or start a branch')}</div>
     <p>${storageStatus.temporary || storageStatus.recovery ? '' : 'Autosaves and snapshots are stored in this browser. '}Export a file for a portable copy. Original RoadNetworkSim files can also be opened.</p></section>
   <section><h3>Start another city</h3>
+    <div class="buttons">${btn('inherit', 'Inherited cities…', 'solid', 'Choose a town shaped by its railway, river, coast or ring road')}</div>
     <div class="buttons">${btn('new/empty', 'Blank map')}${btn('new/linton', 'Linton')}${btn('new/beijing', 'Beijing · original')}</div>
     <div class="buttons">${btn('new/millbrook', 'Millbrook')}${btn('new/northmoor', 'Northmoor')}</div>
     <p>Your current city will be saved before switching.</p>
