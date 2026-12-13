@@ -1,4 +1,5 @@
 import type { Game } from '../../city/game.ts'
+import { landSurvey, isLandMetric } from '../land/maps.ts'
 import { zoneLabel } from '../density.ts'
 import { uses, type City, type Road, type Point } from '../../core/model.ts'
 import { at, area, center, length, project, inside } from '../../core/geometry.ts'
@@ -10,6 +11,7 @@ import { stroke, dot, ink, type Context, type Overlays } from './drawing.ts'
 import { visibleZone } from './zones.ts'
 import { drawZoneAccess } from './network.ts'
 import { drawDistricts } from '../districts/overlay.ts'
+import { buildingProfile, projectLabel } from './buildings.ts'
 
 type Reserve = (point: Point, w: number, h: number) => boolean
 const candidates = [
@@ -22,6 +24,10 @@ const candidates = [
   [-0.22, -0.22],
   [0.22, -0.22],
   [-0.22, 0.22],
+  [-0.34, -0.34],
+  [0.34, -0.34],
+  [0.34, 0.34],
+  [-0.34, 0.34],
 ]
 
 function zonePosition(
@@ -65,6 +71,10 @@ function drawZoneLabels(
   const city = game.city,
     z = v.zoom,
     chosen = v.selection
+  const readings =
+    v.layer === 'growth' && isLandMetric(v.growthMetric)
+      ? landSurvey(game, v.growthMetric).labels
+      : undefined
   for (const zone of city.zones) {
     if (chosen?.type === 'zone' && chosen.id === zone.id)
       drawZoneAccess(ctx, game, zone, center(zone.polygon), z)
@@ -72,33 +82,49 @@ function drawZoneLabels(
     const p = center(zone.polygon)
     const size = Math.sqrt(area(zone.polygon)) * z
     if (size < 42 || (zone.automatic && size < 130)) continue
-    if (zone.name.startsWith('Block ') && !zoning) continue
+    const project =
+      v.lots &&
+      v.layer === 'network' &&
+      !zoning &&
+      v.tool !== 'transit' &&
+      (zone.abandoned || zone.construction)
+        ? projectLabel(buildingProfile(zone))
+        : ''
+    if (zone.name.startsWith('Block ') && !zoning && !project) continue
     const text = zone.name.toUpperCase()
     const subtitle =
       zoning && size > 73
         ? v.layer === 'growth' || v.layer === 'mobility'
-          ? uses[zone.use]
+          ? (readings?.get(zone.id) ?? uses[zone.use])
           : zoneLabel(city, zone)
-        : ''
+        : project
     const tw = Math.max(
       subtitle.length * 5.3,
       text.length * (/[^\x00-\x7F]/.test(text) ? 11 : 6.65),
     )
-    const th = zoning ? 26 : 14
-    const label = zonePosition(city, v, p, zone.polygon, tw, th, reserve)
+    const th = subtitle ? 28 : 14
+    let label = zonePosition(city, v, p, zone.polygon, tw, th, reserve)
+    const statusOnly = !label && !!project
+    if (statusOnly)
+      label = zonePosition(city, v, p, zone.polygon, project.length * 5.4, 14, reserve)
     if (!label) continue
     ctx.font = `500 ${10.5 / z}px Arial`
     ctx.letterSpacing = `${0.55 / z}px`
     ctx.lineWidth = 2.25 / z
     ctx.strokeStyle = '#fbfbfaeb'
-    ctx.strokeText(text, label.x, label.y)
-    ctx.fillStyle = landmarkInk[zone.use] ?? '#3c454c'
-    ctx.fillText(text, label.x, label.y)
+    const y = subtitle ? label.y - 6 / z : label.y
+    if (!statusOnly) {
+      ctx.strokeText(text, label.x, y)
+      ctx.fillStyle = landmarkInk[zone.use] ?? '#3c454c'
+      ctx.fillText(text, label.x, y)
+    }
     ctx.letterSpacing = '0px'
     if (subtitle) {
       ctx.font = `${10 / z}px Arial`
-      ctx.strokeText(subtitle, label.x, label.y + 13 / z)
-      ctx.fillText(subtitle, label.x, label.y + 13 / z)
+      if (project) ctx.fillStyle = zone.abandoned ? '#8e4a32' : '#885724'
+      const line = statusOnly ? label.y : y + 13 / z
+      ctx.strokeText(subtitle, label.x, line)
+      ctx.fillText(subtitle, label.x, line)
     }
   }
 }
@@ -134,14 +160,16 @@ function drawRoadLabels(
     const line = pavement(game.sim.graph, road)
     const len = length(line),
       w = width(road, z, v.lanesVisible)
-    if (len * z < 25) continue
+    const markDirection = arrow && len * z > 32
+    const markName = name && len * z > name.length * 6 + 28
+    if (!markDirection && !markName) continue
     const p = at(line, len / 2),
       q = at(line, len / 2 + 1)
     const a = Math.atan2(q.y - p.y, q.x - p.x)
     ctx.save()
     ctx.translate(p.x, p.y)
     ctx.rotate(a)
-    if (arrow && len * z > 32) {
+    if (markDirection) {
       stroke(
         ctx,
         [
@@ -153,7 +181,7 @@ function drawRoadLabels(
         'white',
       )
     }
-    if (name && len * z > name.length * 6 + 28) {
+    if (markName) {
       if (Math.cos(a) < 0) ctx.rotate(Math.PI)
       const y = -(w / 2 + 9) / z
       const sign = Math.cos(a) < 0 ? -1 : 1

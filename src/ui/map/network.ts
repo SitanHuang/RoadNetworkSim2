@@ -5,10 +5,12 @@ import { spillTotals, spillBands } from '../roads/spillback.ts'
 import { signalTotals, signalBands } from '../roads/signals.ts'
 import type { Game } from '../../city/game.ts'
 import type { City, Road, Point, Zone } from '../../core/model.ts'
+import { bounds, type Bounds } from '../../core/space.ts'
 import type { View } from '../view.ts'
 import { growthPaint } from '../development-overview.ts'
 import { mobilityPaint } from '../mobility/overview.ts'
-import { drawLandmark, drawLot } from '../landmarks.ts'
+import { drawRoofs } from './roofs.ts'
+import { drawLandmark } from '../landmarks.ts'
 import { visibleZone } from './zones.ts'
 import { joinRamp, markings } from '../markings.ts'
 import { bridgeCasing, pavement, selectionLine } from '../roadways.ts'
@@ -19,12 +21,8 @@ import { roadColor } from './road-readings.ts'
 
 export { roadColor, roadHint, roadMetrics } from './road-readings.ts'
 
-export function drawZones(
-  ctx: Context,
-  game: Game,
-  v: View,
-  { zoning, thematic, navigating, muted }: Overlays,
-) {
+export function drawZones(ctx: Context, game: Game, v: View, layers: Overlays) {
+  const { zoning, thematic } = layers
   const z = v.zoom
   const shading =
     v.layer === 'growth'
@@ -48,34 +46,7 @@ export function drawZones(
     }
     if (!v.lots) continue
     if (!shading && !thematic && drawLandmark(ctx, zone, z)) continue
-    // Below street scale the individual rooftops can be subpixel. Keep
-    // the same zone tint during and after camera movement.
-    if (!zoning && !selected && !thematic && !muted && zone.occupied && z < 0.3) {
-      const fade = Math.min(1, (0.3 - z) / 0.18)
-      const occupancy = Math.min(1, zone.occupied / zone.capacity)
-      path(ctx, zone.polygon)
-      ctx.globalAlpha = fade * occupancy * 0.22
-      ctx.fillStyle = color
-      ctx.fill()
-      ctx.globalAlpha = 1
-    }
-    if (navigating && z < 0.3 && !selected) continue
-    for (const lot of game.sim.demand.lots.get(zone.id)!) {
-      if (lot.rank > (zone.occupied * (zone.floorRatio ?? 1)) / zone.capacity) continue
-      if (
-        Math.abs(lot.x - v.x) > (v.width * 0.7) / z + 60 ||
-        Math.abs(lot.y - v.y) > (v.height * 0.7) / z + 60
-      )
-        continue
-      const active = selected || (v.selection?.type === 'road' && lot.road === v.selection.id)
-      drawLot(
-        ctx,
-        lot,
-        zone.use,
-        z,
-        active ? '#85b2c5' : zoning ? color + 'ac' : thematic ? '#e7eaec' : undefined,
-      )
-    }
+    drawRoofs(ctx, v, zone, game.sim.demand.lots.get(zone.id)!, color, selected, layers)
   }
 }
 
@@ -90,11 +61,34 @@ export function drawZoneAccess(ctx: Context, game: Game, zone: Zone, p: Point, z
   }
 }
 
-// Preserve construction order so adjoining roads and bridges overlap consistently.
+const roadBoxes = new WeakMap<City, Bounds[]>()
+
+// Each layout has a new City object. Cache one box per road in construction
+// order so the visible bridges and junctions retain their painting order.
 export function visibleRoads(city: City, v: View) {
   if (city.roads.length <= 500) return city.roads
-  const visible = v.nearby(city, v, (Math.max(v.width, v.height) * 0.7) / v.zoom + 40).roads
-  return city.roads.filter((r) => visible.has(r))
+  let boxes = roadBoxes.get(city)
+  if (!boxes) {
+    boxes = city.roads.map((r) => bounds(r.points))
+    roadBoxes.set(city, boxes)
+  }
+  // Account for lane offsets and ramp tapers in metres, and symbol widths
+  // in screen pixels when the road is drawn wider than its paved surface.
+  const margin = 96 + 12 / v.zoom
+  const dx = (v.width * 0.7) / v.zoom + margin
+  const dy = (v.height * 0.7) / v.zoom + margin
+  const roads: Road[] = []
+  for (let i = 0; i < boxes.length; i++) {
+    const box = boxes[i]
+    if (
+      box.left <= v.x + dx &&
+      box.right >= v.x - dx &&
+      box.top <= v.y + dy &&
+      box.bottom >= v.y - dy
+    )
+      roads.push(city.roads[i])
+  }
+  return roads
 }
 
 const contextRoads = { street: '#d3d7da', avenue: '#b6bec3', highway: '#9ba6ad', ramp: '#a9b3b9' }

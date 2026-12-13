@@ -1,3 +1,4 @@
+import { lotOccupied, type BuildingProfile } from './map/buildings.ts'
 import type { Use, Zone } from '../core/model.ts'
 import type { Lot } from '../core/frontage.ts'
 import { area, center, distance, inside } from '../core/geometry.ts'
@@ -23,28 +24,91 @@ export const labels: Partial<Record<Use, string>> = {
   stadium: '#316666',
 }
 
-export function drawLot(ctx: Context, lot: Lot, use: Use, zoom: number, emphasis?: string) {
-  const w = lot.width,
-    h = lot.depth
+const roofTones: Partial<Record<Use, [string, string, string]>> = {
+  housing: ['#cad8ce', '#b6c8bf', '#9eb5ae'],
+  office: ['#bfceda', '#a7bece', '#90abbe'],
+  retail: ['#decfb7', '#d6bf9c', '#ccb08a'],
+  industry: ['#d2ceca', '#bfbcbc', '#aca8ac'],
+}
+
+export function roofColor(use: Use, profile: BuildingProfile) {
+  return roofTones[use]?.[profile.height < 1.6 ? 0 : profile.height < 2.65 ? 1 : 2] ?? roofs[use]
+}
+
+// Roof detail only appears when the short side is several pixels wide.
+// Local negative y faces the road on either side of the alignment.
+export function drawLot(
+  ctx: Context,
+  lot: Lot,
+  use: Use,
+  zoom: number,
+  profile: BuildingProfile,
+  color: string,
+) {
+  const w = lot.width * profile.scale
+  const h = lot.depth * profile.scale
+  const tall = profile.height > 2.65
+  const occupied = lotOccupied(profile, lot.rank)
   ctx.save()
-  ctx.translate(lot.x, lot.y)
-  ctx.rotate(lot.angle)
-  if (lot.side === -1) ctx.rotate(Math.PI)
-  ctx.fillStyle = emphasis ?? roofs[use]
-  if (use === 'housing') {
-    ctx.fillRect(-w * 0.47, -h * 0.5, w * 0.71, h)
-    ctx.fillRect(w * 0.2, -h * 0.33, w * 0.29, h * 0.47)
+  const c = Math.cos(lot.angle) * lot.side
+  const s = Math.sin(lot.angle) * lot.side
+  ctx.transform(c, s, -s, c, lot.x - (c * w - s * h) / 2, lot.y - (s * w + c * h) / 2)
+  if (!occupied) {
+    ctx.strokeStyle = profile.abandoned ? '#9e8277' : '#bec5c6'
+    ctx.lineWidth = Math.min(0.5, 0.9 / zoom)
+    ctx.strokeRect(0, 0, w, h)
+    if (profile.abandoned) {
+      ctx.beginPath()
+      ctx.moveTo(0, 0)
+      ctx.lineTo(w, h)
+      ctx.moveTo(w, 0)
+      ctx.lineTo(0, h)
+      ctx.stroke()
+    }
+    ctx.restore()
+    return
+  }
+
+  ctx.fillStyle = color
+  if (use === 'housing' && !tall) {
+    const row = profile.height > 1.6
+    const span = row ? w : w * 0.75
+    ctx.fillRect(0, 0, span, h)
+    if (!row) ctx.fillRect(span, h * 0.17, w - span, h * 0.47)
+    ctx.fillStyle = '#ffffff82'
+    ctx.fillRect(0, 0, span, h * 0.45)
+    if (row) {
+      ctx.fillRect(w * 0.32, 0, 0.65, h)
+      ctx.fillRect(w * 0.65, 0, 0.65, h)
+    }
   } else {
-    ctx.fillRect(-w / 2, -h / 2, w, h)
-    if (zoom > 0.65) {
-      ctx.fillStyle = '#ffffff66'
-      if (use === 'industry')
-        for (let i = -1; i <= 1; i++)
-          ctx.fillRect(i * w * 0.28 - w * 0.055, -0.39 * h, 0.11 * w, 0.78 * h)
-      if (use === 'retail') ctx.fillRect(-w / 2, -0.44 * h, w, 1.6)
-      if (use === 'office') ctx.fillRect(-0.34 * w, -0.32 * h, 0.46 * w, 0.62 * h)
+    ctx.fillRect(0, 0, w, h)
+    ctx.fillStyle = '#ffffff8c'
+    if (use === 'industry') {
+      for (let bay = 0; bay < 3; bay++)
+        ctx.fillRect(w * (0.12 + bay * 0.3), 0.1 * h, 0.13 * w, 0.8 * h)
+    } else if (use === 'retail') {
+      ctx.fillRect(0, 0.1 * h, w, 0.09 * h)
+      for (let bay = 1; bay < 4; bay++) ctx.fillRect(w * bay * 0.25, 0, 0.65, 0.3 * h)
+    } else if (use === 'office') {
+      const inset = tall ? 0.1 : 0.22
+      ctx.fillRect(w * inset, h * inset, w * (1 - 2 * inset), h * (1 - 2 * inset))
+      ctx.fillStyle = color
+      ctx.fillRect(w * 0.33, h * 0.33, w * 0.34, h * 0.34)
+    } else if (use === 'housing') {
+      ctx.fillRect(w * 0.12, h * 0.2, w * 0.76, h * 0.6)
+      ctx.fillStyle = color
+      ctx.fillRect(w * 0.2, h * 0.31, w * 0.6, h * 0.38)
     }
   }
+
+  // A parapet band records completed extensions. A vacant upper floor
+  // leaves the base occupied and the corresponding band unfilled.
+  const ledge = Math.min(h * 0.16, 0.48 + profile.height * 0.28)
+  ctx.fillStyle = '#46566344'
+  ctx.fillRect(0, h - ledge, w, ledge)
+  ctx.fillStyle = '#ffffff8c'
+  ctx.fillRect(w * profile.fill, h - ledge, w * (1 - profile.fill), ledge)
   ctx.restore()
 }
 
