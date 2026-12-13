@@ -37,6 +37,14 @@ The entry queue, driving rules and simulation clock have separate responsibiliti
 
 Search state includes the incoming edge so the cost and legality of a turn can depend on the approach. The [routing table](../src/core/route-table.ts) stores the permitted turns and their costs in contiguous arrays. A decrease-key heap and typed arrays are reused across searches. For graphs with at least 750 directed edges, up to eight landmark distance tables are built on the first search. Since turn costs and free travel times are included in those tables, discretionary delay and perception factors must leave the lower bound admissible. A route is copied before a driver begins consuming it. The graph cache is cleared when traffic costs or restrictions change. A driver waiting for space to enter retains a plan for 30–90 s across ordinary traffic samples. Plans are discarded on layout changes, hourly policy updates and new incidents along the planned route. The remaining plans are saved alongside the pending trips.
 
+## Walking search
+
+In [WalkNetwork](../src/walk/network.ts), sidewalks, crossings and footpaths are connected on first use. The temporary neighbour lists are then packed into [WalkSearch](../src/walk/search.ts) and released. Link order is preserved so equal-cost routes are explored in the same order. Travel lengths, coordinates and costs use double precision.
+
+Point-to-point searches use A* with a straight-line estimate. The early exit allows for a rounding difference between that estimate and the sum of the link lengths. The budget still applies to the path cost. For a catchment, a reverse search is seeded with all entrances and the distances are retained separately so later queries can reuse the heap.
+
+See the [performance measurements](performance.md) and the [optional CUDA backend study](cuda-backend.md) for the tradeoffs between browser and native simulation.
+
 ## Live road edits
 
 After a road edit, directed edges and junction rules are rebuilt. Grade profiles can be reused when the terrain, road level and centreline are unchanged. Directional travel times also depend on the speed limit. For [lot placement](../src/core/frontage.ts), the [affected cells](../src/core/layout-changes.ts) include both the old and new footprints of edited roads and zones. A street frontage takes precedence over a free-standing zone. Within either group, the lowest zone ID wins a tie, so an unrelated edit cannot change the result through spatial index traversal order.

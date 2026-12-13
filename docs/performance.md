@@ -2,6 +2,21 @@
 
 The [Chicago starter](chicago.md) was used to measure navigation. A separate regional network was used to test much larger fleets. The measurements were made on an Intel Core Ultra 9 275HX with Node 22.23.1 and offline headless Chrome. Other jobs shared the CPU during some runs.
 
+## Walking search and vehicle motion
+
+The [walking search](../src/walk/search.ts) uses packed link arrays and a straight-line estimate during A*. In [vehicle acceleration](../src/core/driving.ts), the fourth power of the speed ratio is computed by squaring twice. These changes were measured together against revision `f5f7841` in offline Chrome 157 on an Intel Core Ultra 9 275HX.
+
+| Morning scenario | Active vehicles at end | Previous median (ms) | Updated median (ms) | Time saved |
+| --- | ---: | ---: | ---: | ---: |
+| Chicago urban | 3,346 | 1,437 | 1,023 | 28.8% |
+| Inner Beijing | 3,643 | 508 | 414 | 18.4% |
+
+Each pair began from the same checkpoint prepared with seed 7331 after 30 simulated minutes. Each trial included 30 warm-up steps followed by 150 timed calls to `Game.step()`, equivalent to one simulated minute. One pair per map was discarded for warm-up. The order was alternated over six measured pairs. The timings exclude loading, rendering and worker messages.
+
+At the end of each trial the active vehicle IDs, directed edges, lanes and random seed matched the previous revision. The largest position difference was below 10⁻¹² m. A separate comparison of 500 walking queries per city found the same 439 reachable routes overall, with matching distances and coordinates. These short trials do not establish long-run replay equivalence.
+
+The [CUDA design study](cuda-backend.md) covers a separate motion replay experiment and the cost of a native backend.
+
 ## Navigation in the starter
 
 The test in [navigation.mjs](../scripts/navigation.mjs) starts from a city fitted to a 1440 × 900 browser window. The map and its side panel are both visible. Each phase contains 120 animation frames. A wheel event is dispatched at a fixed pointer position on each frame of the zoom phases. The middle button is held while the pointer follows a curved path across the map. Each gesture is followed by a 600 ms settling period. The script checks the world coordinates under the pointer after zooming and confirms that the pan changed the view.
