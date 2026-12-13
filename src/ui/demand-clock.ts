@@ -1,10 +1,12 @@
+import { day, weekday } from '../events/calendar.ts'
 import type { Game } from '../city/game.ts'
 import { btn, clock, el, head } from './html.ts'
 
 export function displayClock(game: Game) {
   const { time, tick } = game.sim
   const held = game.policy.demandMinute
-  el('day').textContent = 'Day ' + (1 + Math.floor(time / 86400))
+  el('day').textContent = 'Day ' + (1 + Math.floor(time / day))
+  el('weekday').textContent = weekday(time)
   el('clock').textContent = clock(time)
   el('clock').dataset.tick = String(tick)
   el('held').hidden = held === undefined

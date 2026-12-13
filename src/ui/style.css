@@ -529,7 +529,8 @@ header {
   font: 600 15px var(--mono);
   letter-spacing: 0;
 }
-#day {
+#day,
+#weekday {
   color: var(--ink);
   font: 12px var(--mono);
 }
