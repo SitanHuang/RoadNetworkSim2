@@ -588,7 +588,6 @@ export class Simulation {
       if (entry.end <= this.time) this.clearIncident(entry.id)
       else if (this.tick % 25 === 0) this.attach(entry)
     }
-    if (this.hubs.length) this.dispatch.step(this.time)
     this.returnToTraffic(dt)
     if (this.tick % 9000 === 0) this.refreshPolicies()
     if (!controlled) {
@@ -637,6 +636,8 @@ export class Simulation {
     this.moveTraffic(controlled)
     if (this.transit.state.interruptedResidents) this.interruptResidents()
     this.tick++
+    // A survey at this boundary should price the queue after departures.
+    if (this.hubs.length) this.dispatch.step(this.time)
     this.signals.update(this.time, this.traffic)
     this.signalQueues.update(this.time, this.roadSamples)
     if (this.tick % 25 === 0) this.measure()

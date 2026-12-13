@@ -1,3 +1,5 @@
+import { inheritedScenario } from '../src/inherited/index.ts'
+import { Game } from '../src/city/game.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { View } from '../src/ui/view.ts'
@@ -40,4 +42,15 @@ test('panning can reuse a background until its layer, tool, detail or selection 
   v.selection = { type: 'car', id: 4 }
   assert.notEqual(backgroundSettings(v), settings)
   assert.notEqual(backgroundSettings(v, '4/90/6'), backgroundSettings(v, '4/90/5'))
+})
+
+test('the map refreshes container stacks and counts as soon as the queue changes', () => {
+  const { city } = inheritedScenario('inherit-coast-73')
+  const game = new Game(city)
+  const view = new View()
+  const before = backgroundSettings(view, undefined, game.sim)
+  game.sim.dispatch.arrive(game.sim.hubs[0].id, game.sim.time)
+  assert.notEqual(backgroundSettings(view, undefined, game.sim), before)
+  game.sim.dispatch.step(game.sim.time + 1800)
+  assert.equal(backgroundSettings(view, undefined, game.sim), before)
 })

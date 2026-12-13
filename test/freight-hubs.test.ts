@@ -158,3 +158,50 @@ test('sites across one short street can ship from one frontage to the other', ()
   assert.equal(factory.enterprise!.gateway, -hub.id)
   assert.equal(g.land.readings.get(factory.id)?.freightPath?.length, 1)
 })
+
+test('a yard remains reachable when its two nearest entrances face an isolated street', () => {
+  const { c, factory, hub } = port()
+  c.roads.length = c.nodes.length = 0
+  addRoad(
+    c,
+    [
+      { x: 0, y: 0 },
+      { x: 910, y: 0 },
+    ],
+    'street',
+  )
+  addRoad(
+    c,
+    [
+      { x: 956, y: 120 },
+      { x: 1070, y: 120 },
+    ],
+    'street',
+  )
+  hub.polygon = [
+    { x: 930, y: 10 },
+    { x: 1090, y: 10 },
+    { x: 1090, y: 115 },
+    { x: 930, y: 115 },
+  ]
+  const game = new Game(c)
+  game.measureLand()
+  assert.equal(game.sim.hubs[0].id, hub.id)
+  assert.equal(game.sim.demand.gates.get(hub.id)?.[2], c.nodes[1].id)
+  assert.equal(factory.enterprise?.gateway, -hub.id)
+  assert.equal(factory.enterprise?.target, c.nodes[1].id)
+})
+
+test('the quarter-hour survey prices the queue left after the scheduled departure', () => {
+  const { city } = inheritedScenario('inherit-railway-73')
+  const game = new Game(city, 899.6)
+  game.scale = 0
+  game.measureLand()
+  const yard = game.sim.hubs[0]
+  const factory = city.zones.find((z) => z.enterprise?.gateway === -yard.id)!
+  for (let i = 0; i < 10; i++) game.sim.dispatch.arrive(yard.id, game.sim.time)
+  game.step()
+  assert.equal(game.sim.time, 900)
+  assert.equal(game.sim.dispatch.report(yard.id).queued, 0)
+  assert.equal(factory.enterprise!.gateway, -yard.id)
+})

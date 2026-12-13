@@ -36,7 +36,7 @@ export { roadMetrics } from './map/network.ts'
 
 // Camera movement alone permits reuse. Layer switches, display settings and
 // selection changes must be visible even when the camera follows a vehicle.
-export function backgroundSettings(v: View, highlighted?: string) {
+export function backgroundSettings(v: View, highlighted?: string, sim?: Game['sim']) {
   return [
     v.layer,
     v.growthMetric,
@@ -72,6 +72,7 @@ export function backgroundSettings(v: View, highlighted?: string) {
     v.selection?.type,
     v.selection?.id,
     highlighted,
+    sim?.hubs.length ? sim.hubs.map((hub) => sim.dispatch.report(hub.id).queued).join(',') : '',
   ].join('/')
 }
 
@@ -203,7 +204,7 @@ export class MapRenderer {
     const averaging =
       (v.timeline !== undefined || v.mapMinutes) && (v.layer === 'speed' || v.layer === 'flow')
     const period = Math.floor(sim.time / (averaging ? 60 : trafficLayer ? 10 : 300))
-    const settings = backgroundSettings(v, highlighted)
+    const settings = backgroundSettings(v, highlighted, sim)
     const now = performance.now()
     if (this.lastX !== v.x || this.lastY !== v.y || this.lastZoom !== z) this.moving = now
     if (!this.cached || this.lastZoom !== z) updateScale(v)

@@ -134,7 +134,7 @@ export function driving(city: City, sim: Simulation) {
       const { headway, capacity } = schedule[hub.kind]
       const queue = sim.dispatch.report(hub.id).queued
       const handling = 20 + headway * Math.floor(queue / capacity)
-      for (const gate of gates(sites.get(hub.id)!, 'truck').slice(0, 2)) {
+      for (const gate of gates(sites.get(hub.id)!, 'truck')) {
         if (roadGates.has(gate.id)) continue
         const transfer = transfers.get(gate.id)
         if (transfer && transfer.handling <= handling + gate.seconds) continue
