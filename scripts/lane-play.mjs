@@ -88,6 +88,29 @@ try {
   assert.equal(await selected('out:198:0'), 'true')
   await click('junction/lane-apply')
   assert.doesNotMatch(await panel.innerText(), /Custom lane connections/)
+  // Find can open before the previous dialog's close event is delivered.
+  await click('city')
+  const preserved = await page.locator('dialog').evaluate(
+    (dialog) =>
+      new Promise((resolve) => {
+        dialog.addEventListener(
+          'close',
+          () => {
+            resolve(
+              document.activeElement === query &&
+                !!document.querySelector('#results [data-action="node-id/194"]'),
+            )
+          },
+          { once: true },
+        )
+        dialog.close()
+        document.querySelector('[data-action="tool/search"]').click()
+        const query = document.getElementById('query')
+        query.value = 'Junction 194'
+        query.dispatchEvent(new Event('input', { bubbles: true }))
+      }),
+  )
+  assert.ok(preserved, 'Find should retain the query and focus after closing City')
   assert.deepEqual(errors, [])
   console.log(
     'Linton lane connections passed offline. Shared exits, dedicated exits, undo, dark mode, save, reload and reset.',

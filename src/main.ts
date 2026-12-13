@@ -897,7 +897,8 @@ function bind() {
     reader = undefined
     region = undefined
     modal = ''
-    if (v.tool === 'inspect' && !v.selection && v.layer !== 'growth') {
+    const finding = v.tool === 'search' && document.activeElement === el('query')
+    if (finding || (v.tool === 'inspect' && !v.selection && v.layer !== 'growth')) {
       updateToolbar()
       update()
     } else render()
