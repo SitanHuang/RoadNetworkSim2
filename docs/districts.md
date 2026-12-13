@@ -12,7 +12,7 @@ A zone is assigned as a whole according to its area centroid. A stop is assigned
 
 ## Land use and development
 
-The [district report](../src/districts/report.ts) gives the full polygon area, including roads and unoccupied land. This area is used for residents and jobs per square kilometre. The zone counts, occupancy and capacity are grouped by use. As in the [growth model](growth.md), residents are counted from occupied housing and jobs from occupied offices, commercial premises and industry. A school place or stadium seat contributes to the capacity of that use and is excluded from jobs. Occupancy is summed before rounding.
+For development pressure, vacant places, daytime population and changes in land value, see [district land studies](land.md#districts-and-history). The [district report](../src/districts/report.ts) gives the full polygon area, including roads and unoccupied land. This area is used for residents and jobs per square kilometre. The zone counts, occupancy and capacity are grouped by use. As in the [growth model](growth.md), residents are counted from occupied housing and jobs from occupied offices, commercial premises and industry. A school place or stadium seat contributes to the capacity of that use and is excluded from jobs. Occupancy is summed before rounding.
 
 The district [development setting](../src/city/density.ts) applies to new automatic frontage and to expansion in eligible zones. A zone's own density takes precedence over the district density. A lower expansion limit leaves existing capacity in place. **Hold** takes precedence over density settings, freezes occupancy and expansion, and prevents new automatic frontage in the district.
 
