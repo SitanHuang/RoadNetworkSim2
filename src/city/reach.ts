@@ -3,6 +3,7 @@ import type { City, Point, Zone } from '../core/model.ts'
 import type { Simulation } from '../core/simulation.ts'
 import { bounds, SpatialIndex } from '../core/space.ts'
 import { accessSearchMetres, walking, type TransitNetwork } from '../transit/network.ts'
+import { availability, feeSeconds } from '../mobility/model.ts'
 import { districtParking } from '../transit/planner.ts'
 import { roadAccess } from './road-access.ts'
 import { transitTo, type ReachPlan, type TransitGap } from './transit-access.ts'
@@ -12,6 +13,7 @@ type Entrance = { point: Point; platforms: Map<number, { metres: number }> }
 type Costs = { walk?: number; transit?: number }
 export type Reach = Costs & {
   car?: number
+  carShare?: number
   transitPlan?: ReachPlan
   transitGap?: TransitGap
   entrances?: Costs[]
@@ -74,7 +76,16 @@ export function reach(
   target: Zone,
   patterns = sim.transit.network.inspectionPatterns(),
 ): Map<number, Reach> {
-  const drive = roadAccess(city, sim).to(new Map([[target.id, 0]]), districtParking)
+  const full =
+    city.mobility &&
+    target.use !== 'housing' &&
+    sim.mobility.occupied(target.id) >= sim.mobility.spaces(city, target)
+  const drive = full
+    ? () => Infinity
+    : roadAccess(city, sim).to(
+        new Map([[target.id, 0]]),
+        (zone) => districtParking(zone) + feeSeconds(city, zone),
+      )
   const walk = city.walk?.enabled && (city.walk.share ?? 1) > 0
   const districts = walk || patterns.length ? entrances(sim, city.zones) : undefined
   const ends = districts?.get(target.id) ?? []
@@ -92,12 +103,14 @@ export function reach(
   }))
   const transit = patterns.length ? transitTo(sim, patterns, destinations, true) : undefined
   const result = new Map<number, Reach>()
-  for (const { id } of city.zones) {
+  for (const origin of city.zones) {
+    const { id } = origin
     if (id === target.id) continue
     const costs: Reach = {}
     result.set(id, costs)
     const car = drive(id)
-    if (Number.isFinite(car)) costs.car = car
+    if (city.mobility && origin.use === 'housing') costs.carShare = availability(city, origin) / 100
+    if (Number.isFinite(car) && costs.carShare !== 0) costs.car = car
     if (!districts || !direct) continue
     const walks: number[] = []
     const plans: { cost: number; plan: ReachPlan }[] = []
@@ -116,7 +129,8 @@ export function reach(
       if (best?.plan) {
         const plan = best.plan
         if (sim.demand.driveways.get(id)!.length) plan.accessPoint = point
-        sample.transit = plan.walk + plan.wait + plan.ride + plan.transfers
+        sample.transit =
+          plan.walk + plan.wait + plan.ride + plan.transfers + (plan.reliability ?? 0)
         plans.push({ cost: sample.transit, plan })
       } else gaps.add(gap)
     }

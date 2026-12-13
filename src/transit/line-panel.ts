@@ -8,6 +8,7 @@ import { editing } from './editor.ts'
 import { manifest } from './inspect.ts'
 import type { Line, TransitFrame } from './model.ts'
 import { counts, modes } from './model.ts'
+import { minimumRuns, recentRuns, reliabilityWeight } from './reliability.ts'
 import { accessBands, periodSurvey, type LineSample, type Survey } from './survey.ts'
 import { duration, periodButtons } from './service-report.ts'
 
@@ -178,9 +179,9 @@ function accessTable(counts?: number[]) {
   return block(
     'Walk to first stop',
     section(
-      table(['Walk · m', 'Best', 'Chose', 'Rate', 'Share'], rows),
+      table(['Walk · m', 'Offered', 'Chose', 'Rate', 'Share'], rows),
       paragraph(
-        'Best counts trips whose best transit option starts with a walk to this line. Rate is the fraction that chose it. Share is the fraction of all chosen walks in this band. Each trip counts on its first line only.',
+        'Offered counts proposals that start with a walk to this line. Rate is the fraction that chose it. Share is the fraction of all chosen walks in this band. Each trip counts on its first line only.',
       ),
     ),
   )
@@ -208,14 +209,14 @@ function evidence(game: Game, line: Line, survey: Survey | undefined) {
   const stages = section(
     total,
     bar('Boarding considered', examined),
-    bar('Best transit route uses line', best),
+    bar('Transit proposal uses line', best),
     bar('Chose that route', chosen),
-    row('Chose driving instead', num(best - chosen)),
+    row('Chose another mode', num(best - chosen)),
     paragraph(
       num(changes) +
         ' of the ' +
         num(best) +
-        ' best transit routes required a transfer. A trip can appear on several lines.',
+        ' proposals required a transfer. A trip can appear on several lines.',
     ),
   )
   const comparison = paired
@@ -244,13 +245,68 @@ function evidence(game: Game, line: Line, survey: Survey | undefined) {
     : section(
         best
           ? 'No comparable driving time was available.'
-          : 'No best transit route included this service. Check where the other routes stop.',
+          : 'No transit proposal included this service. Check where the other routes stop.',
       )
   return (
     block('Route choices · since ' + clock(survey.start), stages) +
     comparison +
     accessTable(sample.accessWalks) +
-    ranked(game, 'Other best routes · first line', sample.other)
+    ranked(game, 'Other proposals · first line', sample.other)
+  )
+}
+
+function runningTime(game: Game, line: Line, frame: TransitFrame) {
+  if (!game.city.mobility) return ''
+  const { network } = game.sim.transit
+  const variance = frame.counts[line.id]?.variance
+  const weight = reliabilityWeight(game.city)
+  const rows: string[][] = []
+  const peaks: string[][] = []
+  function stop(id: number) {
+    const name = network.stops.get(id)!.name
+    return btn('tx/stop/' + id, ell(name), 'ref', 'Inspect ' + name)
+  }
+  for (const direction of [1, -1]) {
+    const pattern = network.patterns.get(line.id * direction)
+    if (!pattern) continue
+    const sections = pattern.duration.length
+    let total = 0,
+      measured = 0,
+      peak = 0,
+      at = 0
+    for (let i = 1; i <= sections; i++) {
+      const value = variance?.[direction * i]
+      if (value === undefined) continue
+      measured++
+      total += value
+      if (value > peak) {
+        peak = value
+        at = i
+      }
+    }
+    rows.push([
+      direction === 1 ? '↓ Forward' : '↑ Reverse',
+      measured + ' / ' + sections,
+      measured ? Math.sqrt(total).toFixed(1) + ' s' : '—',
+      measured ? (weight * Math.sqrt(total)).toFixed(1) + ' s' : '—',
+    ])
+    if (peak >= 1)
+      peaks.push([
+        direction === 1 ? '↓' : '↑',
+        stop(pattern.stops[at - 1]),
+        stop(pattern.stops[at]),
+        Math.sqrt(peak).toFixed(1) + ' s',
+      ])
+  }
+  if (!rows.length) return ''
+  return block(
+    'Running time · last ' + recentRuns + ' runs',
+    table(['Direction', 'Sections', 'Std. dev.', 'Cost'], rows) +
+      `<p class="tx-note">Sections with at least ${minimumRuns} runs are included in the estimate for the full ${line.loop ? 'circuit' : 'line'}. Cost is the standard deviation of arrival errors multiplied by ${weight}. For shorter trips only the sections travelled count.</p>` +
+      (peaks.length
+        ? '<p class="tx-note">Most variable section in each direction (at least 1 s)</p>' +
+          table(['', 'From', 'To', 'Std. dev.'], peaks)
+        : ''),
   )
 }
 
@@ -293,6 +349,7 @@ export function demand(game: Game, line: Line, frame: TransitFrame) {
       ]) +
         '<p class="tx-note">These passengers chose this line and have yet to board. They can arrive in a later period.</p>',
     ) +
+    runningTime(game, line, frame) +
     evidence(game, line, survey) +
     block(
       'Service totals · since opening',

@@ -4,6 +4,7 @@ import type { Pattern } from '../transit/network.ts'
 import type { Mode } from '../transit/model.ts'
 import { walking } from '../transit/network.ts'
 import { accessCost } from '../transit/walk-cost.ts'
+import { addReliability, reliabilityWeight } from '../transit/reliability.ts'
 
 export type ReachPlan = {
   legs: { line: number; from: number; to: number; direction: 1 | -1 }[]
@@ -14,11 +15,13 @@ export type ReachPlan = {
   egressPoint?: Point
   wait: number
   ride: number
+  reliability?: number
   transfers: number
 }
 
 type Option = {
   cost: number
+  reliability?: number
   earliest: number
   latest: number
   destination: number
@@ -85,6 +88,8 @@ function scan(
   pattern: Pattern,
   now: number,
   exits: StopOptions,
+  weight: number,
+  variance: Record<number, number> | undefined,
   visit: (id: number, option: Option) => void,
 ) {
   const { line, stops, offsets, duration } = pattern
@@ -110,6 +115,7 @@ function scan(
       if (earliest <= latest && latest + offset >= now) {
         const ride: Ride = {
           cost: exit.cost,
+          reliability: exit.reliability,
           earliest,
           latest,
           destination: exit.destination,
@@ -121,8 +127,10 @@ function scan(
         retain(rides, ride, true)
       }
     }
+    const error = variance?.[pattern.direction * i]
     for (const ride of rides) {
       rideTime(ride, run * (line.mode === 'bus' ? 1.15 : 1))
+      if (error) addReliability(ride, error, weight)
       if (step > sections) continue
       const latest = ride.latest + offset
       if (latest < now) continue
@@ -132,6 +140,7 @@ function scan(
       const wait = 0.9 * line.headway
       const board: Option = {
         cost: ride.cost + wait,
+        reliability: ride.reliability,
         earliest,
         latest,
         destination: ride.destination,
@@ -139,6 +148,7 @@ function scan(
       if (ride.plan) {
         const leg = { line: line.id, from, to: ride.to, direction: pattern.direction }
         board.plan = { ...ride.plan, wait: ride.plan.wait + wait, legs: [leg, ...ride.plan.legs] }
+        if (ride.reliability) board.plan.reliability = ride.reliability
       }
       visit(from, board)
     }
@@ -168,6 +178,8 @@ export function transitTo(
   detailed: boolean,
 ) {
   const network = sim.transit.network
+  const weight = reliabilityWeight(network.city)
+  const counts = weight ? sim.transit.lineCounts : undefined
   const exits = byMode()
   const served = new Map<number, Set<Mode>>()
   for (const { line, stops } of patterns)
@@ -212,7 +224,8 @@ export function transitTo(
     const next: StopOptions = new Map()
     for (const pattern of patterns) {
       const mode = pattern.line.mode
-      scan(pattern, sim.time, round ? transfers : exits[mode], (id, ride) => {
+      const variance = counts?.[pattern.line.id]?.variance
+      scan(pattern, sim.time, round ? transfers : exits[mode], weight, variance, (id, ride) => {
         atStop(boarding[mode], id, ride)
         if (round === 2) return
         for (const [stop, t] of network.connections.get(id)!) {
@@ -220,6 +233,7 @@ export function transitTo(
           const walk = 1.7 * t
           const transfer: Option = {
             cost: ride.cost + 120 + walk,
+            reliability: ride.reliability,
             earliest: Math.max(sim.time, ride.earliest - t),
             latest: ride.latest - t,
             destination: ride.destination,

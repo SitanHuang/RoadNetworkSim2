@@ -72,12 +72,12 @@ function parameters(settings: Settings) {
   return `<section id="trial-options"><div class="grid">
     <div>${field('day', 'Simulation day', day(start), 1, 100000)}
       <label class="row"><span>From</span><input required type="time" step="60" name="start" value="${clock(start)}"></label>
-      ${field('minutes', 'Departure window (min)', minutes, 1, 120)}</div>
+      ${field('minutes', 'Departure window (min)', minutes, 1, 1440)}</div>
     <div>${field('warmup', 'Warm-up (min)', warmup, 0, 60)}
       ${field('limit', 'Time limit per trip (min)', limit, 1, 120)}
       ${field('seed', 'Random seed', seed, 0, 4294967295)}</div>
-    </div><label class="line" title="Apply the walking settings and scheduled services in each plan to the same travellers. Longer runs may be needed for transfers.">
-    <input type="checkbox" name="multimodal" ${settings.multimodal ? 'checked' : ''}> Include walking and scheduled transit</label></section>`
+    </div><label class="line" title="Apply car availability, parking, walking settings and scheduled services in each plan to the same travellers. Longer runs may be needed for transfers.">
+    <input type="checkbox" name="multimodal" ${settings.multimodal ? 'checked' : ''}> Include walking and scheduled transit</label><p>Enable this option to compare car availability and parking. Up to 1,440 minutes of departures can be tested. A full day on a large network can take several minutes.</p></section>`
 }
 
 function readSettings(): Settings | undefined {
@@ -135,7 +135,7 @@ function startTrial(game: Game, state: State, settings: Settings, render: () => 
 
 function summary(settings: Settings) {
   const { start, minutes, seed, warmup, limit } = settings
-  return `Day ${day(start)} · ${clock(start)}–${clock(start + minutes * 60)} · ${Math.min(start / 60, warmup)} min warm-up · ${limit} min limit · Seed ${seed} · ${settings.multimodal ? 'All modes' : 'Roads only'}`
+  return `Day ${day(start)} · ${clock(start)}–${clock(start + minutes * 60)}${day(start + minutes * 60) > day(start) ? ' (+1 day)' : ''} · ${Math.min(start / 60, warmup)} min warm-up · ${limit} min limit · Seed ${seed} · ${settings.multimodal ? 'All modes' : 'Roads only'}`
 }
 
 export function selectTrialOrigin(game: Game, id: number) {

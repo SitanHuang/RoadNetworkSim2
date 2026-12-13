@@ -24,6 +24,7 @@ export interface Step {
 export interface Option {
   seconds: number
   cost: number
+  reliability?: number
   steps: Step[]
   path?: number[]
 }
@@ -158,7 +159,13 @@ function itinerary(
       points: polyline(link.points).reverse(),
     })
   }
-  return { cost, steps, seconds: steps.reduce((sum, step) => sum + step.seconds, 0), path }
+  return {
+    cost,
+    reliability: journey.reliability,
+    steps,
+    seconds: steps.reduce((sum, step) => sum + step.seconds, 0),
+    path,
+  }
 }
 
 export function alternatives(sim: Simulation, from: number, to: number): Alternatives {

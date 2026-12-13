@@ -1,6 +1,7 @@
 import { reach, type Reach, type ReachPlan } from '../city/reach.ts'
 import { accessSearchMetres, type Pattern } from '../transit/network.ts'
 import { speed } from '../walk/network.ts'
+import { feeSeconds } from '../mobility/model.ts'
 import { districtParking } from '../transit/planner.ts'
 import type { Game } from '../city/game.ts'
 import type { View } from './view.ts'
@@ -33,19 +34,30 @@ function split(trips: Reach, mode: AccessMode, minutes: number) {
     first: Infinity,
     last: 0,
   }
-  for (const sample of samples) {
-    const value = entranceCost(trips, sample, mode)
+  function count(value: number, weight: number) {
+    if (!weight) return
     if (!Number.isFinite(value)) {
-      counts.missing++
-      continue
+      counts.missing += weight
+      return
     }
     counts.first = Math.min(counts.first, value)
     counts.last = Math.max(counts.last, value)
-    if (value <= minutes * 60) counts.within++
+    if (value <= minutes * 60) counts.within += weight
     else {
-      counts.over++
+      counts.over += weight
       counts.closest = Math.min(counts.closest, value)
     }
+  }
+  const share = trips.carShare ?? 1
+  for (const sample of samples) {
+    const cost = entranceCost(trips, sample, mode)
+    if (mode === 'best' || mode === 'car') {
+      count(cost, share)
+      count(
+        mode === 'best' ? Math.min(sample.walk ?? Infinity, sample.transit ?? Infinity) : Infinity,
+        1 - share,
+      )
+    } else count(cost, 1)
   }
   return counts
 }
@@ -60,6 +72,9 @@ export class Catchment {
   origin?: number
   camera?: Pick<View, 'x' | 'y' | 'zoom'>
   parking: number
+  fee = 0
+  full = false
+  mobility = false
   patterns: Pattern[] = []
   stops = new Map<number, string>()
   walking = true
@@ -199,6 +214,7 @@ function journey(report: Catchment, plan: ReachPlan) {
     ${row('All walks incl. transfers', format(plan.walk))}
     ${row('Expected wait', format(plan.wait))}
     ${row('Aboard', format(plan.ride))}
+    ${plan.reliability ? row('Reliability', format(plan.reliability)) : ''}
     ${plan.transfers ? row('Transfer penalty', format(plan.transfers)) : ''}`
 }
 
@@ -230,9 +246,11 @@ function comparison(report: Catchment) {
       ? ' · ' + format(counts.first) + '–' + format(counts.last) + ' min'
       : ''
   const doors =
-    counts.total > 1
-      ? `<p>${counts.within} of ${counts.total} entrances within limit${range}</p>`
-      : ''
+    report.mobility && r.carShare !== undefined && (mode === 'car' || mode === 'best')
+      ? `<p>Car available to ${Math.round(100 * r.carShare)}% of residents · ${Math.round((100 * counts.within) / counts.total)}% within limit</p>`
+      : counts.total > 1
+        ? `<p>${counts.within} of ${counts.total} entrances within limit${range}</p>`
+        : ''
   const status = !Number.isFinite(delta)
     ? report.missing
     : delta === 0
@@ -266,7 +284,8 @@ export function catchmentPanel(report: Catchment) {
       <h3>Residents within ${minutes} min</h3>
       <table><tbody>${rows}</tbody></table>
       <p>Of ${num(residents)} residents, split evenly across home entrances. Any counts each person once.</p>
-      ${mode === 'car' || mode === 'best' ? `<p>Car costs include ${format(report.parking)} min for parking.${report.parking > minutes * 60 ? ' Parking alone exceeds the selected limit.' : ''}</p>` : ''}
+      ${mode === 'car' || mode === 'best' ? `<p>${report.full ? 'No destination parking available. ' : ''}Car costs include ${format(report.parking)} min for parking.${report.fee ? ' Of this, ' + format(report.fee) + ' min is the fee.' : ''}${report.parking > minutes * 60 ? ' Parking alone exceeds the selected limit.' : ''}</p>` : ''}
+      ${report.mobility ? '<p>Coverage includes the chance of having a car. Times assume access to the selected mode and an available space at departure. Taxis and park and ride are excluded.</p>' : ''}
       ${mode === 'transit' ? '<p>Only departures available after the walk count. Closed services remain visible on the map.</p>' : ''}
       <h3>Origin comparison · weighted min</h3>
       ${comparison(report)}
@@ -295,6 +314,14 @@ export function accessAction(game: Game, v: View, action: string, arg: string) {
     const patterns = game.sim.transit.network.inspectionPatterns()
     const trips = reach(game.city, game.sim, district, patterns)
     const next = new Catchment(game.city.zones, target, game.sim.time, trips)
+    if (game.city.mobility) {
+      next.mobility = true
+      next.fee = feeSeconds(game.city, district)
+      next.parking += next.fee
+      next.full =
+        district.use !== 'housing' &&
+        game.sim.mobility.occupied(target) >= game.sim.mobility.spaces(game.city, district)
+    }
     next.walking = !!game.city.walk?.enabled && (game.city.walk.share ?? 1) > 0
     next.stops = new Map([...game.sim.transit.network.stops].map(([id, stop]) => [id, stop.name]))
     next.patterns = patterns
