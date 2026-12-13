@@ -116,7 +116,7 @@ function officeReturns(game: Game) {
       ${row('Match rate', rate)}
       <p>${num(available)} ${available === 1 ? 'arrival remains' : 'arrivals remain'} available today. ${held ? 'Matching is paused while demand is held.' : ''}</p>
     </div></div>
-    <p>Each return request can be matched to one earlier arrival from the same home district at the same office district today. The counts refer to requests, including trips that later failed. Unmatched travellers choose their mode independently.</p>
+    <p>Each return request can be matched to one earlier arrival from the same home zone at the same office zone today. The counts refer to requests, including trips that later failed. Unmatched travellers choose their mode independently.</p>
     </section>`
 }
 

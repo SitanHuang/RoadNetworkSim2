@@ -7,6 +7,7 @@ import { laneAction } from '../junctions/lane-editor.ts'
 import { SectionDraft } from './roads/section.ts'
 import { growthHint } from './development-overview.ts'
 import { mobilityHint } from './mobility/overview.ts'
+import { districtAction, districtClick } from './districts/editor.ts'
 import { controls, Flick, wheelFactor } from './navigation.ts'
 import { roadHint } from './map/network.ts'
 import { walkerHit } from '../walk/inspect.ts'
@@ -19,6 +20,9 @@ import { area, at, center, distance, inside, length, project } from '../core/geo
 import { classes } from '../core/model.ts'
 import type { Kind, Point, Road, Use } from '../core/model.ts'
 import { moveNode, removeRoad, reverseRoad } from '../core/network.ts'
+import { setDensity, type Density } from '../city/density.ts'
+import { develops } from '../city/development.ts'
+import { densityHint } from './density.ts'
 import { develop, district, frontage } from '../city/growth.ts'
 import { nameNew } from '../city/names.ts'
 import { corridorIds } from '../city/game.ts'
@@ -250,6 +254,10 @@ export class Editor {
       return
     }
     switch (v.tool) {
+      case 'districts':
+        districtClick(game, v, p)
+        el('panel').scrollTop = 0
+        break
       case 'road':
         this.road(p)
         break
@@ -475,6 +483,8 @@ export class Editor {
             else zone[key] = Number(value)
             return
           }
+          if (key === 'zoneDensity') return setDensity(zone, value as Density | 'inherit')
+          if (key === 'use' && !develops(value as Use)) delete zone.density
           if (key === 'parkingSeconds') {
             zone.parkingSeconds = Number(value)
             return
@@ -564,6 +574,7 @@ export class Editor {
       const tip = el('tip')
       tip.textContent = ''
       if (down && start && (dragging || distance(q, down) > 4)) {
+        if (!dragging && !button) v.boundary?.beginMove(start, v.zoom)
         if (
           !v.roadEdit &&
           !v.laneEdit &&
@@ -574,7 +585,10 @@ export class Editor {
         )
           v.dragging = v.hover.id
         dragging = true
-        if (v.dragging) v.pointer = p
+        if (v.boundary?.moving !== undefined) {
+          v.aim(this.game, p, e.altKey, e.shiftKey)
+          v.boundary.points[v.boundary.moving] = v.snap!
+        } else if (v.dragging) v.pointer = p
         else if (v.tool === 'trace' && !button && !v.calibrate && this.game.underlay) {
           this.game.underlay.x += p.x - start.x
           this.game.underlay.y += p.y - start.y
@@ -604,11 +618,14 @@ export class Editor {
       else if (v.catchment) {
         tip.textContent = v.hover?.type === 'zone' ? v.catchment.hint(v.hover.id) : ''
         return
-      } else if (v.tool === 'road' || v.tool === 'walk') tip.textContent = v.snapName
+      } else if (v.tool === 'road' || v.tool === 'walk' || v.tool === 'districts')
+        tip.textContent = v.snapName
       else if (v.hover?.type === 'road') {
         const road = this.game.city.roads.find((r) => r.id === v.hover!.id)!
         tip.textContent = roadHint(this.game, road, v)
       } else if (v.hover?.type === 'car') tip.textContent = 'Vehicle ' + v.hover.id
+      else if (v.hover?.type === 'zone' && v.layer === 'zones')
+        tip.textContent = densityHint(this.game.city, v.hover.id)
       else if (v.hover?.type === 'zone' && v.layer === 'growth')
         tip.textContent = growthHint(this.game, v.hover.id, v.growthMetric)
       else if (v.hover?.type === 'zone' && v.layer === 'mobility')
@@ -649,6 +666,7 @@ export class Editor {
       aim(e)
     })
     map.addEventListener('pointercancel', () => {
+      v.boundary?.cancelMove()
       down = start = v.dragging = undefined
       dragging = false
     })
@@ -659,7 +677,10 @@ export class Editor {
       down = undefined
       try {
         const p = v.world(point(e))
-        if (v.dragging) {
+        if (v.boundary?.moving !== undefined) {
+          v.boundary.moving = undefined
+          this.render()
+        } else if (v.dragging) {
           const id = v.dragging
           v.dragging = undefined
           this.game.edit((c) => moveNode(c, id, p))
@@ -667,6 +688,9 @@ export class Editor {
         } else if (dragging) {
           if (v.tool === 'trace') this.render()
           else v.releasePan(flick.shift(e.timeStamp, controls.momentum))
+        } else if (button === 2 && v.tool === 'districts' && (v.boundary || v.district)) {
+          districtAction(this.game, v, v.boundary ? 'cancel' : 'list')
+          this.render()
         } else if (button === 2 && v.laneEdit) {
           laneAction('lane-cancel', this.game, v)
           this.render()

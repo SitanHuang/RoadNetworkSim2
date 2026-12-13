@@ -82,9 +82,7 @@ export class SectionDraft {
         (this.total - this.metres).toFixed(1) + ' m · ' + r.lanes + ' per direction',
       ) +
       charge +
-      (warn
-        ? '<p>Sections under 32 m have no driveways. Check access for nearby districts.</p>'
-        : '')
+      (warn ? '<p>Sections under 32 m have no driveways. Check access for nearby zones.</p>' : '')
     )
   }
 

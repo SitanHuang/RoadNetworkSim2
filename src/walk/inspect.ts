@@ -28,7 +28,7 @@ export function walkerDetail(game: Game, id: number) {
   if (!w) return '<p>This walk has ended.</p>'
   const place = (id: number) => {
     const label = endpoint(game.city, id)
-    return label === undefined ? 'Former district' : btn('zone-id/' + id, esc(label), 'ref')
+    return label === undefined ? 'Former zone' : btn('zone-id/' + id, esc(label), 'ref')
   }
   const elapsed = game.sim.time - w.start
   return `<h3>${esc(w.purpose)}</h3>${row('A · From', place(w.source))}${row('B · To', place(w.destination))}

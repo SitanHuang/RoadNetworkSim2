@@ -1,4 +1,5 @@
 import type { Game } from '../../city/game.ts'
+import { zoneLabel } from '../density.ts'
 import { uses, type City, type Road, type Point } from '../../core/model.ts'
 import { at, area, center, length, project, inside } from '../../core/geometry.ts'
 import { labels as landmarkInk } from '../landmarks.ts'
@@ -8,6 +9,7 @@ import type { View } from '../view.ts'
 import { stroke, dot, ink, type Context, type Overlays } from './drawing.ts'
 import { visibleZone } from './zones.ts'
 import { drawZoneAccess } from './network.ts'
+import { drawDistricts } from '../districts/overlay.ts'
 
 type Reserve = (point: Point, w: number, h: number) => boolean
 const candidates = [
@@ -72,7 +74,16 @@ function drawZoneLabels(
     if (size < 42 || (zone.automatic && size < 130)) continue
     if (zone.name.startsWith('Block ') && !zoning) continue
     const text = zone.name.toUpperCase()
-    const tw = text.length * (/[^\x00-\x7F]/.test(text) ? 11 : 6.65)
+    const subtitle =
+      zoning && size > 73
+        ? v.layer === 'growth' || v.layer === 'mobility'
+          ? uses[zone.use]
+          : zoneLabel(city, zone)
+        : ''
+    const tw = Math.max(
+      subtitle.length * 5.3,
+      text.length * (/[^\x00-\x7F]/.test(text) ? 11 : 6.65),
+    )
     const th = zoning ? 26 : 14
     const label = zonePosition(city, v, p, zone.polygon, tw, th, reserve)
     if (!label) continue
@@ -84,9 +95,10 @@ function drawZoneLabels(
     ctx.fillStyle = landmarkInk[zone.use] ?? '#3c454c'
     ctx.fillText(text, label.x, label.y)
     ctx.letterSpacing = '0px'
-    if (zoning && size > 73) {
+    if (subtitle) {
       ctx.font = `${10 / z}px Arial`
-      ctx.fillText(uses[zone.use], label.x, label.y + 13 / z)
+      ctx.strokeText(subtitle, label.x, label.y + 13 / z)
+      ctx.fillText(subtitle, label.x, label.y + 13 / z)
     }
   }
 }
@@ -224,6 +236,7 @@ export function drawLabels(ctx: Context, game: Game, v: View, roads: Road[], lay
   }
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
+  drawDistricts(ctx, game.city, v, reserve)
   drawZoneLabels(ctx, game, v, layers, reserve)
   drawRoadLabels(ctx, game, v, roads, layers, reserve)
   drawJunctionLabels(ctx, game, v, layers)

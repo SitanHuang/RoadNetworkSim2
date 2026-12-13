@@ -32,7 +32,7 @@ export function marketPreview(game: Game) {
   return `<table><thead><tr><th>City</th><th>Now</th><th>Target</th><th>Next hour</th></tr></thead><tbody>
     ${values('Residents', residents)}${values('Jobs', jobs)}
     </tbody></table>
-    <p>If each activity costs the selected number of minutes, access is about 80%. ${num(building)} of ${num(districts.length)} districts can build now. Targets reflect current capacity, access, jobs per resident worker and the city budget.</p>`
+    <p>If each activity costs the selected number of minutes, access is about 80%. ${num(building)} of ${num(districts.length)} zones can build now. Targets reflect current capacity, access, jobs per resident worker and the city budget.</p>`
 }
 
 function percent(value: number) {

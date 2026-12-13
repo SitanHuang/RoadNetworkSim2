@@ -12,7 +12,8 @@ const shortcuts = [
   ['Change curve', 'C'],
   ['Overpass', 'B'],
   ['Angle lock / free placement', 'Shift / Alt'],
-  ['Land use', 'Z'],
+  ['Zone', 'Z'],
+  ['Districts', 'A'],
   ['Demolish', 'D'],
   ['Plan route', 'P'],
   ['Measure', 'M'],
@@ -70,7 +71,7 @@ export const reference: Pages = {
     <tr><td>Shift or leisure</td><td>0.12 each</td><td>7 km</td></tr>
     <tr><td>Match / flight / hospital</td><td>0.055 / 0.06 / 0.045</td><td>7 km</td></tr></table>
     <h3>Competition between sites</h3>
-    <p>Destinations of the same type compete for trips. An extra distance of one scale reduces a site’s weight to about 37% for the same occupancy. Distance here is measured between district centres. An office across a river can attract workers even if the nearest bridge is far away.</p>
+    <p>Destinations of the same type compete for trips. An extra distance of one scale reduces a site’s weight to about 37% for the same occupancy. Distance here is measured between zone centres. An office across a river can attract workers even if the nearest bridge is far away.</p>
     <p>Work arrivals peak around 08:12 and departures around 17:36. Venue programmes can concentrate demand into shorter waves. Bookings and external connections supply additional trips. These are scenario settings, including on geographic maps.</p>`,
   ],
   vehicles: [

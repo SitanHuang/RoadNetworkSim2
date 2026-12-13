@@ -225,7 +225,7 @@ function stopControls(network: TransitNetwork, stop: Stop, catchment: boolean) {
       'study/open/' + stop.id,
       'Walk access',
       'wide',
-      'Trace walks from nearby district entrances and identify detours',
+      'Trace walks from nearby zone entrances and identify detours',
     ),
     buttons(
       btn('tx/place/move', 'Move stop'),

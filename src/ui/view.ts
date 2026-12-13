@@ -1,4 +1,5 @@
 import { VehicleLookup } from './vehicle-lookup.ts'
+import { districtAim, type Boundary } from './districts/editor.ts'
 import { vehiclePose } from './trajectory.ts'
 import { pavement } from './roadways.ts'
 import { width } from './vehicles.ts'
@@ -14,6 +15,7 @@ export const tools = {
   inspect: 'Inspect',
   road: 'Build roads',
   zone: 'Land use',
+  districts: 'Districts',
   erase: 'Demolish',
   route: 'Route planner',
   measure: 'Measure',
@@ -49,6 +51,9 @@ export class View {
   section?: import('./roads/section.ts').SectionDraft
   catchment?: import('./catchment.ts').Catchment
   districtMinutes = 0
+  district?: number
+  districtPeriod = 1440
+  boundary?: Boundary
   trafficMetric: 'speed' | 'queue' | 'frequency' | 'signals' | 'progression' | 'spillback' = 'speed'
   stationWalk?: import('../transit/access-map.ts').WalkStudy
   timeline?: number
@@ -81,7 +86,7 @@ export class View {
   bridge = false
   roadName = ''
   use: Use = 'housing'
-  density = 2
+  density = 0
   zoneStyle = 'district'
   comparison?: import('./route-panel.ts').RouteComparison
   get path() {
@@ -227,6 +232,7 @@ export class View {
 
   reset() {
     this.stopMotion()
+    this.district = this.boundary = undefined
     this.stationWalk = undefined
     this.roadEdit = undefined
     this.laneEdit = undefined
@@ -373,6 +379,7 @@ export class View {
     this.snap = p
     this.snapName = ''
     this.hover = undefined
+    if (this.tool === 'districts') return districtAim(game.city, this, p, free)
     if (this.tool === 'walk' && this.stationWalk && !free) {
       const stop = game.sim.transit.network.stops.get(this.stationWalk.stop)!
       const entrance = stop.entrance ?? stop

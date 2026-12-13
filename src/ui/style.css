@@ -745,6 +745,17 @@ header button.on:hover {
 #legend:not(:empty) {
   border: 1px solid var(--line);
 }
+#legend:not(.thematic, .timeline) {
+  max-width: calc(100% - 296px);
+}
+@media (max-width: 1300px) {
+  #tools button {
+    padding-inline: 4px;
+  }
+  #layers button {
+    padding-inline: 6px;
+  }
+}
 #notice,
 #tip {
   border-radius: 1px;
@@ -1033,7 +1044,7 @@ tr[data-road]:hover button {
     grid-template-columns: 1fr 308px;
   }
 }
-@media (max-width: 1070px) {
+@media (max-width: 1160px) {
   #tools button span {
     display: none;
   }

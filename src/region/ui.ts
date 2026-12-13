@@ -32,7 +32,7 @@ function connection(link: MarketLink, label?: string) {
 const assignment =
   'Regional demand replaces arrivals and departures at linked gateways and automatic flights at linked airports. Through traffic continues.'
 const availability =
-  'Use an external road connection, an airport district or either end of a non-looping rail or metro line. Each endpoint can serve one market.'
+  'Use an external road connection, an airport zone or either end of a non-looping rail or metro line. Each endpoint can serve one market.'
 
 export class RegionPanel {
   private game: Game

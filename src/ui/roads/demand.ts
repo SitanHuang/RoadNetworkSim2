@@ -50,7 +50,7 @@ export function endpoint(game: Game, id: number) {
     if (zone)
       return {
         point: center(zone.polygon),
-        label: zone.name || 'District ' + id,
+        label: zone.name || 'Zone ' + id,
         action: 'zone-id/' + id,
       }
   }
@@ -62,7 +62,7 @@ function place(game: Game, id: number) {
     ? btn(site.action, esc(site.label), 'ref', 'Inspect ' + site.label)
     : id < 0
       ? 'Former gate'
-      : 'Former district'
+      : 'Former zone'
 }
 
 export function clearDemandMap(v: View) {

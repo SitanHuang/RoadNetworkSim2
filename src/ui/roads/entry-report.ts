@@ -9,9 +9,9 @@ type Scope = { origin: number } | { road: number }
 
 function origin(game: Game, id: number, minutes: number) {
   const name = endpoint(game.city, id)
-  if (name === undefined) return id < 0 ? 'Former gateway' : 'Former district'
+  if (name === undefined) return id < 0 ? 'Former gateway' : 'Former zone'
   const action = id < 0 ? 'node-id/' + -id : 'zone-id/' + id
-  const label = name || (id < 0 ? 'Gateway ' : 'District ') + Math.abs(id)
+  const label = name || (id < 0 ? 'Gateway ' : 'Zone ') + Math.abs(id)
   return btn(action + '/entry/' + minutes, esc(label), 'ref', 'Inspect road entry from ' + label)
 }
 

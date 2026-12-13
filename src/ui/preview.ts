@@ -1,4 +1,5 @@
 import { sliceQueue } from './queues.ts'
+import { centroid } from '../districts/model.ts'
 import type { Game } from '../city/game.ts'
 import { at, center, distance, length } from '../core/geometry.ts'
 import type { Point } from '../core/model.ts'
@@ -51,6 +52,11 @@ export function previewPlace(game: Game, v: View, command: string): Place | unde
   const id = Number(group === 'tx' ? key : item)
   const { graph, transit, cars } = game.sim
   switch (group === 'tx' ? item : group) {
+    case 'district-id': {
+      const d = game.city.districts?.find((d) => d.id === id)
+      if (d) return { name: d.name, point: centroid(d.polygon), area: d.polygon }
+      return
+    }
     case 'reach-origin':
     case 'zone-id':
     case 'origin':

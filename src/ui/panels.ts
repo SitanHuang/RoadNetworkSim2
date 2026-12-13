@@ -2,10 +2,13 @@ import { draftPanel, editButton } from './roads/road-edit.ts'
 import { sectionTool } from './roads/section.ts'
 import { catchmentPanel } from './catchment.ts'
 import { connectionsPanel } from './market.ts'
+import { densityPicker, densityReading, planPicker } from './density.ts'
 import { growthPanel } from './growth.ts'
 import { develops } from '../city/development.ts'
 import { routePanel } from './route-panel.ts'
 import { districtModesPanel } from './district-modes.ts'
+import { districtOf } from '../districts/model.ts'
+import { districtsPanel } from './districts/panel.ts'
 import { districtControls } from './mobility/controls.ts'
 import { districtReport } from './mobility/overview.ts'
 import { walkerDetail } from '../walk/inspect.ts'
@@ -64,6 +67,15 @@ export function search(city: City, q: string) {
   const rows = city.zones
     .filter((z) => z.id === id || match(z.name))
     .map((z) => btn('zone-id/' + z.id, icon('zone') + esc(z.name), 'flat'))
+  for (const district of city.districts ?? [])
+    if (district.id === id || match(district.name))
+      rows.unshift(
+        btn(
+          'district-id/' + district.id,
+          icon('districts') + esc(district.name) + ' · District',
+          'flat',
+        ),
+      )
   if (query)
     for (const group of city.corridors ?? []) {
       if (!match(group.name)) continue
@@ -119,6 +131,7 @@ export function panel(game: Game, v: View) {
   if (v.section) return v.section.panel(game)
   if (v.catchment) return catchmentPanel(v.catchment)
   if (v.tool === 'walk') return walkPanel(game, v)
+  if (v.tool === 'districts') return districtsPanel(game, v)
   if (v.tool === 'terrain') return terrainPanel(game, v)
   if (v.tool === 'transit') return transitPanel(game, v)
   if (v.tool === 'road')
@@ -136,17 +149,17 @@ export function panel(game: Game, v: View) {
     <section><p><kbd>Shift</kbd> Lock angle &nbsp; <kbd>Alt</kbd> Freehand<br><kbd>C</kbd> Change curve &nbsp; <kbd>B</kbd> Overpass</p></section>`
   if (v.tool === 'zone')
     return `${head('Land use')}<section>
-    ${tabs('zoneStyle', { district: 'District', frontage: 'Street side' }, v.zoneStyle)}
+    ${tabs('zoneStyle', { district: 'Polygon', frontage: 'Street side' }, v.zoneStyle)}
     ${select('use', 'Use', v.use, uses)}
-    ${select('density', 'Density', v.density, { 1: 'Low', 2: 'Medium', 3: 'High' })}
-    <p>${v.zoneStyle === 'district' ? 'Click the corners of a district. Click the first corner or press Enter to finish.' : 'Click beside a road to assign that side. A new use replaces the existing frontage.'}</p>
-    ${v.zoneStyle === 'district' ? `<div class="buttons">${btn('finish', 'Finish district', 'solid')}${btn('back', 'Back')}</div>` : ''}
+    ${densityPicker(v.use, v.density)}
+    <p>${v.zoneStyle === 'district' ? 'Click the corners of a zone. Click the first corner or press Enter to finish.' : 'Click beside a road to assign that side. A new use replaces the existing frontage.'}</p>
+    ${v.zoneStyle === 'district' ? `<div class="buttons">${btn('finish', 'Finish zone', 'solid')}${btn('back', 'Back')}</div>` : ''}
     </section><section>${input('auto', 'Automatic frontage', game.policy.auto)}
-    <p>New streets and avenues can attract housing, shops and offices. Districts use nearby street and avenue junctions within 320 m.</p></section>`
+    <p>New streets and avenues can attract housing, shops and offices. Zones use nearby street and avenue junctions within 320 m.</p></section>`
   if (v.tool === 'erase')
     return (
       head('Demolish') +
-      '<section>Click a road or district to remove it. Undo restores the layout. Trips left without a route are counted as failed.</section>'
+      '<section>Click a road or zone to remove it. Undo restores the layout. Trips left without a route are counted as failed.</section>'
     )
   if (v.tool === 'measure')
     return `${head('Measure')}<section><p>Click successive points to measure a route. Right-click to start again.</p>${row('Length', metres(length(v.points)))}${row('Enclosed area', (area(v.points) / 10000).toFixed(2) + ' ha')}</section>`
@@ -168,7 +181,7 @@ export function panel(game: Game, v: View) {
       }`
   }
   if (v.tool === 'search')
-    return `${head('Find')}<section><input id="query" class="wide" placeholder="Name, Road 42 or Junction 15" aria-label="Find a road, junction or district"><div id="results">${search(city, '')}</div></section>`
+    return `${head('Find')}<section><input id="query" class="wide" placeholder="Name, Road 42 or Junction 15" aria-label="Find a road, junction, zone or district"><div id="results">${search(city, '')}</div></section>`
   if (v.tool === 'route') return routePanel(game, v)
   const hit = v.selection
   if (!hit) return ''
@@ -190,12 +203,14 @@ export function panel(game: Game, v: View) {
   }
   if (hit.type === 'zone') {
     const z = city.zones.find((z) => z.id === hit.id)!
+    const district = districtOf(city, z)
     const market =
       z.use === 'airport' &&
       city.markets?.find((m) => m.links.some((l) => l.kind === 'air' && l.ref === z.id))
-    return `${head(z.name)}<section>${btn('reach/open', 'Destination access…', 'wide', 'Compare travel to this district by car, transit and walking')}</section><section>${input('name', 'Name', z.name, 'maxlength="80"')}
-      ${select('use', 'Use', z.use, uses)}${numeric('capacity', 'Capacity', z.capacity, 1, 1000000)}
+    return `${head(z.name)}<section>${btn('reach/open', 'Destination access…', 'wide', 'Compare travel to this zone by car, transit and walking')}</section><section>${input('name', 'Name', z.name, 'maxlength="80"')}
+      ${select('use', 'Use', z.use, uses)}${planPicker(city, z)}${numeric('capacity', 'Capacity', z.capacity, 1, 1000000)}
       ${develops(z.use) ? input('capacityLocked', 'Lock capacity', !!z.capacityLocked) : ''}
+      ${district ? row('District', btn('district-id/' + district.id, esc(district.name), 'ref')) : ''}
       ${market ? row('Flight market', btn('region/' + market.id, esc(market.name), 'ref')) : ''}
       ${numeric('occupied', 'In use', Math.round(z.occupied), 0, z.capacity)}
       ${numeric('parkingSeconds', 'Parking penalty (s)', z.parkingSeconds ?? (z.use === 'airport' ? 420 : 210), 0, 7200)}</section>
@@ -235,6 +250,7 @@ export function detail(game: Game, hit: Selection, v: View) {
           : 'Disconnected',
       ) +
       row('Street entrances', sim.demand.driveways.get(z.id)!.length) +
+      densityReading(game.city, z) +
       entryDetail(sim, z.id) +
       districtReport(game, z) +
       growthPanel(game, z) +
@@ -251,7 +267,7 @@ export function detail(game: Game, hit: Selection, v: View) {
       const label = endpoint(city, id)
       if (id < 0 && label && city.markets?.some((m) => m.id === -id))
         return btn('region/' + -id, esc(label), 'ref')
-      return label === undefined ? 'Former district' : btn('zone-id/' + id, esc(label), 'ref')
+      return label === undefined ? 'Former zone' : btn('zone-id/' + id, esc(label), 'ref')
     }
     const legs = c.path.map((id) => sim.graph.edges.get(id)!)
     const route = legs

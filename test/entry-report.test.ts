@@ -58,7 +58,7 @@ test('removed places do not link to unrelated objects', () => {
     city.zones.shift()
     city.roads.shift()
   })
-  assert.match(analytics(game, 60, 'delay'), /Former district/)
+  assert.match(analytics(game, 60, 'delay'), /Former zone/)
   assert.doesNotMatch(analytics(game, 60, 'delay'), /zone-id\/8\/entry/)
   assert.match(districtModesPanel(game, 8, 60), /Former section/)
 })

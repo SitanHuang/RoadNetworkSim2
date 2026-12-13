@@ -1,3 +1,4 @@
+import { densityKey } from '../density.ts'
 import { separateDirections } from './directions.ts'
 import { progressionTotals, progressionDefinition, progressionBands } from '../roads/progression.ts'
 import { arrivalShare, greenShare } from '../roads/arrivals.ts'
@@ -275,6 +276,14 @@ export function updateGuides(game: Game, v: View, layers: Overlays) {
       },
     ),
   )
+  if (
+    layers.zoning &&
+    !layers.aggregate &&
+    !v.catchment &&
+    (v.layer === 'zones' || v.layer === 'network')
+  ) {
+    key.append(densityKey(colors.office))
+  }
   if (layers.thematic) key.append(mapControls(v, samples, signalText))
 }
 

@@ -103,7 +103,7 @@ export function refreshStudy(game: Game, study: WalkStudy) {
 }
 
 function doors(r: DistrictAccess, study: WalkStudy) {
-  const heading = esc(r.zone.name) + ' · ' + (r.fallback ? 'District fallback' : 'Inside circle')
+  const heading = esc(r.zone.name) + ' · ' + (r.fallback ? 'Zone fallback' : 'Inside circle')
   const rows = r.nearby.map(({ status, route }, i) => {
     const label = status === 'gap' ? 'No route' : status === 'detour' ? 'Longer' : 'In range'
     return [
@@ -129,8 +129,7 @@ export function accessPanel(game: Game, study: WalkStudy) {
   const selected = list.find((r) => r.zone.id === study.zone)
   const rows = list.map(({ zone, reached, total, nearby, fallback }) => {
     const name = esc(zone.name) + (fallback ? ' *' : '')
-    const title =
-      zone.name + ' · ' + nearby.length + ' inside the circle · ' + total + ' in district'
+    const title = zone.name + ' · ' + nearby.length + ' inside the circle · ' + total + ' in zone'
     return [
       `<button data-action="study/zone/${zone.id}" data-preview="zone-id/${zone.id}" class="${zone.id === study.zone ? 'on' : 'ref'}" title="${esc(title)}">${name}</button>`,
       reached + ' / ' + total,
@@ -171,14 +170,14 @@ export function accessPanel(game: Game, study: WalkStudy) {
     ) +
     (selected ? doors(selected, study) : '') +
     section(
-      '<h3>District entrances</h3>',
+      '<h3>Zone entrances</h3>',
       rows.length
         ? '<div class="access-list">' +
-            table(['District', 'In / all', 'Longer', 'Gap'], rows) +
+            table(['Zone', 'In / all', 'Longer', 'Gap'], rows) +
             '</div>'
-        : '<p>No district entrances inside the circle.</p>',
-      '<p>Longer walks and gaps are counted inside the circle. Residents and jobs are weighted by the share of all district entrances in reach.' +
-        (list.some((r) => r.fallback) ? ' * District without driveways.' : '') +
+        : '<p>No zone entrances inside the circle.</p>',
+      '<p>Longer walks and gaps are counted inside the circle. Residents and jobs are weighted by the share of all zone entrances in reach.' +
+        (list.some((r) => r.fallback) ? ' * Zone without driveways.' : '') +
         '</p>',
     )
   )

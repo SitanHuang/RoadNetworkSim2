@@ -1,16 +1,39 @@
 export const city: Record<string, [string, string]> = {
+  districts: [
+    'Districts and density plans',
+    `<p>A district groups zones and transit stops within one boundary, so homes and businesses can share a district while keeping their individual uses and connections.</p>
+    <h3>Central business district</h3>
+    <ol>
+      <li>Press <kbd>A</kbd> for <b>Districts</b> and choose <b>New district</b>. Click around the business area, then press <kbd>Enter</kbd> or click the first corner again.</li>
+      <li>Name the district CBD and set <b>Development → High density</b>. In <b>Zone</b> (<kbd>Z</kbd>), leave <b>Density</b> at <b>District or medium</b>. Draw separate office, commercial and residential polygons. Add a hospital and set its own capacity.</li>
+      <li>For a smaller residential block, set <b>Density</b> to <b>Low</b> before drawing it. In <b>Select</b>, change <b>Density plan</b> to <b>District · High</b> if you later want to allow expansion. Click the district name to return to its report.</li>
+    </ol>
+    <h3>Land use and occupied density</h3>
+    <p>On <b>Land use</b>, colour indicates use and a stronger shade indicates higher density. Zoom in for the label or hover over a zone to check the source. A zone plan takes precedence over the district plan. Without either plan, the shade comes from the nearest initial capacity per hectare for that use. This also applies to older saves. Schools, hospitals, stadiums, airports and attractions have their own site sizes.</p>
+    <p><b>Growth → Density</b> gives residents or occupied jobs per hectare. A new high-density block can still be nearly empty.</p>
+    <h3>Development</h3>
+    <p>A density plan sets initial capacity on new sites and the limit for later construction. A change of plan preserves existing capacity and occupancy. For example, a hectare of high-density housing starts with room for 240 people and can expand to 356 if access, jobs and demand allow it. To change the number of places immediately, edit <b>Capacity</b>. Clear <b>Lock capacity</b> to allow further construction.</p>
+    <p>Choose <b>City default</b> and leave individual zones on <b>Automatic</b> for limits based on access. <b>Hold</b> freezes occupancy and expansion throughout the district, including zones with their own plan. New roads there receive no automatic frontage while the hold is in effect. You can still draw zones by hand.</p>
+    <h3>Statistics</h3>
+    <p>Population and jobs reflect current occupancy. The figures per square kilometre use the full district area, including roads and open land. Jobs include offices, commercial and industrial sites. Hospitals and other special sites appear in the land use table. Expand <b>Zones</b>, <b>Stops</b> or <b>Lines</b> to inspect individual members.</p>
+    <p>Choose a period between 15 minutes and 24 hours. Completed journeys count once on arrival. <b>Within</b> means both ends are in the district. <b>In</b> and <b>Out</b> count trips with one end inside. A trip between districts counts in both reports. Transit share includes mixed trips. Boardings count each boarding at a stop inside the boundary, including transfers.</p>
+    <p>History begins when you create the district. Editing its boundary changes membership immediately. Earlier journeys and boardings stay with the district where they were recorded.</p>
+    <h3>Boundaries</h3>
+    <p>Each zone belongs to the district containing its area centroid. A stop belongs to the district containing its entrance, or its marker if it has no separate entrance. Districts can share edges and corners. A point on a shared edge belongs to the older district.</p>
+    <p>Use <kbd>Ctrl + F</kbd> to find a district. In <b>Edit boundary</b>, drag a corner, click a side to add a corner, or select a corner and press <kbd>Delete</kbd>. Hold <kbd>Alt</kbd> to bypass snapping. <kbd>Backspace</kbd> undoes one step, <kbd>Enter</kbd> applies the draft and <kbd>Esc</kbd> discards it. Removing a district leaves its roads, zones and stops in place.</p>`,
+  ],
   town: [
-    'Land use and districts',
+    'Land use and zones',
     `
-    <h3>Frontage and district boundaries</h3>
-    <p>A frontage occupies one side of a road and follows it when you move a junction. A district has a fixed boundary and can have entrances on several roads. Use <b>Land use</b> to see the assignments and <b>Zone</b> (<kbd>Z</kbd>) to change them.</p>
+    <h3>Frontage and zone boundaries</h3>
+    <p>A frontage occupies one side of a road and follows it when you move a junction. A polygon zone keeps its boundary when nearby roads move and can have entrances on several roads. Use <b>Land use</b> to see the assignments and <b>Zone</b> (<kbd>Z</kbd>) to change them.</p>
     <ul>
       <li><b>City → Develop new roads</b> is also called <b>Automatic frontage</b> in the road and zone panels. New streets attract homes or shops. Avenues can also attract offices. The choice depends on how much housing and employment space the town already has.</li>
       <li><b>Street side</b> replaces the frontage on the side you click. Choose a dry stretch of street or avenue at least 32 m long at ground level. Bridges, ramps, expressways and roundabout rings have no frontage.</li>
-      <li><b>District</b> is useful for a campus or an industrial estate. Click at least three corners and press Enter. Automatic strips whose centres fall inside the boundary are removed. Check for overlapping manual assignments.</li>
+      <li><b>Polygon</b> is useful for a campus or an industrial estate. Click at least three corners and press Enter. Automatic strips whose centres fall inside the boundary are removed. Check for overlapping manual assignments.</li>
     </ul>
     <h3>Capacity and daily traffic</h3>
-    <p>Density sets the initial capacity per hectare. Medium gives three times the low value and high gives eight times as much. One hectare of medium residential land has room for 90 residents.</p>
+    <p>With <b>District or medium</b>, the district plan sets the initial capacity per hectare. Where there is no plan, manually drawn zones start at medium density. Automatic frontage starts at low density on streets and medium density on avenues. Medium gives three times the low value and high gives eight times as much. One hectare of medium residential land has room for 90 residents.</p>
     <table><thead><tr><th>Use</th><th>Low per ha</th><th>Typical demand</th></tr></thead><tbody>
       <tr><td>Residential</td><td>30</td><td>Origins and returns</td></tr>
       <tr><td>Office</td><td>60</td><td>Morning commute</td></tr>
@@ -23,26 +46,26 @@ export const city: Record<string, [string, string]> = {
       <tr><td>Attraction</td><td>15</td><td>Leisure trips and shows</td></tr>
     </tbody></table>
     <h3>Street entrances</h3>
-    <p>In <b>Select</b>, click the district. Up to five adjacent street lots or eight avenue lots share one driveway. <b>Nearby junctions</b> lists up to four alternative access points. For a disconnected campus, add a street junction within 320 m of the boundary on the same bank. Junctions touching ramps or expressways are excluded.</p>`,
+    <p>In <b>Select</b>, click the zone. Up to five adjacent street lots or eight avenue lots share one driveway. <b>Nearby junctions</b> lists up to four alternative access points. For a disconnected campus, add a street junction within 320 m of the boundary on the same bank. Junctions touching ramps or expressways are excluded.</p>`,
   ],
   growth: [
     'Growth and budget',
     `
     <h3>Growth map</h3>
-    <p>In Select, choose <b>Growth</b>. The plots record residents and jobs every five minutes for up to 24 hours. The figures above each plot give the net change over the displayed period, including edits. Hover over a district name to locate it. Right-click to centre the map or click to inspect the district.</p>
-    <p><b>Next hour</b> colours the map by projected change as a fraction of capacity. The table ranks districts by the number of people moving in or out. <b>Construction</b> shows projects in progress and districts at their limit. For a constrained district, inspect the cause before adding roads. <b>Access</b> lists the least accessible districts first. <b>Density</b> compares residents or occupied jobs per hectare.</p>
+    <p>In Select, choose <b>Growth</b>. The plots record residents and jobs every five minutes for up to 24 hours. The figures above each plot give the net change over the displayed period, including edits. Hover over a zone name to locate it. Right-click to centre the map or click to inspect the zone.</p>
+    <p><b>Next hour</b> colours the map by projected change as a fraction of capacity. The table ranks zones by the number of people moving in or out. <b>Construction</b> shows projects in progress and zones at their limit. For a constrained zone, inspect the cause before adding roads. <b>Access</b> lists the least accessible zones first. <b>Density</b> compares residents or occupied jobs per hectare.</p>
     <h3>Occupancy</h3>
-    <p>Select a district to edit <b>Capacity</b> and <b>In use</b>. Capacity changes preserve the occupied fraction. To expand a site without adding trips immediately, note the old count and restore it under In use after increasing capacity.</p>
-    <p>Residential, Office, Commercial and Industrial districts start around 40% full. Schools, hospitals, attractions, airports and stadiums start full and keep their assigned occupancy. In <b>City → Automatic names</b>, English and 中文 apply to generated road and district names. Custom names are retained.</p>
+    <p>Select a zone to edit <b>Capacity</b> and <b>In use</b>. Capacity changes preserve the occupied fraction. To expand a site without adding trips immediately, note the old count and restore it under In use after increasing capacity.</p>
+    <p>Residential, Office, Commercial and Industrial zones start around 40% full. Schools, hospitals, attractions, airports and stadiums start full and keep their assigned occupancy. In <b>City → Automatic names</b>, English and 中文 apply to generated road and zone names. Custom names are retained.</p>
     <h3>City → Development</h3>
     <ul>
       <li><b>Access and jobs</b> favours housing near jobs and services, and workplaces near residents. A shortage of residents can leave offices empty even on a fast road.</li>
-      <li><b>Planned growth</b> allows districts to fill towards capacity regardless of access. Trips can still fail if the network is incomplete.</li>
+      <li><b>Planned growth</b> allows zones to fill towards capacity regardless of access. Trips can still fail if the network is incomplete.</li>
       <li><b>Hold occupancy</b> keeps current counts while demand varies by time of day. <b>Development pace</b> sets the number of development hours per city hour when growth is enabled. <b>Trip multiplier</b> changes the rate of new trips.</li>
       <li><b>Access with budget</b> adds construction costs, upkeep and taxes to Access and jobs.</li>
     </ul>
     <h3>Development market</h3>
-    <p>Open <b>City</b> and choose <b>Access and jobs</b> or <b>Access with budget</b>. A wider market allows districts with longer trips to grow. Compare current occupancy, the target at current capacity and the change expected over the next hour. The setting takes effect as soon as you choose it. Existing residents and jobs move gradually.</p>
+    <p>Open <b>City</b> and choose <b>Access and jobs</b> or <b>Access with budget</b>. A wider market allows zones with longer trips to grow. Compare current occupancy, the target at current capacity and the change expected over the next hour. The setting takes effect as soon as you choose it. Existing residents and jobs move gradually.</p>
     <p>If every activity has the travel cost listed below, access is about 80%. This is the minimum for construction. A shorter trip to one activity can offset a longer trip to another. These times place no limit on individual journeys.</p>
     <table><thead><tr><th>Market</th><th>Cost</th><th>Use</th></tr></thead><tbody>
     <tr><td>Local</td><td>4.5 min</td><td>Short trips in a compact town. Also used for saves without a market setting.</td></tr>
@@ -50,11 +73,11 @@ export const city: Record<string, [string, string]> = {
     <tr><td>Regional</td><td>15 min</td><td>Longer journeys between towns or to distant jobs.</td></tr></tbody></table>
     <h3>Construction</h3>
     <p>Enable <b>Allow denser development</b> under Access and jobs or Access with budget. In a new city, the default pace is 8×. Older saves keep their previous pace and begin with expansion off. A manual capacity change checks <b>Lock capacity</b>. Clear it to allow construction again.</p>
-    <p>Inspect a district under <b>Development</b>. Every five minutes, some of the gap between current occupancy and the target is closed. The one-hour estimate assumes access, jobs per worker and the budget stay unchanged. For example, if homes cannot fill because of a shortage of jobs, try adding offices on a connecting street.</p>
-    <p>Construction requires at least 80% access and both occupancy and its target must reach 80% of capacity. Progress pauses if these conditions lapse or the city goes into debt. After 24 development hours (three city hours at 8×), up to 20% more space becomes available. New occupants move in gradually. Better access can raise the density limit at 90% and 96%.</p>
+    <p>Inspect a zone under <b>Development</b>. Every five minutes, some of the gap between current occupancy and the target is closed. The one-hour estimate assumes access, jobs per worker and the budget stay unchanged. For example, if homes cannot fill because of a shortage of jobs, try adding offices on a connecting street.</p>
+    <p>Construction requires at least 80% access and both occupancy and its target must reach 80% of capacity. Progress pauses if these conditions lapse or the city goes into debt. After 24 development hours (three city hours at 8×), up to 20% more space becomes available. New occupants move in gradually. Where no density plan applies, better access can raise the density limit at 90% and 96%.</p>
     <h3>Access score</h3>
     <p>Access is recalculated after layout edits and every five simulated minutes. For each activity the best combination of destination size and travel cost is used. Before the market adjustment, a 20-minute cost scores about 37%. Housing scores combine work, shopping and other activities.</p>
-    <p>Select a district and scroll to <b>Access to destinations</b>. Each row gives the site and mode with the lowest weighted cost for one activity. Hover over the minutes to separate travel cost from the penalty for a small site. Hover over the name to locate the site, right-click to centre the map or click to inspect it. Individual travellers can choose other sites. Choose a period in the district inspector to compare inbound and outbound trips by mode under <b>Completed journeys</b>.</p>
+    <p>Select a zone and scroll to <b>Access to destinations</b>. Each row gives the site and mode with the lowest weighted cost for one activity. Hover over the minutes to separate travel cost from the penalty for a small site. Hover over the name to locate the site, right-click to centre the map or click to inspect it. Individual travellers can choose other sites. Choose a period in the zone inspector to compare inbound and outbound trips by mode under <b>Completed journeys</b>.</p>
     <p><b>No route</b> means this activity contributes zero. If there are no occupied sites or gateways for an activity anywhere on the map, it is left out of the average. A wider market cannot restore a missing connection.</p>
     <p>Occupied sites are compared with the largest of their type, up to 2,000 occupants. Gateway flows are compared with 900 vehicles per peak hour in the relevant direction. Through traffic is excluded. Below the reference size, a site with half the occupants or flow receives about 90% of the weight.</p>
     <p>Road access includes turns, signals, congestion, local travel to the entrance and any parking penalty above 210 s. Walking routes up to 4 km count when walking is enabled with a positive share. Up to two transfers are allowed by public transport if the connecting services are running. Seat availability, competition for jobs and park and ride are omitted from this estimate.</p>
@@ -74,7 +97,7 @@ export const city: Record<string, [string, string]> = {
     <p>With no markets, <b>Use suggestions</b> applies a starting layout immediately. It groups nearby line ends with road gateways and gives airports their own markets. Undo restores the previous layout. Manual changes take effect together when applied. Close discards pending edits.</p>
     <h3>Demand and growth</h3>
     <p><b>Visitors / day</b> counts people based outside the city. <b>Residents / day</b> counts local people travelling out. With the trip multiplier set to 1 and occupied housing and workplaces, expect about 800 trips away from home and 800 returns a day. The return flows are sampled separately, so both the number of people and their routes can differ. The city trip multiplier applies to both.</p>
-    <p>Commuters visit occupied offices and industry. Returns peak around 17:30. <b>Intercity</b> spreads travel across several peaks and attracts visitors to offices, shops, stadiums and attractions. Residents need occupied housing. In a district’s access report, compare the best outside opportunity with the local one. Several connections to one market can improve access without multiplying its size.</p>
+    <p>Commuters visit occupied offices and industry. Returns peak around 17:30. <b>Intercity</b> spreads travel across several peaks and attracts visitors to offices, shops, stadiums and attractions. Residents need occupied housing. In a zone’s access report, compare the best outside opportunity with the local one. Several connections to one market can improve access without multiplying its size.</p>
     <h3>Connections and outside minutes</h3>
     <table><thead><tr><th>Link</th><th>Part simulated on the map</th></tr></thead><tbody>
     <tr><td>Road</td><td>Cars enter or leave at the gateway. Regional demand replaces its ordinary inbound and outbound rates. Through traffic continues.</td></tr>
@@ -83,14 +106,14 @@ export const city: Record<string, [string, string]> = {
     </tbody></table>
     <p><b>Outside min</b> is the one-way cost beyond the endpoint. Include check-in, security and time in the air for flights. These minutes influence choice but do not advance the city clock or appear as vehicles outside the map. Each endpoint belongs to one market. Remove a link with × before assigning it elsewhere. If you extend a line past its boundary stop, the original link is marked unavailable until you restore the terminus or replace the link.</p>
     <h3>Trip report</h3>
-    <p>The current clock hour and the preceding 23 are included. <b>Requests</b> counts generated journeys with a local district. <b>Assigned</b> counts choices, including trips still under way. <b>No route</b> means no viable alternative was found. Check line hours, entrances and one-way streets. <b>No seats</b> means a flight was full and no other route was available.</p>
-    <p><b>Into city</b> and <b>Out</b> include returns. <b>Share</b> is the percentage of assignments. <b>Transit</b> includes rail, metro and airport trips with a public transport leg. <b>Cost min</b> averages weighted minutes at assignment, including time outside the map. <b>Completed</b> counts arrivals during the period, so a journey can start in one period and finish in another. Airport trips appear under the airport district in local statistics.</p>`,
+    <p>The current clock hour and the preceding 23 are included. <b>Requests</b> counts generated journeys with a local zone. <b>Assigned</b> counts choices, including trips still under way. <b>No route</b> means no viable alternative was found. Check line hours, entrances and one-way streets. <b>No seats</b> means a flight was full and no other route was available.</p>
+    <p><b>Into city</b> and <b>Out</b> include returns. <b>Share</b> is the percentage of assignments. <b>Transit</b> includes rail, metro and airport trips with a public transport leg. <b>Cost min</b> averages weighted minutes at assignment, including time outside the map. <b>Completed</b> counts arrivals during the period, so a journey can start in one period and finish in another. Airport trips appear under the airport zone in local statistics.</p>`,
   ],
   gateways: [
     'External connections',
     `
     <h3>Gateways and airports</h3>
-    <p>A gateway represents travel beyond the simulated area. Trips begin or end at its junction. An airport district has timed arrivals and departures unless assigned to a market under <b>Region</b>. For an airport outside the map, name the connecting road’s gateway after the airport. For a terminal inside the map, zone an Airport and give it local street access.</p>
+    <p>A gateway represents travel beyond the simulated area. Trips begin or end at its junction. An airport zone has timed arrivals and departures unless assigned to a market under <b>Region</b>. For an airport outside the map, name the connecting road’s gateway after the airport. For a terminal inside the map, zone an Airport and give it local street access.</p>
     <h3>Automatic gateways</h3>
     <p>Under <b>City → Expressway gateways</b>, automatic connections are made at open ends of two-way expressways pointing away from the network centre. Only one road may meet the end. It must lie at least 350 m from the centre and at least 34% of the larger map dimension away, measured across the road network.</p>
     <p>Traffic depends on occupied homes and jobs and is shared among automatic connections. Low halves the demand setting and high doubles it. <b>Manual only</b> removes automatic gateways and retains edited ones.</p>
@@ -101,7 +124,7 @@ export const city: Record<string, [string, string]> = {
       <tr><td>Outbound</td><td>Local homes to outside</td></tr>
       <tr><td>Through</td><td>From here to another gateway</td></tr>
     </tbody></table>
-    <p>For a suburb with commuters leaving town, try 400 outbound and 100 inbound. The peak pattern reverses in the evening. Background traffic and random departures make the actual counts vary. Through traffic requires a second gateway but can run without local districts. If trips fail, use <b>Route</b> in both directions to check one-way links and banned turns.</p>`,
+    <p>For a suburb with commuters leaving town, try 400 outbound and 100 inbound. The peak pattern reverses in the evening. Background traffic and random departures make the actual counts vary. Through traffic requires a second gateway but can run without local zones. If trips fail, use <b>Route</b> in both directions to check one-way links and banned turns.</p>`,
   ],
   events: [
     'Events and weather',
@@ -128,15 +151,15 @@ export const city: Record<string, [string, string]> = {
     <p>Choose 24 hours, three days or a week. <b>In</b> means towards the venue. Passengers leaving the airport after a landing count as <b>Out</b>. <b>Trips</b> covers the whole wave and <b>+15m</b> estimates starts in the next 15 minutes. For stadium departures, <b>+15m</b> uses the crowd still at the venue and any estimated departures. Trips and peak use the original plan at the current trip multiplier. Hover for rates or click the venue to locate it.</p>
     <p><b>Peak</b> compares the busiest departure rate with estimated road and transit capacity nearby. Even below 100%, ordinary traffic, full trains or a downstream bottleneck can cause queues.</p>
     <h3>Bookings and one-time waves</h3>
-    <p>Bookings require housing and a destination. Choose <b>Add a fixed or recurring event</b>. For a weekly concert, set <b>Both ways</b>, <b>Weekly</b>, 18:00, a 60-minute wave and a 120-minute stay. The return wave starts at 21:00. Choose one residential district or leave the origin weighted by population and distance.</p>
+    <p>Bookings require housing and a destination. Choose <b>Add a fixed or recurring event</b>. For a weekly concert, set <b>Both ways</b>, <b>Weekly</b>, 18:00, a 60-minute wave and a 120-minute stay. The return wave starts at 21:00. Choose one residential zone or leave the origin weighted by population and distance.</p>
     <p>Bookings add trips to the forecast and follow the city trip multiplier. For a separate surge, use <b>One-time waves → Schedule traffic</b>. Its volume is independent of the multiplier. Actual departures vary in both cases.</p>
     <h3>Weather and crashes</h3>
     <p>In <b>City</b>, heavy rain lowers desired speed by 12% and increases desired following time by 25%. Light rain has half the effect. Rain also raises crash risk. Set <b>Crash exposure</b> to Off to isolate the effect of rain on driving.</p>`,
   ],
   split: [
     'Inbound and outbound trips by mode',
-    `<p>Select a district or an external connection to compare journeys by mode. The percentages are shares of each column. A journey that passes through a district is counted only at its origin and destination.</p>
-    <h3>District mode split</h3>
+    `<p>Select a zone or an external connection to compare journeys by mode. The percentages are shares of each column. A journey that passes through a zone is counted only at its origin and destination.</p>
+    <h3>Zone mode split</h3>
     <table><tr><th>Selection</th><th>Trips counted</th></tr>
     <tr><td>Now</td><td>Active journeys, including people awaiting road access, walking to a platform, waiting, riding or walking to their destination.</td></tr>
     <tr><td>15m to 24h</td><td>Trips completed in the recorded period. A departure at 07:50 that arrives at 08:10 enters both totals in the minute of arrival.</td></tr>
@@ -149,17 +172,17 @@ export const city: Record<string, [string, string]> = {
   ],
   access: [
     'Destination access',
-    `<p>Select a district and open <b>Destination access</b>. The shaded districts are possible starting points for a journey <b>to</b> the selected district. This catchment describes access under the current travel conditions. It does not predict how many people will make the trip.</p>
+    `<p>Select a zone and open <b>Destination access</b>. The shaded zones are possible starting points for a journey <b>to</b> the selected zone. This catchment describes access under the current travel conditions. It does not predict how many people will make the trip.</p>
     <h3>Comparing routes</h3>
     <p>Choose Car, Transit or Walk. <b>Any</b> uses the lowest cost available at each origin entrance. Select a limit from 15 to 60 weighted minutes. The darker teal covers the first half of the limit and the lighter teal covers the rest. Orange indicates a longer trip. Grey means there is no route under these settings.</p>
-    <p>Hover over a district for the three costs. Select it for a side-by-side comparison and choose <b>Reverse trip</b> to recalculate in the opposite direction. One-way streets, parking and last departures can make the return trip quite different. The population and travel costs stay fixed until you reverse the trip, choose <b>Refresh</b> or reopen the map.</p>
+    <p>Hover over a zone for the three costs. Select it for a side-by-side comparison and choose <b>Reverse trip</b> to recalculate in the opposite direction. One-way streets, parking and last departures can make the return trip quite different. The population and travel costs stay fixed until you reverse the trip, choose <b>Refresh</b> or reopen the map.</p>
     <h3>Entrances and residents</h3>
-    <p>Each walking or transit trip starts at a driveway and ends at the easiest entrance to the destination. A representative point is used for districts without driveways. The map colour and the journey shown in the panel correspond to the median cost among starting entrances with a route. For two middle values the higher one is used so you can inspect an actual itinerary.</p>
-    <p>The bars count residents of other housing districts. Residents are divided evenly across home entrances. If three of four entrances meet the limit, three quarters of the district’s residents count. A resident with several options counts once under <b>Any</b> and once in each qualifying mode. Origins such as offices and airports appear on the map but add no residents.</p>
-    <p>One district may appear under both <b>Over limit</b> and <b>No route</b> if some entrances have a long trip and others have no connection. <b>Min over</b> gives the smallest excess in weighted minutes. Select a district to see the full range of available trips.</p>
-    <p>With <b>Mobility</b> enabled, the share with a car is estimated for each housing district. If 40% have a car, 40% can qualify by car and the rest need a walk or transit route. A full destination removes driving from the snapshot. The fee is added to the parking allowance. Map times assume the selected mode is available.</p>
+    <p>Each walking or transit trip starts at a driveway and ends at the easiest entrance to the destination. A representative point is used for zones without driveways. The map colour and the journey shown in the panel correspond to the median cost among starting entrances with a route. For two middle values the higher one is used so you can inspect an actual itinerary.</p>
+    <p>The bars count residents of other housing zones. Residents are divided evenly across home entrances. If three of four entrances meet the limit, three quarters of the zone’s residents count. A resident with several options counts once under <b>Any</b> and once in each qualifying mode. Origins such as offices and airports appear on the map but add no residents.</p>
+    <p>One zone may appear under both <b>Over limit</b> and <b>No route</b> if some entrances have a long trip and others have no connection. <b>Min over</b> gives the smallest excess in weighted minutes. Select a zone to see the full range of available trips.</p>
+    <p>With <b>Mobility</b> enabled, the share with a car is estimated for each housing zone. If 40% have a car, 40% can qualify by car and the rest need a walk or transit route. A full destination removes driving from the snapshot. The fee is added to the parking allowance. Map times assume the selected mode is available.</p>
     <h3>Weighted minutes</h3>
-    <p>One car cost applies across each district. It includes local street access, turns, expected signal waits, congestion and parking at the destination. Walking counts at 1.7 times its duration. <b>Walk</b> requires walking to be enabled with a positive share and a route of at most 4 km.</p>
+    <p>One car cost applies across each zone. It includes local street access, turns, expected signal waits, congestion and parking at the destination. Walking counts at 1.7 times its duration. <b>Walk</b> requires walking to be enabled with a positive share and a route of at most 4 km.</p>
     <p>In <b>Transit</b>, the lines and stops include services outside their operating hours. Check whether you can reach the platform before the last departure. Walks to the first stop and from the last stop are each limited to 2.5 km. Extra effort is allowed for distances beyond 500 m for bus, 875 m for metro and 1,250 m for regional rail. The extra cost affects the comparison only. If walking directly would involve no more walking than getting to and from the stops, the ride is left out.</p>
     <p>Waiting is estimated at half the scheduled headway and weighted by 1.8. Each of up to two transfers adds 120 weighted seconds and a 45 s connection allowance counted as walking. A minute aboard a bus counts as 1.15 minutes and a minute aboard a train counts as one. Seat availability and park and ride are omitted.</p>
     <h3>Beijing · Inner city</h3>
@@ -217,9 +240,9 @@ export const city: Record<string, [string, string]> = {
       <tr><td>Arrivals</td><td>Trips completed in the minute</td></tr>
       <tr><td>Failed</td><td>Trips abandoned in the minute</td></tr>
     </tbody></table>
-    <p>For a growing backlog, open <b>Statistics → Waiting to enter</b> and select the origin. In a district, click a <b>Requested exit</b> to inspect its lanes. A road trip can fail after 15 minutes awaiting entry or 10 minutes at a standstill without an active lane blockage. Check <b>Recent failures</b> for missing access or illegal routes before adding lanes.</p>
+    <p>For a growing backlog, open <b>Statistics → Waiting to enter</b> and select the origin. In a zone, click a <b>Requested exit</b> to inspect its lanes. A road trip can fail after 15 minutes awaiting entry or 10 minutes at a standstill without an active lane blockage. Check <b>Recent failures</b> for missing access or illegal routes before adding lanes.</p>
     <h3>Road entry after a queue clears</h3>
-    <p>In <b>Statistics</b>, choose a period and scroll to <b>Road entry</b>. Up to eight trip origins are ranked by total time spent waiting off the road. Select an origin to see the same period in the district or gateway. Under <b>Requested direction</b>, select a road to inspect its lanes and the other origins that requested entry there. You can also choose a period under <b>Completed journeys</b> in a district or <b>Queues</b> on a road.</p>
+    <p>In <b>Statistics</b>, choose a period and scroll to <b>Road entry</b>. Up to eight trip origins are ranked by total time spent waiting off the road. Select an origin to see the same period in the zone or gateway. Under <b>Requested direction</b>, select a road to inspect its lanes and the other origins that requested entry there. You can also choose a period under <b>Completed journeys</b> in a zone or <b>Queues</b> on a road.</p>
     <table><thead><tr><th>Measure</th><th>Interpretation</th></tr></thead><tbody>
     <tr><td>Veh·min</td><td>Time in the queue during the period, including requests still pending and those that eventually fail. Ten vehicles waiting for six minutes contribute 60 vehicle-minutes.</td></tr>
     <tr><td>Peak waiting</td><td>Largest number waiting at once, measured every two seconds. Hover over the chart to read the highest count in each minute or group of minutes. Peaks at different entrances may occur at different times.</td></tr>
@@ -230,11 +253,11 @@ export const city: Record<string, [string, string]> = {
     <p>Counts include drives to and from station parking. The origin is the start of the whole journey, even if the car leaves from a station. Scheduled buses are excluded. Several driveways on one side of a section can share a row. A driver may use a nearby junction instead of the requested driveway. <b>Former section</b> covers directions removed or split since the request.</p>
     <p>For an example, start <b>Chicago → Match end</b> and run until 22:30. Choose <b>3h</b> and select <b>Soldier Field</b>. Compare its peak and timeouts with the number still waiting. Reopen the checkpoint and try adding another way out of the stadium.</p>
     <h3>Driveways and merging</h3>
-    <p>Select a street or district and zoom in to see its driveways. A teal arrow marks a driveway and points in the direction of travel. A cross indicates a restriction on private cars or a curb lane obstruction. Orange numbers count vehicles waiting off the road. On the Growth map only pending requests are marked. Zoom in if the symbols are hidden.</p>
-    <p>In a district or under <b>Road → Queues</b>, click the distance to centre the driveway. It is measured from the junction at the start of that direction. <b>Oldest</b> is the current wait of the first request in seconds. The label below it describes the last entry attempt, checked every two seconds. After a closure, a driver can try another junction while the original request is still listed. A car already parked at a stadium must leave from its own entrance.</p>
-    <p><b>Est.</b> is the estimated wait for a new trip at that driveway. Drivers from several districts can use the same entrance. If 12 cars are waiting and the first driver has waited 15 seconds, allow at least 24 seconds to admit the line. If the first driver has waited 50 seconds, the estimate is 50 seconds. The estimate is capped at 15 minutes. The time you actually wait depends on gaps in the traffic.</p>
+    <p>Select a street or zone and zoom in to see its driveways. A teal arrow marks a driveway and points in the direction of travel. A cross indicates a restriction on private cars or a curb lane obstruction. Orange numbers count vehicles waiting off the road. On the Growth map only pending requests are marked. Zoom in if the symbols are hidden.</p>
+    <p>In a zone or under <b>Road → Queues</b>, click the distance to centre the driveway. It is measured from the junction at the start of that direction. <b>Oldest</b> is the current wait of the first request in seconds. The label below it describes the last entry attempt, checked every two seconds. After a closure, a driver can try another junction while the original request is still listed. A car already parked at a stadium must leave from its own entrance.</p>
+    <p><b>Est.</b> is the estimated wait for a new trip at that driveway. Drivers from several zones can use the same entrance. If 12 cars are waiting and the first driver has waited 15 seconds, allow at least 24 seconds to admit the line. If the first driver has waited 50 seconds, the estimate is 50 seconds. The estimate is capped at 15 minutes. The time you actually wait depends on gaps in the traffic.</p>
     <p><b>Needs space ahead</b> means the vehicle in front has not cleared the driveway. <b>Needs space behind</b> means the approaching vehicle has too little room to brake. <b>Needs both gaps</b> is common in a standing queue. After 30 seconds, a slow driver may leave space. Click <b>Yielding</b> to inspect that driver. The waiting vehicle still needs both gaps.</p>
-    <p>If the queue extends across the driveway during several green phases, inspect the next junction and the receiving lane. To give the district another way out, try adding a street through the district. Compare waiting times at the same demand time.</p>
+    <p>If the queue extends across the driveway during several green phases, inspect the next junction and the receiving lane. To give the zone another way out, try adding a street through the zone. Compare waiting times at the same demand time.</p>
     <h3>Time series</h3>
     <p>Choose 15 minutes to 24 hours beside <b>Time series</b>. Hover to read the same minute across plots. Approach queues are sampled every ten seconds. Select a road name for its details or the number under <b>To</b> for the downstream junction.</p>
     <h3>Road trips</h3>

@@ -9,6 +9,8 @@ import { mobilityOverview } from './ui/mobility/overview.ts'
 import { accessAction } from './ui/catchment.ts'
 import { bindPreviews, previewPlace } from './ui/preview.ts'
 import { districtId } from './ui/district-modes.ts'
+import { districtAction, districtChange } from './ui/districts/editor.ts'
+import { updateDistricts } from './ui/districts/panel.ts'
 import { estimates } from './ui/roads/road-edit.ts'
 import { displayClock, demandClock } from './ui/demand-clock.ts'
 import { example, scenario } from './city/examples.ts'
@@ -102,7 +104,7 @@ function updateToolbar() {
         : v.section
           ? 'Click the road to move the cut   ·   Enter applies   ·   Esc cancels'
           : v.catchment
-            ? 'Select an origin to compare travel costs   ·   Esc returns to the district'
+            ? 'Select an origin to compare travel costs   ·   Esc returns to the zone'
             : hints[v.tool]
   document
     .querySelectorAll<HTMLButtonElement>('#tools button,#layers button,#edit button')
@@ -112,8 +114,8 @@ function updateToolbar() {
         'on',
         action === 'tool/' + v.tool || (!v.catchment && action === 'layer/' + v.layer),
       )
-      if (action === 'undo') b.disabled = !(v.laneEdit ?? game).past.length
-      if (action === 'redo') b.disabled = !(v.laneEdit ?? game).future.length
+      if (action === 'undo') b.disabled = !(v.boundary ?? v.laneEdit ?? game).past.length
+      if (action === 'redo') b.disabled = !(v.boundary ?? v.laneEdit ?? game).future.length
     })
 }
 
@@ -195,6 +197,7 @@ function update() {
   if (v.laneEdit && el('lane-report'))
     updateLaneReport(game, game.sim.graph.edges.get(v.approach!)!)
   if (v.tool === 'walk') updateWalk(game)
+  if (v.tool === 'districts') updateDistricts(game, v)
   if (v.tool === 'transit') updateTransit(game, v)
   if (modal === 'events' && dialog.open) updateCalendar(game)
   if (modal === 'region' && dialog.open) region?.update()
@@ -372,6 +375,17 @@ async function action(command: string) {
     case 'tool':
       editor.tool(arg as Tool)
       break
+    case 'district-id':
+      if (v.tool !== 'districts') editor.tool('districts')
+      districtAction(game, v, 'open', id)
+      render()
+      el('panel').scrollTop = 0
+      break
+    case 'district':
+      districtAction(game, v, arg, Number(context))
+      render()
+      if (arg !== 'period') el('panel').scrollTop = 0
+      break
     case 'inspect':
       editor.tool('inspect')
       break
@@ -442,6 +456,11 @@ async function action(command: string) {
       break
     case 'undo':
     case 'redo':
+      if (v.boundary) {
+        districtAction(game, v, key)
+        render()
+        break
+      }
       if (v.laneEdit) {
         junctionAction('lane-' + key, game, v, render)
         break
@@ -852,6 +871,11 @@ async function change(target: HTMLInputElement) {
       preview.innerHTML = marketPreview(game)
     if (key === 'mode' || key === 'holdDemand' || key === 'mobility/enabled') await action('city')
     if (key === 'holdDemand' || key === 'demandTime') displayClock(game)
+    return
+  }
+  if (key.startsWith('district/')) {
+    districtChange(game, v, key.slice(9), String(value))
+    render()
     return
   }
   if (key.startsWith('junction/')) return junctionChange(key.slice(9), value, game, v, render)

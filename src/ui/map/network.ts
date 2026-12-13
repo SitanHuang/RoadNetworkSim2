@@ -1,3 +1,4 @@
+import { densityAlpha } from '../density.ts'
 import { paintDirections, separateDirections } from './directions.ts'
 import { progressionTotals, progressionBands } from '../roads/progression.ts'
 import { spillTotals, spillBands } from '../roads/spillback.ts'
@@ -39,7 +40,7 @@ export function drawZones(
     if (zoning || selected) {
       path(ctx, zone.polygon)
       ctx.closePath()
-      ctx.fillStyle = color + (shading ? 'a6' : '45')
+      ctx.fillStyle = color + (shading ? 'a6' : zoning ? densityAlpha(game.city, zone) : '45')
       ctx.fill()
       ctx.lineWidth = 0.85 / z
       ctx.strokeStyle = color + 'ba'
@@ -48,7 +49,7 @@ export function drawZones(
     if (!v.lots) continue
     if (!shading && !thematic && drawLandmark(ctx, zone, z)) continue
     // Below street scale the individual rooftops can be subpixel. Keep
-    // the same district tint during and after camera movement.
+    // the same zone tint during and after camera movement.
     if (!zoning && !selected && !thematic && !muted && zone.occupied && z < 0.3) {
       const fade = Math.min(1, (0.3 - z) / 0.18)
       const occupancy = Math.min(1, zone.occupied / zone.capacity)

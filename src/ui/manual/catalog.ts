@@ -37,7 +37,7 @@ const home: Pages = {
     `<p>Search for a control, a warning or a term such as <b>platform</b>, <b>exit full</b> or <b>headway</b>. Press <kbd>F1</kbd> on the map for help with the current tool. The simulation continues while Help is open unless you pause first.</p>
     <h3>Common tasks</h3>
     <table>
-      <tr><td>Give a town room to grow</td><td>${link('roads', 'Road classes')} · ${link('town', 'Frontage')} · ${link('growth', 'Access and jobs')}</td></tr>
+      <tr><td>Give a town room to grow</td><td>${link('roads', 'Road classes')} · ${link('districts', 'Districts and density')} · ${link('growth', 'Access and jobs')}</td></tr>
       <tr><td>Trace a traffic jam</td><td>${link('traffic', 'Queue causes')} · ${link('junctions', 'Signals')} · ${link('comparison', 'Compare plans')}</td></tr>
       <tr><td>Build a Chicago-style station</td><td>${link('stations', 'Platforms')} · ${link('transit', 'Metro vs rail')} · ${link('transfers', 'Transfers')}</td></tr>
       <tr><td>Investigate an empty line</td><td>${link('riders', 'Ridership')} · ${link('walk', 'Walking access')} · ${link('schedule', 'Timetables')}</td></tr>
@@ -65,7 +65,7 @@ export const groups: Record<string, string[]> = {
   Overview: ['index', 'start', 'examples', 'keys', 'controls', 'files'],
   'Streets and traffic': Object.keys(streets),
   'Public transport': [...Object.keys(transit), ...Object.keys(passengers)],
-  'City development': ['town', 'growth', 'gateways', 'region', 'events'],
+  'City development': ['town', 'districts', 'growth', 'gateways', 'region', 'events'],
   Maps: ['maps', 'world', 'trace'],
   Analysis: ['stats', 'access', 'split', 'comparison', 'demand', 'vehicles', 'models'],
 }
@@ -82,9 +82,10 @@ export const related: Record<string, string[]> = {
   restrictions: ['route', 'events', 'schedule'],
   traffic: ['junctions', 'route', 'stats'],
   route: ['traffic', 'vehicles', 'walk'],
-  town: ['growth', 'demand', 'gateways', 'parking'],
+  districts: ['town', 'growth', 'stats'],
+  town: ['districts', 'growth', 'demand', 'gateways', 'parking'],
   access: ['growth', 'schedule', 'walk', 'route'],
-  growth: ['town', 'stats', 'models'],
+  growth: ['town', 'districts', 'stats', 'models'],
   gateways: ['region', 'town', 'events', 'interchanges'],
   region: ['gateways', 'growth', 'lines', 'riders'],
   events: ['gateways', 'restrictions', 'examples'],

@@ -8,6 +8,7 @@ const paths: Record<string, string> = {
   inspect: 'M5 3l15 9-7 1-3 7z',
   road: 'M8 3L4 21M16 3l4 18M12 4v3m0 4v3m0 4v2',
   zone: 'M3 7l10-4 8 5v10l-11 3-7-5zM3 7l7 5 11-4M10 12v9',
+  districts: 'M3 6l10-3 8 6-3 11-12 1zM13 3l-2 10-5 8m5-8 9-1',
   erase: 'M5 17l-2-2 11-12 7 7-10 11H9zM8 10l7 7M11 21h10',
   undo: 'M9 5l-6 6 6 6M4 11h10q6 0 6 7v1',
   redo: 'M15 5l6 6-6 6M20 11H10q-6 0-6 7v1',

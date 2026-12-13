@@ -25,6 +25,7 @@ import { drawMovement } from './map/movement.ts'
 import { drawTraffic } from './map/traffic.ts'
 import { drawPreview, drawSelection } from './map/interaction.ts'
 import { drawPlacePreview } from './preview.ts'
+import { drawBoundary } from './districts/overlay.ts'
 
 export { colors } from './map/drawing.ts'
 export { roadMetrics } from './map/network.ts'
@@ -46,6 +47,8 @@ export function backgroundSettings(v: View, highlighted?: string) {
     v.byDirection,
     separateDirections(v),
     v.tool,
+    v.district,
+    !!v.boundary,
     v.muteRoads,
     v.labels,
     v.lots,
@@ -293,6 +296,7 @@ export class MapRenderer {
     if (!muted) drawIncidents(ctx, game, z)
     drawJunction(ctx, game, v)
     drawPreview(ctx, game, v)
+    if (v.boundary) drawBoundary(ctx, v, v.boundary)
     drawPlacePreview(ctx, game, v)
   }
 }

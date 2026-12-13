@@ -19,10 +19,10 @@ const scopes: Record<JourneyScope, string> = {
   through: 'Through',
 }
 const endpoints: Record<JourneyScope, string> = {
-  all: 'All district and gateway pairs',
-  internal: 'District → district',
-  inbound: 'Gateway → district',
-  outbound: 'District → gateway',
+  all: 'All zone and gateway pairs',
+  internal: 'Zone → zone',
+  inbound: 'Gateway → zone',
+  outbound: 'Zone → gateway',
   through: 'Gateway → gateway',
 }
 

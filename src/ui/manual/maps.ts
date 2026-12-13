@@ -17,7 +17,7 @@ export const maps: Record<string, [string, string]> = {
   world: [
     'World downloads and height maps',
     `
-    <p><b>Terrain → World</b> and <b>Terrain → Image</b> replace the terrain beneath the current city. Roads and districts stay in place. Save a snapshot first if you want to compare regions.</p>
+    <p><b>Terrain → World</b> and <b>Terrain → Image</b> replace the terrain beneath the current city. Roads and zones stay in place. Save a snapshot first if you want to compare regions.</p>
     <h3>World coordinates</h3>
     <p>Enter the centre latitude and longitude in decimal degrees (WGS 84). South and west are negative. For a preset, select the place and click <b>Use coordinates</b>. Set a width of 1–200 km. Pan to where the centre should lie on your map and choose <b>Download region</b> or <b>Download and replace</b>.</p>
     <p>Tile addresses are sent to AWS and Google Storage during the download. A failed download leaves the previous terrain intact. If you switched tools during the download, return to Terrain to place or discard the result. Export the city as JSON to keep the region offline.</p>
@@ -52,7 +52,7 @@ export const maps: Record<string, [string, string]> = {
     </ul>
     <h3>Portable copies</h3>
     <p>Browser saves may become inaccessible if you move the HTML file, change browser profiles or clear site data. <b>Export JSON</b> downloads the current city, trips in progress, map view, terrain and tracing image. Keep the game HTML as well. Use <b>Open file</b> (<kbd>Ctrl+O</kbd>) to load the JSON, including offline.</p>
-    <p>Original RoadNetworkSim files are accepted as layouts. Each old grid interval represents 75 m. Roadside buildings are grouped into districts, and a new simulation starts on the imported network.</p>
+    <p>Original RoadNetworkSim files are accepted as layouts. Each old grid interval represents 75 m. Roadside buildings are grouped into zones, and a new simulation starts on the imported network.</p>
     <h3>Storage warnings</h3>
     <p><b>Tab only</b> means new saves will be lost on reload or close. Export JSON before leaving. <b>Recovery</b> means the previous autosave could not be opened. Use <b>Export unreadable autosave</b> to preserve the original data for repair. Save new work separately with a snapshot or JSON export.</p>`,
   ],
@@ -62,9 +62,9 @@ export const maps: Record<string, [string, string]> = {
     <h3>Navigation</h3>
     <p>Drag the background in <b>Select</b> or use the middle button while drawing. Wheel or pinch to zoom about the pointer. <kbd>F</kbd> fits the road network. To see the entire region beyond the roads, choose <b>Terrain → Edit → Fit terrain</b>.</p>
     <p>In <b>City → Map</b>, increase <b>Zoom sensitivity</b> for short touchpad gestures. Set <b>Pan momentum</b> to None for precise placement. These settings and <b>Appearance</b> are saved in the browser.</p>
-    <p>Hover over a linked district, stop, road or line in the right panel to see its location. For a place outside the view, the arrow gives its direction and distance from the map centre. Right-click the name to centre the map at the current zoom. The selected journey stays open and any active camera follow ends.</p>
+    <p>Hover over a linked zone, stop, road or line in the right panel to see its location. For a place outside the view, the arrow gives its direction and distance from the map centre. Right-click the name to centre the map at the current zoom. The selected journey stays open and any active camera follow ends.</p>
     <h3>Names and visibility</h3>
-    <p><b>Find</b> (<kbd>Ctrl+F</kbd> on the map) matches any part of a road, junction or district name. Expand a road name to see its sections. To find a number from a report, enter <b>Road 841</b> or <b>Junction 8</b>. Under <b>City → Automatic names</b>, switching between English and 中文 updates generated names and preserves manual edits. Off leaves existing names in place.</p>
+    <p><b>Find</b> (<kbd>Ctrl+F</kbd> on the map) matches any part of a road, junction or zone name. Expand a road name to see its sections. To find a number from a report, enter <b>Road 841</b> or <b>Junction 8</b>. Under <b>City → Automatic names</b>, switching between English and 中文 updates generated names and preserves manual edits. Off leaves existing names in place.</p>
     <p><b>Junction markers</b> show where roads connect. <b>Emphasise lanes</b> changes their drawn width. Under <b>Traffic detail</b>, By scale shows a sample of moving traffic on avenues, ramps and expressways when you zoom out on Network. Each short mark follows one vehicle. The queue colours include all stopped vehicles. Zoom in to select a vehicle or switch to Individual vehicles. Choose Queues only to hide the moving sample. Turning off <b>Traffic overlay</b> hides traffic while trips continue.</p>
     <h3>Clock and performance</h3>
     <p><kbd>Space</kbd> pauses or resumes. Choosing a speed or pressing <kbd>[</kbd> or <kbd>]</kbd> resumes at the selected rate. Time stops while the tab is hidden. Pause before opening a dialog if you want to hold the clock.</p>

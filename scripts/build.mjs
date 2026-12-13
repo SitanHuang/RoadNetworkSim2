@@ -28,6 +28,7 @@ const checkpoints = await Promise.all(
 const styles = [
   'src/ui/style.css',
   'src/ui/mobility/style.css',
+  'src/ui/districts/style.css',
   'src/events/style.css',
   'src/region/style.css',
   'src/ui/roads/style.css',

@@ -1,6 +1,9 @@
 // The same keys are used by the editors and the dialog controls. Form names
 // used only by the comparison worker are kept under trial/.
 const fields: Record<string, string> = {
+  'district/name': 'Use Ctrl+F to find a district by name.',
+  'district/development':
+    'Set the default density for this district. Hold pauses occupancy changes, expansion and automatic frontage even where a zone has a density override.',
   'road-edit/scope':
     'Changing scope replaces the selection. Named road includes disconnected sections with the same name.',
   'road-edit/speed': 'Leave blank to preserve the speed limit on each section.',
@@ -12,7 +15,7 @@ const fields: Record<string, string> = {
   'road-edit/save':
     'Keep these sections together for future edits. Each section can belong to one saved corridor.',
   'road-edit/access':
-    'Replace the section rules, leave them unchanged or remove them. District restrictions still apply.',
+    'Replace the section rules, leave them unchanged or remove them. Zone restrictions still apply.',
   'section/metres':
     'Distance along the road from the selected junction. Leave at least 6 m at each end.',
   'section/lanes':
@@ -26,8 +29,7 @@ const fields: Record<string, string> = {
   pace: 'Development hours per city hour. At 8×, an eligible project takes three hours. Zero pauses occupancy and construction.',
   densify:
     'Allow occupied housing and workplaces to expand where access and demand are sufficient. Requires access or budget mode.',
-  capacityLocked:
-    'Prevent expansion in this district. Residents and jobs can still move in or out.',
+  capacityLocked: 'Prevent expansion in this zone. Residents and jobs can still move in or out.',
   scale:
     'Multiply routine trips, automatic events and bookings. Existing trips keep moving when demand falls to zero.',
   holdDemand:
@@ -35,18 +37,18 @@ const fields: Record<string, string> = {
   demandTime:
     'Set a time of day for testing, such as 08:00 for the morning commute. Events and timetables keep their scheduled times.',
   naming:
-    'Choose the language for automatic road and district names. Names you edited are preserved. Off leaves existing names in place.',
+    'Choose the language for automatic road and zone names. Names you edited are preserved. Off leaves existing names in place.',
   boundary:
     'Create gateways at open expressway ends. Automatic traffic scales with residents and jobs. Manual connections keep their own rates.',
   rain: 'Rain changes driving behaviour and raises crash exposure. Compare the same roads in dry and wet conditions.',
   frequency:
     'Multiply the likelihood of simulated crashes. Use higher exposure to test detours and recovery.',
-  auto: 'Allow new streets and avenues to develop adjacent lots. You can replace them by drawing a district.',
+  auto: 'Allow new streets and avenues to develop adjacent lots. You can replace them by drawing a zone.',
   theme: 'Choose the map and control palette for this browser.',
   sensitivity:
     'Set how far the map zooms for a wheel or trackpad movement. Zoom is centred on the pointer.',
   momentum: 'Control how far the view keeps moving after you release a drag.',
-  labels: 'Show or hide road and district names on the map.',
+  labels: 'Show or hide road, zone and district names on the map.',
   vehicles:
     'Hide moving traffic to examine the layout. Travel continues while the overlay is hidden.',
   detail:
@@ -55,7 +57,7 @@ const fields: Record<string, string> = {
   lots: 'Show occupied properties along road frontages.',
   lanesVisible:
     'Emphasise separate traffic lanes on the map. Change lane counts in the road inspector.',
-  query: 'Find roads and districts by any part of their name.',
+  query: 'Find roads, zones and districts by any part of their name.',
   open: 'Load a saved city or compatible road map from a local JSON file.',
   image: 'Choose a local image to align beneath the network for tracing.',
 
@@ -74,12 +76,14 @@ const fields: Record<string, string> = {
   roadName: 'Apply this name to new sections. Leave it blank to use automatic naming when enabled.',
   name: 'Rename the selected object. A manually edited name survives language changes.',
   use: 'The land use determines the purpose, timing and direction of trips.',
+  zoneDensity:
+    'Set the density limit for future construction. Existing capacity and occupancy are preserved. Automatic follows the district or local access.',
   density:
-    'Choose the capacity per unit of area. The same density can give different capacities for different uses.',
+    'Set initial places per hectare. A density choice also sets a construction limit for homes and workplaces. District or medium follows the district where possible.',
   parkingSeconds:
     'Time allowance for finding a space and walking from it. The fee per visit is added separately. Neither changes recorded driving time.',
   capacity:
-    'Maximum residents, jobs or visitors for this district. An edit preserves the occupancy ratio and locks the new capacity.',
+    'Maximum residents, jobs or visitors for this zone. An edit preserves the occupancy ratio and locks the new capacity.',
   occupied:
     'Set current residents, jobs or visitors directly. Development can change this again as time passes.',
   opacity: 'Set the visibility of the tracing image. Zero hides it without removing it.',
@@ -134,7 +138,7 @@ const fields: Record<string, string> = {
   lane: 'Count from the left while facing the direction of travel.',
   percent: 'Place the obstruction this far along the selected direction. Halfway is 50%.',
   clearance: 'Simulated minutes before this obstruction is cleared automatically.',
-  venue: 'Choose the district at the non-residential end of the wave.',
+  venue: 'Choose the zone at the non-residential end of the wave.',
   type: 'Arrivals travel to the venue. Departures start there. Choose both for an event with a return wave.',
   volume: 'Expected additional trips in each direction scheduled. The realised count varies.',
   wait: 'Simulated minutes from now until trips begin to start.',
@@ -150,7 +154,7 @@ const fields: Record<string, string> = {
   'cal/name': 'Name the booking for the forecast and saved calendar.',
   'cal/site': 'Choose the venue that receives arrivals or generates departures.',
   'cal/home':
-    'Choose one housing district or distribute travel across homes by population and distance.',
+    'Choose one housing zone or distribute travel across homes by population and distance.',
   'cal/direction': 'Schedule travel towards the venue, away from it or in both directions.',
   'cal/repeat': 'Repeat from the first scheduled date at the same time of day.',
   'cal/day': 'First simulation day of the booking. Day 1 is Friday.',
@@ -228,6 +232,12 @@ export function fieldTip(key: string) {
 }
 
 const actions: Record<string, string> = {
+  'district/period':
+    'Count completed trips and boardings since the start of this period or district creation, whichever is later.',
+  'district/edit':
+    'Drag corners, click a side to add a corner or press Delete to remove the selected corner.',
+  'district/list': 'Compare residents, jobs and completed trips across districts.',
+  'district/apply': 'Save this boundary. Press Enter to apply or Esc to cancel.',
   save: 'Save a snapshot of the current city and traffic state in this browser.',
   load: 'Open this saved city after saving the current one.',
   open: 'Choose a city file or a compatible road network from this computer.',
@@ -242,18 +252,18 @@ const actions: Record<string, string> = {
   replan: 'Calculate a new route using current travel times and restrictions.',
   swap: 'Exchange the start and end junctions. One-way roads may require a different route.',
   extend: 'Draw a straight section from the current start using the length and angle above.',
-  finish: 'Close the district polygon through the selected corners.',
+  finish: 'Close the zone polygon through the selected corners.',
   back: 'Remove the most recent point in the current drawing.',
   image: 'Choose a local map image to trace under the road network.',
   calibrate: 'Mark two points with a known separation to set the map scale.',
   applyScale: 'Resize the image so the marked span has the entered ground distance.',
-  removeImage: 'Remove the tracing image while keeping the roads and districts.',
+  removeImage: 'Remove the tracing image while keeping the roads and zones.',
   'shape/line': 'Click consecutive endpoints to draw straight sections.',
   'shape/curve':
     'Click the start, a control point and the end. The control point pulls the curve towards it.',
   'shape/arc':
     'Continue the tangent of the last section. Start at a connected road end to inherit its direction.',
-  'zoneStyle/district': 'Draw the corners of a district and press Enter to close the boundary.',
+  'zoneStyle/district': 'Draw the corners of a zone and press Enter to close the boundary.',
   'zoneStyle/frontage': 'Click the side of a road that should receive this land use.',
   'junction/preview': 'Preview a ring and its entry and exit links before replacing the junction.',
   'junction/build':
@@ -261,16 +271,16 @@ const actions: Record<string, string> = {
   'junction/cancel': 'Discard the roundabout preview and keep the current junction.',
   'intent/present': 'Show destinations and shared routes of vehicles currently on this road.',
   'intent/through': 'Include active vehicles whose remaining routes use this road.',
-  'intent/arrivals':
-    'Show the origins and remaining paths of active traffic headed to this district.',
+  'intent/arrivals': 'Show the origins and remaining paths of active traffic headed to this zone.',
   'intent/departures': 'Show destinations and remaining paths of active traffic that started here.',
   'intent/off': 'Hide trip origins, destinations and the shared route overlay.',
   'layer/network': 'Show the road hierarchy, moving vehicles and queue lengths.',
   'layer/speed': 'Compare current speed with the speed limit on each road.',
   'layer/flow': 'Colour roads by vehicles crossing the end of each section per minute.',
   'layer/growth':
-    'Compare district growth, construction, access to jobs and occupied places per hectare.',
-  'layer/zones': 'Colour districts by use to examine trip origins and destinations.',
+    'Compare zone growth, construction, access to jobs and occupied places per hectare.',
+  'layer/zones':
+    'Colour zones by use. Stronger shades indicate higher planned density or capacity per hectare.',
 
   'block/Crash': 'Create a simulated crash at the selected lane and position.',
   'block/Works': 'Close the selected lane temporarily for road works.',
@@ -379,7 +389,7 @@ const actions: Record<string, string> = {
 export function actionTip(command: string) {
   const [group, item] = command.split('/')
   if (group === 'new' && item?.endsWith('-terrain'))
-    return 'Open this offline terrain without the starter roads or districts.'
+    return 'Open this offline terrain without the starter roads or zones.'
   return actions[command] ?? actions[group + '/' + item] ?? actions[group]
 }
 

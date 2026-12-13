@@ -30,6 +30,7 @@ export const flows = [
 
 export function overlays(v: View, navigating = false) {
   const muted =
+    (v.tool === 'districts' && (v.layer === 'network' || v.layer === 'zones')) ||
     (!!v.comparison?.current && v.comparison.mode !== 'car') ||
     !!v.stationWalk ||
     !!v.catchment ||
@@ -40,7 +41,11 @@ export function overlays(v: View, navigating = false) {
     navigating,
     thematic: !v.stationWalk && !v.catchment && (v.layer === 'speed' || v.layer === 'flow'),
     zoning:
-      v.layer === 'growth' || v.layer === 'mobility' || v.layer === 'zones' || v.tool === 'zone',
+      v.layer === 'growth' ||
+      v.layer === 'mobility' ||
+      v.layer === 'zones' ||
+      v.tool === 'zone' ||
+      v.tool === 'districts',
     aggregate,
     movement: aggregate && v.detail === 'auto',
     labels: v.labels && (v.tool !== 'transit' || v.zoom > 1.5),

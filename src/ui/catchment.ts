@@ -290,9 +290,9 @@ export function catchmentPanel(report: Catchment) {
       <h3>Origin comparison · weighted min</h3>
       ${comparison(report)}
       ${outside(report)}
-      <p>Map colours and times use the median available trip to any destination entrance. Car times apply across each district. Districts without entrances use a representative point.</p>
+      <p>Map colours and times use the median available trip to any destination entrance. Car times apply across each zone. Zones without entrances use a representative point.</p>
       <p>Walking, waiting and transfers have extra weight. A dash means no route under the current settings.</p>
-      <div class="buttons">${btn('reach/close', 'Back to district')}${btn('help/access', 'Model details')}</div>
+      <div class="buttons">${btn('reach/close', 'Back to zone')}${btn('help/access', 'Model details')}</div>
     </section>`
   )
 }

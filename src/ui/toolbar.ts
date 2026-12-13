@@ -7,20 +7,22 @@ import type { Editor } from './editor.ts'
 export const hints: Record<Tool, string> = {
   inspect: 'Click to inspect   ·   Drag to pan or move a junction   ·   Wheel to zoom',
   road: 'Click to build   ·   Shift locks angle   ·   Alt releases snap   ·   Right-click ends a road',
-  zone: 'Click to assign land use   ·   Enter finishes a district',
+  zone: 'Click to assign land use   ·   Enter finishes a zone',
+  districts: 'Select a district or draw a new boundary   ·   Enter applies   ·   Esc cancels',
   route: 'Choose two junctions to compare travel modes and costs',
   walk: 'Click a path or trace a walk   ·   Enter applies   ·   Right-click clears',
   transit: 'Add stops or select a line   ·   Enter saves   ·   Backspace removes the last stop',
   terrain: 'Download a region or draw a polygon   ·   Enter applies   ·   Right-click clears',
   measure: 'Click points to measure   ·   Right-click to clear',
   trace: 'Drag to position the image   ·   Middle-drag to pan',
-  erase: 'Click a road or district to remove it   ·   Ctrl + Z to undo',
-  search: 'Find a road or district by name',
+  erase: 'Click a road or zone to remove it   ·   Ctrl + Z to undo',
+  search: 'Find a road, zone or district by name',
 }
 const hotkeys: Record<string, Tool> = {
   v: 'inspect',
   r: 'road',
   z: 'zone',
+  a: 'districts',
   d: 'erase',
   p: 'route',
   m: 'measure',
@@ -57,7 +59,7 @@ export function initBar() {
     btn('undo', icon('undo', 16), '', 'Undo (Ctrl+Z)') +
     btn('redo', icon('redo', 16), '', 'Redo (Ctrl+Y)')
   el('tools').innerHTML = Object.entries(tools)
-    .map(([key, title], i) => {
+    .map(([key, title]) => {
       const hot =
         Object.keys(hotkeys)
           .find((k) => hotkeys[k] === key)
@@ -66,6 +68,7 @@ export function initBar() {
         inspect: 'Select',
         road: 'Road',
         zone: 'Zone',
+        districts: 'Districts',
         erase: 'Erase',
         route: 'Route',
         measure: 'Measure',
@@ -76,7 +79,7 @@ export function initBar() {
         search: 'Find',
       }
       return (
-        (i === 4 ? '<div class="divider"></div>' : '') +
+        (key === 'route' ? '<div class="divider"></div>' : '') +
         btn(
           'tool/' + key,
           icon(key, 17) + '<span>' + short[key] + '</span>',
@@ -126,6 +129,7 @@ function helpTopic(editor: Editor) {
   return {
     road: 'roads',
     zone: 'town',
+    districts: 'districts',
     erase: 'roads',
     route: 'route',
     measure: 'route',
@@ -208,6 +212,28 @@ export function bindShortcuts(
       e.preventDefault()
       if (!e.repeat) execute('pause')
       return
+    }
+    if (v.tool === 'districts') {
+      const shortcut: Record<string, string> = {
+        enter: 'apply',
+        escape: 'cancel',
+        backspace: 'undo',
+        delete: 'delete',
+      }
+      if (
+        v.boundary &&
+        shortcut[key] &&
+        !(key === 'enter' && e.target instanceof HTMLButtonElement)
+      ) {
+        e.preventDefault()
+        execute('district/' + shortcut[key])
+        return
+      }
+      if (!v.boundary && v.district && (key === 'escape' || key === 'backspace')) {
+        e.preventDefault()
+        execute('district/list')
+        return
+      }
     }
     if (v.tool === 'transit' && (key === 'backspace' || key === 'enter')) {
       e.preventDefault()

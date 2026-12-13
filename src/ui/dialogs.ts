@@ -69,7 +69,7 @@ export function citySettings(game: Game, v: View) {
     ${select('rain', 'Weather', game.sim.conditions.rain, { 0: 'Dry', 0.5: 'Light rain', 1: 'Heavy rain' })}
     ${select('frequency', 'Crash exposure', game.sim.conditions.frequency, { 0: 'Off', 1: 'Base', 10: 'Elevated ×10', 100: 'Stress test ×100' })}
     ${input('auto', 'Develop new roads', policy.auto)}
-    <p>Access depends on travel time to homes and destinations. Planned growth fills districts at the selected pace regardless of access. Hold occupancy to isolate the effects of a road edit.</p>
+    <p>Access depends on travel time to homes and destinations. Planned growth fills zones at the selected pace regardless of access. Hold occupancy to isolate the effects of a road edit.</p>
     ${
       policy.mode === 'budget'
         ? `<p>Construction and upgrades cost credits. Taxes and upkeep accrue throughout the day. Growth stops in debt.</p>
@@ -82,7 +82,8 @@ export function citySettings(game: Game, v: View) {
     ${row('Road length', (city.roads.reduce((sum, r) => sum + length(r.points), 0) / 1000).toFixed(2) + ' km')}
     ${row('Replacement cost', num(value(city)) + ' cr')}
     ${row('Junctions and ends', num(city.nodes.length))}
-    ${row('Districts and frontages', num(city.zones.length))}
+    ${row('Zones and frontages', num(city.zones.length))}
+    ${row('Districts', num(city.districts?.length ?? 0))}
     <p>White vehicles are moving, orange vehicles are queued and blue vehicles belong to a scheduled event.</p>
   </section>`
 }

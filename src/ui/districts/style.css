@@ -1,0 +1,32 @@
+#district-report .tabs {
+  margin: 6px 0;
+}
+[data-group] {
+  border-top: 1px solid var(--faint);
+  margin-top: 6px;
+}
+details[data-group] > summary {
+  cursor: pointer;
+  padding-block: 6px;
+  color: var(--label);
+}
+details[data-group] > summary:hover {
+  color: var(--accent);
+}
+#district-report td,
+#district-report th {
+  padding-inline: 4px;
+}
+#district-report .mode-table td small {
+  display: block;
+  margin-left: auto;
+}
+#district-report table {
+  margin-top: 5px;
+}
+#district-report td .ref {
+  max-width: 86px;
+}
+#district-report .ell {
+  min-width: 0;
+}

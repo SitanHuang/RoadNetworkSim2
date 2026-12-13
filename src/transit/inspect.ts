@@ -222,9 +222,7 @@ function placeLink(game: Game, id: number) {
   const name = endpoint(game.city, id)
   if (id < 0 && name && game.city.markets?.some((m) => m.id === -id))
     return btn('region/' + -id, esc(name), 'ref')
-  return name
-    ? btn(id < 0 ? 'node-id/' + -id : 'zone-id/' + id, esc(name), 'ref')
-    : 'Former district'
+  return name ? btn(id < 0 ? 'node-id/' + -id : 'zone-id/' + id, esc(name), 'ref') : 'Former zone'
 }
 
 export function journeyTitle(game: Game, r: Rider) {

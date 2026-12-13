@@ -25,8 +25,8 @@ export const passengers: Pages = {
     <p>Select a stop for passengers waiting there, a vehicle for passengers aboard it or <b>Riders</b> for everyone aboard the line in both directions. Switch between <b>Origins</b> and <b>Destinations</b>.</p>
     <ul><li><b>A</b> marks where journeys began. A plus sign marks where passengers board this service. Previous line lists the services they used to reach it.</li>
     <li><b>B</b> marks final destinations. A minus sign marks where passengers leave this service. Next transfer lists onward lines.</li></ul>
-    <p>Choose <b>Live</b> to follow a person. To trace a day of travel, choose <b>24h</b> at a stop or on a line. Historical counts include people who boarded during that period. Their intended alighting stops and transfers are shown even if the trip was interrupted later. A missed boarding adds no passenger to the map. At city scale, only the largest flows are labelled. Zoom in or select a district to see smaller counts.</p>
-    <p>Hover over a district or stop name to locate it. Right-click to centre the map without leaving the panel. In Live, click an origin or destination for one example itinerary and select <b>Inspect passenger</b> to follow that person. Dashed lines indicate walking legs.</p>
+    <p>Choose <b>Live</b> to follow a person. To trace a day of travel, choose <b>24h</b> at a stop or on a line. Historical counts include people who boarded during that period. Their intended alighting stops and transfers are shown even if the trip was interrupted later. A missed boarding adds no passenger to the map. At city scale, only the largest flows are labelled. Zoom in or select a zone to see smaller counts.</p>
+    <p>Hover over a zone or stop name to locate it. Right-click to centre the map without leaving the panel. In Live, click an origin or destination for one example itinerary and select <b>Inspect passenger</b> to follow that person. Dashed lines indicate walking legs.</p>
     <h3>Empty lines and low ridership</h3>
     <p>Under <b>Demand</b>, compare the successive counts over the same period as on Route. Mean costs use requests for which both driving and transit were available. Timed reports include the current minute and can span edits. Choose <b>All</b> to study decisions since the last network edit. Service totals since opening include earlier layouts.</p>
     <h3>Walk to first stop</h3>
@@ -51,43 +51,43 @@ export const passengers: Pages = {
     <tr><td>Footpath</td><td>Click points and press Enter to build. Place the ends within 35 m of a sidewalk or another accessible link.</td></tr>
     <tr><td>Footbridge</td><td>Span water, ramps or a surface expressway. Only the two ends connect. Land on dry ground near the walking network.</td></tr>
     <tr><td>Route test</td><td>Click two points and press Enter to trace up to 4 km. Clear the result before testing another pair.</td></tr></table>
-    <p>A walk normally starts or ends at a driveway or district. A sidewalk within 100 m can provide access. A short trip of up to 120 m within a block can cross open ground. Detours around water or fenced roads can put an apparently nearby station out of reach.</p>
+    <p>A walk normally starts or ends at a driveway or zone. A sidewalk within 100 m can provide access. A short trip of up to 120 m within a block can cross open ground. Detours around water or fenced roads can put an apparently nearby station out of reach.</p>
     <h3>Short trips</h3>
     <p><b>Walk instead of ride</b> controls walking for the whole journey. <b>Walk preference</b> scales the likelihood of this choice. Click <b>Apply preference</b> after changing it. Access to stations, transfers and final walks remain available with short trips switched off.</p>
     <p>In Select, click a teal pedestrian to inspect the path. For a transit rider, <b>Locate</b> centres the map on the passenger. Use it again after boarding to find the vehicle. The Walk panel counts trips entirely on foot. Other walking stages appear under Transit.</p>`,
   ],
   mobility: [
     'Mobility, car availability and parking fees',
-    `<p>New maps use <b>Car access and parking</b> by default. For an older save or a Chicago Friday checkpoint, enable it under <b>City → Mobility</b>. Turning it off resets only the citywide mobility settings. District overrides and journeys in progress are retained.</p>
+    `<p>New maps use <b>Car access and parking</b> by default. For an older save or a Chicago Friday checkpoint, enable it under <b>City → Mobility</b>. Turning it off resets only the citywide mobility settings. Zone overrides and journeys in progress are retained.</p>
     <h3>Available modes</h3>
     <p>For each new local journey, a traveller can choose among walking, driving, taking a taxi, walking to a transit stop or using park and ride. The costlier options are less likely. A traveller with no usable option appears under <b>Unserved</b>. No vehicle is added to the road.</p>
     <table><tr><th>Setting</th><th>Effect</th></tr>
-    <tr><td>Car available</td><td>Chance of having a private car for this trip, including a drive to the station. Select a housing district to change the local percentage. The same home setting applies to an unmatched trip home.</td></tr>
+    <tr><td>Car available</td><td>Chance of having a private car for this trip, including a drive to the station. Select a housing zone to change the local percentage. The same home setting applies to an unmatched trip home.</td></tr>
     <tr><td>Taxi available</td><td>Independent chance of considering a taxi. The taxi penalty covers pickup and price in equivalent minutes. Drop-off adds one minute to the cost estimate. Neither allowance delays the recorded arrival.</td></tr>
     <tr><td>Spaces per 100 in use</td><td>At 40, an office with 500 occupied units supplies 200 spaces. Select the office to set a fixed capacity instead. Enter 0 to close parking or clear the field to restore the city rate.</td></tr>
-    <tr><td>Parking fee per visit</td><td>At a value of time of 20 per hour, a fee of 5 adds 15 weighted minutes. Use the same currency for both fields. A district fee replaces the city fee. Housing, taxis and station parking are exempt.</td></tr>
+    <tr><td>Parking fee per visit</td><td>At a value of time of 20 per hour, a fee of 5 adds 15 weighted minutes. Use the same currency for both fields. A zone fee replaces the city fee. Housing, taxis and station parking are exempt.</td></tr>
     <tr><td>Reliability weight</td><td>A weight of 1 adds one standard deviation of running time errors to the cost of a ride. At 0 only this penalty is removed. Uneven departures and full vehicles still increase the expected wait.</td></tr></table>
     <h3>Parking supply</h3>
     <p>A space is reserved as soon as someone chooses to drive and released if the drive fails. After arrival, allow 9 hours for work, 8 for a shift, 7 for school, 12 for a flight, 3 for an event and 2 otherwise. Match parking can last through the departure wave. These stays approximate turnover independently of return trips. Reducing capacity leaves existing reservations in place.</p>
     <h3>Local travel decisions</h3>
-    <p>Open <b>Mobility</b> on the map. Parking shows the current share reserved. Drive, Transit and Unserved cover the current clock hour and the previous 23. Transit on the map includes park and ride. Each request is counted once in each district where it starts or ends, and once citywide under <b>Statistics</b>. Matched returns, service vehicles and regional connections are excluded.</p>
+    <p>Open <b>Mobility</b> on the map. Parking shows the current share reserved. Drive, Transit and Unserved cover the current clock hour and the previous 23. Transit on the map includes park and ride. Each request is counted once in each zone where it starts or ends, and once citywide under <b>Statistics</b>. Matched returns, service vehicles and regional connections are excluded.</p>
     <p><b>Parking full</b> counts people with a car who found no space at their destination, even if they chose another mode. <b>Transit without a car</b> counts people who chose transit without access to a private car. These counts describe decisions before departure. The number of passengers who boarded is available under <b>Transit → Lines</b>.</p>
     <h3>Parking experiment</h3>
     <p>In Northmoor, open <b>Statistics → Compare plans</b> and pin the current plan. Set the city parking fee to 5. Return to the comparison and leave <b>Include walking and scheduled transit</b> selected. Try a morning peak or a full day of 1,440 minutes. Under <b>Mode choice by origin</b>, check how many former drivers walked, rode transit or could no longer travel. Compare arrivals as well as ridership.</p>`,
   ],
   parking: [
     'Parking and park and ride',
-    `<p>Station parking lets a passenger drive part of the way to a destination. District parking cost affects the appeal of driving all the way. Both can change transit demand.</p>
+    `<p>Station parking lets a passenger drive part of the way to a destination. Zone parking cost affects the appeal of driving all the way. Both can change transit demand.</p>
     <h3>Station access</h3>
     <p>In <b>Transit → Stops</b>, select the station and set <b>P+R spaces</b> above zero. Check <b>Street access</b>. The entrance needs a street or avenue junction within 180 m and a walking route from that junction within 240 m. A station without a road connection can still serve pedestrians.</p>
     <p>At lots within 7.5 km of the origin, driving to the station can compete with walking to the same platform. The driving leg needs a legal route. A space is reserved when the trip is chosen, so occupancy includes cars still approaching. On arrival the driver spends 90 s parking and walks to the platform. A failed drive releases the space.</p>
     <h3>Parking duration</h3>
     <p>For a local office commute the space is held until pickup or midnight. Other stays are 12 hours for airport trips, 9 for work outside the city, 8 for shifts, 7 for school, 3 for events and 2 for other trips. Expiry alone never sends a car onto the road.</p>
     <h3>Office returns</h3>
-    <p>Each trip home can be matched to one completed arrival that day from the same housing district at the same office district. Open <b>Statistics → Office returns</b> to check how many were matched by mode. These are requests for trips home, so a traveller delayed on the way home has already been counted. With demand held at a fixed time, matching is paused.</p>
+    <p>Each trip home can be matched to one completed arrival that day from the same housing zone at the same office zone. Open <b>Statistics → Office returns</b> to check how many were matched by mode. These are requests for trips home, so a traveller delayed on the way home has already been counted. With demand held at a fixed time, matching is paused.</p>
     <p>A driver who parked at work drives home. A passenger who left a car at a station takes transit back to that station, walks to the lot and spends 90 s collecting the car before driving home. The whole trip counts once under <b>Mixed</b> at arrival. Check <b>Driving from stops</b> under <b>Journeys</b> to see how many are on the last leg.</p>
     <p>Walkers try to walk home and can switch to transit. Transit riders can change lines. If no suitable service is available when a return is planned, a taxi is requested. This also applies if the lot has closed. An interruption after departure can still leave the trip unserved.</p>
     <h3>Destination parking cost</h3>
-    <p>The district allowance is expressed in equivalent driving seconds. Allow for searching and walking. The fee under Mobility is added separately. It affects the choice between driving and transit without adding time to recorded arrivals. Defaults are 210 s at ordinary destinations and 420 s at airports. Trips to an external gateway use 90 s and taxis use 60 s. An unmatched office return uses the home allowance with Mobility enabled and the workplace allowance otherwise.</p>`,
+    <p>The zone allowance is expressed in equivalent driving seconds. Allow for searching and walking. The fee under Mobility is added separately. It affects the choice between driving and transit without adding time to recorded arrivals. Defaults are 210 s at ordinary destinations and 420 s at airports. Trips to an external gateway use 90 s and taxis use 60 s. An unmatched office return uses the home allowance with Mobility enabled and the workplace allowance otherwise.</p>`,
   ],
 }

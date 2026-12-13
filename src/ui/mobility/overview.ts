@@ -35,7 +35,7 @@ const bands = {
 } as const
 const descriptions = {
   parking:
-    'Share of destination spaces reserved now. Housing is excluded. Select a district to change the supply or fee.',
+    'Share of destination spaces reserved now. Housing is excluded. Select a zone to change the supply or fee.',
   transit: 'Share of local decisions involving public transport, including park &amp; ride.',
   drive:
     'Share of local decisions to drive directly to the destination. Taxis and park &amp; ride are counted separately.',
@@ -91,7 +91,7 @@ export function districtReport(game: Game, zone: Zone) {
   const use =
     zone.use === 'housing' ? '' : row('Reserved now / spaces', num(held) + ' / ' + num(spaces))
   return `<h3 class="journey">Local travel decisions</h3>${use}
-    <p>${period} · Each request to or from this district counts once.</p>
+    <p>${period} · Each request to or from this zone counts once.</p>
     ${distribution(report)}${indicators(report)}
     <p>Parking can be full even if another mode is chosen. ${scope}</p>`
 }
@@ -181,11 +181,11 @@ export function mobilityOverview(game: Game, metric: MobilityMetric) {
     drive: 'No direct car trips in this period.',
     transit: 'No public transport trips in this period.',
     unserved: 'All requests had a travel option.',
-    parking: 'No destination districts yet.',
+    parking: 'No destination zones yet.',
   }
   const caption = parking
     ? 'Ranked by share reserved.'
-    : 'Ranked by the selected count. Trips to or from a district count once.'
+    : 'Ranked by the selected count. Trips to or from a zone count once.'
   const rows = ranked
     .map(
       ({ zone, value, count }) =>
@@ -195,7 +195,7 @@ export function mobilityOverview(game: Game, metric: MobilityMetric) {
   return `${title}<section>
       ${tabs('mobility-metric', metrics, metric)}
       <p>${descriptions[metric]}</p>
-      ${rows ? `<table class="mobility-rank"><thead><tr><th>District</th>${parking ? '<th>Reserved / spaces</th>' : '<th>' + metrics[metric] + '</th><th>Share</th>'}</tr></thead><tbody>${rows}</tbody></table><p>${caption}</p>` : '<p>' + (!parking && !report.total ? 'No requests yet.' : empty[metric]) + '</p>'}
+      ${rows ? `<table class="mobility-rank"><thead><tr><th>Zone</th>${parking ? '<th>Reserved / spaces</th>' : '<th>' + metrics[metric] + '</th><th>Share</th>'}</tr></thead><tbody>${rows}</tbody></table><p>${caption}</p>` : '<p>' + (!parking && !report.total ? 'No requests yet.' : empty[metric]) + '</p>'}
     </section>
     <section><div class="row"><strong>Citywide</strong>${btn('city/mobility', 'City settings', 'ref')}</div>
       <p>${period}</p>

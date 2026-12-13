@@ -30,18 +30,18 @@ export function mobilitySettings(game: Game) {
     'title="Apply car access, parking limits, fees and reliability to new trips. Turning this off resets the city defaults."',
   )
   if (!active)
-    return `<section><h2>Mobility</h2>${toggle}<p>Enable these settings to model limited car access and destination parking. District overrides are retained while disabled.</p></section>`
+    return `<section><h2>Mobility</h2>${toggle}<p>Enable these settings to model limited car access and destination parking. Zone overrides are retained while disabled.</p></section>`
   const m = settings(city)
   return `<section>
     <h2>Mobility</h2>${toggle}
-    ${field('availability', 'Car available (%)', m.availability, 100, 'Chance of having a car for a new local journey. Override in residential districts.')}
+    ${field('availability', 'Car available (%)', m.availability, 100, 'Chance of having a car for a new local journey. Override in residential zones.')}
     ${field('taxiAccess', 'Taxi available (%)', m.taxiAccess, 100, 'Chance of considering a taxi.')}
     ${field('taxiMinutes', 'Taxi penalty (min)', m.taxiMinutes, 60, 'Equivalent minutes for pickup and the extra cost of a taxi.')}
-    ${field('parkingRate', 'Spaces per 100 in use', m.parkingRate, 100, 'Destination parking supply per 100 occupied units, unless the district has a fixed limit.')}
+    ${field('parkingRate', 'Spaces per 100 in use', m.parkingRate, 100, 'Destination parking supply per 100 occupied units, unless the zone has a fixed limit.')}
     ${field('parkingFee', 'Parking fee per visit', m.parkingFee, 100, 'Fee per visit in the same currency as value of time.', 0, 0.1)}
     ${field('valueOfTime', 'Value of time per hour', m.valueOfTime, 10000, 'Value of an hour of travel. A fee of 5 at 20 per hour adds 15 minutes to the cost of driving.', 1, 0.1)}
     ${field('reliability', 'Reliability weight', m.reliability, 3, 'Weight of service variability in transit cost. Zero removes this penalty.', 0, 0.1)}
-    <p>To change the local supply of parking or access to a car, select a district. Compare new travel decisions on the <b>Mobility</b> map.</p>
+    <p>To change the local supply of parking or access to a car, select a zone. Compare new travel decisions on the <b>Mobility</b> map.</p>
   </section>`
 }
 

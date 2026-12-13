@@ -1,0 +1,150 @@
+import assert from 'node:assert/strict'
+import { resolve } from 'node:path'
+import { pathToFileURL } from 'node:url'
+const { chromium } = await import(process.env.PLAYWRIGHT_MODULE ?? 'playwright')
+const browser = await chromium.launch({ executablePath: process.env.CHROME })
+try {
+  const page = await browser.newPage({ offline: true, viewport: { width: 1366, height: 768 } })
+  const errors = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  const panel = page.locator('#panel')
+  const click = (command) =>
+    page
+      .locator('[data-action="' + command + '"]')
+      .first()
+      .click()
+  const shot = async (name) => {
+    if (process.env.SCREENSHOTS)
+      await page.screenshot({ path: resolve(process.env.SCREENSHOTS, 'district-' + name + '.png') })
+    for (const root of [panel, page.locator('#ribbon')])
+      assert.ok(
+        await root.evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
+        name + ' overflow',
+      )
+  }
+  const name = page.locator('[data-field="district/name"]')
+  const development = page.locator('[data-field="district/development"]')
+  await page.goto(pathToFileURL(resolve(process.argv[2] ?? 'index.html')).href)
+  await page.waitForSelector('#panel .values')
+  await click('pause')
+  page.setDefaultTimeout(5000)
+  await page.keyboard.press('a')
+  await click('district/new')
+  const map = page.locator('#map')
+  const bounds = await map.boundingBox()
+  const corner = (x, y) => page.mouse.click(bounds.x + x, bounds.y + y)
+  await corner(65, 60)
+  await corner(165, 120)
+  await page.keyboard.press('Backspace')
+  await corner(bounds.width - 60, 60)
+  await corner(bounds.width - 60, bounds.height - 60)
+  await corner(65, bounds.height - 60)
+  await shot('drawing')
+  await corner(65, 60)
+  await name.fill('Centre & Park')
+  await name.blur()
+  await development.selectOption('medium')
+  assert.match(await panel.innerText(), /Completed journeys/)
+  const zones = panel.locator('[data-action^="zone-id/"]')
+  const count = await zones.count()
+  assert.ok(count > 1)
+  await click('district/period/60')
+  await shot('overview')
+  await click('district/edit')
+  await page.mouse.move(bounds.x + 65, bounds.y + 60)
+  await page.mouse.down()
+  await page.mouse.move(bounds.x + 115, bounds.y + 90, { steps: 4 })
+  await page.mouse.up()
+  await corner(bounds.width - 60, bounds.height / 2)
+  assert.match(await panel.innerText(), /5 corners/)
+  await page.keyboard.press('Delete')
+  assert.match(await panel.innerText(), /4 corners/)
+  await page.keyboard.press('Control+z')
+  assert.match(await panel.innerText(), /5 corners/)
+  await shot('editing')
+  await page.keyboard.press('Enter')
+  await click('district/edit')
+  assert.match(await panel.innerText(), /5 corners/)
+  await page.keyboard.press('Escape')
+  await panel.locator('[data-group="zone-id/"] summary').click()
+  await zones.first().click()
+  await panel.locator('[data-action^="district-id/"]').click()
+  await click('district/list')
+  await click('district/new')
+  await corner(220, 200)
+  await corner(320, 200)
+  await corner(320, 260)
+  assert.equal(await panel.locator('[data-action="district/apply"]').isDisabled(), true)
+  await page.keyboard.press('Escape')
+  await click('city')
+  await page.locator('[data-field="theme"]').selectOption('dark')
+  await page.locator('dialog').getByRole('button', { name: 'Close', exact: true }).click()
+  await page.setViewportSize({ width: 1024, height: 720 })
+  await panel.locator('[data-action^="district-id/"]').first().click()
+  await click('rate/60')
+  await page.waitForFunction(
+    () => Number(document.querySelector('[data-completions]')?.dataset.completions) > 0,
+    undefined,
+    { timeout: 20000 },
+  )
+  await click('pause')
+  await shot('dark')
+  for (const width of [1024, 1161, 1220, 1301]) {
+    await page.setViewportSize({ width, height: 720 })
+    const legend = await page.locator('#legend').boundingBox()
+    const scale = await page.locator('#scale').boundingBox()
+    const zoom = await page.locator('#zoom').boundingBox()
+    assert.ok(
+      legend.x > scale.x + scale.width && legend.x + legend.width < zoom.x,
+      'Legend collision at ' + width,
+    )
+    const ribbon = await page.locator('#ribbon').boundingBox()
+    assert.ok(ribbon.width <= width, 'Toolbar overflow at ' + width)
+  }
+  await click('save')
+  await page.waitForFunction(() =>
+    document.querySelector('#notice').textContent.includes('Snapshot saved'),
+  )
+  await page.reload()
+  await page.waitForSelector('#panel .values')
+  await page.keyboard.press('Control+f')
+  await page.fill('#query', 'Centre & Park')
+  await panel.locator('[data-action^="district-id/"]').first().click()
+  assert.equal(await name.inputValue(), 'Centre & Park')
+  assert.equal(await development.inputValue(), 'medium')
+  await click('district/remove')
+  assert.equal(await panel.locator('[data-action^="district-id/"]').count(), 0)
+  await page.keyboard.press('Control+z')
+  await panel.locator('[data-action^="district-id/"]').first().click()
+  assert.equal(await name.inputValue(), 'Centre & Park')
+  assert.equal(await zones.count(), count)
+  page.setDefaultTimeout(30000)
+  await click('files')
+  await click('new/northmoor')
+  await page.waitForFunction(() => document.querySelector('#name').textContent === 'Northmoor')
+  await click('tool/districts')
+  await click('district/new')
+  const next = await map.boundingBox()
+  await corner(60, 60)
+  await corner(next.width - 60, 60)
+  await corner(next.width - 60, next.height - 100)
+  await corner(60, next.height - 100)
+  await page.keyboard.press('Enter')
+  for (const key of ['stop', 'line']) {
+    const group = panel.locator('[data-group="tx/' + key + '/"]')
+    await group.locator('summary').click()
+    const link = group.locator('button').first()
+    await link.hover()
+    await shot('member-' + key)
+    await link.click()
+    assert.match(await panel.innerText(), /Public transport/)
+    await click('tool/districts')
+    await panel.locator('[data-action^="district-id/"]').first().click()
+  }
+  assert.deepEqual(errors, [])
+  console.log(
+    'District drawing, boundary edits, validation, journey counts, snapshots and undo passed.',
+  )
+} finally {
+  await browser.close()
+}

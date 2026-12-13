@@ -131,11 +131,11 @@ export const streets: Record<string, [string, string]> = {
     <table><thead><tr><th>Control</th><th>Effect</th></tr></thead><tbody>
       <tr><td>Permitted exits</td><td>Limits turns from one approach at a junction.</td></tr>
       <tr><td>Vehicle access on a road</td><td>Excludes the unchecked vehicle classes in both directions on this section.</td></tr>
-      <tr><td>Vehicle access in a district</td><td>Covers entire surface sections that enter or cross the district and any assigned frontage. A bridge passing overhead is exempt.</td></tr>
+      <tr><td>Vehicle access in a zone</td><td>Covers entire surface sections that enter or cross the zone and any assigned frontage. A bridge passing overhead is exempt.</td></tr>
       <tr><td>Close to traffic</td><td>Removes the section from road routes until reopened. Its shape and settings remain.</td></tr>
     </tbody></table>
-    <p>Road and district restrictions apply together. Clearing the first vehicle class reveals the hours. For a night truck ban, clear <b>Truck</b>, set <b>Restrict from</b> to 22 and <b>Until</b> to 6. At 06:00 trucks may enter again. Equal hours apply all day. The same window covers every unchecked class on that road or district.</p>
-    <p>When a restriction takes effect, drivers already on a section can finish it. If a later section is forbidden, a detour is sought. A trip can fail if no legal alternative remains. Check overlapping districts before reopening a road.</p>
+    <p>Road and zone restrictions apply together. Clearing the first vehicle class reveals the hours. For a night truck ban, clear <b>Truck</b>, set <b>Restrict from</b> to 22 and <b>Until</b> to 6. At 06:00 trucks may enter again. Equal hours apply all day. The same window covers every unchecked class on that road or zone.</p>
+    <p>When a restriction takes effect, drivers already on a section can finish it. If a later section is forbidden, a detour is sought. A trip can fail if no legal alternative remains. Check overlapping zones before reopening a road.</p>
     <h3>Lane closures</h3>
     <p>Select an open road and expand <b>Block a lane</b>. Direction is given by the downstream junction. Lane 1 is on the left in the direction of travel. At 80%, the obstruction lies four fifths of the way from entry to exit. Duration is 1–240 simulated minutes. Only one lane per direction can be blocked at a time.</p>
     <p>With <b>Roadworks</b>, only the selected lane is blocked. With <b>Simulate crash</b>, opposing traffic nearby also slows down. Use <b>Events → Lane closures → Clear</b> to reopen early. Queues take time to disperse.</p>
@@ -148,7 +148,7 @@ export const streets: Record<string, [string, string]> = {
     <p>Press Ctrl+F and type <b>Road 841</b> or <b>Junction 8</b> to find a number from a report. A road name may cover several sections. Enter the full name or expand the group, then hover over each section to see it on the map.</p>
     <h3>Road measurements</h3>
     <table><thead><tr><th>Reading</th><th>Definition</th></tr></thead><tbody>
-      <tr><td>Veh / Queue</td><td>Vehicles on the section and the subset travelling below 1.4 m/s (about 5 km/h). Vehicles waiting to enter from a district are counted separately there.</td></tr>
+      <tr><td>Veh / Queue</td><td>Vehicles on the section and the subset travelling below 1.4 m/s (about 5 km/h). Vehicles waiting to enter from a zone are counted separately there.</td></tr>
       <tr><td>km/h</td><td>Mean speed of the vehicles present. A dash indicates an empty section.</td></tr>
       <tr><td>Exits/min</td><td>Departures during the last complete minute, including trips that ended here.</td></tr>
       <tr><td>Queue storage used</td><td>Estimated lane space used by slow vehicles in each direction, at 7 m per vehicle. A turning lane can fill before the rest of the road.</td></tr>
