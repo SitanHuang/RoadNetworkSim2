@@ -7,7 +7,7 @@ import { distance } from '../src/core/geometry.ts'
 import { emptyCity } from '../src/core/model.ts'
 import { Dispatch } from '../src/freight/dispatch.ts'
 import type { Hub } from '../src/freight/hubs.ts'
-import { drawFreight } from '../src/freight/render.ts'
+import { drawFreight, freightHit } from '../src/freight/render.ts'
 import { service } from '../src/transit/model.ts'
 import { View } from '../src/ui/view.ts'
 
@@ -246,4 +246,20 @@ test('a worker frame and a saved city place the same freight train on the region
   assert.deepEqual(display.sim.dispatch.trains(sim.time), trains)
   const saved = Game.load(JSON.parse(JSON.stringify(game.save())))
   assert.deepEqual(saved.sim.dispatch.trains(sim.time), trains)
+})
+
+test('clicking a moving wagon or a ship at berth opens its dispatching terminal', () => {
+  const d = terminal(rail, dock)
+  d.arrive(71, 300)
+  d.arrive(72, 370)
+  d.step(901)
+  const view = new View()
+  view.zoom = 1
+  view.vehicles = true
+  const wagon = d.trains(901)[0].cars[4]
+  assert.equal(freightHit(d, view, 901, wagon.point), 71)
+  assert.equal(freightHit(d, view, 901, dock.berth!), 72)
+  assert.equal(freightHit(d, view, 901, { x: 2000, y: 48 }), undefined)
+  view.vehicles = false
+  assert.equal(freightHit(d, view, 901, dock.berth!), undefined)
 })

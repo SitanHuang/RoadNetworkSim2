@@ -127,13 +127,17 @@ export class Dispatch {
     return { queued, dispatched, departures, exported, next }
   }
 
+  track(id: number) {
+    return this.terminals.get(id)?.route?.track
+  }
+
   trains(time: number) {
     const trains = []
     for (const { route, state } of this.terminals.values()) {
       const { since, until } = state
       if (!route || since === undefined || until === undefined || time >= until) continue
       const cars = freightCars(route.track, (time - since) / (until - since))
-      trains.push({ cars, until, load: state.dispatched - state.exported })
+      trains.push({ id: state.id, cars, until, load: state.dispatched - state.exported })
     }
     return trains
   }
@@ -144,7 +148,12 @@ export class Dispatch {
       const { berth, point } = hub
       if (!berth || !state.queued) continue
       const angle = Math.atan2(berth.y - point.y, berth.x - point.x) - Math.PI / 2
-      ships.push({ point: berth, angle, load: Math.min(state.queued, schedule.dock.capacity) })
+      ships.push({
+        id: state.id,
+        point: berth,
+        angle,
+        load: Math.min(state.queued, schedule.dock.capacity),
+      })
     }
     return ships
   }

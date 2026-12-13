@@ -1,4 +1,5 @@
-import { exportRoads, tradeMap } from './map/exports.ts'
+import { freightHit } from '../freight/render.ts'
+import { exportExtent, tradeMap } from './map/exports.ts'
 import { selectEntrance, accessHint } from '../transit/access-map.ts'
 import { applyRoadEdit, corridorFor, disband } from '../city/road-corridors.ts'
 import { RouteComparison } from './route-panel.ts'
@@ -128,8 +129,8 @@ export class Editor {
         p = at(r.points, length(r.points) / 2)
       } else if (hit.type === 'zone') {
         const zone = c.zones.find((z) => z.id === hit.id)!
-        const roads = tradeMap(v) ? exportRoads(this.game, hit.id) : []
-        if (roads.length) v.fitPoints([...zone.polygon, ...roads.flatMap((road) => road.points)])
+        const places = tradeMap(v) ? exportExtent(this.game, zone) : []
+        if (places.length) v.fitPoints(places)
         else p = center(zone.polygon)
       } else if (hit.type === 'node') p = this.game.sim.graph.nodes.get(hit.id)
       if (p) {
@@ -317,6 +318,9 @@ export class Editor {
         return
       default: {
         if (v.timeline !== undefined || v.underground) return this.inspect(hit)
+        const terminal =
+          game.sim.hubs.length && freightHit(game.sim.dispatch, v, game.sim.time + v.fraction, p)
+        if (terminal) return this.inspect({ type: 'zone', id: terminal })
         const walker = walkerHit(game, v, p)
         const rider = transitWalkerHit(game, v, p)
         if (rider && (!walker || rider.distance <= walker.distance))

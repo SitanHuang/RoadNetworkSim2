@@ -59,13 +59,45 @@ function wagon(
   }
 }
 
+function visibleLayer(view: View) {
+  return (
+    view.vehicles &&
+    (view.layer === 'network' ||
+      view.tool === 'transit' ||
+      (view.layer === 'growth' && view.growthMetric === 'orders'))
+  )
+}
+
+export function freightHit(dispatch: Dispatch, view: View, time: number, cursor: Point) {
+  if (!visibleLayer(view)) return
+  const zoom = view.zoom
+  function hit(point: Point, angle: number, length: number, width: number) {
+    const x = cursor.x - point.x,
+      y = cursor.y - point.y
+    const cos = Math.cos(angle),
+      sin = Math.sin(angle)
+    return (
+      Math.abs(x * cos + y * sin) <= length / 2 + 2 / zoom &&
+      Math.abs(y * cos - x * sin) <= width / 2 + 3 / zoom
+    )
+  }
+  for (const { id, cars } of dispatch.trains(time)) {
+    if (zoom < 0.1) {
+      if (hit(cars[2].point, cars[2].angle, 13 / zoom, 4 / zoom)) return id
+    } else if (cars.some((c) => hit(c.point, c.angle, c.length, Math.max(3, 4 / zoom)))) return id
+  }
+  const scale = Math.max(1, 0.22 / zoom)
+  for (const { id, point, angle } of dispatch.ships())
+    if (hit(point, angle, 84 * scale, 18 * scale)) return id
+}
+
 export function drawFreight(
   ctx: CanvasRenderingContext2D,
   dispatch: Dispatch,
   view: View,
   time: number,
 ) {
-  if (!view.vehicles || (view.layer !== 'network' && view.tool !== 'transit')) return
+  if (!visibleLayer(view)) return
   const z = view.zoom
   const visible = (p: Point, margin: number) =>
     Math.abs(p.x - view.x) < view.width / (2 * z) + margin &&

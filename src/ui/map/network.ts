@@ -46,7 +46,7 @@ export function drawZones(ctx: Context, game: Game, v: View, layers: Overlays) {
     }
     if (!v.lots) continue
     if (
-      !shading &&
+      (!shading || (zone.hub && v.layer === 'growth' && v.growthMetric === 'orders')) &&
       !thematic &&
       drawLandmark(ctx, zone, z, zone.hub ? game.sim.dispatch.report(zone.id).queued : 0)
     )
