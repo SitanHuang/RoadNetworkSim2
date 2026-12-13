@@ -1,3 +1,4 @@
+import { InspectionHistory } from './inspection.ts'
 import { freightHit } from '../freight/render.ts'
 import { exportExtent, tradeMap } from './map/exports.ts'
 import { selectEntrance, accessHint } from '../transit/access-map.ts'
@@ -45,16 +46,7 @@ function setStructure(
 }
 
 export class Editor {
-  trail: {
-    selection: Selection
-    x: number
-    y: number
-    zoom: number
-    revision: number
-    scroll: number
-    approach?: number
-    intent: View['intent']
-  }[] = []
+  trail = new InspectionHistory()
   chainName = ''
   game: Game
   v: View
@@ -68,8 +60,14 @@ export class Editor {
   }
 
   tool(key: Tool, study?: View['stationWalk']) {
+    this.trail.clear()
+    this.open(key, study)
+    this.render()
+    if (key === 'search') el('query').focus()
+  }
+
+  open(key: Tool, study?: View['stationWalk']) {
     if (key !== 'transit') this.game.sim.transit.watch()
-    this.trail = []
     const v = this.v
     v.reset()
     if (key !== 'inspect' && key !== 'search') v.timeline = undefined
@@ -80,41 +78,17 @@ export class Editor {
     }
     el('tip').textContent = ''
     el('map').style.cursor = key === 'inspect' ? 'default' : 'crosshair'
-    this.render()
-    if (key === 'search') el('query').focus()
   }
 
   back() {
-    const prev = this.trail.pop()
-    if (!prev) return
-    const { revision, scroll, ...view } = prev
-    if (revision !== this.game.revision) {
-      this.tool('inspect')
-      return
-    }
-    this.v.reset()
-    Object.assign(this.v, view)
-    this.render()
-    el('panel').scrollTop = scroll
+    this.trail.back(this.render)
   }
 
   inspect(hit?: Selection, focus = false) {
     const v = this.v,
       c = this.game.city
-    if (focus && v.selection) {
-      const { selection, x, y, zoom, approach, intent } = v
-      this.trail.push({
-        selection,
-        x,
-        y,
-        zoom,
-        approach,
-        intent,
-        revision: this.game.revision,
-        scroll: el('panel').scrollTop,
-      })
-      if (this.trail.length > 32) this.trail.shift()
-    } else this.trail = []
+    if (!focus) this.trail.clear()
+    this.game.sim.transit.watch()
     v.reset()
     v.tool = 'inspect'
     if (hit && hit.type !== 'road') v.timeline = undefined
@@ -123,8 +97,10 @@ export class Editor {
     el('map').style.cursor = 'default'
     if (hit && focus) {
       let p
-      if (hit.type === 'car') p = v.locate(this.game, this.game.sim.cars.get(hit.id)!)
-      else if (hit.type === 'road') {
+      if (hit.type === 'car') {
+        const car = this.game.sim.cars.get(hit.id)
+        if (car) p = v.locate(this.game, car)
+      } else if (hit.type === 'road') {
         const r = c.roads.find((r) => r.id === hit.id)!
         p = at(r.points, length(r.points) / 2)
       } else if (hit.type === 'zone') {
@@ -267,6 +243,7 @@ export class Editor {
     }
     switch (v.tool) {
       case 'districts':
+        if (!v.boundary) this.trail.clear()
         districtClick(game, v, p)
         el('panel').scrollTop = 0
         break
@@ -292,6 +269,7 @@ export class Editor {
         }
         return
       case 'transit':
+        if (!v.stationWalk) this.trail.clear()
         if (v.stationWalk) selectEntrance(game, v, p)
         else transitClick(game, v, p)
         break
@@ -321,6 +299,7 @@ export class Editor {
         const terminal =
           game.sim.hubs.length && freightHit(game.sim.dispatch, v, game.sim.time + v.fraction, p)
         if (terminal) return this.inspect({ type: 'zone', id: terminal })
+        this.trail.clear()
         const walker = walkerHit(game, v, p)
         const rider = transitWalkerHit(game, v, p)
         if (rider && (!walker || rider.distance <= walker.distance))

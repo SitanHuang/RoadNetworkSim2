@@ -46,6 +46,15 @@
       <div id="legend"></div>
     </main>
     <aside>
+      <button
+        id="inspection-back"
+        class="inspection-return"
+        data-action="previous"
+        aria-keyshortcuts="Backspace"
+        hidden
+      >
+        ← <span class="ell"></span><kbd>Backspace</kbd>
+      </button>
       <div id="panel"></div>
       <div id="summary"></div>
     </aside>
@@ -55,7 +64,18 @@
       ><span id="pace" title="Measured simulation speed over the last four seconds"></span
       ><span id="fps"></span>
     </footer>
-    <dialog><div id="modal"></div></dialog>
+    <dialog>
+      <button
+        id="report-back"
+        class="inspection-return"
+        data-action="previous-report"
+        aria-keyshortcuts="Backspace"
+        hidden
+      >
+        ← <span class="ell"></span><kbd>Backspace</kbd>
+      </button>
+      <div id="modal"></div>
+    </dialog>
     <input hidden id="open" type="file" accept=".json" />
     <input hidden id="image" type="file" accept="image/png,image/jpeg,image/webp" />
     <!-- checkpoints -->

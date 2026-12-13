@@ -21,6 +21,12 @@ Click the city name in the top left to open **City files**. Choose **New city…
 
 Press **Space** to pause, **F** to fit the network and **V** to return to selection. Drag with the middle button to pan while drawing. Use the wheel or pinch to zoom at the pointer. Hold **Shift** to constrain an angle or **Alt** to release snapping. Open **Help** to search the game wiki or press **F1** on the map for the current tool or selection. In Help, press **Ctrl+F** to search, use the arrow keys to select a result and press **Enter** to open it. **Esc** clears the search, then closes Help.
 
+## Linked reports
+
+In **Statistics**, click a road in **Queues by period**, then click a junction in the road report. Press **Backspace** once to return to the road and again to reopen **Statistics**. The **Back** button above each report names the previous panel. The map position, filters and place in the list are restored each time.
+
+To compare two places side by side, **Shift-click** a road or district name to open a floating report. To centre the map on a place while you read the same panel, right-click its name in the sidebar.
+
 ## Saves
 
 Open **City files** to search by city or snapshot name. Each city has its own list of versions, even if two cities have the same name. Select a version to see the date of the save, the day and time in the simulation, and the population and network counts.

@@ -196,10 +196,16 @@ export function bindShortcuts(
       if (key === 'enter' || key === 'escape') e.target.blur()
       return
     }
-    if (dialog.open) return
+    if (dialog.open) {
+      if (key === 'backspace' && !el('report-back').hidden) {
+        e.preventDefault()
+        execute('previous-report')
+      }
+      return
+    }
     if (e.ctrlKey || e.metaKey) {
       const cmd: Record<string, string> = {
-        s: 'save',
+        s: e.shiftKey ? 'files/named' : 'save',
         z: e.shiftKey ? 'redo' : 'undo',
         y: 'redo',
         f: 'tool/search',
@@ -214,6 +220,11 @@ export function bindShortcuts(
     if (key === ' ') {
       e.preventDefault()
       if (!e.repeat) execute('pause')
+      return
+    }
+    if (key === 'backspace' && !el('inspection-back').hidden) {
+      e.preventDefault()
+      editor.back()
       return
     }
     if (v.tool === 'districts') {
@@ -272,11 +283,6 @@ export function bindShortcuts(
       e.preventDefault()
       v.points.pop()
       render()
-      return
-    }
-    if (key === 'backspace' && v.tool === 'inspect' && v.selection && editor.trail.length) {
-      e.preventDefault()
-      editor.back()
       return
     }
     if (key === 'delete') execute('remove')

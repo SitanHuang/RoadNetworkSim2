@@ -1,0 +1,23 @@
+.inspection-return {
+  flex: none;
+  border: 0;
+  border-bottom: 1px solid var(--rule);
+  border-radius: 0;
+  color: var(--accent);
+  text-align: left;
+  padding: 5px 10px;
+}
+.inspection-return kbd {
+  color: var(--label);
+  font-size: 11px;
+}
+#report-back {
+  width: 100%;
+  height: 30px;
+  position: sticky;
+  top: 0;
+  z-index: 3;
+}
+#report-back:not([hidden]) + #modal .head {
+  top: 30px;
+}

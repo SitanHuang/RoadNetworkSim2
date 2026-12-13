@@ -188,7 +188,7 @@ export class SignalTiming {
         const observed = queueReadings(this.game, edge.id, this.minutes)
         const queue = observed ? (observed.queue / 6).toFixed(1) : '—'
         const missed = observed?.greens ? greenLabel(observed) : '—'
-        return `<tr data-signal="${node.id}" class="${node.id === selected ? 'timing-focus' : ''}"><td>${btn('node-id/' + node.id, esc(label), 'ref', 'Inspect junction ' + node.id + ' and close the draft')}</td><td>${edge.primary ? 'Main' : 'Cross'}</td>
+        return `<tr data-signal="${node.id}" class="${node.id === selected ? 'timing-focus' : ''}"><td>${btn('node-id/' + node.id, esc(label), 'ref', 'Inspect junction ' + node.id + '. Press Backspace to return to this draft.')}</td><td>${edge.primary ? 'Main' : 'Cross'}</td>
       <td>${Number(greenWindow(edge).duration.toFixed(1))}</td><td data-travel>${seconds.toFixed(1)}</td><td title="Time queued in vehicle-minutes · ${observed?.samples ?? 0} ten-second readings">${queue}</td><td title="${greenDefinition}">${missed}</td>${arrivalCell(observed)}<td>${current}</td>
       <td><input type="number" required min="0" step="1" max="${node.cycle - 1}" value="${this.offsets.get(node.id) ?? current}" aria-label="Offset at J${node.id}" data-field="timing/${node.id}" title="Increasing the offset advances the green at this junction, in seconds"></td></tr>`
       })

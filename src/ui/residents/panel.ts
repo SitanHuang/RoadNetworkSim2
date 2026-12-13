@@ -176,13 +176,14 @@ export function residentAction(
   dialog: HTMLDialogElement,
   show: (key: string, html: string) => void,
   render: () => void,
+  remember: () => void,
 ) {
   const [, action, arg] = command.split('/')
   const id = Number(arg)
   const book = game.sim.residents,
     p = book.people.get(id)
   if (action === 'place') {
-    dialog.close()
+    remember()
     editor.inspect({ type: 'zone', id }, true)
     return
   }
@@ -196,10 +197,10 @@ export function residentAction(
   const leg = p.active
   if (action === 'follow' && leg?.agent) {
     const type = agentType(leg)
-    dialog.close()
+    remember()
     v.zoom = Math.max(0.85, v.zoom)
     if (type === 'passenger') selectPassenger(game, v, leg.agent)
-    else editor.inspect({ id: leg.agent, type })
+    else editor.inspect({ id: leg.agent, type }, true)
     v.follow = true
     v.dirty = true
     render()

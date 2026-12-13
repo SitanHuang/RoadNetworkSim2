@@ -33,6 +33,10 @@ export interface Editor {
 
 const editors = new WeakMap<Game, Editor>()
 
+export function restoreEditing(game: Game, editor: Editor) {
+  editors.set(game, editor)
+}
+
 export function editing(game: Game) {
   let editor = editors.get(game)
   if (!editor) {
