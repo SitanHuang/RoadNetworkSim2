@@ -65,7 +65,7 @@ On a long line, the first departure at a distant stop can occur well after the f
 
 ### Beijing Line 2
 
-In **Beijing · Inner city**, change the headway of **2号线** from three minutes to two, then choose **Use previous layout**. Check the headways under **Service changes**. Compare 07:45–08:00 with 45 minutes of warm-up, a 30-minute limit and seed 1729.
+In **Beijing · Inner city**, change the headway of **2号线** from three minutes to two, then choose **Use previous layout**. Check the headways under **Service changes**. Compare 07:45–08:00 on Day 1 with 45 minutes of warm-up, a 30-minute limit and seed 1729.
 
 The [replay script](../scripts/headway-study.mjs) uses the initial populations before the opening half hour of growth, so the in-game results can differ. Run `node --experimental-strip-types scripts/headway-study.mjs 1729 45` for this trial. Both plans received 7,327 requests citywide.
 
@@ -86,7 +86,7 @@ With 30 minutes of warm-up the mean waits were 140.8 and 167.9 seconds. The firs
 
 ## Parking experiment
 
-Run `node --experimental-strip-types scripts/parking-trial.mjs` to compare a full day in Northmoor. Both plans use the same departures from midnight with seed 1729, no warm-up and a 60-minute limit. The fee in plan B is 5 per visit. At the default value of time, that adds 15 weighted minutes to parking away from home. In the game, pin the original layout, change **City → Mobility → Parking fee per visit**, then leave **Include walking and scheduled transit** selected and use a 1,440-minute window. The script uses the initial layout before the game’s opening half hour of development.
+Run `node --experimental-strip-types scripts/parking-trial.mjs` to compare a full day in Northmoor. Both plans use the same departures from midnight with seed 1729, no warm-up and a 60-minute limit. The fee in plan B is 5 per visit. At the default value of time, that adds 15 weighted minutes to parking away from home. In the game, pin the original layout, change **City → Mobility → Parking fee per visit**, then leave **Include walking and scheduled transit** selected and select Day 1 at midnight with a duration of 1,440 minutes, zero warm-up and a 60-minute trip limit. The script uses the initial layout before the game’s opening half hour of development.
 
 | Northmoor, 76,159 requests | Free parking | Fee of 5 |
 | --- | ---: | ---: |
@@ -103,9 +103,9 @@ In this run, walking accounted for the largest increase in trips. Transit choice
 
 ## Time window
 
-The departure window can span up to 1,440 minutes. In an all-mode trial both parking inventories start empty and arrival error estimates need four observations for a section. The warm-up defaults to five minutes and is shortened if it would extend before day one. Warm-up trips load the network and are excluded from the departure totals. They contribute to queue measurements while they remain on the road during the reporting period. [FHWA Traffic Analysis Toolbox, volume III, appendix C](https://ops.fhwa.dot.gov/trafficanalysistools/tat_vol3/sectapp_c.htm) discusses choosing a warm-up from the time needed for network loading. A large network may need a longer interval.
+In **Compare plans**, **Simulation duration** defaults to 1,440 minutes (24 hours) from midnight on the current simulation day. On Day 1, Day 2 is selected so that warm-up can begin at 23:00 on Day 1. The measured period excludes warm-up and any additional time for the last trips to finish. In an all-mode trial both parking inventories start empty and arrival error estimates need four observations for a section. The warm-up defaults to 60 minutes in the game and is shortened if it would extend before day one. Warm-up trips load the network and are excluded from the departure totals. They contribute to queue measurements while they remain on the road during the reporting period. [FHWA Traffic Analysis Toolbox, volume III, appendix C](https://ops.fhwa.dot.gov/trafficanalysistools/tat_vol3/sectapp_c.htm) discusses choosing a warm-up from the time needed for network loading. A large network may need a longer interval.
 
-All requests within the selected departure window are counted, including those still waiting for space. Each request has its own deadline, by default 30 minutes from its scheduled start. Background demand continues beyond the window while the measured trips are followed, so the final departures encounter traffic too.
+All requests within the selected departure window are counted, including those still waiting for space. Each request has its own deadline, which defaults to 90 minutes after its scheduled start in the game. Background demand continues beyond the window while the measured trips are followed, so the final departures encounter traffic too.
 
 ## Measures
 
@@ -139,7 +139,7 @@ In the [short approach test](../test/experiment.test.ts), a 46 m section ends at
 
 ### Roosevelt Road
 
-Open Chicago at 18:30 on Friday. Under **Statistics → 1h → Missed greens**, inspect junction 3275 on W Roosevelt Rd. Change **Main share** from 50% to 60%. In **Statistics → Compare plans**, select **Use previous layout**. Clear **Include walking and scheduled transit** for the roads-only trial. Run a 15-minute comparison with a five-minute warm-up and a 30-minute deadline. Both plans start with empty roads at 18:25, so the result can differ from the live Friday queues.
+Open Chicago at 18:30 on Friday. Under **Statistics → 1h → Missed greens**, inspect junction 3275 on W Roosevelt Rd. Change **Main share** from 50% to 60%. In **Statistics → Compare plans**, select **Use previous layout**. Clear **Include walking and scheduled transit** for the roads-only trial. Set the start to Day 1 at 18:30 and run a 15-minute comparison with a five-minute warm-up and a 30-minute deadline. Both plans start with empty roads at 18:25, so the result can differ from the live Friday queues.
 
 | Seed | Requests | Misses A | Misses B | Queue A (veh·min) | Queue B (veh·min) | Citywide capped mean B − A (s) |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -155,7 +155,7 @@ node --experimental-strip-types scripts/green-plans.mjs 1729 1730 1731
 
 ## Fuchengmen footbridge
 
-In **Beijing · Inner city**, build the [footbridge to 阜成门](walking.md#footbridge-trial-at-阜成门) from (15250, 11709) to the station entrance. Select **Statistics → Compare plans → Use previous layout**, then leave **Include walking and scheduled transit** selected. Set the start to 07:45 and the seed to 7331. Keep the 15-minute window, five-minute warm-up and 30-minute limit. Select 月坛北里 in the origin list to compare trips on foot with those by metro.
+In **Beijing · Inner city**, build the [footbridge to 阜成门](walking.md#footbridge-trial-at-阜成门) from (15250, 11709) to the station entrance. Select **Statistics → Compare plans → Use previous layout**, then leave **Include walking and scheduled transit** selected. Set the start to Day 1 at 07:45 and the seed to 7331. Select a 15-minute duration, five-minute warm-up and 30-minute limit. Select 月坛北里 in the origin list to compare trips on foot with those by metro.
 
 The citywide figures below were measured at revision `22fc5ca` with the [replay script](../scripts/footbridge-plans.mjs), the initial zone populations and a demand multiplier of 0.55. The city in the game has already grown for 30 minutes by the time it opens at 07:45, so the requests in a new game can differ from those in the table.
 
