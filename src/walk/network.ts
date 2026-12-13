@@ -3,12 +3,12 @@ import type { City, Point, Road, Zone } from '../core/model.ts'
 import type { Driveway } from '../core/frontage.ts'
 import { at, center, distance, inside, length, mix, project } from '../core/geometry.ts'
 import { bounds, SpatialIndex } from '../core/space.ts'
-import { OpenSet } from '../core/search.ts'
+import { WalkSearch } from './search.ts'
 import { dryConnection } from '../terrain/model.ts'
 import type { WalkRoute } from './model.ts'
 
 type Segment = { a: Point; b: Point }
-type Vertex = { id: number; p: Point; links: { to: Vertex; metres: number }[] }
+type Vertex = { id: number; p: Point }
 type Link = { a: Vertex; b: Vertex }
 type Anchor = { link: Link; point: Point; gap: number }
 type Arm = {
@@ -42,13 +42,6 @@ function intersects(a: Point, b: Point, c: Point, d: Point) {
     side(a, b, c) * side(a, b, d) <= 0 &&
     side(c, d, a) * side(c, d, b) <= 0
   )
-}
-
-function join(a: Vertex, b: Vertex) {
-  if (a === b) return
-  const metres = distance(a.p, b.p)
-  a.links.push({ to: b, metres })
-  b.links.push({ to: a, metres })
 }
 
 function tangent(a: Point, b: Point) {
@@ -97,14 +90,15 @@ export class WalkNetwork {
   private entrances = new Map<string, Anchor[]>()
   private nodes: Vertex[] = []
   private stripes: (Segment & { arm: number })[] = []
-  private open?: OpenSet
+  private links: number[][] = []
+  private search?: WalkSearch
 
   constructor(city: City) {
     this.city = city
   }
 
   get crossings() {
-    this.open ??= this.build()
+    this.search ??= this.build()
     return this.stripes
   }
 
@@ -198,14 +192,21 @@ export class WalkNetwork {
   }
 
   private vertex(p: Point) {
-    const node: Vertex = { id: this.nodes.length, p, links: [] }
+    const node: Vertex = { id: this.nodes.length, p }
     this.nodes.push(node)
+    this.links.push([])
     return node
+  }
+
+  private join(a: Vertex, b: Vertex) {
+    if (a === b) return
+    this.links[a.id].push(b.id)
+    this.links[b.id].push(a.id)
   }
 
   private connect(a: Vertex, b: Vertex) {
     if (!this.clear(a.p, b.p)) return
-    join(a, b)
+    this.join(a, b)
     this.index.insert({ a, b }, bounds([a.p, b.p]))
   }
 
@@ -218,7 +219,7 @@ export class WalkNetwork {
       const count = bridge ? 1 : Math.max(1, Math.ceil(distance(a, b) / 40))
       for (let j = 1; j <= count; j++) {
         const node = this.vertex(j === count ? b : mix(a, b, j / count))
-        if (bridge) join(previous, node)
+        if (bridge) this.join(previous, node)
         else this.connect(previous, node)
         previous = node
       }
@@ -282,7 +283,7 @@ export class WalkNetwork {
           to = arm.right
         if (!from || !to) continue
         if (this.clear(from.p, to.p)) {
-          join(from, to)
+          this.join(from, to)
           if (arms.length > 1) this.stripes.push({ arm: arm.edge, a: from.p, b: to.p })
         }
         if (arms.length === 1) continue
@@ -310,12 +311,14 @@ export class WalkNetwork {
       ] as const)
         for (const { link, point } of anchors) {
           const target = this.vertex(point)
-          join(node, target)
-          join(target, link.a)
-          join(target, link.b)
+          this.join(node, target)
+          this.join(target, link.a)
+          this.join(target, link.b)
         }
     }
-    return new OpenSet(this.nodes.length)
+    const search = new WalkSearch(this.nodes, this.links)
+    this.links = []
+    return search
   }
 
   approachPoint(zone: Zone | Point, stop: Point): Point {
@@ -332,9 +335,9 @@ export class WalkNetwork {
   // Distances to the nearest destination are computed once for the whole
   // catchment. Only reached vertices are retained so the heap can be reused.
   distancesTo(destinations: Point[], limit: number) {
-    const open = (this.open ??= this.build())
+    const search = (this.search ??= this.build())
+    const { open } = search
     open.reset()
-    const distances = new Map<number, number>()
     const ends = destinations.map((p) => ({ p, anchors: this.access(p) }))
     for (const { anchors } of ends)
       for (const { link, gap, point } of anchors)
@@ -342,15 +345,7 @@ export class WalkNetwork {
           const cost = gap + distance(point, v.p)
           if (cost <= limit && cost < open.cost[v.id]) open.offer(v.id, cost, 0, -1)
         }
-    while (open.size) {
-      const id = open.pop()
-      const cost = open.cost[id]
-      distances.set(id, cost)
-      for (const { to, metres } of this.nodes[id].links) {
-        const next = cost + metres
-        if (next <= limit && next < open.cost[to.id]) open.offer(to.id, next, 0, id)
-      }
-    }
+    const distances = search.catchment(limit)
     const area = bounds(destinations, limit)
     return (start: Point) => {
       if (
@@ -392,7 +387,8 @@ export class WalkNetwork {
     const gap = distance(a, b)
     if (gap > limit) return
     if (!gap) return route([a, b])
-    const open = (this.open ??= this.build())
+    const search = (this.search ??= this.build())
+    const { open } = search
     const entrances = this.access(a),
       exits = this.access(b)
     if (!entrances.length || !exits.length)
@@ -405,8 +401,7 @@ export class WalkNetwork {
     open.reset()
     const starts = new Map<number, Point>()
     const targets = new Map<number, { cost: number; point: Point }>()
-    let best = limit,
-      end = -1
+    let best = limit
     let shared: Point[] | undefined
     for (const start of entrances) {
       const { link, point, gap } = start
@@ -431,21 +426,7 @@ export class WalkNetwork {
         const cost = gap + distance(point, v.p)
         if (cost < (targets.get(v.id)?.cost ?? Infinity)) targets.set(v.id, { cost, point })
       }
-    while (open.size) {
-      const id = open.pop(),
-        current = this.nodes[id],
-        cost = open.cost[id]
-      if (cost + distance(current.p, b) > best) break
-      const result = cost + (targets.get(id)?.cost ?? Infinity)
-      if (result < best || (result === best && !shared)) {
-        best = result
-        end = id
-      }
-      for (const { to, metres } of current.links) {
-        const next = cost + metres
-        if (next < open.cost[to.id] && next <= best) open.offer(to.id, next, distance(to.p, b), id)
-      }
-    }
+    const end = search.find(b, targets, best, !!shared)
     if (end < 0) return shared && route(shared)
     const points = [b, targets.get(end)!.point]
     for (let i = end; i !== -1; i = open.parent[i]) {

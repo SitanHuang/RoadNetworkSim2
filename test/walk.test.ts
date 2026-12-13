@@ -19,6 +19,7 @@ test('nearby entrances are separated by a motorway until a footbridge is built',
   addRoad(c, [p(0, -1000), p(0, 1000)], 'highway')
   assert.ok(!new WalkNetwork(c).route(p(-60), p(60), 220))
   c.walk = { enabled: false, paths: [path(false)] }
+  assert.equal(new WalkNetwork(c).route(p(-60), p(60), Infinity), undefined)
   assert.ok(!new WalkNetwork(c).route(p(-60), p(60), 220))
   c.walk.paths[0].bridge = true
   const net = new WalkNetwork(c)
@@ -69,4 +70,15 @@ test('a district reaches an entrance from its near side while a stop beyond reac
   }
   assert.ok(net.approach(zone, p(650, 200), 400))
   assert.ok(!net.approach(zone, p(1050, 200), 400))
+})
+
+test('a diagonal footpath remains reachable at its reported length', () => {
+  const city = emptyCity()
+  const a = p(0),
+    b = p(6, 10)
+  city.walk = { enabled: true, paths: [{ ...path(false), points: [a, p(3, 5), b] }] }
+  const net = new WalkNetwork(city)
+  const walk = net.route(a, b, 20)!
+  assert.deepEqual(net.route(a, b, walk.metres), walk)
+  assert.equal(net.route(a, b, walk.metres - 0.0001), undefined)
 })

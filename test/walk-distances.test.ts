@@ -34,3 +34,20 @@ test('an off-network destination can be reached on foot unless a motorway blocks
   assert.equal(nearest({ x: 600, y: -120 }), Infinity)
   assert.equal(nearest({ x: 600, y: 200 }), 80)
 })
+
+test('alternating exits, route limits and catchments do not carry destinations between searches', () => {
+  const foot = new WalkNetwork(corridor())
+  const start = { x: 10, y: 5 }
+  const near = { x: 125, y: 5 }
+  const far = { x: 1150, y: 5 }
+  const fromFar = foot.distancesTo([far], 1200)
+  for (const target of [near, far, near, far]) {
+    const metres = target.x - start.x
+    assert.equal(foot.route(start, target, metres - 0.01), undefined)
+    const walk = foot.route(start, target, metres)!
+    assert.ok(Math.abs(walk.metres - metres) < 1e-7)
+    assert.deepEqual(walk.points.at(-1), target)
+    assert.ok(Math.abs(foot.distancesTo([target], metres + 0.01)(start) - metres) < 1e-7)
+    assert.ok(Math.abs(fromFar(start) - (far.x - start.x)) < 1e-7)
+  }
+})
