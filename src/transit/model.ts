@@ -69,6 +69,8 @@ export interface Leg {
 }
 
 export interface Journey {
+  /** Additional weighted seconds for variation in running time. */
+  reliability?: number
   legs: Leg[]
   egress: number
   parkingNode?: number
@@ -113,6 +115,8 @@ export interface ServiceRun {
   signal?: 'approach' | 'release'
   since: number
   until: number
+  /** Predicted arrival at departure, before any signal holds. */
+  expectedArrival?: number
   /** Scheduled departure from the first station of this circuit. */
   slot?: number
   /** Stop departure times as planned when this run or circuit was dispatched. */
@@ -124,6 +128,8 @@ export interface ServiceRun {
 }
 
 export interface Counts {
+  /** Variance in seconds squared, indexed by signed section number from one. */
+  variance?: Record<number, number>
   boarded: number
   denied: number
   wait: number
@@ -168,6 +174,8 @@ export interface TransitTotals {
 export type Sample = { time: number; boarded: number; waiting: number; denied: number }
 
 export interface TransitState {
+  /** Recent running time errors by signed line ID and section index. */
+  runningErrors?: Record<number, number[][]>
   markets?: Record<number, MarketReport[]>
   observations?: Survey[]
   boardings?: BoardingHistory

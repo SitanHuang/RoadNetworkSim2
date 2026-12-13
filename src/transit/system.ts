@@ -1,3 +1,5 @@
+import { chooseLocal, type LocalTravel } from '../mobility/choice.ts'
+import { parkedUntil } from '../mobility/model.ts'
 import { DrivewayForecast } from '../core/driveway-forecast.ts'
 import { releaseMinutes } from '../events/profile.ts'
 import { expireBoardings } from './boarding.ts'
@@ -9,7 +11,7 @@ import type { Demand, Trip, Random } from '../core/demand.ts'
 import type { JourneyLog } from '../core/district-trips.ts'
 import type { Graph } from '../core/routes.ts'
 import { counts, initialState, loseRider } from './model.ts'
-import type { TransitState, TransitFrame, Rider } from './model.ts'
+import type { TransitState, TransitFrame, Rider, Journey } from './model.ts'
 import { TransitNetwork } from './network.ts'
 import { ServiceOperations } from './operations.ts'
 import { reconcile, type Relocate } from './reconcile.ts'
@@ -17,15 +19,6 @@ import { transitFrame } from './frame.ts'
 import { beginSurvey, minuteSurvey, observeChoice } from './survey.ts'
 import { planJourney, modeChoice } from './planner.ts'
 import { passenger } from './walking.ts'
-
-const stayHours: Record<string, number> = {
-  Work: 9,
-  Shift: 8,
-  School: 7,
-  Match: 3,
-  Event: 3,
-  Flight: 12,
-}
 
 // Keep the chosen mode through the final walk, even if an earlier service
 // has since been removed. Older saves only identify the lines.
@@ -55,6 +48,10 @@ export class TransitSystem {
     this.city = city
     this.network = new TransitNetwork(city, graph)
     this.restore()
+  }
+
+  get lineCounts() {
+    return this.preview?.counts ?? this.state.counts
   }
 
   restore(state?: TransitState) {
@@ -90,14 +87,37 @@ export class TransitSystem {
     this.occupied[stop] = (this.occupied[stop] ?? 0) + amount
   }
 
-  assign(trips: Trip[], rng: Random, pending?: readonly Trip[], demand?: Demand) {
-    if (!trips.length || (!this.network.patterns.size && !trips.some((t) => t.commute || t.market)))
+  assign(
+    trips: Trip[],
+    rng: Random,
+    pending?: readonly Trip[],
+    demand?: Demand,
+    local?: LocalTravel,
+  ) {
+    if (
+      !trips.length ||
+      (!local && !this.network.patterns.size && !trips.some((t) => t.commute || t.market))
+    )
       return trips
     const { state, network } = this
     this.cached = undefined
     const road: Trip[] = []
     const examined = new Set<number>()
     const waits = pending?.length ? new DrivewayForecast(pending) : undefined
+    function recordProposal(
+      time: number,
+      proposal: Journey | undefined,
+      driving: number,
+      chosen: boolean,
+      entryDelay?: number,
+      inbound?: boolean,
+    ) {
+      const survey = (state.survey ??= beginSurvey(time))
+      if (!survey.requests) survey.start = time
+      for (const record of [survey, minuteSurvey(state, time)])
+        observeChoice(record, examined, proposal, driving, chosen, entryDelay, inbound)
+    }
+
     for (let trip of trips) {
       if (
         (trip.vehicle && trip.vehicle !== 'car' && trip.vehicle !== 'taxi') ||
@@ -112,6 +132,43 @@ export class TransitSystem {
         road.push({ ...trip, vehicle: commute.mode })
         continue
       }
+      const trial = trip.trial?.passenger
+      const preferences = trial?.preferences ?? rng
+      if (
+        local &&
+        !commute &&
+        !trip.vehicle &&
+        !trip.market &&
+        trip.source > 0 &&
+        trip.destination > 0
+      ) {
+        network.refresh(trip.start)
+        examined.clear()
+        const decision = chooseLocal(
+          local,
+          network,
+          state,
+          this.occupied,
+          trip,
+          preferences,
+          examined,
+          waits,
+        )
+        if (decision) {
+          if (decision.road) road.push(decision.road)
+          if (network.patterns.size && !decision.service) {
+            recordProposal(
+              trip.start,
+              decision.proposal,
+              decision.drive?.driving ?? Infinity,
+              !!decision.chosen,
+              decision.drive?.entryDelay,
+            )
+          }
+          if (decision.chosen) this.beginJourney(trip, decision.chosen, road)
+          continue
+        }
+      }
       const fallback: Trip = commute ? { ...trip, vehicle: 'taxi' } : trip
       if (!network.patterns.size && !trip.market) {
         road.push(fallback)
@@ -119,8 +176,6 @@ export class TransitSystem {
       }
       network.refresh(trip.start)
       examined.clear()
-      const trial = trip.trial?.passenger
-      const preferences = trial?.preferences ?? rng
       const regional =
         trip.market && demand
           ? chooseConnection(
@@ -149,63 +204,65 @@ export class TransitSystem {
         regional || commute
           ? !!itinerary
           : choice !== undefined && preferences.draw() < choice.probability
-      const survey = (state.survey ??= beginSurvey(trip.start))
-      if (!survey.requests) survey.start = trip.start
-      for (const record of [survey, minuteSurvey(state, trip.start)])
-        observeChoice(
-          record,
-          examined,
-          regional?.proposal ?? itinerary,
-          regional?.drive ?? choice?.driving ?? Infinity,
-          chosen,
-          choice?.entryDelay,
-          regional?.inboundBoundary ?? trip.boundary?.inbound,
-        )
+      recordProposal(
+        trip.start,
+        regional?.proposal ?? itinerary,
+        regional?.drive ?? choice?.driving ?? Infinity,
+        chosen,
+        choice?.entryDelay,
+        regional?.inboundBoundary ?? trip.boundary?.inbound,
+      )
       if (!itinerary || !chosen) {
         road.push(regional?.trip ?? fallback)
         continue
       }
-      const { source, destination, purpose, start } = trip
-      const r: Rider = {
-        ...itinerary,
-        id: state.next++,
-        leg: 0,
-        source,
-        destination,
-        purpose,
-        start,
-        ready: start,
-        wait: 0,
-        drive: 0,
-      }
-      if (trip.boundary) r.boundary = trip.boundary
-      if (trip.market) {
-        r.market = trip.market
-        r.marketLink = trip.marketLink
-      }
-      if (trip.fixture) r.fixture = trip.fixture
-      r.districtMode = riderMode(r, network)
-      if (trial) {
-        trial.choose(r.parkingNode ? 'parkRide' : r.districtMode)
-        r.finishTrial = trial.finish
-      }
-      if (trip.entry) r.entry = trip.entry
-      if (trip.exit) r.exit = trip.exit
-      state.totals.chosen++
-      if (r.parkingNode || r.pickup) state.totals.drive++
-      if (r.parkingNode) {
-        state.driving[r.id] = r
-        this.reserve(r, 1)
-        road.push({
-          ...trip,
-          vehicle: 'car',
-          parkRide: r.id,
-          target: r.parkingNode,
-          exit: undefined,
-        })
-      } else this.operations.approach(r, start)
+      this.beginJourney(trip, itinerary, road)
     }
     return road
+  }
+
+  private beginJourney(trip: Trip, itinerary: Journey, road: Trip[]) {
+    const { state, network } = this
+    const trial = trip.trial?.passenger
+    const { source, destination, purpose, start } = trip
+    const r: Rider = {
+      ...itinerary,
+      id: state.next++,
+      leg: 0,
+      source,
+      destination,
+      purpose,
+      start,
+      ready: start,
+      wait: 0,
+      drive: 0,
+    }
+    if (trip.boundary) r.boundary = trip.boundary
+    if (trip.market) {
+      r.market = trip.market
+      r.marketLink = trip.marketLink
+    }
+    if (trip.fixture) r.fixture = trip.fixture
+    r.districtMode = riderMode(r, network)
+    if (trial) {
+      trial.choose(r.parkingNode ? 'parkRide' : r.districtMode)
+      r.finishTrial = trial.finish
+    }
+    if (trip.entry) r.entry = trip.entry
+    if (trip.exit) r.exit = trip.exit
+    state.totals.chosen++
+    if (r.parkingNode || r.pickup) state.totals.drive++
+    if (r.parkingNode) {
+      state.driving[r.id] = r
+      this.reserve(r, 1)
+      road.push({
+        ...trip,
+        vehicle: 'car',
+        parkRide: r.id,
+        target: r.parkingNode,
+        exit: undefined,
+      })
+    } else this.operations.approach(r, start)
   }
 
   // A bus can enter its next stop only after the corresponding road agent arrives.
@@ -250,7 +307,7 @@ export class TransitSystem {
         rider.parkedUntil =
           rider.purpose === 'Work' && rider.source > 0 && rider.destination > 0
             ? (Math.floor(time / 86400) + 1) * 86400
-            : time + 3600 * (stayHours[rider.purpose] ?? 2)
+            : parkedUntil(rider, time)
         // Leave time to return by transit even for spectators who park
         // early and stay until the last group leaves the stadium.
         if (rider.fixture)

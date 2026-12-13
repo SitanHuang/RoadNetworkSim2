@@ -104,6 +104,7 @@ self.onmessage = ({ data }: MessageEvent<Request>) => {
         frame.walk.ids.buffer as ArrayBuffer,
       ]
       if (frame.links) buffers.push(frame.links.buffer as ArrayBuffer)
+      if (frame.mobility) buffers.push(frame.mobility.buffer as ArrayBuffer)
       scope.postMessage({ type: 'frame', revision, frame }, buffers)
       break
     }

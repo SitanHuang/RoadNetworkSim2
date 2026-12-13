@@ -24,7 +24,17 @@ export class Random {
 }
 
 export type TravelMode =
-  'road' | 'walk' | 'scheduledBus' | 'metro' | 'rail' | 'mixed' | 'parkRide' | 'unavailable'
+  | 'car'
+  | 'taxi'
+  | 'unserved'
+  | 'road'
+  | 'walk'
+  | 'scheduledBus'
+  | 'metro'
+  | 'rail'
+  | 'mixed'
+  | 'parkRide'
+  | 'unavailable'
 
 // Only paired experiments supply these callbacks. A missing arrival means
 // that the journey failed before the traveller reached the destination.
@@ -51,6 +61,7 @@ export interface Trip {
     vehicleDraw?: number
     passenger?: PassengerTrial
   }
+  holdsParking?: boolean
   vehicle?: VehicleKind
   busRun?: number
   parkRide?: number

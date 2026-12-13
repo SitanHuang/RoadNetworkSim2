@@ -117,6 +117,7 @@ export class FrameWriter {
       changed,
       removed,
       links,
+      mobility: links ? sim.mobility.frame(reset) : undefined,
       growth,
       history,
       districtTrips,
@@ -171,6 +172,7 @@ export function applyFrame(game: Game, frame: Frame) {
   sim.pending = frame.pending
   sim.displaced = frame.displaced
   sim.commutes.counts = frame.commuteCounts
+  if (frame.mobility) sim.mobility.display(frame.mobility, frame.reset)
   if (frame.matchCounts) sim.matches.display(frame.matchCounts)
   if (frame.reset) sim.cars.clear()
   for (const id of frame.removed) sim.cars.delete(id)

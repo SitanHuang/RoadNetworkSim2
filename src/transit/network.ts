@@ -25,6 +25,10 @@ export function roadTime(graph: Graph, path: number[], cap = Infinity) {
   return pathTime(graph, path, { cap })
 }
 
+export function busRunningTime(graph: Graph, path: number[]) {
+  return roadTime(graph, path, 50 / 3.6)
+}
+
 export type Pattern = {
   line: Line
   direction: Direction
@@ -65,7 +69,7 @@ export function circuit(p: Pick<Pattern, 'line' | 'duration'>) {
 function runningTimes(graph: Graph, p: Pattern) {
   const { line } = p
   const duration =
-    line.mode === 'bus' ? p.paths.map((path) => roadTime(graph, path, 50 / 3.6)) : p.duration
+    line.mode === 'bus' ? p.paths.map((path) => busRunningTime(graph, path)) : p.duration
   const cycle = line.loop ? circuit({ line, duration }) : undefined
   const dwell = line.dwell + (cycle ? cycle.recovery / duration.length : 0)
   const offsets = [0]
@@ -75,6 +79,7 @@ function runningTimes(graph: Graph, p: Pattern) {
 }
 
 export class TransitNetwork {
+  readonly city: City
   graph: Graph
   foot: WalkNetwork
   lines = new Map<number, Line>()
@@ -96,6 +101,7 @@ export class TransitNetwork {
   private refreshed = -Infinity
 
   constructor(city: City, graph: Graph, foot = new WalkNetwork(city)) {
+    this.city = city
     this.foot = foot
     this.graph = graph
     const plan = city.transit

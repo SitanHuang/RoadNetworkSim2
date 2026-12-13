@@ -4,6 +4,9 @@ import type { Comparison, ModeChange } from './outcomes.ts'
 
 const label: Record<TravelMode, string> = {
   road: 'Road',
+  car: 'Private car',
+  taxi: 'Taxi',
+  unserved: 'No usable mode',
   unavailable: 'No endpoint',
   walk: 'Walk',
   scheduledBus: 'Bus',
@@ -67,5 +70,5 @@ export function modeResults(result: Comparison, selected?: number) {
   return `<section class="trial-modes"><div class="row"><h3>Mode choice by origin</h3>
     <select data-field="trial-origin" aria-label="Origin in comparison" title="Origins with the most switches come first"><option value="">All origins</option>${options.join('')}</select></div>
     <div id="trial-mode-results">${modeRows(result, selected)}</div>
-    <p>Each request counts once, even after a missed deadline. Bus covers scheduled services. Road includes taxis and freight. Transit times include access, waiting, transfers and the final walk. An unserved trip counts as ${result.limit} minutes.</p></section>`
+    <p>Each request counts once, even after a missed deadline. Bus covers scheduled services. Road covers freight and any road trips outside the local choice model. No usable mode means that all options were unavailable at departure. Transit times include access, waiting, transfers and the final walk. An unserved trip counts as ${result.limit} minutes.</p></section>`
 }

@@ -40,6 +40,11 @@ export function reconcile(
       delete state.lastCall[old.id]
       delete state.lastCall[-old.id]
     }
+    if (cancelled.has(old.id)) {
+      delete state.counts[old.id]?.variance
+      delete state.runningErrors?.[old.id]
+      delete state.runningErrors?.[-old.id]
+    }
     if (!line) {
       delete state.counts[old.id]
       delete state.activity[old.id]
@@ -69,6 +74,7 @@ export function reconcile(
         const fraction = Math.min(1, (state.now - run.since) / (run.until - run.since))
         run.since = state.now - fraction * seconds
         run.until = run.since + seconds
+        delete run.expectedArrival
       }
     }
     return true

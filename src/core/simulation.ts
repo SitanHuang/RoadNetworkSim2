@@ -9,6 +9,8 @@ import { MatchVisits } from '../events/visits.ts'
 import { congestion, roadTime } from './travel-time.ts'
 import { RoadMix } from './road-mix.ts'
 import { RoadSamples } from './road-samples.ts'
+import { MobilityState } from '../mobility/state.ts'
+import { parkedUntil } from '../mobility/model.ts'
 import { Walking } from '../walk/system.ts'
 import { RightOfWay } from '../junctions/priority.ts'
 import { risk, cause, baseline } from './incidents.ts'
@@ -46,6 +48,7 @@ export class Simulation {
   demand: Demand
   transit: TransitSystem
   walk: Walking
+  readonly mobility = new MobilityState()
   rng: Random
   conditions = { rain: 0, frequency: 1 }
   incidents: IncidentLog = { next: 1, active: [], past: [], exposure: 0 }
@@ -95,6 +98,7 @@ export class Simulation {
     this.hazards = new Random(seed ^ 0x1a5d328)
     this.incidents.exposure = -Math.log(1 - this.hazards.draw())
     this.tick = Math.round(start / dt)
+    this.mobility.step(this.time)
     this.laneStats = new LaneStats(this.tick % perMinute !== 0)
     this.signals = new ActuatedSignals(this.graph, this.time)
     this.history = new History(this.time)
@@ -198,6 +202,9 @@ export class Simulation {
   observeTrip?: (trip: Trip, arrival: number | undefined) => void
 
   private finish(car: Car) {
+    if (car.holdsParking && this.mobility.release(car.destination)) {
+      this.mobility.reserve(car.destination, parkedUntil(car, this.time + dt))
+    }
     this.observeTrip?.(car, this.time + dt)
     this.transit.finish(car, this.time + dt, true, this.journeys)
     if (car.busRun !== undefined || car.parkRide !== undefined) return
@@ -207,6 +214,7 @@ export class Simulation {
   }
 
   private fail(trip: Trip, reason: Reason) {
+    if (trip.holdsParking) this.mobility.release(trip.destination)
     this.observeTrip?.(trip, undefined)
     this.transit.finish(trip, this.time, false)
     if (trip.busRun !== undefined || trip.parkRide !== undefined) return
@@ -463,8 +471,12 @@ export class Simulation {
   }
 
   private assignModes(requests: Trip[]) {
-    const remaining = this.walk.assign(requests, this.rng)
-    this.pending.push(...this.transit.assign(remaining, this.rng, this.pending, this.demand))
+    if (!requests.length) return
+    const local = this.transit.network.city.mobility
+      ? { walk: this.walk, mobility: this.mobility }
+      : undefined
+    const remaining = this.walk.assign(requests, this.rng, !!local)
+    this.pending.push(...this.transit.assign(remaining, this.rng, this.pending, this.demand, local))
   }
 
   step(scale = 1, controlled = false, demandMinute?: number) {
@@ -495,6 +507,7 @@ export class Simulation {
       this.transit.step(this.time, this.pending, log)
     }
     if (this.tick % admissionTicks === 0) {
+      this.mobility.step(this.time)
       if (!controlled) {
         const fresh = this.demand.generate(
           this.time,
@@ -565,6 +578,7 @@ export class Simulation {
     this.commutes.replace(city)
     const { relocate, restoreCar } = relocation(previous, this.graph, this.traffic)
     this.transit.replace(city, this.graph, relocate)
+    this.mobility.replace(city)
     this.walk.replace(city, this.transit.network.foot)
     const events = this.demand.events
     const attendance = this.demand.calendar.attendance
@@ -684,6 +698,7 @@ export class Simulation {
       roadSamples: this.roadSamples.save(),
       signalQueues: this.signalQueues.save(),
       laneStats: this.laneStats.save(),
+      mobility: this.mobility.save(),
       walk: this.walk.state,
       transit: this.transit.state,
       phases: this.signals.snapshot(),
@@ -718,6 +733,7 @@ export class Simulation {
     this.districtTrips = DistrictTrips.restore(this.time, state.districtTrips)
     this.entryHistory = EntryHistory.restore(this.time, state.entryHistory)
     this.transit.restore(state.transit)
+    this.mobility.restore(state.mobility)
     this.walk.restore(state.walk)
     this.pending = state.pending
     this.displaced = state.displaced ?? []

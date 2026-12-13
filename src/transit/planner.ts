@@ -4,9 +4,11 @@ import { roadTime } from '../core/travel-time.ts'
 import type { Random, Trip } from '../core/demand.ts'
 import type { Zone } from '../core/model.ts'
 import { bits } from '../core/vehicles.ts'
+import { feeSeconds } from '../mobility/model.ts'
 import { center, distance } from '../core/geometry.ts'
 import type { Journey, Leg, TransitFrame, TransitState } from './model.ts'
 import { accessCost, choiceScale } from './walk-cost.ts'
+import { addReliability, reliabilityWeight } from './reliability.ts'
 import { nextDeparture, walking } from './network.ts'
 import type { Pattern, TransitNetwork } from './network.ts'
 
@@ -19,6 +21,7 @@ type Inspection = {
 }
 type Label = {
   cost: number
+  reliability?: number
   arrival: number
   walk: number
   legs: TimedLeg[]
@@ -69,6 +72,7 @@ function drivingTime(network: TransitNetwork, trip: Trip, waits?: DrivewayForeca
   }
   if (!graph.nodes.has(origin) || !graph.nodes.has(target)) return option(Infinity)
   const path = graph.route(origin, target, 0, 0, 0, vehicle)
+  if (!path?.length && (entry || exit)) return option(Infinity)
   return option(path ? roadTime(graph, path) : Infinity, false, path)
 }
 
@@ -81,6 +85,7 @@ function parkingCost(network: TransitNetwork, trip: Trip) {
   if (trip.destination < 0) return 90
   const end = network.endpoint(trip.destination)
   if (!end || !('use' in end)) return 210
+  if (network.city.mobility) return districtParking(end) + feeSeconds(network.city, end)
   if (trip.purpose === 'Work' && end.use === 'housing') {
     const origin = network.endpoint(trip.source)
     if (origin && 'use' in origin && origin.use === 'office') return districtParking(origin)
@@ -88,7 +93,7 @@ function parkingCost(network: TransitNetwork, trip: Trip) {
   return districtParking(end)
 }
 
-function drivingEstimate(network: TransitNetwork, trip: Trip, waits?: DrivewayForecast) {
+export function drivingEstimate(network: TransitNetwork, trip: Trip, waits?: DrivewayForecast) {
   const { seconds, entryDelay } = drivingTime(network, trip, waits)
   return { driving: seconds + parkingCost(network, trip), entryDelay }
 }
@@ -148,7 +153,7 @@ function parkingOptions(
       { ...trip, target: node, exit: undefined },
       waits,
     )
-    if (!path) continue
+    if (!path?.length) continue
     // A district can have several entrances. Only the chosen curb or
     // destination junction establishes that the car has already arrived.
     if (trip.exit) {
@@ -221,6 +226,7 @@ function boarding(
   if (frame) leg.wait = wait + overflow
   return {
     cost: label.cost + pref.wait * (expected + overflow) + penalty,
+    reliability: label.reliability,
     arrival: scheduled + overflow,
     walk: 0,
     legs: [...label.legs, leg],
@@ -254,8 +260,10 @@ export function planJourney(
   rng?: Random,
   examined?: Set<number>,
   waits?: DrivewayForecast,
+  access?: Inspection['access'],
+  pref?: Preferences,
 ): Journey | undefined {
-  return search(network, state, occupied, trip, undefined, rng, examined, waits)
+  return search(network, state, occupied, trip, undefined, rng, examined, waits, access, pref)
 }
 
 export function inspectJourney(
@@ -278,9 +286,13 @@ function search(
   rng?: Random,
   examined?: Set<number>,
   waits?: DrivewayForecast,
+  access?: Inspection['access'],
+  supplied?: Preferences,
 ): PlannedJourney | undefined {
+  const mode = access ?? inspection?.access
   const { boundary } = trip
   const inbound = boundary?.inbound ? boundary : undefined
+  if (inbound && mode === 'park') return
   const outbound = boundary?.inbound ? undefined : boundary
   if (boundary) {
     const line = network.lines.get(boundary.line)
@@ -292,14 +304,13 @@ function search(
   const exits = returnCar || outbound ? undefined : network.walkRoutes(trip.destination, trip.exit)
   if (exits && !exits.size) return
   const approaches =
-    inbound || inspection?.access === 'park'
-      ? undefined
-      : network.walkRoutes(trip.source, trip.entry)
-  const pref = preferences(rng)
+    inbound || mode === 'park' ? undefined : network.walkRoutes(trip.source, trip.entry)
+  const pref = supplied ?? preferences(rng)
+  const weight = reliabilityWeight(network.city)
   const serves = inspection?.serves ?? network.serves
   const parking = inbound
     ? new Map<number, Label>()
-    : parkingOptions(network, trip, occupied, pref, waits, inspection?.access)
+    : parkingOptions(network, trip, occupied, pref, waits, mode)
   let marked = new Map(parking)
   if (inbound) marked.set(inbound.stop, { cost: 0, arrival: trip.start, walk: 0, legs: [] })
   for (const [stop, link] of approaches ?? []) {
@@ -322,6 +333,7 @@ function search(
     const next = new Map<number, Label>()
     for (const p of patterns) {
       const { stops, line } = p
+      const variance = weight ? (inspection?.frame ?? state).counts[line.id].variance : undefined
       if (!round && inbound && (line.id !== inbound.line || stops[0] !== inbound.stop)) continue
       // The outbound line must be ridden through to its terminal. A transfer
       // off this line would require a second boarding of the same service.
@@ -341,6 +353,8 @@ function search(
           const run = p.duration[section]
           onboard.arrival += run
           onboard.cost += run * (line.mode === 'bus' ? pref.bus : 1)
+          const error = variance?.[p.direction * (section + 1)]
+          if (error) addReliability(onboard, error, weight)
           let egress = exits?.get(id)?.seconds ?? Infinity
           if (id === terminal) egress = 0
           if (
@@ -360,6 +374,7 @@ function search(
               cost,
             }
             if (returnCar) best.pickup = returnCar.pickup
+            if (onboard.reliability) best.reliability = onboard.reliability
             if (onboard.parkingNode) best.parkingNode = onboard.parkingNode
           }
           if (terminal === undefined && round < 2 && onboard.cost < (best?.cost ?? Infinity)) {
@@ -367,6 +382,7 @@ function search(
               improve(next, other, {
                 arrival: onboard.arrival + walk,
                 cost: onboard.cost + pref.walk * walk,
+                reliability: onboard.reliability,
                 walk,
                 legs: onboard.legs.map((l) => ({ ...l })),
                 parkingNode: onboard.parkingNode,

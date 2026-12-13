@@ -69,14 +69,55 @@ export class Walking {
     return this.walkers.length
   }
 
-  assign(trips: Trip[], rng: Random) {
+  option(trip: Trip, rng?: Random) {
     const plan = this.city.walk
-    if (!plan?.enabled || !this.centres.size || !trips.length) return trips
-    const remaining: Trip[] = [],
-      multiplier = plan.share ?? 1
+    if (!plan?.enabled || plan.share === 0) return
+    const { source, destination, entry, exit } = trip
+    const a = (entry && this.network.doorway(entry)) ?? this.centres.get(source)
+    const b = (exit && this.network.doorway(exit)) ?? this.centres.get(destination)
+    if (!a || !b) return
+    const gap = distance(a, b)
+    if (gap > limit) return
+    const multiplier = plan.share ?? 1
+    // In the sequential model a straight-line lower bound can rule out a walk
+    // before a path search. Joint choice needs the path for all feasible walks.
+    const draw =
+      rng && trip.commute?.mode !== 'walk' ? (trip.trial?.passenger?.walkDraw ?? rng.draw()) : 0
+    if (draw >= share(gap) * multiplier) return
+    const key = a.x + ',' + a.y + '/' + b.x + ',' + b.y
+    if (!this.routes.has(key)) {
+      if (this.routes.size >= 16384) this.routes.clear()
+      const path = this.network.route(a, b, limit)
+      this.routes.set(key, path && this.network.sidewalk(path))
+    }
+    const route = this.routes.get(key)
+    if (route && draw < share(route.metres) * multiplier) return route
+  }
+
+  start(trip: Trip, route: WalkRoute) {
+    const { source, destination, start, purpose } = trip
+    const trial = trip.trial?.passenger
+    trial?.choose('walk')
+    this.state.totals.chosen++
+    this.state.walkers.push({
+      id: this.state.next++,
+      ...route,
+      ...(trial && { finishTrial: trial.finish }),
+      ...(trip.fixture && { fixture: trip.fixture }),
+      source,
+      destination,
+      start,
+      purpose,
+    })
+  }
+
+  assign(trips: Trip[], rng: Random, matchedOnly = false) {
+    if (!this.city.walk?.enabled || !this.centres.size || !trips.length) return trips
+    const remaining: Trip[] = []
     for (const trip of trips) {
-      const { source, destination, start, purpose, entry, exit } = trip
+      const { source, destination } = trip
       if (
+        (matchedOnly && !trip.commute) ||
         !this.centres.has(source) ||
         !this.centres.has(destination) ||
         (trip.commute && trip.commute.mode !== 'walk') ||
@@ -88,45 +129,9 @@ export class Walking {
         remaining.push(trip)
         continue
       }
-      const a = (entry && this.network.doorway(entry)) ?? this.centres.get(source)!
-      const b = (exit && this.network.doorway(exit)) ?? this.centres.get(destination)!
-      const gap = distance(a, b)
-      if (gap > limit) {
-        remaining.push(trip)
-        continue
-      }
-      const draw =
-        trip.commute?.mode === 'walk' ? 0 : (trip.trial?.passenger?.walkDraw ?? rng.draw())
-      // Euclidean distance bounds a possible walk from below. Most long
-      // journeys can be rejected before a path search.
-      if (draw >= share(gap) * multiplier) {
-        remaining.push(trip)
-        continue
-      }
-      const key = a.x + ',' + a.y + '/' + b.x + ',' + b.y
-      if (!this.routes.has(key)) {
-        if (this.routes.size >= 16384) this.routes.clear()
-        const path = this.network.route(a, b, limit)
-        this.routes.set(key, path && this.network.sidewalk(path))
-      }
-      const route = this.routes.get(key)
-      if (!route || draw >= share(route.metres) * multiplier) {
-        remaining.push(trip)
-        continue
-      }
-      const trial = trip.trial?.passenger
-      trial?.choose('walk')
-      this.state.totals.chosen++
-      this.state.walkers.push({
-        id: this.state.next++,
-        ...route,
-        ...(trial && { finishTrial: trial.finish }),
-        ...(trip.fixture && { fixture: trip.fixture }),
-        source,
-        destination,
-        start,
-        purpose,
-      })
+      const route = this.option(trip, rng)
+      if (route) this.start(trip, route)
+      else remaining.push(trip)
     }
     return remaining
   }

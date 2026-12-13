@@ -3,10 +3,11 @@ import { recordBoardings } from './boarding.ts'
 import type { Trip } from '../core/demand.ts'
 import type { Direction, Line, Rider, ServiceRun, TransitState } from './model.ts'
 import type { Pattern, TransitNetwork } from './network.ts'
-import { circuit, nextDeparture } from './network.ts'
+import { busRunningTime, circuit, nextDeparture } from './network.ts'
 import { observeDeparture, observeTiming } from './survey.ts'
 import { holdApproach, holdDeparture, platformFree } from './signals.ts'
 import { beginWalk } from './walking.ts'
+import { observeArrival } from './reliability.ts'
 
 const serviceId = (run: ServiceRun) => run.line * run.direction
 
@@ -49,6 +50,10 @@ export class ServiceOperations {
 
   arrive(run: ServiceRun, time: number) {
     const p = this.network.patterns.get(serviceId(run))!
+    if (run.expectedArrival !== undefined) {
+      if (this.network.city.mobility) observeArrival(this.state, run, time - run.expectedArrival)
+      delete run.expectedArrival
+    }
     this.unload(run, p.stops[++run.index], time)
     if (run.retiring && !run.riders.length) return false
     delete run.signal
@@ -173,6 +178,11 @@ export class ServiceOperations {
     run.status = 'moving'
     run.since = time
     run.until = time + p.duration[run.index]
+    if (this.network.city.mobility)
+      run.expectedArrival =
+        p.line.mode === 'bus'
+          ? time + busRunningTime(this.network.graph, p.paths[run.index])
+          : run.until
     if (p.line.mode === 'bus') {
       const origin = this.network.nodes.get(stop)!,
         target = this.network.nodes.get(next)!
