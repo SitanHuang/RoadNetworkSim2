@@ -18,6 +18,7 @@ const paths: Record<string, string> = {
   trace: 'M3 4h18v16H3zM3 16l5-5 4 4 3-3 6 6M15 8h1',
   stats: 'M3 3v18h18M7 16v-5M12 16V5M17 16V8',
   city: 'M2 21h20M4 21V9h7v12M11 9V3h9v18M7 13h1m-1 4h1m7-10h1m-1 4h1m-1 4h1',
+  region: 'M3 5l6-2 6 2 6-2v16l-6 2-6-2-6 2zM9 3v16M15 5v16',
   events: 'M4 5h16v16H4zM4 10h16M8 3v4m8-4v4M8 15h3m3 0h2',
   save: 'M4 3h13l4 4v14H3V3zM8 3v6h8V3M7 21v-7h10v7',
   help: 'M22 12A10 10 0 1 1 2 12a10 10 0 1 1 20 0M9 9a3 3 0 1 1 5 2q-2 1-2 3M12 17h.1',

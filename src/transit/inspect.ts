@@ -220,6 +220,8 @@ function stopLink(network: TransitNetwork, id: number) {
 
 function placeLink(game: Game, id: number) {
   const name = endpoint(game.city, id)
+  if (id < 0 && name && game.city.markets?.some((m) => m.id === -id))
+    return btn('region/' + -id, esc(name), 'ref')
   return name
     ? btn(id < 0 ? 'node-id/' + -id : 'zone-id/' + id, esc(name), 'ref')
     : 'Former district'
@@ -232,12 +234,17 @@ export function journeyTitle(game: Game, r: Rider) {
 export function itinerary(game: Game, r: Rider) {
   const { network } = game.sim.transit
   const stop = (id: number) => stopLink(network, id)
-  const first = r.parkingNode ? 'Drive and park' : 'Walk'
+  const first = r.boundary?.inbound ? 'Enter at' : r.parkingNode ? 'Drive and park' : 'Walk'
   const legs = r.legs
     .map((leg, i) => {
       const path =
         row(i ? 'Transfer' : first, stop(leg.from)) +
-        row(i ? 'Change time' : r.parkingNode ? 'Park and walk' : 'Access walk', minutes(leg.walk))
+        (!i && r.boundary?.inbound
+          ? ''
+          : row(
+              i ? 'Change time' : r.parkingNode ? 'Park and walk' : 'Access walk',
+              minutes(leg.walk),
+            ))
       const pattern = network.patterns.get(leg.line * leg.direction)
       const via = pattern?.line.loop
         ? row('Loop via', stop(pattern.stops[pattern.stops.indexOf(leg.from) + 1]))
@@ -245,7 +252,10 @@ export function itinerary(game: Game, r: Rider) {
       return path + via + row(lineLink(network, leg.line) + ' →', stop(leg.to))
     })
     .join('')
-  let final = row('Final walk', minutes(r.egress))
+  let final =
+    r.boundary && !r.boundary.inbound
+      ? row('Continue to', placeLink(game, r.destination))
+      : row('Final walk', minutes(r.egress))
   if (r.pickup) {
     final =
       row('Walk to car', minutes(Math.max(0, r.egress - parkingSeconds))) +
@@ -256,7 +266,7 @@ export function itinerary(game: Game, r: Rider) {
       final += '<p>Dashed blue shows a possible drive from the station.</p>'
   }
   return `<section>${journeyTitle(game, r)}
-    ${row(esc(r.purpose) + ' · start', clock(r.start))}${legs}
+    ${row(esc(r.purpose) + ' · start', clock(r.start))}${r.market && !r.boundary ? row('Flight market', placeLink(game, -r.market)) : ''}${legs}
     ${final}
     </section>`
 }
@@ -323,12 +333,7 @@ export function manifest(game: Game, intent: Intent | undefined, scope: 'stop' |
     const rows = data
       .map(([key, n]) => {
         const id = Number(key)
-        const area = place ? network.endpoint(id) : undefined
-        const name = place
-          ? area && 'polygon' in area
-            ? area.name
-            : area?.gateway?.name
-          : network.stops.get(id)?.name
+        const name = place ? endpoint(game.city, id) : network.stops.get(id)?.name
         const command = place ? (origins ? 'tx/origin/' : 'tx/destination/') : 'tx/locate/'
         const label = name ? `<span class="ell">${esc(name)}</span>` : 'Removed'
         const colour = !place ? '#59686e' : origins ? '#167466' : '#30718c'

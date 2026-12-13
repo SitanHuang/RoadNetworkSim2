@@ -1,0 +1,130 @@
+#region {
+  display: grid;
+  grid-template-columns: 192px minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto;
+  max-height: calc(88vh - 34px);
+}
+.region-list,
+.region-detail {
+  overflow: auto;
+  min-height: 0;
+}
+.region-list {
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+  border-right: 1px solid var(--line);
+}
+.region-list button {
+  flex-shrink: 0;
+}
+.region-list button:first-child {
+  margin: 10px;
+}
+.region-list [data-market] {
+  display: grid;
+  justify-content: stretch;
+  gap: 2px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  padding: 7px 12px;
+  text-align: left;
+  border-radius: 0;
+  border-width: 1px 0 0;
+}
+.region-list [aria-current] {
+  color: var(--tool-text);
+  background: var(--tool-selection);
+  box-shadow: inset 3px 0 var(--tool-border);
+}
+.region-list small {
+  font-size: 11px;
+  color: inherit;
+}
+.region-settings {
+  display: grid;
+  align-items: end;
+  grid-template-columns: 2fr 1fr 1fr 1fr;
+  gap: 10px;
+}
+.region-settings .row {
+  margin: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+}
+#region input,
+#region select {
+  width: 100%;
+}
+.region-link {
+  display: flex;
+  gap: 6px;
+}
+.region-link label {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+}
+#region p {
+  margin-top: 6px;
+  line-height: 1.4;
+}
+#region table {
+  table-layout: fixed;
+  margin-top: 8px;
+}
+#region td:first-child {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.region-links th:nth-child(2),
+.region-links th:nth-child(3) {
+  width: 104px;
+}
+.region-links th:last-child {
+  width: 44px;
+}
+.region-summary {
+  display: flex;
+  gap: 16px;
+  margin-top: 7px;
+  color: var(--mute);
+}
+.region-summary b {
+  margin-left: 4px;
+  font: 12px var(--mono);
+  color: var(--ink);
+}
+.region-flows th:not(:first-child) {
+  width: 74px;
+}
+.region-flows th:nth-child(4) {
+  width: 100px;
+}
+.region-share {
+  display: inline-block;
+  width: 46px;
+  height: 6px;
+  vertical-align: middle;
+  margin-right: 8px;
+  background: var(--faint);
+}
+.region-share span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}
+.region-footer {
+  grid-column: 1/-1;
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  border-top: 1px solid var(--rule);
+  background: var(--pale);
+  padding: 8px 12px;
+}
+#region-status {
+  margin-left: auto;
+  color: var(--mute);
+}

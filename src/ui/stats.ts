@@ -275,6 +275,8 @@ function overview(game: Game, minutes: number, includeHistory = true) {
 
 function place(game: Game, id: number) {
   const label = endpoint(game.city, id)
+  if (id < 0 && label && game.city.markets?.some((m) => m.id === -id))
+    return btn('region/' + -id, esc(label), 'ref')
   if (id < 0 && game.sim.graph.nodes.has(-id))
     return btn('node-id/' + -id, esc(label ?? 'Junction ' + -id), 'ref')
   return label === undefined ? 'Removed' : btn('zone-id/' + id, esc(label), 'ref')

@@ -36,12 +36,27 @@ export function lineHeader(game: Game, line: Line) {
     const label = esc(network.stops.get(id)!.name)
     return `<span data-preview="tx/stop/${id}" title="${label}">${label}</span>`
   }
+  const external = (game.city.markets ?? []).flatMap((m) =>
+    m.links
+      .filter(
+        (l) =>
+          l.ref === line.id &&
+          l.kind === line.mode &&
+          l.stop &&
+          !line.loop &&
+          (line.stops[0] === l.stop || line.stops.at(-1) === l.stop),
+      )
+      .map((l) =>
+        row(name(l.stop!), btn('region/' + m.id, esc(m.name), 'ref', 'Open regional market')),
+      ),
+  )
   const route = line.loop
     ? 'Loop via ' + name(line.stops[0])
     : name(line.stops[0]) + ' ↔ ' + name(line.stops.at(-1)!)
   return (
     `<div class="tx-heading"><div data-preview="tx/line/${line.id}" style="--route:${colour(line)}">${ell(line.name)}<span>${modes[line.mode]} · ${status}</span></div>
     <span class="ell">${route}</span></div>` +
+    (external.length ? section(external.join('')) : '') +
     (issue
       ? section(esc(issue))
       : limits && editing(game).section !== 'edit'

@@ -188,9 +188,13 @@ export function panel(game: Game, v: View) {
   }
   if (hit.type === 'zone') {
     const z = city.zones.find((z) => z.id === hit.id)!
+    const market =
+      z.use === 'airport' &&
+      city.markets?.find((m) => m.links.some((l) => l.kind === 'air' && l.ref === z.id))
     return `${head(z.name)}<section>${btn('reach/open', 'Destination access…', 'wide', 'Compare travel to this district by car, transit and walking')}</section><section>${input('name', 'Name', z.name, 'maxlength="80"')}
       ${select('use', 'Use', z.use, uses)}${numeric('capacity', 'Capacity', z.capacity, 1, 1000000)}
       ${develops(z.use) ? input('capacityLocked', 'Lock capacity', !!z.capacityLocked) : ''}
+      ${market ? row('Flight market', btn('region/' + market.id, esc(market.name), 'ref')) : ''}
       ${numeric('occupied', 'In use', Math.round(z.occupied), 0, z.capacity)}
       ${numeric('parkingSeconds', 'Parking penalty (s)', z.parkingSeconds ?? (z.use === 'airport' ? 420 : 210), 0, 7200)}</section>
       <section id="detail">${detail(game, hit, v)}</section>
@@ -241,6 +245,8 @@ export function detail(game: Game, hit: Selection, v: View) {
       if (id < 0 && sim.graph.nodes.has(-id))
         return btn('node-id/' + -id, esc(endpoint(city, id) ?? 'Junction ' + -id), 'ref')
       const label = endpoint(city, id)
+      if (id < 0 && label && city.markets?.some((m) => m.id === -id))
+        return btn('region/' + -id, esc(label), 'ref')
       return label === undefined ? 'Former district' : btn('zone-id/' + id, esc(label), 'ref')
     }
     const legs = c.path.map((id) => sim.graph.edges.get(id)!)
@@ -251,7 +257,7 @@ export function detail(game: Game, hit: Selection, v: View) {
       })
       .join('<br>')
     return `<h3>${esc(c.purpose)}</h3>${row('A · From', zone(c.source))}${row('B · To', zone(c.destination))}
-      ${row('Vehicle', names[c.vehicle ?? 'car'])}${row('Departed', clock(c.start))}${row('Elapsed', num(sim.time - c.start) + ' s')}
+      ${c.market ? row('Market', zone(-c.market)) : ''}${row('Vehicle', names[c.vehicle ?? 'car'])}${row('Departed', clock(c.start))}${row('Elapsed', num(sim.time - c.start) + ' s')}
       ${row('Distance', metres(c.distance))}${row('Speed', num(c.speed * 3.6) + ' km/h')}
       ${waitReason(c, legs[0]) ? row('Waiting', waitReason(c, legs[0])) : ''}
       ${row('Delay', num(c.delay) + ' s')}${row('Route changes', c.changed)}

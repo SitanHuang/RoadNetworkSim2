@@ -29,9 +29,10 @@ function zones(game: Game, origins: Origin[], improvements: boolean) {
     <th>Δ min</th></tr></thead><tbody>
     ${rows
       .map(({ id, name, trips, before: a, after: b }) => {
-        const exists = id < 0 ? game.sim.graph.nodes.has(-id) : names.has(id)
+        const market = game.city.markets?.find((m) => m.id === -id)
+        const exists = id < 0 ? !!market || game.sim.graph.nodes.has(-id) : names.has(id)
         const label = `<span class="ell" title="${esc(name)}">${esc(name)}</span>`
-        const action = id < 0 ? 'node-id/' + -id : 'zone-id/' + id
+        const action = market ? 'region/' + market.id : id < 0 ? 'node-id/' + -id : 'zone-id/' + id
         return `<tr><td style="max-width:155px;overflow:hidden;text-overflow:ellipsis">${exists ? btn(action, label, 'flat') : esc(name)}</td>
         <td>${num(trips)}</td><td>${num(trips - a.completed)} / ${num(trips - b.completed)}</td>
         <td>${shift(((b.capped! - a.capped!) * trips) / 60, decimal)}</td></tr>`

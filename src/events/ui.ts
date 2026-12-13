@@ -133,6 +133,9 @@ export function calendarPanel(game: Game, selected?: number) {
     venues.find((z) => z.use === 'stadium') ??
     venues[0]
   editor.venue = venue?.id
+  const market =
+    venue?.use === 'airport' &&
+    game.city.markets?.find((m) => m.links.some((l) => l.kind === 'air' && l.ref === venue.id))
   const enabled = venue && plan.intensity && !plan.disabled.includes(venue.id)
   const pattern =
     venue?.use === 'stadium' && (enabled || game.sim.matches.summary(venue.id))
@@ -159,10 +162,14 @@ export function calendarPanel(game: Game, selected?: number) {
     ${
       venue
         ? select('cal/venue', 'Venue settings', venue.id, named(venues)) +
-          input('cal/enabled', 'Include this venue', !plan.disabled.includes(venue.id))
+          (market
+            ? '<p>Flight demand is set in ' +
+              btn('region/' + market.id, esc(market.name), 'ref') +
+              '. Bookings below add separate trips.</p>'
+            : input('cal/enabled', 'Include this venue', !plan.disabled.includes(venue.id)))
         : ''
     }
-    ${pattern || '<p>Flight banks, school bells and shows move routine trips into timed waves. Stadium matches can draw additional spectators.</p>'}
+    ${market ? '' : pattern || '<p>Flight banks, school bells and shows move routine trips into timed waves. Stadium matches can draw additional spectators.</p>'}
     <div class="row"><h3>Traffic forecast</h3>${tabs('cal/hours', { 24: '24 h', 72: '3 days', 168: 'Week' }, String(editor.hours))}</div>
     <div id="cal-preview">${preview(game)}</div></section>
     ${

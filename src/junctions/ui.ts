@@ -79,17 +79,24 @@ function previewPanel(node: Junction, draft: Draft) {
     </section>`
 }
 
-function gateway(node: Junction) {
+function gateway(node: Junction, game: Game) {
+  const market = game.city.markets?.find((m) =>
+    m.links.some((l) => l.kind === 'road' && l.ref === node.id),
+  )
   const g = node.gateway
   return `<section>${input('external', 'External connection', !!g)}
-    ${g?.automatic ? '<p>Automatic traffic depends on residents and jobs. Edit a field to keep the rates fixed.</p>' : ''}
+    ${g?.automatic && !market ? '<p>Automatic traffic depends on residents and jobs. Edit a field to keep the rates fixed.</p>' : ''}
     ${
       g
         ? input('gateway/name', 'Name', g.name) +
-          numberField('gateway/inbound', 'Inbound (veh/h)', g.inbound, 0, 12000) +
-          numberField('gateway/outbound', 'Outbound (veh/h)', g.outbound, 0, 12000) +
+          (market
+            ? row('Regional demand', btn('region/' + market.id, esc(market.name), 'ref'))
+            : numberField('gateway/inbound', 'Inbound (veh/h)', g.inbound, 0, 12000) +
+              numberField('gateway/outbound', 'Outbound (veh/h)', g.outbound, 0, 12000)) +
           numberField('gateway/through', 'Through (veh/h)', g.through, 0, 12000) +
-          '<p>Morning peak flows reverse in the evening. Through traffic needs a second connection.</p>'
+          (market
+            ? '<p>Through traffic is separate from regional demand.</p>'
+            : '<p>Morning peak flows reverse in the evening. Through traffic needs a second connection.</p>')
         : ''
     }</section>`
 }
@@ -219,7 +226,7 @@ export function junctionPanel(game: Game, v: View) {
     </section>
     ${from ? turns(node, arms, from, control === 'priority') : ''}
     ${from || node.gateway ? `<section id="detail">${junctionDetail(game, v)}</section>` : ''}
-    ${gateway(node)}`
+    ${gateway(node, game)}`
 }
 
 export function junctionDetail(game: Game, v: View) {

@@ -207,7 +207,13 @@ export function drawIntent(
     if (selected !== undefined && id !== selected) continue
     if (overview && (placed.length >= limit || n < cutoff)) break
     const zone = network.endpoint(id)
-    if (!zone) continue
+    if (!zone) {
+      const boundary = (origins ? intent.originExamples : intent.examples)[id]?.boundary
+      const stop = boundary && network.stops.get(boundary.stop)
+      const market = game.city.markets?.find((m) => m.id === -id)
+      if (stop && market) count(stop, market.name + ' · ' + n, origins ? '#095448' : '#0c5370')
+      continue
+    }
     const name = 'polygon' in zone ? zone.name : zone.gateway?.name
     const label = (origins ? 'A ' : 'B ') + (selected && name ? name + ' · ' : '') + n
     count('polygon' in zone ? center(zone.polygon) : zone, label, origins ? '#095448' : '#0c5370')

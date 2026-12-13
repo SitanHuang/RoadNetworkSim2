@@ -35,6 +35,7 @@ export function initBar() {
     i.innerHTML = icon(i.dataset.icon!)
   el('nav').innerHTML = Object.entries({
     city: 'City',
+    region: 'Region',
     events: 'Events',
     stats: 'Statistics',
     help: 'Help',
@@ -44,7 +45,11 @@ export function initBar() {
         key,
         `<i>${icon(key)}</i>${title}`,
         '',
-        key === 'help' ? 'Search the wiki · F1 for the current tool' : title,
+        key === 'help'
+          ? 'Search the wiki · F1 for the current tool'
+          : key === 'region'
+            ? 'Region · Set demand and compare routes beyond the map'
+            : title,
       ),
     )
     .join('')

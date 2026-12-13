@@ -18,6 +18,7 @@ import { hints, initBar, bindShortcuts } from './ui/toolbar.ts'
 import { applySetting, restorePreferences } from './ui/settings.ts'
 import { referenceImage } from './ui/reference-image.ts'
 import { calendarAction, calendarChange, updateCalendar } from './events/ui.ts'
+import { RegionPanel } from './region/ui.ts'
 import { installTips } from './ui/tips.ts'
 import { walkAction, updateWalk } from './walk/ui.ts'
 import {
@@ -76,6 +77,7 @@ let trend = 30,
 let corridor: Corridor | undefined
 let timing: SignalTiming | undefined
 let reader: ManualReader | undefined
+let region: RegionPanel | undefined
 let modal = '',
   lastSave = 0,
   frames = 0,
@@ -179,6 +181,7 @@ function update() {
   if (v.tool === 'walk') updateWalk(game)
   if (v.tool === 'transit') updateTransit(game, v)
   if (modal === 'events' && dialog.open) updateCalendar(game)
+  if (modal === 'region' && dialog.open) region?.update()
   if (modal === 'corridor-view' && dialog.open) corridor?.refresh(el('modal'))
   if (
     modal === 'stats' &&
@@ -194,6 +197,7 @@ function show(key: string, html: string) {
   dialog.classList.toggle(
     'large',
     key === 'stats' ||
+      key === 'region' ||
       key === 'trial' ||
       key === 'help' ||
       key === 'timing' ||
@@ -705,6 +709,13 @@ async function action(command: string) {
     case 'events':
       show(key, events(game, id))
       break
+    case 'region':
+      if (!arg || Number.isFinite(id)) {
+        region = new RegionPanel(game, id)
+        show(key, region.shell())
+        region.mount()
+      } else region?.action(arg, Number(context))
+      break
     case 'cancel':
       game.sim.demand.events.splice(id, 1)
       await action('events')
@@ -884,6 +895,7 @@ function bind() {
     timing = undefined
     corridor = undefined
     reader = undefined
+    region = undefined
     modal = ''
     if (v.tool === 'inspect' && !v.selection && v.layer !== 'growth') {
       updateToolbar()
