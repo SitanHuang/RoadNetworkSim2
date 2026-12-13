@@ -32,7 +32,13 @@ export type Request =
       kind: 'Crash' | 'Works'
     }
   | { type: 'clear'; id: number }
-  | { type: 'edit'; city: City; revision: number; lastTick?: number }
+  | {
+      type: 'edit'
+      city: City
+      settlement?: Game['settlement']
+      revision: number
+      lastTick?: number
+    }
   | { type: 'settings'; settings: Settings }
   | { type: 'advance'; district?: number; steps: number; buffer?: ArrayBuffer }
   | { type: 'snapshot'; id: number }
@@ -60,6 +66,7 @@ self.onmessage = ({ data }: MessageEvent<Request>) => {
     }
     case 'init':
       game = Game.load(data.state)
+      game.deferConstruction = true
       writer = new FrameWriter(game)
       break
     case 'block':
@@ -75,6 +82,7 @@ self.onmessage = ({ data }: MessageEvent<Request>) => {
     case 'edit':
       game.land.invalidate()
       game.city = data.city
+      if (data.settlement) game.settlement = data.settlement
       game.sim.replace(game.city)
       game.refreshAccess()
       revision = data.revision

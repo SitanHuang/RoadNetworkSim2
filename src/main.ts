@@ -439,6 +439,7 @@ async function action(command: string) {
       editor.tool('inspect')
       break
     case 'land-map':
+      dialog.close()
       v.growthMetric = arg as typeof v.growthMetric
       layer('growth')
       break
@@ -965,7 +966,13 @@ async function change(target: HTMLInputElement) {
     const preview = document.getElementById('market-preview')
     if (preview && ['market', 'pace', 'densify', 'boundary', 'competition'].includes(key))
       preview.innerHTML = marketPreview(game)
-    if (key === 'mode' || key === 'holdDemand' || key === 'mobility/enabled') await action('city')
+    if (
+      key === 'settlement' ||
+      key === 'mode' ||
+      key === 'holdDemand' ||
+      key === 'mobility/enabled'
+    )
+      await action('city')
     if (key === 'holdDemand' || key === 'demandTime') displayClock(game)
     return
   }

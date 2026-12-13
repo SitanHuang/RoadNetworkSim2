@@ -93,6 +93,7 @@ export class FrameWriter {
             connections: game.connections,
             balance: game.policy.balance,
             development: game.development,
+            settlement: game.settlement,
             districts: game.city.zones.map(
               ({
                 occupied,
@@ -127,7 +128,10 @@ export class FrameWriter {
     this.nextWalker = sim.walk.state.next
     const boardings = boardingDelta(sim.transit.state.boardings, this.sentBoardings)
     if (boardings) this.sentBoardings = boardings.total
+    const proposal = game.proposal
+    game.proposal = undefined
     return {
+      proposal,
       walk,
       incidents: sim.incidents,
       transit: sim.transit.frame(),
@@ -224,6 +228,7 @@ export function applyFrame(game: Game, frame: Frame) {
   if (frame.districtTrips) sim.districtTrips.display(frame.districtTrips, frame.resetHistory)
   if (frame.land) game.land.restore(frame.land)
   if (growth) {
+    game.settlement = growth.settlement
     game.development = growth.development
     game.policy.balance = growth.balance
     game.applyAccess(growth.access, growth.connections)
@@ -233,4 +238,5 @@ export function applyFrame(game: Game, frame: Frame) {
     sim.demand.events = growth.events
     updateExternalDemand(game.city)
   }
+  if (frame.proposal) game.buildSettlement(frame.proposal)
 }

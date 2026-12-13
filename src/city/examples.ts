@@ -49,5 +49,7 @@ export function scenario(key: string): Scenario {
 }
 
 export function example(key: string) {
-  return prepare(scenario(key))
+  const game = prepare(scenario(key))
+  if (key === 'millbrook') game.policy.settlement = 'organic'
+  return game
 }

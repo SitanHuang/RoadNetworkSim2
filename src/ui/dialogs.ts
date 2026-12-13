@@ -1,3 +1,4 @@
+import { streetPolicy } from './settlement.ts'
 import { marketSettings } from './market.ts'
 import { mobilitySettings } from './mobility/controls.ts'
 import type { Game } from '../city/game.ts'
@@ -20,7 +21,7 @@ export function files(game: Game, saves: Entry[]) {
     <div class="buttons">${btn('inherit', 'Inherited cities…', 'solid', 'Choose a town shaped by its railway, river, coast or ring road')}</div>
     <div class="buttons">${btn('new/empty', 'Blank map')}${btn('new/linton', 'Linton')}${btn('new/beijing', 'Beijing · original')}</div>
     <div class="buttons">${btn('new/millbrook', 'Millbrook')}${btn('new/northmoor', 'Northmoor')}</div>
-    <p>Your current city will be saved before switching.</p>
+    <p>In Millbrook, new streets grow automatically. Your current city will be saved before switching.</p>
   </section><section><h3>Urban morning · 07:45</h3>
     <div class="buttons">${btn('new/beijing-urban', 'Beijing · Urban', '', 'Inspect the Second Ring interchanges and regional traffic')}${btn('new/chicago-urban', 'Chicago · Urban', '', 'Compare seven metro services with travel by road')}</div>
     <div class="buttons">${btn('new/beijing-inner', 'Beijing · Inner city', '', 'Follow both directions of the Second Ring and four metro lines')}</div>
@@ -55,6 +56,7 @@ export function citySettings(game: Game, v: View) {
     ${input('cityName', 'Name', city.name, 'maxlength="80"')}
     ${select('mode', 'Development', policy.mode, { access: 'Access and jobs', planned: 'Planned growth', fixed: 'Hold occupancy', budget: 'Access with budget' })}
     ${input('pace', 'Development pace', policy.pace, 'min="0" max="48" step=".1"')}
+    ${streetPolicy(game)}
     ${input('densify', 'Allow denser development', !!policy.densify)}
     ${policy.mode === 'access' || policy.mode === 'budget' ? input('competition', 'Compete for locations', policy.competition !== false) : ''}
     ${policy.mode === 'access' || policy.mode === 'budget' ? input('economy', 'Regional competition', policy.economy !== false) : ''}

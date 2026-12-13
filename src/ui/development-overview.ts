@@ -1,3 +1,4 @@
+import { expansionPanel } from './settlement.ts'
 import { trend as chart } from './land/trend.ts'
 import {
   landControls,
@@ -158,7 +159,7 @@ function series(samples: DevelopmentSample[], key: 'residents' | 'jobs') {
 
 export function developmentOverview(game: Game, metric: GrowthMetric | LandMetric) {
   const header = `<div class="head"><h1>Development</h1>${btn('city', 'City settings', 'ref')}</div>
-    <section>${tabs('growth-metric', labels, metric)}${landControls(metric)}<p>${isLandMetric(metric) ? landMaps[metric][1] : details[metric]}</p></section>`
+    <section>${tabs('growth-metric', labels, metric)}${landControls(metric)}<p>${isLandMetric(metric) ? landMaps[metric][1] : details[metric]}</p></section>${expansionPanel(game)}`
   if (isLandMetric(metric))
     return '<div class="growth-overview">' + header + landOverview(game, metric) + '</div>'
   const { districts, residents, jobs, building, workers } = current(game).report

@@ -71,7 +71,13 @@ export class Clock {
     if (g.revision !== this.sentRevision) {
       this.sentRevision = g.revision
       this.edited = true
-      this.send({ type: 'edit', city: g.city, revision: g.revision, lastTick: g.sim.tick })
+      this.send({
+        type: 'edit',
+        city: g.city,
+        settlement: g.settlement,
+        revision: g.revision,
+        lastTick: g.sim.tick,
+      })
     }
     const changes = g.drainMetadata()
     if (changes.length) this.send({ type: 'metadata', changes })

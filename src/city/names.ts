@@ -104,3 +104,41 @@ export function renameGenerated(city: City) {
     e.name = name
   }
 }
+
+// A generated extension can join the named street at either end. Measure
+// the local tangents so that a bend further up the street has no influence.
+export function nameExtension(city: City, pieces: Road[]) {
+  let match: Road | undefined
+  let best = Math.cos(Math.PI / 6)
+  function heading(r: Road, id: number) {
+    const from = r.a === id ? r.points[0] : r.points.at(-1)!
+    const to = r.a === id ? r.points[1] : r.points.at(-2)!
+    return Math.atan2(to.y - from.y, to.x - from.x)
+  }
+  for (const [segment, node] of [
+    [pieces[0], pieces[0].a],
+    [pieces.at(-1)!, pieces.at(-1)!.b],
+  ] as const) {
+    const axis = heading(segment, node)
+    for (const r of city.roads) {
+      if (
+        (r.a !== node && r.b !== node) ||
+        !r.name ||
+        r.roundabout ||
+        (r.kind !== 'street' && r.kind !== 'avenue')
+      )
+        continue
+      const alignment = -Math.cos(heading(r, node) - axis)
+      if (alignment > best) {
+        match = r
+        best = alignment
+      }
+    }
+  }
+  if (!match) return nameNew(city, pieces)
+  for (const piece of pieces) {
+    piece.name = match.name
+    if (match.generated?.label === match.name) piece.generated = { ...match.generated }
+  }
+  return match.name
+}

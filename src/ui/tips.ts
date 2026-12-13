@@ -26,6 +26,9 @@ const fields: Record<string, string> = {
   mode: 'Choose whether occupancy follows access to jobs and services, grows at a set pace or stays fixed. Budget mode adds construction costs.',
   market:
     'Travel cost at which a full-size destination gives 80% access. A wider market supports longer commutes. Route costs stay the same.',
+  settlement:
+    'Autonomous towns build streets and zones. Guided growth stays inside districts. Manual leaves the street layout to you.',
+  economy: 'Local firms compete for outside sales. Select Growth → Orders to see the results.',
   pace: 'Development hours per city hour. At 8×, an eligible project takes three hours. Zero pauses occupancy and construction.',
   densify:
     'Allow occupied housing and workplaces to expand where access and demand are sufficient. Requires access or budget mode.',

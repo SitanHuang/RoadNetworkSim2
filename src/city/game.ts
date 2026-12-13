@@ -1,3 +1,5 @@
+import { propose, type Proposal } from '../settlement/plan.ts'
+import { affordable, construct, type Settlement } from '../settlement/build.ts'
 import { compete } from '../economy/enterprise.ts'
 import { LandBook } from '../land/history.ts'
 import { exportRoadHistory, importRoadHistory } from './road-history.ts'
@@ -54,6 +56,9 @@ function observation(city: City, time: number): DevelopmentSample {
 }
 
 export class Game {
+  settlement: Settlement = { remaining: 0, recent: [] }
+  deferConstruction = false
+  proposal?: Proposal
   land = new LandBook()
   development: DevelopmentSample[]
   city: City
@@ -134,10 +139,51 @@ export class Game {
       this.development.push(observation(this.city, this.sim.time))
       if (this.development.length > 289) this.development.shift()
       updateExternalDemand(this.city)
+      this.extendTown()
       this.sim.demand.events = this.sim.demand.events.filter(
         (e) => e.start + e.duration > this.sim.time,
       )
     }
+  }
+
+  private extendTown() {
+    const { policy, settlement, sim } = this
+    if (
+      !policy.settlement ||
+      policy.settlement === 'manual' ||
+      !policy.pace ||
+      policy.mode === 'fixed'
+    )
+      return
+    settlement.remaining -= 300 * policy.pace
+    if (settlement.remaining > 0) return
+    const plan = propose(this.city, policy, this.land.readings, Math.floor(sim.time / 300))
+    if (!plan || !affordable(plan, policy)) {
+      settlement.message = plan
+        ? 'Waiting for construction funds.'
+        : 'Waiting for demand or a suitable site.'
+      settlement.remaining = 3600
+      return
+    }
+    delete settlement.message
+    settlement.remaining = 14400
+    if (this.deferConstruction) this.proposal = plan
+    else this.buildSettlement(plan)
+  }
+
+  buildSettlement(plan: Proposal) {
+    if (
+      this.policy.settlement !== plan.policy ||
+      this.policy.mode === 'fixed' ||
+      !this.policy.pace ||
+      !affordable(plan, this.policy)
+    )
+      return
+    let record: import('../settlement/build.ts').Expansion
+    this.edit((city) => {
+      record = construct(city, plan, this.sim.time)
+    })
+    this.settlement.recent = [record!, ...this.settlement.recent.slice(0, 7)]
   }
 
   get previousLayout(): City | undefined {
@@ -230,6 +276,7 @@ export class Game {
   save(includeRoads = true) {
     return {
       version: 1,
+      settlement: this.settlement,
       land: this.land.save(),
       roadHistory: includeRoads ? exportRoadHistory(this) : undefined,
       development: this.development,
@@ -247,6 +294,7 @@ export class Game {
     if (data.version !== 1) throw new Error('Unsupported city file version.')
     const game = new Game(data.city, undefined, data.simulation)
     game.policy = data.policy
+    if (data.settlement) game.settlement = data.settlement
     if (data.land) game.land.restore(data.land)
     game.scale = data.scale
     game.baseline = data.baseline

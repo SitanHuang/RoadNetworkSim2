@@ -1,0 +1,178 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { Game } from '../src/city/game.ts'
+import { emptyCity } from '../src/core/model.ts'
+import { addRoad } from '../src/core/network.ts'
+import { inside } from '../src/core/geometry.ts'
+import { raster } from '../src/terrain/grid.ts'
+import { applyFrame, FrameWriter } from '../src/runtime/frames.ts'
+import { service } from '../src/transit/model.ts'
+
+function advance(g: Game) {
+  g.sim.tick = Math.floor(g.sim.tick / 750) * 750 + 749
+  g.step()
+}
+function village() {
+  const c = emptyCity('Hamlet')
+  c.naming = 'en'
+  addRoad(
+    c,
+    [
+      { x: 0, y: 0 },
+      { x: 180, y: 0 },
+    ],
+    'street',
+  )
+  return new Game(c, 0)
+}
+const boundary = [
+  { x: -20, y: -10 },
+  { x: 440, y: -10 },
+  { x: 440, y: 230 },
+  { x: -20, y: 230 },
+]
+test('manual cities preserve geometry and autonomous towns grow named occupied blocks', () => {
+  const g = village()
+  advance(g)
+  assert.equal(g.city.roads.length, 1)
+  g.policy.settlement = 'organic'
+  advance(g)
+  assert.ok(g.city.roads.length >= 4)
+  assert.ok(g.city.zones.some((z) => z.use === 'housing' && z.occupied > 0))
+  assert.ok(g.city.zones.some((z) => z.use !== 'housing'))
+  assert.ok(g.city.roads.slice(1).every((r) => r.name && g.sim.graph.edges.has(r.id)))
+  g.undo()
+  assert.equal(g.city.roads.length, 1)
+})
+test('guided extensions use only designated districts and respect holds', () => {
+  const g = village()
+  g.policy.settlement = 'guided'
+  advance(g)
+  assert.equal(g.city.roads.length, 1)
+  g.city.districts = [
+    { id: g.city.next++, polygon: boundary, name: 'Expansion', development: 'hold' },
+  ]
+  advance(g)
+  assert.equal(g.city.roads.length, 1)
+  g.city.districts[0].development = 'high'
+  advance(g)
+  assert.ok(g.city.roads.length > 1)
+  assert.ok(g.city.roads.slice(1).every((r) => r.points.every((p) => inside(boundary, p))))
+  assert.ok(g.city.zones.every((z) => z.polygon.every((p) => inside(boundary, p))))
+})
+test('a rural rail station attracts an independent town even without local streets', () => {
+  const c = emptyCity()
+  c.transit = {
+    stops: [
+      { id: 1, x: 1000, y: 200, parking: 0, name: 'Hill', platform: 'rail' },
+      { id: 2, x: 3000, y: 200, parking: 0, name: 'Spring', platform: 'rail' },
+    ],
+    lines: [service(3, 'Local', 'rail', [1, 2])],
+  }
+  c.next = 4
+  const g = new Game(c, 0)
+  g.policy.settlement = 'organic'
+  advance(g)
+  assert.ok(g.city.roads.length >= 4)
+  assert.ok(g.city.zones.length)
+  g.policy.pace = 48
+  for (let i = 0; i < 3; i++) advance(g)
+  assert.ok(
+    c.transit.stops.every((s) => g.city.nodes.some((n) => Math.hypot(n.x - s.x, n.y - s.y) < 140)),
+  )
+})
+test('a flooded town or a city with no construction budget cannot build', () => {
+  const g = village()
+  g.policy.settlement = 'organic'
+  g.policy.mode = 'budget'
+  g.policy.balance = 0
+  advance(g)
+  assert.equal(g.city.roads.length, 1)
+  g.policy.mode = 'access'
+  g.city.terrain = raster(
+    { x: -1000, y: -1000, cols: 40, rows: 40, cell: 50 },
+    new Float32Array(1600),
+    new Uint8Array(1600).fill(1),
+  )
+  advance(g)
+  assert.equal(g.city.roads.length, 1)
+})
+test('a worker proposal reaches the display once, as an undoable edit', () => {
+  const worker = village(),
+    display = village()
+  const writer = new FrameWriter(worker)
+  worker.policy.settlement = display.policy.settlement = 'organic'
+  worker.deferConstruction = true
+  advance(worker)
+  applyFrame(display, structuredClone(writer.write(worker)))
+  assert.equal(worker.city.roads.length, 1)
+  assert.ok(display.city.roads.length > 1)
+  assert.equal(display.revision, 1)
+  assert.equal(writer.write(worker).proposal, undefined)
+  const copy = Game.load(JSON.parse(JSON.stringify(display.save())))
+  assert.equal(copy.city.roads.length, display.city.roads.length)
+  assert.deepEqual(copy.settlement, display.settlement)
+})
+
+import { nameNew, renameGenerated } from '../src/city/names.ts'
+import { construct } from '../src/settlement/build.ts'
+test('at an intersection extensions keep the name along their own axis from either end', () => {
+  for (const reversed of [true, false]) {
+    const city = emptyCity()
+    city.naming = 'en'
+    addRoad(
+      city,
+      [
+        { x: -140, y: 0 },
+        { x: 0, y: 0 },
+      ],
+      'avenue',
+      { name: 'Sovereign Way' },
+    )
+    addRoad(
+      city,
+      [
+        { x: 0, y: -100 },
+        { x: 0, y: 0 },
+      ],
+      'street',
+      { name: 'South Road' },
+    )
+    const points = [
+      { x: 0, y: 0 },
+      { x: 150, y: 0 },
+    ]
+    construct(
+      city,
+      { policy: 'organic', anchor: '', points: reversed ? points.reverse() : points },
+      0,
+    )
+    assert.equal(city.roads.at(-1)!.name, 'Sovereign Way')
+    city.naming = 'zh'
+    renameGenerated(city)
+    assert.equal(city.roads.at(-1)!.name, 'Sovereign Way')
+  }
+})
+test('continued segments keep their generated name group through a language change', () => {
+  const g = village()
+  nameNew(g.city, g.city.roads)
+  construct(
+    g.city,
+    {
+      policy: 'organic',
+      anchor: '',
+      points: [
+        { x: 180, y: 0 },
+        { x: 360, y: 0 },
+        { x: 360, y: 150 },
+      ],
+    },
+    0,
+  )
+  g.city.naming = 'zh'
+  renameGenerated(g.city)
+  const [first, second, third] = g.city.roads
+  assert.equal(first.name, second.name)
+  assert.notEqual(second.name, third.name)
+  assert.match(first.name, /\p{Script=Han}/u)
+})

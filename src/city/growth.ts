@@ -13,6 +13,7 @@ export { growthBalance, growthTarget } from './development.ts'
 // The economic rates are game settings. Occupancy is kept fractional so that
 // short steps accumulate. Construction is charged when a road edit is accepted.
 export type Policy = {
+  settlement?: import('../settlement/plan.ts').Control
   economy?: boolean
   mode: 'access' | 'planned' | 'fixed' | 'budget'
   pace: number

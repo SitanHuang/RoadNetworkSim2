@@ -53,6 +53,20 @@ const home: Pages = {
 
 export const pages: Pages = {
   ...home,
+  settlement: [
+    'Automatic streets and new towns',
+    `<p>Try <b>Millbrook</b> or choose <b>City → Street growth</b> on another map. At the normal development pace, the first review is at the next five-minute mark, then roughly every half hour. Open Growth and click a recent street to locate it.</p>
+  <h3>Planning policy</h3>
+  <p><b>Manual</b> leaves the street plan to you. To control individual lots as well, turn off Develop new roads. <b>Guided by districts</b> builds inside the districts you draw with A. Include the junction and enough land for a block around 180 m across plus setbacks. A district set to Hold is protected under either automatic policy. <b>Autonomous</b> allows construction outside districts as well.</p>
+  <h3>Growth and constraints</h3><p>At a station on an enabled metro or regional line a settlement can form without a road to town. Elsewhere existing streets are extended. A new street on the same axis keeps the existing name. New streets and their lots are one edit. Use Ctrl+Z to reverse it and switch to Manual to prevent further extensions.</p>
+  <p>New development avoids water, steep roads, occupied land and motorways. Budget mode charges for construction. Hold occupancy or set the development pace to zero to pause street growth.</p>`,
+  ],
+  cityhistory: [
+    'City history and inherited cities',
+    `<p>Click the city name and choose <b>Inherited cities</b>. Try a river town, railway city, coastal settlement or motor suburbs. Type a layout number and click Preview to recreate a street plan, or choose Another layout. After starting, the morning commute runs for 30 simulated minutes. The earlier history is the premise for the layout.</p>
+  <h3>City history</h3><p>Open <b>City files → City history</b> for a replay of your own plans. Changed layouts are captured at saves and autosaves. Older plans may be spaced further apart. Use Compare roads with latest to find earlier alignments, or export the animation as an SVG file for a browser.</p>
+  <h3>Branches</h3><p>Branching saves the current game and opens the selected plan at its former city time with fresh traffic. Use a normal saved snapshot to keep vehicles, passenger routines and statistics intact.</p>`,
+  ],
   enterprise: [
     'Regional competition and productivity',
     `<p>Under City, leave Regional competition on and choose access-based development. Open Growth → Orders to find outside business. Click an industrial zone and follow its export route to a gateway. A factory without a truck route has only local orders.</p>
@@ -71,7 +85,7 @@ export const pages: Pages = {
 }
 
 export const groups: Record<string, string[]> = {
-  Overview: ['index', 'start', 'examples', 'keys', 'controls', 'files'],
+  Overview: ['index', 'start', 'cityhistory', 'examples', 'keys', 'controls', 'files'],
   'Streets and traffic': Object.keys(streets),
   'Public transport': [...Object.keys(transit), ...Object.keys(passengers)],
   'City development': [
@@ -80,6 +94,7 @@ export const groups: Record<string, string[]> = {
     'growth',
     'land',
     'enterprise',
+    'settlement',
     'gateways',
     'region',
     'events',
