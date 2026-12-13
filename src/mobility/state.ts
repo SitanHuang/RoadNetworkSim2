@@ -23,6 +23,16 @@ const empty: ChoiceReport = {
 
 const columns = Object.keys(empty) as (keyof ChoiceReport)[]
 const citywide = 0
+export type Direction = 'both' | 'origin' | 'destination'
+
+// Positive IDs retain the combined counts from older saves. Negative keys
+// share the same expiry and frame protocol without duplicating parking data.
+// Both directions have the same city total, excluding undirected history.
+function reportKey(id: number, direction: Direction) {
+  if (direction === 'both') return id
+  if (id === citywide) return -1
+  return direction === 'origin' ? -2 * id : -2 * id - 1
+}
 type Counts = Map<number, ChoiceReport>
 
 export type MobilitySave = {
@@ -183,12 +193,15 @@ export class MobilityState {
       this.changed.add(id)
     }
     add(citywide)
+    add(reportKey(citywide, 'origin'))
+    if (origin) add(reportKey(origin, 'origin'))
+    if (destination) add(reportKey(destination, 'destination'))
     if (origin) add(origin)
     if (destination && destination !== origin) add(destination)
   }
 
-  report(zoneId = citywide): Readonly<ChoiceReport> {
-    return this.totals.get(zoneId) ?? empty
+  report(zoneId = citywide, direction: Direction = 'both'): Readonly<ChoiceReport> {
+    return this.totals.get(reportKey(zoneId, direction)) ?? empty
   }
 
   save(): MobilitySave {
@@ -240,7 +253,7 @@ export class MobilityState {
     let index = 0
     for (const id of this.changed) {
       data[index++] = id
-      data[index++] = this.occupied(id)
+      data[index++] = id > 0 ? this.occupied(id) : 0
       const row = this.report(id)
       for (const field of columns) data[index++] = row[field]
     }
