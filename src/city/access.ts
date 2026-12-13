@@ -1,12 +1,12 @@
 import type { City, Zone } from '../core/model.ts'
 import type { Simulation } from '../core/simulation.ts'
-import { roadAccess } from './road-access.ts'
+import { regionalAccess } from './market-links.ts'
+import { growthParking, roadAccess } from './road-access.ts'
 import { transitTimes } from './transit-access.ts'
 import { walkAccess } from './walk-access.ts'
 
 const decaySeconds = 1200
 const sizeExponent = 0.15
-const ordinaryParking = 210
 
 // Converting the size weight to seconds allows a single reverse search to
 // compare destinations of different sizes. See docs/growth.md.
@@ -16,14 +16,16 @@ function penalty(size: number, reference: number) {
 
 const categories = ['Residents', 'Work', 'Shopping', 'Services'] as const
 
-export type Connection = {
-  group: (typeof categories)[number]
-  share: number
+export type AccessOption = {
+  group: (typeof categories)[number] | 'Visitors'
   cost: number
   penalty?: number
   destination?: number
+  link?: number
   mode?: 'Car' | 'Walk' | 'Transit'
 }
+
+export type Connection = AccessOption & { share: number; alternative?: AccessOption }
 
 export function accessibility(city: City, sim: Simulation, details?: Map<number, Connection[]>) {
   details?.clear()
@@ -39,6 +41,7 @@ export function accessibility(city: City, sim: Simulation, details?: Map<number,
   }
   sim.transit.network.refresh(sim.time)
   const patterns = [...sim.transit.network.patterns.values()]
+  const markets = regionalAccess({ city, sim, roads, patterns }, penalty)
   let weight = 0
   for (const [i, group] of groups.entries()) {
     const origins = i ? homes : other
@@ -54,37 +57,46 @@ export function accessibility(city: City, sim: Simulation, details?: Map<number,
     }
     if (i <= 1)
       for (const n of city.nodes) {
-        if (!n.gateway) continue
+        if (!n.gateway || markets.gateways.has(n.id)) continue
         const flow = i ? n.gateway.outbound : n.gateway.inbound
         if (flow <= 0) continue
         sites.set(-n.id, penalty(flow, 900))
       }
-    if (!sites.size) continue
+    const regional = i === 0 ? markets.businesses : i === 1 ? markets.homes : undefined
+    if (!sites.size && !regional?.size) continue
     const drivers = details && new Map<number, number>()
     const riders = details && new Map<number, number>()
     const walkers = details && new Map<number, number>()
-    const road = roads.to(
-      sites,
-      (z) => Math.max(0, (z.parkingSeconds ?? ordinaryParking) - ordinaryParking),
-      drivers,
-    )
-    const transit = transitTimes(sim, sites, origins, patterns, undefined, riders)
-    const walk = walkAccess(city.walk, sim.transit.network.foot, roads.centres, sites, walkers)
+    const road = sites.size ? roads.to(sites, growthParking, drivers) : undefined
+    const transit = sites.size
+      ? transitTimes(sim, sites, origins, patterns, undefined, riders)
+      : undefined
+    const walk = sites.size
+      ? walkAccess(city.walk, sim.transit.network.foot, roads.centres, sites, walkers)
+      : undefined
     // Relative frequencies of work, retail and other daily activities.
     const share = [1, 0.52, 0.27, 0.4][i]
     if (i) weight += share
     for (const z of origins) {
-      const drive = road(z.id)
-      const ride = transit.get(z.id) ?? Infinity
+      const outside = regional?.get(z.id)
+      if (!sites.size && !outside) continue
+      const drive = road?.(z.id) ?? Infinity
+      const ride = transit?.get(z.id) ?? Infinity
       const best = Math.min(drive, ride)
-      const cost = walk?.(z.id, best) ?? best
+      const local = walk?.(z.id, best) ?? best
+      const cost = Math.min(local, outside?.cost ?? Infinity)
       if (details) {
-        const entry: Connection = { group: categories[i], share, cost }
-        if (Number.isFinite(cost)) {
-          const onFoot = cost < best
-          entry.mode = onFoot ? 'Walk' : ride < drive ? 'Transit' : 'Car'
-          entry.destination = (onFoot ? walkers : ride < drive ? riders : drivers)!.get(z.id)!
-          entry.penalty = sites.get(entry.destination)
+        let entry: Connection
+        if (outside && (!sites.size || outside.cost < local)) entry = { ...outside, share }
+        else {
+          entry = { group: categories[i], share, cost }
+          if (outside) entry.alternative = outside
+          if (Number.isFinite(local)) {
+            const onFoot = local < best
+            entry.mode = onFoot ? 'Walk' : ride < drive ? 'Transit' : 'Car'
+            entry.destination = (onFoot ? walkers : ride < drive ? riders : drivers)!.get(z.id)!
+            entry.penalty = sites.get(entry.destination)
+          }
         }
         const links = details.get(z.id) ?? []
         links.push(entry)

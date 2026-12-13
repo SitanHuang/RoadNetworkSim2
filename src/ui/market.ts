@@ -1,7 +1,9 @@
+import type { AccessOption } from '../city/access.ts'
 import { marketAccess } from '../city/development.ts'
 import type { Game } from '../city/game.ts'
 import { developmentReport } from '../city/growth-report.ts'
 import { endpoint } from '../core/external.ts'
+import type { MarketLink } from '../region/model.ts'
 import { btn, esc, num, row, select } from './html.ts'
 import { signed } from './growth.ts'
 
@@ -37,6 +39,13 @@ function percent(value: number) {
   return (Math.floor(value * 1000) / 10).toFixed(1) + '%'
 }
 
+function terminal(game: Game, link: MarketLink) {
+  if (link.kind === 'road') return endpoint(game.city, -link.ref)
+  if (link.kind === 'air') return endpoint(game.city, link.ref)
+  const network = game.sim.transit.network
+  return network.lines.get(link.ref)!.name + ' · ' + network.stops.get(link.stop!)!.name
+}
+
 export function connectionsPanel(game: Game, id: number) {
   const components = game.connections.get(id)
   const raw = game.access.get(id) ?? 0
@@ -47,28 +56,48 @@ export function connectionsPanel(game: Game, id: number) {
     row('Access · ' + marketName(game), percent(score)) +
     (held ? '<p>Access does not affect occupancy in this mode.</p>' : '')
   if (!components?.length)
-    return heading + '<p>No occupied destinations or gateways for this activity.</p>'
-  const rows = components.map(({ group, cost, mode, penalty, destination }) => {
+    return heading + '<p>No occupied sites, gateways or markets for this activity.</p>'
+  function destinationRow({ group, cost, mode, penalty, destination, link }: AccessOption) {
     if (destination === undefined) return `<tr><td>${group}</td><td colspan="3">No route</td></tr>`
-    const name = endpoint(game.city, destination) ?? 'Unnamed'
-    const target = destination < 0 ? 'node-id/' + -destination : 'zone-id/' + destination
+    const market =
+      link === undefined ? undefined : game.city.markets!.find((m) => m.id === -destination)!
+    const via = market?.links.find((l) => l.id === link)
+    const name = market?.name ?? endpoint(game.city, destination) ?? 'Unnamed'
+    const target = market
+      ? 'region/' + market.id
+      : destination < 0
+        ? 'node-id/' + -destination
+        : 'zone-id/' + destination
     const place = btn(
       target,
       '<span class="ell">' + esc(name) + '</span>',
       'ref',
-      name + ' · Right-click to locate',
+      via
+        ? name + ' via ' + terminal(game, via) + ' · Open market'
+        : name + ' · Right-click to locate',
     )
     const weight = penalty ?? 0
     const tip =
-      ((cost - weight) / 60).toFixed(1) +
-      ' min travel cost + ' +
+      ((cost - weight) / 60 - (via?.minutes ?? 0)).toFixed(1) +
+      (via
+        ? ' min local travel + ' + via.minutes.toFixed(1) + ' min outside + '
+        : ' min travel cost + ') +
       (weight / 60).toFixed(1) +
       ' min for destination size'
     return `<tr><td>${group}</td><td>${place}</td><td>${mode}</td><td title="${tip}">${(cost / 60).toFixed(1)}</td></tr>`
-  })
+  }
+  const alternatives = components.flatMap((c) => (c.alternative ? [c.alternative] : []))
+  const outside = alternatives.length
+    ? `<h3>Outside alternative</h3>
+    <table class="connections"><thead><tr><th>Activity</th><th>Market</th><th>Mode</th><th>Min</th></tr></thead>
+    <tbody>${alternatives.map(destinationRow).join('')}</tbody></table>
+    <p>Only the first table contributes to the access score.</p>`
+    : ''
   return (
     heading +
-    `<table class="connections"><thead><tr><th>Activity</th><th>Best site</th><th>Mode</th><th title="Travel cost with a penalty for smaller destinations">Min</th></tr></thead><tbody>${rows.join('')}</tbody></table>
-    <p>${score === raw ? '' : 'Before market adjustment · ' + percent(raw) + '. '}Hover over the minutes for travel and size costs.</p>`
+    `<table class="connections"><thead><tr><th>Activity</th><th>Best site</th><th>Mode</th><th title="Travel cost with a penalty for smaller destinations">Min</th></tr></thead><tbody>${components.map(destinationRow).join('')}</tbody></table>
+    <p>${score === raw ? '' : 'Before market adjustment · ' + percent(raw) + '. '}Hover over the minutes for travel and size costs.</p>
+    ${outside}
+    ${components.some((c) => c.link !== undefined || c.alternative?.link !== undefined) ? '<p>For an outside market, mode refers to local travel. Hover over the market to identify the terminal.</p>' : ''}`
   )
 }

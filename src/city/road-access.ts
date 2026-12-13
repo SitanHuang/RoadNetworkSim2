@@ -64,6 +64,11 @@ function carGates(sim: Simulation, z: Zone) {
   return sim.demand.gates.get(z.id)!
 }
 
+export function growthParking(zone: Zone) {
+  const ordinary = 210
+  return Math.max(0, (zone.parkingSeconds ?? ordinary) - ordinary)
+}
+
 export function roadAccess(city: City, sim: Simulation) {
   const edges = [...sim.graph.edges.values()]
   const open = new OpenSet(edges.length)

@@ -26,6 +26,24 @@ For example, suppose the largest office has 2,000 jobs and takes six minutes to 
 
 The [World Bank review of gravity measures](https://thedocs.worldbank.org/en/doc/780311492653985192-0190022017/render/P147268LCRRegionalStudywithannexes.pdf#page=21) describes the weighting of opportunities and the decay of access with travel cost. The maximum in place of a sum, the reference sizes, the exponent and the 20-minute decay time are game assumptions. A second identical destination adds no benefit to this score, although it can attract trips. Competition for individual jobs and seats is omitted.
 
+### Regional markets
+
+A [regional market](../src/city/market-links.ts) represents one outside population or destination with several ways to reach it. A linked road replaces the gateway's peak-flow opportunity, including when the market has zero demand. Unlinked gateways retain their peak flows.
+
+| Market and daily flow | Districts served | Competes with |
+| --- | --- | --- |
+| Commuter, outbound | Housing | Local jobs |
+| Commuter, inbound | Offices and industry | Local residents |
+| Intercity, inbound | Retail, offices, attractions and stadiums | Local residents or other visitors |
+
+An office can draw on both outside sources. Only the lowest cost contributes, and neither source changes the citywide count of jobs or residents. Outbound intercity travellers are excluded from work access. Attractions and stadiums have an access score but their occupancy stays fixed.
+
+For each link the cost includes travel inside the city, the specified minutes outside the map and the size penalty. The size is the potential daily flow in the applicable direction before the trip multiplier. Return trips are excluded from this count. The reference of 2,000 trips per day is a game assumption on the scale of a large local site. For an airport the size is also capped at the link's daily seats per direction. Actual bookings and vehicle loads affect individual journeys separately.
+
+Access is measured from each district towards the boundary. For visitors this approximates their return journey, so one-way streets or different arrival times can make their inbound costs differ. Road links require a car route. Airport districts can be reached by car or transit. A rail or metro trip must end with a ride on the linked line to the specified terminal. Another service at that stop cannot replace a closed line. The same timetable and transfer limits apply as for local trips.
+
+For example, two links to the same commuter market take 10 and 15 minutes in town and 20 and 15 minutes outside. Both take 30 minutes before the size penalty, so adding the second has no effect on the score. Reducing the second trip to 25 minutes helps only where it beats the other available destinations.
+
 ### Travel costs
 
 - **Roads.** Each permitted entrance adds one second per four metres from the district centre, up to 45 seconds at each end. This allowance estimates local circulation when a large district is represented by a few junctions. The cost includes grade, curvature, legal movements, private car restrictions, congestion and incident delays. Only the part of a district's explicit parking cost above the ordinary 210 seconds is added.
@@ -37,6 +55,8 @@ The [World Bank review of gravity measures](https://thedocs.worldbank.org/en/doc
 The size weight is converted to a cost of `180 × max(0, ln(reference / s))` seconds. With this cost at the destinations, [one reverse road search](../src/city/access.ts) per category suffices for all origins. In the [reverse transit scans](../src/city/transit-access.ts), a slower service is retained if it offers an additional boarding window. For [walking](../src/city/walk-access.ts), straight-line distance provides a lower bound so only routes that could improve the score need to be searched. Up to 16,384 pedestrian route lengths or failed lookups are cached per pedestrian network. Changes to occupancy and congestion are applied on each evaluation.
 
 In the district inspector, **Access to destinations** lists the best site for each category. The cost in minutes includes the size penalty. In the road search, the index of the best site is carried back through each permitted approach. Transit options retain the final district across transfers. A walk replaces the current choice only if it costs less. Equal costs favour driving over transit. These details are sent with the five-minute growth update and reconstructed on load. Individual journeys are sampled separately and can have other destinations.
+
+When a local site or an unlinked gateway wins, **Outside alternative** gives the best competing regional option. Hover over the market name to see the terminal or click to inspect the market. The minutes separate travel in the city, travel outside and the size penalty. The mode describes the local leg.
 
 ## Development market
 

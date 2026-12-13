@@ -22,6 +22,7 @@ type Option = {
   earliest: number
   latest: number
   destination: number
+  finalLine?: number
   plan?: ReachPlan
   to?: number
 }
@@ -29,6 +30,7 @@ type Ride = Option & { to: number }
 type StopOptions = Map<number, Option[]>
 
 function dominates(a: Option, b: Option, compareLegs: boolean) {
+  if (a.finalLine !== b.finalLine) return false
   if (a.cost > b.cost || a.earliest > b.earliest || a.latest < b.latest) return false
   if (!a.plan || !b.plan) return true
   // A longer final walk can rule out a ride when walking directly is shorter.
@@ -97,6 +99,8 @@ function scan(
     const dwell = offsets[i] - offsets[i - 1] - run
     for (const ride of rides) rideTime(ride, dwell)
     for (const exit of exits.get(stops[i]) ?? []) {
+      // At a regional terminal the last ride must use the linked service.
+      if (exit.finalLine !== undefined && exit.finalLine !== line.id) continue
       if (exit.plan?.legs.some((leg) => leg.line === line.id)) continue
       const firstArrival = start + offset + run
       const first = Math.ceil((exit.earliest - firstArrival) / line.headway)
@@ -142,7 +146,13 @@ function scan(
 }
 
 type Platforms = Map<number, { metres: number }>
-type Destination = { id: number; penalty: number; walks: Platforms; point?: Point }
+type Destination = {
+  id: number
+  penalty: number
+  walks: Platforms
+  point?: Point
+  finalLine?: number
+}
 export type TransitGap = 'from' | 'to' | 'unavailable' | 'shorter'
 
 function byMode(): Record<Mode, StopOptions> {
@@ -166,7 +176,7 @@ export function transitTo(
       served.get(stop)!.add(line.mode)
     }
   let hasExit = false
-  for (const { id, penalty, walks, point } of destinations) {
+  for (const { id, penalty, walks, point, finalLine } of destinations) {
     for (const [stop, walk] of walks) {
       const modes = served.get(stop)
       if (!modes) continue
@@ -178,6 +188,7 @@ export function transitTo(
           earliest: sim.time,
           latest: Infinity,
           destination: id,
+          finalLine,
         }
         if (detailed)
           exit.plan = {
