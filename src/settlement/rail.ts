@@ -1,5 +1,5 @@
 import { inside, project } from '../core/geometry.ts'
-import type { City, Point } from '../core/model.ts'
+import { roadLevel, type City, type Point } from '../core/model.ts'
 import { bounds, SpatialIndex } from '../core/space.ts'
 import { alignment, offset, platform } from '../transit/alignment.ts'
 import type { Mode, Stop } from '../transit/model.ts'
@@ -69,6 +69,16 @@ export class RailReserve {
       const angle = this.heading(stop)
       this.add(offset(stop, angle, -length / 2), offset(stop, angle, length / 2), width / 2)
       if (stop.entrance) this.add(stop, stop.entrance, 2)
+    }
+  }
+
+  protectRoads(city: City) {
+    for (const road of city.roads) {
+      if (roadLevel(road) < 0) continue
+      const lanes = road.oneWay ? road.lanes : 2 * road.lanes
+      const margin = 1.75 * lanes + 2
+      for (let i = 1; i < road.points.length; i++)
+        this.add(road.points[i - 1], road.points[i], margin)
     }
   }
 

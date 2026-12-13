@@ -1,9 +1,10 @@
 import { crosses, RailReserve } from './rail.ts'
-import { distance, inside, mix, project } from '../core/geometry.ts'
+import { buildable, permitted, neighbourhood } from './land.ts'
+import { distance, inside, project } from '../core/geometry.ts'
 import { roadLevel, type City, type Point, type Road } from '../core/model.ts'
-import { districtAt } from '../districts/model.ts'
+import { centroid, districtAt } from '../districts/model.ts'
 import { dryConnection, profile, sample } from '../terrain/model.ts'
-import type { Policy } from '../city/growth.ts'
+import { hasFrontage, type Policy } from '../city/growth.ts'
 import type { LandReading } from '../land/valuation.ts'
 import { Random } from '../core/demand.ts'
 
@@ -22,13 +23,6 @@ function offset(a: Point, theta: number, metres: number) {
   return { x: a.x + Math.cos(theta) * metres, y: a.y + Math.sin(theta) * metres }
 }
 
-export function buildable(city: City, p: Point, mode: Control) {
-  const district = districtAt(city, p)
-  return (
-    district?.development !== 'hold' && (mode === 'organic' || (mode === 'guided' && !!district))
-  )
-}
-
 // Only approach existing streets at their ends. Keep the corridor clear
 // of occupied sites, including narrow polygons between samples.
 function available(city: City, a: Point, b: Point, mode: Control, rail: RailReserve) {
@@ -41,9 +35,8 @@ function available(city: City, a: Point, b: Point, mode: Control, rail: RailRese
       profile(city.terrain, [a, b])!.maxGrade > 0.1)
   )
     return false
-  const steps = Math.ceil(distance(a, b) / 12)
-  for (let i = 0; i <= steps; i++) if (!buildable(city, mix(a, b, i / steps), mode)) return false
   const link = [a, b]
+  if (!permitted(city, link, mode)) return false
   for (const road of city.roads) {
     if (roadLevel(road) !== 0) continue
     const line = road.points
@@ -120,23 +113,33 @@ function sites(
       )
     }
   }
-  if (!city.roads.length && !result.length) {
-    if (mode === 'guided' && city.districts?.length) {
-      for (const d of city.districts)
-        if (d.development !== 'hold') {
-          const p = d.polygon.reduce(
-            (p, q) => ({ x: p.x + q.x / d.polygon.length, y: p.y + q.y / d.polygon.length }),
-            { x: 0, y: 0 },
-          )
-          seed(p, 0, d.name)
-        }
-    } else {
-      const t = city.terrain
-      seed(
-        t ? { x: t.x + (t.cell * t.cols) / 2, y: t.y + (t.cell * t.rows) / 2 } : { x: 0, y: 0 },
-        0,
-        city.name,
+  if (mode === 'guided') {
+    for (const district of city.districts ?? []) {
+      if (
+        district.development === 'hold' ||
+        city.nodes.some((n) => districtAt(city, n) === district)
       )
+        continue
+      const p = centroid(district.polygon)
+      const axis = bearing(district.polygon[0], district.polygon[1])
+      for (const angle of [axis, axis + Math.PI / 2]) {
+        for (const shift of [-80, 80])
+          seed(offset(p, angle + Math.PI / 2, shift), angle, district.name, undefined, -1)
+      }
+    }
+  } else if (!city.roads.length) {
+    const t = city.terrain
+    if (!t) seed({ x: 0, y: 0 }, 0, city.name, undefined, -2)
+    else {
+      // Prefer the centre but allow a lake, river or ridge through it.
+      for (let i = -3; i <= 3; i++)
+        for (let j = -3; j <= 3; j++) {
+          const p = {
+            x: t.x + t.cell * t.cols * (0.5 + i / 8),
+            y: t.y + t.cell * t.rows * (0.5 + j / 8),
+          }
+          if (!sample(t, p)?.water) seed(p, 0, city.name, undefined, -2 - Math.hypot(i, j))
+        }
     }
   }
   const near = new Map<number, number>()
@@ -197,7 +200,7 @@ export function propose(
   }
   // Vacancies slow outward growth, except at newly served stations.
   const demand = capacity ? occupied / capacity : 1
-  let fallback: Proposal | undefined
+  const alternatives: Proposal[] = []
   for (const { anchor, station, a, b, starter } of options.slice(0, 64)) {
     if (!starter && demand < 0.35 && mode !== 'guided') continue
     const theta = bearing(a, b)
@@ -217,13 +220,18 @@ export function propose(
       ) {
         return { points: starter ? [a, c, d, b, a] : [a, c, d, b], anchor, station, policy: mode }
       }
-      if (!starter) fallback ??= { points: [a, c], anchor, station, policy: mode }
+      if (!starter) alternatives.push({ points: [a, c], anchor, station, policy: mode })
     }
-    if (!starter && !fallback) {
+    if (!starter) {
       const end = offset(a, theta + Math.PI, spacing)
       if (available(city, a, end, mode, rail))
-        fallback = { points: [a, end], anchor, station, policy: mode }
+        alternatives.push({ points: [a, end], anchor, station, policy: mode })
     }
   }
-  return fallback
+  // A dead end needs at least one usable parcel to justify a new street.
+  if (!alternatives.length) return
+  rail.protectRoads(city)
+  return alternatives.find((plan) =>
+    hasFrontage(city, plan.points, neighbourhood(city, plan, rail)),
+  )
 }

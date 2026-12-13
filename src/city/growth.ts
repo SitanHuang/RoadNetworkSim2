@@ -148,19 +148,33 @@ function local(road: Road) {
   )
 }
 
-// Shops and offices go on avenues and homes on streets after the functional road hierarchy,
-// unless workers or jobs would then exceed the other by more than half citywide. Industry is left to
-// drawn zones since it is usually kept apart from homes.
-export function develop(city: City, roads: Road[]) {
+interface BlockPlan {
+  fits(polygon: Point[]): boolean
+  tier(p: Point): Density
+  use(): Use
+  include(use: Use, capacity: number): void
+}
+
+export function develop(city: City, roads: Road[], block?: BlockPlan) {
   for (const road of roads) {
     if (!local(road)) continue
-    const density = road.kind === 'avenue' ? 2 : 1
+    const density = block
+      ? densities.indexOf(block.tier(center(road.points))) + 1
+      : road.kind === 'avenue'
+        ? 2
+        : 1
     for (const side of [1, -1] as const) {
-      for (const polygon of strips(city, road, density, side, true)) {
+      for (const polygon of strips(city, road, density, side, true, block?.fits)) {
         const plan = frontagePlan(city, polygon)
         if (plan === 'hold') continue
         const initial = plan ?? densities[density - 1]
-        const zone = createZone(city, polygon, pick(city, road.kind === 'avenue'), initial)
+        const zone = createZone(
+          city,
+          polygon,
+          block?.use() ?? pick(city, road.kind === 'avenue'),
+          initial,
+        )
+        block?.include(zone.use, zone.capacity)
         zone.frontage = road.id
         zone.automatic = true
       }
@@ -168,6 +182,8 @@ export function develop(city: City, roads: Road[]) {
   }
 }
 
+// For streets drawn by hand, balance employment citywide and leave industrial
+// sites to the player. Automatic settlements use their local labour market.
 function pick(city: City, avenue: boolean): Use {
   const sum: Partial<Record<Use, number>> = {}
   for (const zone of city.zones) sum[zone.use] = (sum[zone.use] ?? 0) + zone.capacity
@@ -179,9 +195,24 @@ function pick(city: City, avenue: boolean): Use {
   return workers <= 1.5 * work ? 'housing' : 'retail'
 }
 
+export function hasFrontage(city: City, points: Point[], block: BlockPlan) {
+  const density = densities.indexOf(block.tier(center(points))) + 1
+  const road = { points, lanes: 1, oneWay: false }
+  return ([1, -1] as const).some(
+    (side) => strips(city, road, density, side, true, block.fits).length > 0,
+  )
+}
+
 // Test roughly one lot at a time and join consecutive available parcels. A short
 // inlet or an existing zone need only interrupt part of a street side.
-function strips(city: City, road: Road, density: number, side: 1 | -1, automatic: boolean) {
+function strips(
+  city: City,
+  road: Pick<Road, 'lanes' | 'oneWay' | 'points'>,
+  density: number,
+  side: 1 | -1,
+  automatic: boolean,
+  fits?: BlockPlan['fits'],
+) {
   const lanes = road.oneWay ? road.lanes : 2 * road.lanes
   const near = (lanes * laneWidth) / 2 + verge,
     far = near + depth[density - 1]
@@ -191,7 +222,7 @@ function strips(city: City, road: Road, density: number, side: 1 | -1, automatic
   const line = slice(road.points, trim, total - trim)
   const full = [...offset(line, side * near), ...offset(line, side * far).reverse()]
   const neighbors = automatic ? city.zones.filter((z) => overlaps(z.polygon, full)) : []
-  if (!neighbors.length && !city.terrain) return [full]
+  if (!neighbors.length && !city.terrain && (!fits || fits(full))) return [full]
   const count = Math.max(1, Math.round((total - 2 * trim) / 20))
   const pitch = (total - 2 * trim) / count
   function polygon(a: number, b: number) {
@@ -204,6 +235,7 @@ function strips(city: City, road: Road, density: number, side: 1 | -1, automatic
     const lot = polygon(i, i + 1)
     if (
       neighbors.some((z) => overlaps(z.polygon, lot)) ||
+      (fits && !fits(lot)) ||
       !available(city, lot, at(road.points, trim + (i + 0.5) * pitch))
     ) {
       if (start < i) result.push(polygon(start, i))
