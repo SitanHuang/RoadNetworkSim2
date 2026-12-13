@@ -166,3 +166,38 @@ test('advance green shows the two starts and survives switching to detection and
   assert.doesNotMatch(panel(), /data-field="junction\/lead"/)
   assert.ok(game.sim.graph.incoming.get(id)!.every((e) => !e.greenDelay))
 })
+
+test('an approach allows right on red by default and U-turns only by request', () => {
+  const { game, id, action, panel, change } = inspect()
+  const node = () => game.sim.graph.nodes.get(id)!
+  const edge = game.sim.graph.incoming.get(id)!.find((a) => a.id < 0)!
+  const road = edge.road.id
+  action('from-' + edge.id)
+  const checked = (name: string) =>
+    new RegExp('data-field="junction/' + name + '"[^>]*checked').test(panel())
+  assert.equal(checked('redTurn'), true)
+  assert.equal(checked('uTurn'), false)
+  change('redTurn', false)
+  change('uTurn', true)
+  assert.deepEqual(node().noRightOnRed, [road])
+  assert.deepEqual(node().uTurns, [road])
+  assert.equal(checked('redTurn'), false)
+  assert.equal(checked('uTurn'), true)
+  assert.match(panel(), /<title>U-turn/)
+  action('lanes')
+  assert.match(panel(), /U-turn · lane 1/)
+  assert.doesNotMatch(panel(), new RegExp('junction/lane-out:' + -edge.id + ':'))
+  action('lane-cancel')
+  change('redTurn', true)
+  change('uTurn', false)
+  assert.equal(node().noRightOnRed, undefined)
+  assert.equal(node().uTurns, undefined)
+  game.edit((city) => {
+    city.roads.find((r) => r.id === road)!.oneWay = true
+  })
+  const start = edge.from.id
+  const v = new View()
+  v.selection = { type: 'node', id: start }
+  v.approach = road
+  assert.doesNotMatch(junctionPanel(game, v), /data-field="junction\/uTurn"/)
+})

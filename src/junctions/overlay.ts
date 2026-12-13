@@ -31,10 +31,39 @@ function arrow(ctx: Context, a: Point, b: Point, size: number, color: string) {
   ctx.restore()
 }
 
+export function returnArrow(ctx: Context, z: number, from: Edge) {
+  // Draw the two directions separately so the return path stays visible
+  // when the road is narrower than the arrowheads.
+  const d = Math.min(35, from.length * z * 0.8)
+  if (d < 18) return
+  const radius = Math.min(9, Math.max(5, 1.75 * z))
+  ctx.save()
+  ctx.translate(from.to.x, from.to.y)
+  ctx.rotate(from.end)
+  ctx.scale(1 / z, 1 / z)
+  const tip = { x: -d, y: -radius }
+  ctx.beginPath()
+  ctx.moveTo(-d, radius)
+  ctx.arc(-radius - 2, 0, radius, Math.PI / 2, -Math.PI / 2, true)
+  ctx.lineTo(tip.x, tip.y)
+  for (const [color, size] of [
+    ['#f8fafbbe', 4],
+    [blue, 2],
+  ] as const) {
+    ctx.strokeStyle = color
+    ctx.lineWidth = size
+    ctx.stroke()
+  }
+  arrow(ctx, { x: 0, y: tip.y }, tip, 10, 'white')
+  arrow(ctx, { x: 0, y: tip.y }, tip, 8, blue)
+  ctx.restore()
+}
+
 export function drawMovements(ctx: Context, z: number, from: Edge, exits: Edge[]) {
   const length = Math.min(58 / z, from.length)
   const p = (d: number) => at(from.road.points, from.id > 0 ? from.length - d : d)
-  if (length * z > 23) {
+  if (from.next.some((exit) => exit.road === from.road)) returnArrow(ctx, z, from)
+  else if (length * z > 23) {
     const path = Array.from({ length: 10 }, (_, i) => p(length * (1 - i / 14)))
     line(ctx, path, 4 / z, '#f8fafbbe')
     line(ctx, path, 2 / z, blue)

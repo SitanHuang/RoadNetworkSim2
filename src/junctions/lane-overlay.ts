@@ -1,11 +1,13 @@
 import { distance } from '../core/geometry.ts'
 import type { Point } from '../core/model.ts'
 import type { Edge, Graph } from '../core/routes.ts'
-import { lanePose } from '../ui/trajectory.ts'
+import { lanePose, uTurnArc } from '../ui/trajectory.ts'
 import type { View } from '../ui/view.ts'
 import { approaches } from './diagram.ts'
 
-type Marker = ReturnType<typeof lanePose> & {
+type Pose = ReturnType<typeof lanePose>
+
+type Marker = Pose & {
   edge: Edge
   incoming: boolean
   lane: number
@@ -21,19 +23,21 @@ export function laneMarkers(graph: Graph, v: View) {
   const z = v.zoom
   const markers: Marker[] = []
   const add = (edge: Edge, incoming: boolean, letter: string) => {
+    const returning = edge.id === -from.id
+    if (returning && !from.connections.get(edge.id)?.[0]) return
     const before = incoming ? edge.setback : graph.edges.get(-edge.id)?.setback
     const limit = edge.length * 0.7
     const start = Math.min(limit, Math.max((before ?? from.setback) + 6, Math.min(130 / z, 34)))
     const lane = (i: number, d: number) =>
       lanePose(graph, edge, incoming ? edge.length - d : d, i, z, v.lanesVisible)
     const row = (d: number) =>
-      Array.from({ length: edge.road.lanes }, (_, i) => ({
+      Array.from({ length: returning ? 1 : edge.road.lanes }, (_, i) => ({
         ...lane(i, d),
         edge,
         incoming,
         lane: i,
         label: letter + (i + 1),
-        action: incoming ? 'lane-in:' + i : 'lane-out:' + edge.id + ':' + i,
+        action: returning ? '' : incoming ? 'lane-in:' + i : 'lane-out:' + edge.id + ':' + i,
       }))
     let dots = row(start)
     for (let d = start + 26 / z; d < Math.min(limit, start + 100 / z); d += 26 / z) {
@@ -53,6 +57,7 @@ export function laneMarkerAt(graph: Graph, v: View, point: Point) {
   let best = 13 / v.zoom
   let nearest: Marker | undefined
   for (const m of laneMarkers(graph, v)) {
+    if (!m.action) continue
     const gap = distance(m, point)
     if (gap < best) {
       best = gap
@@ -62,16 +67,8 @@ export function laneMarkerAt(graph: Graph, v: View, point: Point) {
   return nearest
 }
 
-function connector(
-  ctx: CanvasRenderingContext2D,
-  a: Marker,
-  b: Marker,
-  z: number,
-  active: boolean,
-) {
+function bend(ctx: CanvasRenderingContext2D, a: Pose, b: Pose) {
   const length = distance(a, b) * 0.38
-  ctx.beginPath()
-  ctx.moveTo(a.x, a.y)
   ctx.bezierCurveTo(
     a.x + Math.cos(a.a) * length,
     a.y + Math.sin(a.a) * length,
@@ -80,6 +77,25 @@ function connector(
     b.x,
     b.y,
   )
+}
+
+function connector(
+  ctx: CanvasRenderingContext2D,
+  a: Marker,
+  b: Marker,
+  graph: Graph,
+  v: View,
+  active: boolean,
+) {
+  const z = v.zoom
+  ctx.beginPath()
+  ctx.moveTo(a.x, a.y)
+  if (a.edge.id === -b.edge.id) {
+    const { start, end, center, radius } = uTurnArc(graph, a.edge, b.edge, z, v.lanesVisible)
+    bend(ctx, a, start)
+    ctx.arc(center.x, center.y, radius, start.a + Math.PI / 2, start.a - Math.PI / 2, true)
+    bend(ctx, end, b)
+  } else bend(ctx, a, b)
   ctx.strokeStyle = '#17272cc0'
   ctx.lineWidth = (active ? 5 : 3) / z
   ctx.stroke()
@@ -94,7 +110,14 @@ function handle(ctx: CanvasRenderingContext2D, m: Marker, z: number, on: boolean
   ctx.scale(1 / z, 1 / z)
   ctx.beginPath()
   if (m.incoming) ctx.arc(0, 0, 10, 0, Math.PI * 2)
-  else ctx.rect(-10, -10, 20, 20)
+  else if (m.action) ctx.rect(-10, -10, 20, 20)
+  else {
+    ctx.moveTo(0, -13)
+    ctx.lineTo(13, 0)
+    ctx.lineTo(0, 13)
+    ctx.lineTo(-13, 0)
+    ctx.closePath()
+  }
   ctx.fillStyle = on ? '#37e8cf' : '#f6f9fa'
   ctx.fill()
   ctx.strokeStyle = '#17272c'
@@ -123,7 +146,7 @@ export function drawLaneOverlay(ctx: CanvasRenderingContext2D, graph: Graph, v: 
     for (const source of inputs) {
       if ((source.lane === draft.lane) !== active) continue
       for (const target of outputs)
-        if (linked(source.lane, target)) connector(ctx, source, target, z, active)
+        if (linked(source.lane, target)) connector(ctx, source, target, graph, v, active)
     }
   }
   for (const m of markers)

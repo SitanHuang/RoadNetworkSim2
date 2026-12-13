@@ -1,4 +1,5 @@
 import { drawJourney } from './journey.ts'
+import { returnArrow } from '../../junctions/overlay.ts'
 import { drawDraft } from '../roads/road-edit.ts'
 import { drawDriveways } from './driveways.ts'
 import type { Game } from '../../city/game.ts'
@@ -38,7 +39,17 @@ export function drawPreview(ctx: Context, game: Game, v: View) {
     z = v.zoom
   if (v.roadEdit) return drawDraft(ctx, game, v, v.roadEdit)
   if (v.section) return v.section.draw(ctx, v)
-  if (v.comparison) drawJourney(ctx, v)
+  if (v.comparison) {
+    drawJourney(ctx, v)
+    const route = v.comparison.current?.path
+    if (route) {
+      for (let i = 1; i < route.length; i++) {
+        if (route[i] !== -route[i - 1]) continue
+        const edge = sim.graph.edges.get(route[i - 1])
+        if (edge) returnArrow(ctx, z, edge)
+      }
+    }
+  }
   if (v.routeStart) dot(ctx, sim.graph.nodes.get(v.routeStart)!, 6 / z, accent)
   if (v.routeEnd) dot(ctx, sim.graph.nodes.get(v.routeEnd)!, 6 / z, '#ba4d25')
   if (v.dragging && v.pointer) {

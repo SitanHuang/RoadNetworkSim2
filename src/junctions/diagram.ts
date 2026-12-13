@@ -42,7 +42,9 @@ export function diagram(arms: Arm[], selected: Edge) {
   const from = arms.find((arm) => arm.arrival === selected)!
   const movements = arms
     .map((arm) => {
-      if (arm === from || !arm.exit || !selected.next.includes(arm.exit)) return ''
+      if (!arm.exit || !selected.next.includes(arm.exit)) return ''
+      if (arm === from)
+        return `<path transform="translate(72 72) rotate(${arm.degrees - 90})" d="M24 -3H17a3 3 0 0 0 0 6H24" stroke="${blue}" stroke-width="2" fill="none"><title>U-turn · ${arm.key}</title></path>`
       return `<path d="M${xy(from, -3)} Q72 72 ${xy(arm, 3)}" stroke="${blue}" stroke-width="2" fill="none"/>`
     })
     .join('')

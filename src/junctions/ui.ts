@@ -5,7 +5,7 @@ import { districtModesPanel } from '../ui/district-modes.ts'
 import type { Game } from '../city/game.ts'
 import { value } from '../city/growth.ts'
 import type { Junction } from '../core/model.ts'
-import { green } from '../core/routes.ts'
+import { green, turn } from '../core/routes.ts'
 import type { Edge } from '../core/routes.ts'
 import type { Selection, View } from '../ui/view.ts'
 import { btn, esc, head, input, num, row, select } from '../ui/html.ts'
@@ -107,30 +107,38 @@ function selected(ins: Edge[], v: View) {
 
 function turns(node: Junction, arms: Arm[], from: Edge, priority: boolean) {
   const incoming = arms.filter((a) => a.arrival)
-  const exits = arms.filter((a) => a.exit && a.road !== from.road)
+  const exits = arms.filter((a) => a.exit)
   const options = Object.fromEntries(incoming.map((a) => [a.arrival!.id, a.key + ' · ' + a.label]))
   const rules = { auto: 'By axis', priority: 'Priority', yield: 'Yield', stop: 'Stop and yield' }
   return `<section>
     ${select('approach', 'Approach', from.id, options)}
+    ${from.control === 'signal' && from.next.some((e) => turn(from, e) === 'right') ? input('junction/redTurn', 'Right on red', !node.noRightOnRed?.includes(from.road.id), 'title="On red, stop before turning and yield to traffic and pedestrians on both crossings. Applies only to permitted right turns from this approach."') : ''}
     ${priority ? select('junction/rule', 'Right of way', node.rules?.[from.road.id] ?? 'auto', rules) : ''}
     <div style="display:grid;grid-template-columns:48% 1fr;gap:10px;align-items:center;margin-top:6px">
       ${diagram(arms, from)}
       <div><h3>Permitted exits</h3>
         ${
           exits
-            .map(({ key, exit, road, label }) =>
-              input(
+            .map(({ key, exit, road, label }) => {
+              if (road === from.road)
+                return input(
+                  'junction/uTurn',
+                  key + ' · U-turn',
+                  from.next.includes(exit!),
+                  'title="Return along the same road from lane 1 to lane 1. At signals, wait for green."',
+                )
+              return input(
                 'turn/' + from.road.id + '/' + road.id,
                 `<span title="${esc(label)}">${key} · ${movementLabel(from, exit!)}</span>`,
                 from.connections.has(exit!.id),
-              ),
-            )
+              )
+            })
             .join('') || '<small>No exit</small>'
         }
         <div class="buttons" style="margin-top:7px">${btn('focus/' + from.road.id, 'Inspect road')}</div>
       </div>
     </div>
-    <div class="buttons">${btn('junction/lanes', 'Lane connections…', '', 'Set which receiving lanes each approach lane can reach')}</div>
+    <div class="buttons" style="margin-top:6px">${btn('junction/lanes', 'Lane connections…', '', 'Set which receiving lanes each approach lane can reach')}</div>
     ${node.connectors?.[from.road.id] ? '<p>Custom lane connections' + (from.connections.size > from.next.length ? ' · Some turns have no connected lanes.' : '.') + '</p>' : ''}
     </section>`
 }
@@ -329,6 +337,26 @@ export function junctionChange(
         if (value === 'fixed') delete node.actuated
         else node.actuated = { main: 35, cross: 25 }
       } else node.actuated![key] = Number(value)
+    })
+  } else if (key === 'redTurn' || key === 'uTurn') {
+    const road = selected(game.sim.graph.incoming.get(id)!, v).road.id
+    game.edit((c) => {
+      const node = c.nodes.find((n) => n.id === id)!
+      const rule = key === 'redTurn' ? 'noRightOnRed' : 'uTurns'
+      const roads = new Set(node[rule])
+      if (key === 'redTurn' ? !value : value) roads.add(road)
+      else roads.delete(road)
+      if (roads.size) node[rule] = [...roads]
+      else delete node[rule]
+      if (key === 'uTurn' && value) {
+        node.banned = node.banned.filter(([a, b]) => a !== road || b !== road)
+        const masks = node.connectors?.[road]
+        if (masks?.[road]) {
+          delete masks[road]
+          if (!Object.keys(masks).length) delete node.connectors![road]
+          if (!Object.keys(node.connectors!).length) delete node.connectors
+        }
+      }
     })
   } else if (key === 'rule') {
     const from = selected(game.sim.graph.incoming.get(id)!, v)

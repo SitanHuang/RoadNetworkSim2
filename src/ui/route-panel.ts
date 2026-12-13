@@ -2,7 +2,7 @@ import { alternatives, type Alternatives } from '../transit/alternatives.ts'
 import { stepColor } from './map/journey.ts'
 import type { Game } from '../city/game.ts'
 import { classes } from '../core/model.ts'
-import { turn, type Edge } from '../core/routes.ts'
+import { rightOnRed, turn, type Edge } from '../core/routes.ts'
 import { roadTime, routeEstimate } from '../core/travel-time.ts'
 import { btn, clock, esc, head, metres, num, row } from './html.ts'
 import type { View } from './view.ts'
@@ -28,11 +28,17 @@ function movement(edge: Edge, exit: Edge) {
           ? 'Yield'
           : ''
   const direction = turn(edge, exit)
-  const label = control
-    ? control + ' · ' + direction
-    : direction === 'left'
-      ? 'Left turn'
-      : 'Right turn'
+  const label = rightOnRed(edge, exit)
+    ? 'Right on red · stop and yield'
+    : direction === 'u-turn'
+      ? control
+        ? control + ' · U-turn'
+        : 'U-turn'
+      : control
+        ? control + ' · ' + direction
+        : direction === 'left'
+          ? 'Left turn'
+          : 'Right turn'
   const link = btn('node-id/' + edge.to.id, label, 'ref', 'Inspect junction ' + edge.to.id)
   return `<tr><td colspan="2">${link}</td><td>+${seconds(cost)}</td></tr>`
 }
@@ -62,6 +68,7 @@ function breakdown(game: Game, path: number[]) {
     ${row('Turns', seconds(estimate.turns))}
     ${row('Extra congestion', seconds(estimate.congestion))}
     ${row('Incidents', seconds(estimate.disruption))}
+    ${edges.some((edge, i) => i + 1 < edges.length && rightOnRed(edge, edges[i + 1])) ? '<p>For right turns allowed on red, the average stop is included under Stops and yields.</p>' : ''}
     <p>Signal waits are averages over a cycle. For vehicle detection, the initial estimate uses minimum greens. Extra congestion is the measured delay beyond the usual wait at a junction.</p>
     </section>
     <table><thead><tr><th>Road or junction</th><th>Length</th><th>Time</th></tr></thead><tbody>${rows.join('')}</tbody></table>`

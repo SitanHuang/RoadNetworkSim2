@@ -95,7 +95,12 @@ function mainTurn(game: Game, d: Direction) {
   const exit = busiest.key === undefined ? undefined : game.sim.graph.edges.get(busiest.key)
   if (!exit) return ''
   const movement = turn(d.edge, exit)
-  const label = movement === 'straight' ? 'straight ahead' : movement + ' turn'
+  const label =
+    movement === 'straight'
+      ? 'straight ahead'
+      : movement === 'u-turn'
+        ? 'U-turn'
+        : movement + ' turn'
   return `<div class="road-line road-route"><span>${busiest.queued} of ${d.queued} queued · ${label} →</span>${roadLink(exit)}</div>`
 }
 

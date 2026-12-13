@@ -23,7 +23,7 @@ function destinations(graph: Graph, from: Edge) {
 }
 
 function branches(graph: Graph, from: Edge) {
-  const exits = destinations(graph, from)
+  const exits = destinations(graph, from).filter((e) => e.road !== from.road)
   const ramps = exits.filter((e) => e.road.kind === 'ramp' && !e.road.roundabout)
   const through = exits.find((e) => e.road.kind !== 'ramp' && turn(from, e) === 'straight')
   return {
@@ -263,6 +263,10 @@ export function lanePanel(graph: Graph, v: View, arms: Arm[], from: Edge) {
   const rows = arms
     .map(({ exit, key, label }) => {
       if (!exit || !from.connections.has(exit.id)) return ''
+      if (exit.road === from.road)
+        return d.lane === 0
+          ? `<div class="lane-movement"><div class="lane-title"><strong>${key} · U-turn · lane 1</strong><span title="${esc(label)}">${esc(label)}</span><small>Fixed</small></div></div>`
+          : ''
       const masks = d.masks(from, exit)
       const custom = d.rules[from.road.id]?.[exit.road.id]
       const state = custom

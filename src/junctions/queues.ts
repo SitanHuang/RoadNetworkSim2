@@ -19,6 +19,7 @@ export function waitReason(car: Car, edge?: Edge) {
   if (car.speed >= 1.4 || !car.hold) return ''
   if (car.hold === 'yield' && edge?.connections.get(car.path[1])?.[car.lane] === 0)
     return 'Waiting to change lanes'
+  if (car.hold === 'stop' && edge?.control === 'signal') return 'Stopping before right on red'
   return causes[car.hold]
 }
 
@@ -36,7 +37,7 @@ export function approaching(game: Game, edge: Edge) {
       const state = waitReason(car, edge) || Math.round(car.speed * 3.6) + ' km/h'
       const vehicle = btn(
         'vehicle/' + car.id,
-        'Lane ' + (car.lane + 1) + ' · ' + movement,
+        'Lane ' + (car.lane + 1) + ' · ' + (movement === 'u-turn' ? 'U-turn' : movement),
         'ref',
         'Inspect vehicle ' + car.id,
       )
