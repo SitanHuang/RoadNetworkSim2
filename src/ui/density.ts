@@ -1,3 +1,4 @@
+import { forms } from '../city/buildings.ts'
 import {
   densities,
   densityBand,
@@ -44,7 +45,7 @@ function mapBand(city: City, zone: Zone) {
 }
 
 export function zoneLabel(city: City, zone: Zone) {
-  const use = uses[zone.use]
+  const use = zone.building ? forms[zone.building.kind].label : uses[zone.use]
   return develops(zone.use) ? labels[mapBand(city, zone)] + ' · ' + use : use
 }
 
@@ -75,6 +76,7 @@ function perHectare(zone: Zone) {
 }
 
 function source(city: City, zone: Zone) {
+  if (zone.building) return 'from floor area'
   const plan = densityPlan(city, zone)
   if (zone.density) return 'zone plan'
   if (plan && plan !== 'hold') return 'district plan'

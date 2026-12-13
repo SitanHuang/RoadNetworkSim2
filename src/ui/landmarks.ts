@@ -1,3 +1,4 @@
+import { drawRoofPlan } from './map/roof-plan.ts'
 import { lotOccupied, type BuildingProfile } from './map/buildings.ts'
 import type { Use, Zone } from '../core/model.ts'
 import type { Lot } from '../core/frontage.ts'
@@ -134,7 +135,23 @@ function frame(zone: Zone) {
     }
   }
   const p = center(xy)
-  if (!inside(xy, p)) return
+  if (!inside(xy, p)) {
+    if (!zone.building) return
+    // A concave site can have its vertex average outside the polygon.
+    // Centre the roof on the widest interior span at this latitude.
+    const xs: number[] = []
+    for (const [i, b] of xy.entries()) {
+      const a = xy.at(i - 1)!
+      if (a.y > p.y !== b.y > p.y) xs.push(a.x + ((b.x - a.x) * (p.y - a.y)) / (b.y - a.y))
+    }
+    xs.sort((a, b) => a - b)
+    let widest = 0
+    for (let i = 1; i < xs.length; i += 2) {
+      if (xs[i] - xs[i - 1] <= widest) continue
+      widest = xs[i] - xs[i - 1]
+      p.x = (xs[i] + xs[i - 1]) / 2
+    }
+  }
   const cos = Math.cos(heading),
     sin = Math.sin(heading)
   let w = 0,
@@ -156,9 +173,9 @@ function frame(zone: Zone) {
 
 export function drawLandmark(ctx: Context, zone: Zone, zoom: number) {
   const use = zone.use
-  if (!labels[use] || zone.frontage) return false
+  if ((!zone.building && !labels[use]) || zone.frontage) return false
   const site = frame(zone)
-  if (!site || site.h < 24) return false
+  if (!site || (!zone.building && site.h < 24)) return false
   const { p, w, h, heading } = site
   ctx.save()
   ctx.beginPath()
@@ -175,7 +192,9 @@ export function drawLandmark(ctx: Context, zone: Zone, zoom: number) {
     ctx.fillRect(x * w, y * h, width * w, height * h)
   }
   const roof = roofs[use]
-  if (use === 'airport') {
+  if (zone.building) {
+    drawRoofPlan(ctx, zone, w, h, zoom)
+  } else if (use === 'airport') {
     rect(-0.94, -0.78, 1.88, 0.12, '#a5b3bc')
     rect(-0.85, -0.49, 1.7, 0.045, '#c6d0d4')
     for (const x of [-0.84, -0.44, 0.42, 0.8]) rect(x, -0.68, 0.035, 0.21, '#b8c5cb')

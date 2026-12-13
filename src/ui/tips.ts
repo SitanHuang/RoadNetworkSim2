@@ -32,6 +32,11 @@ const fields: Record<string, string> = {
   pace: 'Development hours per city hour. At 8×, an eligible project takes three hours. Zero pauses occupancy and construction.',
   densify:
     'Allow occupied housing and workplaces to expand where access and demand are sufficient. Requires access or budget mode.',
+  building:
+    'Choose one building to set the use and size of this polygon. Choose Ordinary lots to restore the starting capacity for its density.',
+  floors:
+    'Each floor adds the same area. The occupied share stays the same when the floor count changes.',
+  coverage: 'Percentage of the polygon covered by one floor. The rest is open space.',
   capacityLocked: 'Prevent expansion in this zone. Residents and jobs can still move in or out.',
   scale:
     'Multiply routine trips, automatic events and bookings. Existing trips keep moving when demand falls to zero.',

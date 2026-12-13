@@ -21,6 +21,7 @@ import { area, at, center, distance, inside, length } from '../core/geometry.ts'
 import { classes } from '../core/model.ts'
 import type { Kind, Point, Road, Use } from '../core/model.ts'
 import { changeRoadLevel, moveNode, removeRoad, reverseRoad } from '../core/network.ts'
+import { clearBuilding, resizeBuilding, setBuilding, type Building } from '../city/buildings.ts'
 import { setDensity, type Density } from '../city/density.ts'
 import { develops } from '../city/development.ts'
 import { densityHint } from './density.ts'
@@ -491,7 +492,17 @@ export class Editor {
             return
           }
           if (key === 'zoneDensity') return setDensity(zone, value as Density | 'inherit')
-          if (key === 'use' && !develops(value as Use)) delete zone.density
+          if (key === 'building') {
+            if (value === 'block') return clearBuilding(c, zone, zone.use)
+            return setBuilding(zone, value as Building['kind'])
+          }
+          if (key === 'floors') return resizeBuilding(zone, { floors: Number(value) })
+          if (key === 'coverage') return resizeBuilding(zone, { coverage: Number(value) })
+          if (key === 'use') {
+            if (value !== 'industry') delete zone.hub
+            if (zone.building) return clearBuilding(c, zone, value as Use)
+            if (!develops(value as Use)) delete zone.density
+          }
           if (key === 'parkingSeconds') {
             zone.parkingSeconds = Number(value)
             return

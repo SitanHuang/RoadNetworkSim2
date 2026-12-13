@@ -26,7 +26,7 @@ export function marketAccess(access: number, market?: Market) {
 
 // Gross floor area per resident or job in square metres. The three floor
 // area ratios are scenario settings for increasing levels of access.
-const floorSpace: Partial<Record<Use, { perPlace: number; ratios: number[] }>> = {
+export const floorSpace: Partial<Record<Use, { perPlace: number; ratios: number[] }>> = {
   housing: { perPlace: 33.7, ratios: [0.4, 0.8, 1.2] },
   office: { perPlace: 15, ratios: [0.4, 0.8, 1.2] },
   retail: { perPlace: 21.9, ratios: [0.25, 0.5, 0.75] },
@@ -116,7 +116,9 @@ export function growthTarget(
           ? 1
           : 0
   const floorArea = area(zone.polygon) * floor.ratios[tier]
-  const limit = Math.max(capacity, Math.min(1_000_000, Math.floor(floorArea / floor.perPlace)))
+  const limit = zone.building
+    ? capacity
+    : Math.max(capacity, Math.min(1_000_000, Math.floor(floorArea / floor.perPlace)))
   if (density === 'hold')
     return {
       target: occupied,

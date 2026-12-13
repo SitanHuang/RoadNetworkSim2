@@ -53,8 +53,8 @@ export function setDensity(zone: Zone, density: Density | 'inherit') {
 // on the land-use map without writing a planning rule into the save.
 export function densityBand(city: City, zone: Zone): Density {
   const plan = densityPlan(city, zone)
-  if (plan && plan !== 'hold') return plan
-  if (zone.density) return zone.density
+  if (!zone.building && plan && plan !== 'hold') return plan
+  if (!zone.building && zone.density) return zone.density
   const scale = (10000 * zone.capacity) / (Math.max(1, area(zone.polygon)) * base[zone.use])
   return scale < 2 ? 'low' : scale < 5.5 ? 'medium' : 'high'
 }
