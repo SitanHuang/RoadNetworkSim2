@@ -13,6 +13,7 @@ The two allowed network paths in [the content security policy](../src/index.html
 | [core](../src/core/) | Street topology, turn graph, route search, land access, trip generation, driving, incidents and minute samples |
 | [city](../src/city/) | Scenario creation, imports, user edits, development, access and construction accounts |
 | [junctions](../src/junctions/) | Approach rules, roundabout geometry, gap acceptance and junction editing |
+| [mobility](../src/mobility/) | [Local mode choice](mobility.md), district parking reservations and hourly decision counts |
 | [transit](../src/transit/) | Service patterns, trip choice, boarding, transfers, parking and transit inspection |
 | [walk](../src/walk/) | Pedestrian graph, route costs, direct walking trips and footpath editing |
 | [region](../src/region/) | [Outside markets](region.md), link assignment, seat inventory and demand reports |
@@ -100,6 +101,7 @@ Browser tests are optional development tools. Set `PLAYWRIGHT_MODULE` to an inst
 | --- | --- |
 | `node scripts/departure-play.mjs` | Change the release pattern at Soldier Field, run past the final whistle and check the link to the latest queue measurements. |
 | `node scripts/entry-play.mjs save.json` | Check the 22:30 save from `chicago-match.mjs` in an offline browser. Follow an origin to a requested road and back in both themes. |
+| `node scripts/mobility-play.mjs` | Offline car availability, parking controls, maps, snapshots and travel statistics in both themes. |
 | `node scripts/playtest.mjs` | Offline editing, selection, events, disruptions, charts, comparisons, sample cities and reload. Screenshots are written to `SCREENSHOTS` or /tmp. |
 | `node scripts/inspections.mjs` | Held demand, rolling map periods, road and district mode tables, right-click navigation and persistence |
 | `node scripts/urban-play.mjs` | Preparation of both urban starters, district capacity edits, undo, map overlays and corridor measurements |

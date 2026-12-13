@@ -16,17 +16,34 @@ Growth, rain and incident generation are disabled during the run. Adding a new d
 
 ## Mode choice
 
-By default, all requests travel by road. Select **Include walking and scheduled transit** to test a path, station, parking or timetable change. Each plan retains its own walking settings and scheduled services. The [walking model](walking.md) is applied before the transit choice, as in live play. Both plans use the same preference draws for a given request. For instance, if the trip is short enough to walk in B, the next traveller in B still has the same preferences as their counterpart in A. Service availability, parking occupancy, road queues and actual waiting times can differ.
+By default, all requests travel by road. Select **Include walking and scheduled transit** to test a path, station, parking or timetable change. Each plan retains its own walking settings and scheduled services. With [Mobility](mobility.md) enabled, travellers choose among the feasible modes together. Otherwise walking is sampled before transit. Both plans use the same preference draws for a given request. For instance, if the trip is short enough to walk in B, the next traveller in B still has the same preferences as their counterpart in A. Service availability, parking occupancy, road queues and actual waiting times can differ.
 
-Under **Mode choice by origin**, select a district or external connection to filter the two mode tables. The upper table counts each request once under each plan. Transfers between metro lines count as Metro, while a bus followed by a metro counts as Mixed transit. Drivers who park before boarding count as Park and ride. Bus covers scheduled services and Road includes taxis, freight and other road vehicles. A removed district or external connection appears under No endpoint.
+Under **Mode choice by origin**, select a district or external connection to filter the two mode tables. The upper table counts each request once under each plan. Transfers between metro lines count as Metro, while a bus followed by a metro counts as Mixed transit. Drivers who park before boarding count as Park and ride. Bus covers scheduled services. With Mobility enabled, local private car and taxi choices appear separately. Road covers other road trips and No usable mode counts requests with no feasible option at departure. A removed district or external connection appears under No endpoint.
 
 Each row in the lower table follows a group of travellers through both plans. For instance, Road in A and Metro in B means that all travellers on this row would drive or use another road vehicle in A and take the metro in B. The arrivals column counts those who reached the destination within their own deadline. Capped times are means in seconds across the entire row. Walking, waiting, transfers and any initial driving leg count towards elapsed time. Scheduled buses use road space but generate no additional passenger requests. A rider still on board at the deadline is unfinished. A rider who abandoned the queue before the deadline is counted as failed.
 
 A separate random stream is used for each departure in the [experiment worker](../src/experiment/compare.ts). A walk or transit choice is recorded at assignment. The arrival is recorded after the last leg. Parking and intermediate boardings therefore cannot count as arrivals. Only the aggregate [outcomes](../src/experiment/outcomes.ts) are returned to the interface. The live city and its saved journeys are unchanged.
 
+## Parking experiment
+
+Run `node --experimental-strip-types scripts/parking-trial.mjs` to compare a full day in Northmoor. Both plans use the same departures from midnight with seed 1729, no warm-up and a 60-minute limit. The fee in plan B is 5 per visit. At the default value of time, that adds 15 weighted minutes to parking away from home. In the game, pin the original layout, change **City → Mobility → Parking fee per visit**, then check **Include walking and scheduled transit** and use a 1,440-minute window. The script uses the initial layout before the game’s opening half hour of development.
+
+| Northmoor, 76,159 requests | Free parking | Fee of 5 |
+| --- | ---: | ---: |
+| Private car | 52,126 | 42,448 |
+| Walk | 14,307 | 21,186 |
+| Taxi | 2,331 | 4,343 |
+| Transit including park and ride | 3,367 | 4,149 |
+| Other road traffic | 260 | 260 |
+| No usable mode | 3,768 | 3,773 |
+| Arrivals within 60 minutes | 72,174 | 72,178 |
+| Mean elapsed time for those arrivals | 11.54 min | 13.89 min |
+
+In this run, walking accounted for the largest increase in trips. Transit choices rose by 782 while private car trips fell by 9,678. The fee enters the mode decision only, so the increase in elapsed time reflects changes in journeys and traffic. The results describe one seed in a simulated city and should not be used to predict a real parking policy.
+
 ## Time window
 
-The warm-up defaults to five minutes and is shortened if it would extend before day one. Warm-up trips load the network and are excluded from the departure totals. They contribute to queue measurements while they remain on the road during the reporting period. [FHWA Traffic Analysis Toolbox, volume III, appendix C](https://ops.fhwa.dot.gov/trafficanalysistools/tat_vol3/sectapp_c.htm) discusses choosing a warm-up from the time needed for network loading. A large network may need a longer interval.
+The departure window can span up to 1,440 minutes. In an all-mode trial both parking inventories start empty and arrival error estimates need four observations for a section. The warm-up defaults to five minutes and is shortened if it would extend before day one. Warm-up trips load the network and are excluded from the departure totals. They contribute to queue measurements while they remain on the road during the reporting period. [FHWA Traffic Analysis Toolbox, volume III, appendix C](https://ops.fhwa.dot.gov/trafficanalysistools/tat_vol3/sectapp_c.htm) discusses choosing a warm-up from the time needed for network loading. A large network may need a longer interval.
 
 All requests within the selected departure window are counted, including those still waiting for space. Each request has its own deadline, by default 30 minutes from its scheduled start. Background demand continues beyond the window while the measured trips are followed, so the final departures encounter traffic too.
 

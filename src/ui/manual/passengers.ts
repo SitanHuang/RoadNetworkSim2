@@ -30,14 +30,16 @@ export const passengers: Pages = {
     <h3>Empty lines and low ridership</h3>
     <p>Under <b>Demand</b>, compare the successive counts over the same period as on Route. Mean costs use requests for which both driving and transit were available. Timed reports include the current minute and can span edits. Choose <b>All</b> to study decisions since the last network edit. Service totals since opening include earlier layouts.</p>
     <h3>Walk to first stop</h3>
-    <p>In <b>Demand</b>, each proposal to start a transit journey on foot is counted once on its first line. <b>Best</b> counts the trips for which this was the preferred transit route. <b>Chose</b> counts travellers who selected it. <b>Rate</b> divides Chose by Best in that row. <b>Share</b> divides Chose by the total chosen across all distance bands. A choice counts at departure even if the traveller never boards.</p>
+    <p>In <b>Demand</b>, each proposal to start a transit journey on foot is counted once on its first line. <b>Offered</b> counts the selected transit route or, when a different mode was chosen, the lowest-cost transit proposal. <b>Chose</b> counts travellers who selected it. <b>Rate</b> divides Chose by Offered in that row. <b>Share</b> divides Chose by the total chosen across all distance bands. A choice counts at departure even if the traveller never boards.</p>
     <p>Every minute on foot adds to the trip cost. The cost increases faster after 500 m for a bus, 875 m for metro and 1,250 m for regional rail. Passengers differ in how much they mind walking. More frequent trains or a long queue on the road can make a longer walk worthwhile. The maximum search distance is 2,500 m at each end. The extra cost does not slow anyone down.</p>
     <p><b>Driveway wait</b> appears when the driving option included a queue to enter the street. The count and mean wait cover only those affected requests, including people who chose transit. For park-and-ride, allow for the same wait on the drive to the station. A long queue can mean missing the last train.</p>
     <table><tr><th>Small count</th><th>Checks</th></tr>
-    <tr><td>Eligible requests</td><td>Check activity and the time of day. Walking-only trips, service vehicles and matched returns by car or taxi are excluded.</td></tr>
+    <tr><td>Eligible requests</td><td>Check activity and the time of day. Service vehicles and matched returns by car or taxi are excluded. With Mobility enabled, people who chose to walk are included.</td></tr>
     <tr><td>Boarding considered</td><td>Check hours, station access, transfers and the walk from the last stop to the destination.</td></tr>
-    <tr><td>Best transit route uses line</td><td>Look for a competing service under Other best routes. Compare headways and travel times.</td></tr>
+    <tr><td>Transit proposal uses line</td><td>Look for a competing service under Other proposals. Compare headways and travel times.</td></tr>
     <tr><td>Chose that route</td><td>Compare weighted transit time with driving and parking. Shorter walks and waits can outweigh faster trains.</td></tr></table>
+    <h3>Running time</h3>
+    <p>Under <b>Demand</b> the arrival error for each section is measured against the forecast at departure. The last 12 runs in each direction are used, with at least four observations per section. The table covers the full line. Each traveller incurs the reliability cost only on the sections ridden. A dash means there are too few observations. Select either stop of the most variable section to inspect it.</p>
     <h3>Queues and failures</h3>
     <p>One journey may include several boardings. Each full vehicle that leaves a rider behind adds a denial. A wait longer than three headways or 30 min, whichever is longer, counts as lost at the next minute check. <b>Journeys</b> reports whole trips, including transfers.</p>`,
   ],
@@ -54,6 +56,25 @@ export const passengers: Pages = {
     <p><b>Walk instead of ride</b> controls walking for the whole journey. <b>Walk preference</b> scales the likelihood of this choice. Click <b>Apply preference</b> after changing it. Access to stations, transfers and final walks remain available with short trips switched off.</p>
     <p>In Select, click a teal pedestrian to inspect the path. For a transit rider, <b>Locate</b> centres the map on the passenger. Use it again after boarding to find the vehicle. The Walk panel counts trips entirely on foot. Other walking stages appear under Transit.</p>`,
   ],
+  mobility: [
+    'Mobility, car availability and parking fees',
+    `<p>New maps use <b>Car access and parking</b> by default. For an older save or a Chicago Friday checkpoint, enable it under <b>City → Mobility</b>. Turning it off resets only the citywide mobility settings. District overrides and journeys in progress are retained.</p>
+    <h3>Available modes</h3>
+    <p>For each new local journey, a traveller can choose among walking, driving, taking a taxi, walking to a transit stop or using park and ride. The costlier options are less likely. A traveller with no usable option appears under <b>Unserved</b>. No vehicle is added to the road.</p>
+    <table><tr><th>Setting</th><th>Effect</th></tr>
+    <tr><td>Car available</td><td>Chance of having a private car for this trip, including a drive to the station. Select a housing district to change the local percentage. The same home setting applies to an unmatched trip home.</td></tr>
+    <tr><td>Taxi available</td><td>Independent chance of considering a taxi. The taxi penalty covers pickup and price in equivalent minutes. Drop-off adds one minute to the cost estimate. Neither allowance delays the recorded arrival.</td></tr>
+    <tr><td>Spaces per 100 in use</td><td>At 40, an office with 500 occupied units supplies 200 spaces. Select the office to set a fixed capacity instead. Enter 0 to close parking or clear the field to restore the city rate.</td></tr>
+    <tr><td>Parking fee per visit</td><td>At a value of time of 20 per hour, a fee of 5 adds 15 weighted minutes. Use the same currency for both fields. A district fee replaces the city fee. Housing, taxis and station parking are exempt.</td></tr>
+    <tr><td>Reliability weight</td><td>A weight of 1 adds one standard deviation of running time errors to the cost of a ride. At 0 only this penalty is removed. Uneven departures and full vehicles still increase the expected wait.</td></tr></table>
+    <h3>Parking supply</h3>
+    <p>A space is reserved as soon as someone chooses to drive and released if the drive fails. After arrival, allow 9 hours for work, 8 for a shift, 7 for school, 12 for a flight, 3 for an event and 2 otherwise. Match parking can last through the departure wave. These stays approximate turnover independently of return trips. Reducing capacity leaves existing reservations in place.</p>
+    <h3>Local travel decisions</h3>
+    <p>Open <b>Mobility</b> on the map. Parking shows the current share reserved. Drive, Transit and Unserved cover the current clock hour and the previous 23. Transit on the map includes park and ride. Each request is counted once in each district where it starts or ends, and once citywide under <b>Statistics</b>. Matched returns, service vehicles and regional connections are excluded.</p>
+    <p><b>Parking full</b> counts people with a car who found no space at their destination, even if they chose another mode. <b>Transit without a car</b> counts people who chose transit without access to a private car. These counts describe decisions before departure. The number of passengers who boarded is available under <b>Transit → Lines</b>.</p>
+    <h3>Parking experiment</h3>
+    <p>In Northmoor, open <b>Statistics → Compare plans</b> and pin the current plan. Set the city parking fee to 5. Return to the comparison and check <b>Include walking and scheduled transit</b>. Try a morning peak or a full day of 1,440 minutes. Under <b>Mode choice by origin</b>, check how many former drivers walked, rode transit or could no longer travel. Compare arrivals as well as ridership.</p>`,
+  ],
   parking: [
     'Parking and park and ride',
     `<p>Station parking lets a passenger drive part of the way to a destination. District parking cost affects the appeal of driving all the way. Both can change transit demand.</p>
@@ -67,6 +88,6 @@ export const passengers: Pages = {
     <p>A driver who parked at work drives home. A passenger who left a car at a station takes transit back to that station, walks to the lot and spends 90 s collecting the car before driving home. The whole trip counts once under <b>Mixed</b> at arrival. Check <b>Driving from stops</b> under <b>Journeys</b> to see how many are on the last leg.</p>
     <p>Walkers try to walk home and can switch to transit. Transit riders can change lines. If no suitable service is available when a return is planned, a taxi is requested. This also applies if the lot has closed. An interruption after departure can still leave the trip unserved.</p>
     <h3>Destination parking cost</h3>
-    <p>The district allowance is expressed in equivalent driving seconds. It can include searching, walking and a fee converted to time. It affects the choice between driving and transit without adding time to recorded arrivals. Defaults are 210 s at ordinary destinations and 420 s at airports. Trips to an external gateway use 90 s and taxis use 60 s. For an unmatched office return, the parking allowance at work is used again in the choice between car and transit.</p>`,
+    <p>The district allowance is expressed in equivalent driving seconds. Allow for searching and walking. The fee under Mobility is added separately. It affects the choice between driving and transit without adding time to recorded arrivals. Defaults are 210 s at ordinary destinations and 420 s at airports. Trips to an external gateway use 90 s and taxis use 60 s. An unmatched office return uses the home allowance with Mobility enabled and the workplace allowance otherwise.</p>`,
   ],
 }

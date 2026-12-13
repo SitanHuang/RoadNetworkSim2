@@ -2,7 +2,7 @@
 
 Press W to open **Walk**. Click along a footpath or footbridge and press Enter to build it. Both ends of a bridge should land on dry ground near a street or another path. Select **Route test**, click two points and press Enter to trace the walk. Clear the trace before testing another pair.
 
-The preference setting multiplies the probability of walking the entire trip. A person who walks is removed from the stream of potential car and public transport passengers. Turning off short walks preserves access to public transport on foot. Teal dots represent individual pedestrians. The panel totals cover walking-only journeys, since access to a stop and transfers are accounted for in transit statistics.
+With [Mobility](mobility.md) enabled, the preference setting changes the likelihood of walking relative to the other available modes. In the earlier model, walking is sampled before the remaining choices. Turning off short walks preserves access to public transport on foot. Teal dots represent individual pedestrians. The panel totals cover walking-only journeys, since access to a stop and transfers are accounted for in transit statistics.
 
 ## Network
 

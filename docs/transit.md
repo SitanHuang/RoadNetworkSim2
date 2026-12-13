@@ -42,15 +42,15 @@ On **Riders** and at a stop, timed reports group actual boardings by origin, des
 
 | Measure | Counting rule |
 | --- | --- |
-| Eligible requests | Trips submitted for transit assignment, after walk-only trips have been taken out. Service vehicles and drives to a station are excluded. |
+| Eligible requests | Trips submitted for transit assignment. With Mobility enabled, a direct walk can be chosen in the same search. Service vehicles and drives to a station are excluded. |
 | Boarding considered | A search reached a feasible boarding on this service, either directly or after a transfer. At most one count per request and line. |
-| Best transit route uses line | The service was part of the lowest-cost itinerary found for this traveller. A single journey can contribute to several lines. |
+| Transit proposal uses line | If the traveller chose transit, the proposal is the itinerary they chose. Otherwise the cheaper of the available transit and park and ride options is used. A single journey can contribute to several lines. |
 | Chose that route | A journey using this line was assigned. This includes returns to a parked car and trips with no road alternative. Boarding may occur later or fail. |
-| Mean cost | Paired estimates on requests where the best itinerary included this line and the road alternative had a finite cost. The access row includes transfer and station parking time before weighting. |
+| Mean cost | Paired estimates on requests where the transit proposal included this line and the road alternative had a finite cost. The access row includes transfer and station parking time before weighting. |
 | Estimated driveway wait | Number of paired road alternatives with an estimated driveway queue and the mean estimate for those requests. The wait is included in driving cost. |
-| Other best routes | The first service of each better transit itinerary that omitted this line. A search without a complete transit itinerary has no entry here. |
+| Other proposals | The first service of each proposal that omitted this line. A search without a complete transit itinerary has no entry here. |
 
-Low boarding counts can have different causes. If few searches reach a line, check the hours and pedestrian approaches. When many searches reach it but few use it, compare the alternative services. When the line is often on the best transit route but driving is usually chosen, compare the cost and access rows. The averages describe different travellers and cannot predict a particular choice.
+Low boarding counts can have different causes. If few searches reach a line, check the hours and pedestrian approaches. When many searches reach it but few use it, compare the alternative services. When the line is often proposed but other modes are usually chosen, compare the cost and access rows. The averages describe different travellers and cannot predict a particular choice.
 
 ## Service reliability
 
@@ -67,6 +67,18 @@ The timing columns use the current minute and the preceding whole minutes. For e
 An older save may contain boarding counts without timing records. A vehicle already in service at load time can contribute to observed gaps even when its original timetable is unavailable. Only departures with a known timetable contribute to mean error.
 
 **Line totals** include departures, peak load and bus holding time since the line opened. Departures count starts at each terminal or at stop 1 on a loop. The capacity beside the peak is the current one, so reducing it can put the old peak above capacity. Waiting and onboard counts are live. **Passenger journeys** covers all time and uses journey starts for the transit share. For a timed comparison of arrivals, use [Completed journeys by mode](journeys.md).
+
+### Variation in running time
+
+With [Mobility](mobility.md) enabled, open a line's **Demand** tab and compare the two directions under **Running time**. The number of sections with enough observations is given alongside the total. For each direction, follow the stop links to inspect the section with the largest standard deviation. The links appear once it reaches one second. The last 12 completed runs on each section are used regardless of the reporting period. A section first contributes after four runs. A change to the stop sequence or a suspension of service clears the observations for that line.
+
+At departure, the arrival time at the next stop is estimated from current road conditions for a bus and from the track and speed profile for a train. The [prediction error](../src/transit/reliability.ts) is the arrival time less this estimate. A signal hold en route counts towards the error. A late departure, time at the platform and the wait for a vehicle with room are excluded. These can already affect the interval between departures or the queue.
+
+The variance on each section is the mean squared difference between the error and its recent average. A bus that always takes 30 seconds longer than predicted has zero variation. If it alternates between arriving as predicted and arriving 60 seconds late, the standard deviation is 30 seconds.
+
+For a journey across several sections, the variances are added before the square root is taken. For example, two sections with standard deviations of 30 and 40 seconds give 50 seconds, even if a transfer separates them. At the default **Reliability weight** of 1 this adds 50 weighted seconds to the cost of the journey. A weight of zero removes the cost while observations continue. The same calculation is used for destination reach and the route comparison. Arrival times and scheduled connections are unchanged.
+
+The distinction between average delay and variation follows [UK Department for Transport TAG A1.3, section 6.5](https://assets.publishing.service.gov.uk/media/6a034015e71c4cdf4026baae/tag-unit-a1-3-user-and-provider-impacts.pdf#page=25). The use of section forecasts, the sample size and the weight are game assumptions. Errors are treated as independent, so the estimate can be low when the same queue delays several consecutive sections.
 
 ## Trip choice
 
@@ -86,9 +98,9 @@ Time is valued in equivalent seconds on a train. Separate preferences are drawn 
 
 For services less than ten minutes apart, the initial wait estimate is half the headway. An adjustment for uneven intervals is made after four intermediate departure gaps have been observed. If H is the observed gap, the estimate for random arrivals is the mean of H² divided by twice the mean of H, since twice as many passengers arrive in a gap twice as long. Gaps are normalised by scheduled headway and the estimate is bounded below by half the current headway. On less frequent services the scheduled departure is used. An extra headway is added for each full vehicle load already waiting in that direction.
 
-For a candidate with cost T and a direct road trip with cost C, the probability of transit is 1 / (1 + exp((T − C) / 270)). This is a binary logit model, a form discussed in [TAG M2.1](https://www.gov.uk/government/publications/tag-unit-m2-1-variable-demand-modelling). Road time includes congestion, incident penalties and turning delays. The 270 s dispersion and parking allowances of 210 s locally, 420 s at airports and 90 s for outbound trips are scenario assumptions. A taxi specified on the trip has a 60 s allowance. The resulting shares have not been calibrated to Beijing or another particular city.
+With [Mobility](mobility.md) enabled, local travellers can choose between walking, driving, a taxi, transit with a walk to the first stop or park and ride. Without Mobility, walk-only trips are considered first. For a remaining transit candidate with cost T and a direct road trip with cost C, the probability of transit is 1 / (1 + exp((T − C) / 270)). This is a binary logit model, a form discussed in [TAG M2.1](https://www.gov.uk/government/publications/tag-unit-m2-1-variable-demand-modelling). Road time includes congestion, incident penalties and turning delays. The 270 s dispersion and parking allowances of 210 s locally, 420 s at airports and 90 s for outbound trips are scenario assumptions. A taxi specified on the trip has a 60 s allowance. The resulting shares have not been calibrated to Beijing or another particular city.
 
-The parking cost at a district can be changed in equivalent seconds of driving. Include time spent searching and walking, plus any parking fee converted at the assumed value of time. This replaces the default allowance for private cars ending their trip there. It affects the choice of transport without adding time to the recorded trip. Taxis and the separate cost of parking at a station are unchanged.
+The parking allowance at a district covers searching for a space and walking from it. With Mobility enabled, the allowance at the destination is used. For a destination outside a residential district, the parking fee is converted to seconds at the assumed value of time and added separately. Without Mobility, a work trip from an office to a residential district uses the office allowance, as in older saves. These estimates affect route choice without adding time to the recorded trip. Taxis and the cost of parking at a station are unchanged.
 
 ## Walking distance and mode choice
 
@@ -103,11 +115,11 @@ Reference distances of 500 m for bus, 875 m for metro and 1,250 m for regional r
 
 The quadratic term is a game assumption. With the comparison weight of 1.7, a walk of twice the reference distance halves the transit odds relative to the linear cost alone. Walking time itself remains d / 1.35 seconds, so this term cannot cause a missed departure. Each end is priced separately. Headways, congestion and parking costs affect the same mode choice, and the walk weight varies by trip. A long walk can still win when the alternative is expensive. There is no second random rejection by distance.
 
-**Demand → Walk to first stop** groups the best transit proposals by the first walk and the service boarded first. Each proposal is counted on one line. A drive to a station is excluded. **Rate** is the fraction chosen in a band. **Share** is that band's fraction of all chosen walks. These are decisions at the time of the request. For completed boardings use the service counts. A saved survey from an earlier version has no distance bands for its earlier choices.
+**Demand → Walk to first stop** groups transit proposals by the first walk and the service boarded first. Each proposal is counted on one line. A drive to a station is excluded. **Offered** counts proposals and **Rate** is the fraction chosen in a band. **Share** is that band's fraction of all chosen walks. These are decisions at the time of the request. For completed boardings use the service counts. A saved survey from an earlier version has no distance bands for its earlier choices.
 
 ### Morning observations
 
-For Beijing · Inner city, run `node --experimental-strip-types scripts/access-walks.mjs beijing-inner 30 7331` and repeat with seeds 7332 and 7333. Each run starts at 07:15 with empty roads and crash generation disabled. The table pools the three runs. Distances include the upper end of each band.
+The observations for Beijing · Inner city predate Mobility. To repeat the study at commit `36a80e7`, run `node --experimental-strip-types scripts/access-walks.mjs beijing-inner 30 7331` and repeat with seeds 7332 and 7333. Each run starts at 07:15 with empty roads and crash generation disabled. The table pools the three runs. Distances include the upper end of each band.
 
 | First walk | Metro proposals | Chosen | Rate | Share of chosen walks |
 | --- | ---: | ---: | ---: | ---: |
@@ -127,7 +139,7 @@ Two separate searches are made with the [passenger planner](../src/transit/plann
 
 Elapsed time is calculated before the individual steps are rounded for display. The schedule at the boarding stop is used to estimate the wait. Each full vehicle load waiting for that direction adds a headway, provided another departure is scheduled. Only passengers ready to board when the comparison is made are counted in the display. This can overstate the wait at a later transfer if some have already boarded by the time the traveller arrives. The simulation also considers passengers on the way to the platform who are expected to arrive by departure. Neither estimate forecasts how many passengers will stay aboard from earlier stops.
 
-The comparison uses one fixed set of preferences so routes can be compared across edits. The base weight for walking, changing platforms and station parking is 1.7. The distance adjustment above applies to station access and egress on foot. Waiting costs 1.8 times the expected wait, which can differ from the scheduled wait for frequent services. Bus running time costs 1.15 times its duration. Train travel and intermediate dwell are counted at elapsed time. Each additional boarding adds 120 seconds of cost. A change of platforms takes 45 seconds in addition to the walk between platforms.
+With Mobility enabled, any reliability penalty is listed separately in the weighted total. The comparison uses one fixed set of preferences so routes can be compared across edits. The base weight for walking, changing platforms and station parking is 1.7. The distance adjustment above applies to station access and egress on foot. Waiting costs 1.8 times the expected wait, which can differ from the scheduled wait for frequent services. Bus running time costs 1.15 times its duration. Train travel and intermediate dwell are counted at elapsed time. Each additional boarding adds 120 seconds of cost. A change of platforms takes 45 seconds in addition to the walk between platforms.
 
 Train routes follow the track, including the closing section of a loop. Bus routes are recalculated with current road restrictions and delays. On the map a short line joins each boarding or alighting stop to its road junction. Bus running time is measured between the junctions.
 

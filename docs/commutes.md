@@ -34,7 +34,7 @@ driver is drawn, five of the nine remaining arrivals are drivers.
 A parking record can outlast the reservation. Availability must be checked
 against the current station and parking records before a return route is
 assigned. If there is no matching arrival, the trip can still be made.
-For a private car, the same workplace parking cost is used in either direction.
+With [Mobility](mobility.md) enabled, an unmatched trip home uses the home parking allowance. Otherwise the workplace parking cost is used in either direction.
 
 For a match by car or taxi the same mode is used to go home. Walkers
 try the foot network first. Transit routes are planned again for the
