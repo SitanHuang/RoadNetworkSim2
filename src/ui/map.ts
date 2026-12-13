@@ -17,6 +17,7 @@ import type { Game } from '../city/game.ts'
 import type { View } from './view.ts'
 import { el } from './html.ts'
 import { overlays, type Context } from './map/drawing.ts'
+import { roadContext } from './map/tunnels.ts'
 import { drawZones, visibleRoads, drawRoads } from './map/network.ts'
 import { drawCatchment } from './map/catchment.ts'
 import { drawLabels } from './map/labels.ts'
@@ -56,6 +57,7 @@ export function backgroundSettings(v: View, highlighted?: string) {
     v.lots,
     v.nodes,
     v.lanesVisible,
+    v.underground,
     v.vehicles,
     v.detail,
     individual(v.zoom, v.detail),
@@ -173,11 +175,11 @@ export class MapRenderer {
       }
     }
     const layers = overlays(v, navigating)
-    const roads = visibleRoads(city, v)
-    if (!v.catchment) drawZones(ctx, game, v, layers)
+    if (!v.catchment && !v.underground) drawZones(ctx, game, v, layers)
+    const roads = roadContext(ctx, v, visibleRoads(city, v))
     drawRoads(ctx, game, v, roads, layers)
     if (v.tool === 'walk' && z > 1) drawCrossings(ctx, game.sim.transit.network.foot.crossings, z)
-    drawPaths(ctx, city, z)
+    if (!v.underground) drawPaths(ctx, city, z)
     if (layers.aggregate) drawQueues(ctx, game, v)
     if (v.catchment) drawCatchment(ctx, game, v, v.catchment)
     else if (!navigating) drawLabels(ctx, game, v, roads, layers)
@@ -289,13 +291,13 @@ export class MapRenderer {
     if (movement) drawMovement(ctx, game, v)
     if (!muted) drawTraffic(ctx, game, v, gpu ? 'gpu' : dots ? 'canvas' : 'none')
     drawSelection(ctx, game, v)
-    if (!muted && v.vehicles) drawWalkers(ctx, sim.walk, sim.time + fraction, z)
-    if (!v.catchment) drawTransit(ctx, game, v, fraction)
+    if (!muted && !v.underground && v.vehicles) drawWalkers(ctx, sim.walk, sim.time + fraction, z)
+    if (!v.catchment && !v.underground) drawTransit(ctx, game, v, fraction)
     drawIntent(ctx, game, v)
     drawDemand(ctx, game, v)
     if (walker) traceWalk(ctx, walker, sim.time + fraction, z)
     if (target) transitHighlight(ctx, game, v, target)
-    if (!muted) drawIncidents(ctx, game, z)
+    if (!muted) drawIncidents(ctx, game, z, v.underground)
     drawJunction(ctx, game, v)
     drawPreview(ctx, game, v)
     if (v.boundary) drawBoundary(ctx, v, v.boundary)

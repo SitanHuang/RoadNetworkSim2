@@ -1,3 +1,4 @@
+import { roadLevel } from '../core/model.ts'
 import { at, distance, mix, project } from '../core/geometry.ts'
 import type { City, Point } from '../core/model.ts'
 import type { Mode, RunFrame, Stop } from './model.ts'
@@ -116,7 +117,8 @@ export function roadside(city: City, p: Point, mode: Mode) {
   let best = 100,
     placement: Pick<Stop, 'x' | 'y' | 'angle' | 'entrance'> = { x: p.x, y: p.y }
   for (const road of city.roads) {
-    if (road.closed || road.bridge || road.kind === 'ramp' || road.kind === 'highway') continue
+    if (road.closed || roadLevel(road) !== 0 || road.kind === 'ramp' || road.kind === 'highway')
+      continue
     const snap = project(road.points, p)
     if (snap.distance >= best) continue
     best = snap.distance

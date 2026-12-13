@@ -1,3 +1,4 @@
+import { roadLevel } from '../core/model.ts'
 import type { City, Point, Road, Zone } from '../core/model.ts'
 import type { Driveway } from '../core/frontage.ts'
 import { at, center, distance, inside, length, mix, project } from '../core/geometry.ts'
@@ -128,7 +129,7 @@ export class WalkNetwork {
     if (!this.barriers) {
       this.barriers = new SpatialIndex(160)
       for (const r of this.city.roads)
-        if (!r.bridge && (r.kind === 'highway' || r.kind === 'ramp')) {
+        if (roadLevel(r) === 0 && (r.kind === 'highway' || r.kind === 'ramp')) {
           for (let i = 1; i < r.points.length; i++) {
             const a = r.points[i - 1],
               b = r.points[i]
@@ -230,7 +231,7 @@ export class WalkNetwork {
         b = arm(r.b, p.at(-1)!, p.at(-2)!, r)
       // A limited-access arm sets back neighbouring crossings and breaks
       // the circuit of sidewalks. No sidewalk continues along that arm.
-      if (r.kind === 'highway' || r.kind === 'ramp') continue
+      if (r.tunnel || r.kind === 'highway' || r.kind === 'ramp') continue
       streets.push({ r, a, b })
       if (!r.bridge)
         for (let i = 1; i < p.length; i++)

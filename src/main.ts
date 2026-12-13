@@ -96,8 +96,12 @@ let modal = '',
 function updateToolbar() {
   document.title = game.city.name + ' · Road Network Sim'
   el('name').textContent = game.city.name
+  const tunnelButton = el('zoom').querySelector<HTMLButtonElement>('[data-action="underground"]')!
+  tunnelButton.classList.toggle('on', v.underground)
+  tunnelButton.setAttribute('aria-pressed', String(v.underground))
   const studying = v.stationWalk && v.tool === 'transit'
-  el('mode').textContent = studying ? 'Walk access' : tools[v.tool]
+  el('mode').textContent =
+    (v.underground ? 'Underground · ' : '') + (studying ? 'Walk access' : tools[v.tool])
   el('hint').textContent = studying
     ? 'Click an entrance to trace the walk   ·   Esc returns to the stop'
     : v.laneEdit
@@ -274,6 +278,7 @@ function load(next: Game, camera?: Save['camera']) {
   playback.refresh(game.sim.time)
   if (!editor) editor = new Editor(game, v, render)
   editor.game = game
+  v.underground = false
   if (camera) Object.assign(v, camera)
   else v.fit(game)
   accumulator = 0
@@ -338,6 +343,7 @@ function layer(key: typeof v.layer) {
   v.stationWalk = undefined
   if (key !== 'speed' && key !== 'flow') v.timeline = undefined
   v.layer = key
+  if (!['network', 'speed', 'flow'].includes(key)) v.underground = false
   if (key === 'mobility' && (v.selection || v.tool !== 'inspect')) return editor.tool('inspect')
   syncRoadPeriod()
   if (key === 'growth' && (v.tool !== 'inspect' || v.selection)) return editor.tool('inspect')
@@ -448,6 +454,17 @@ async function action(command: string) {
       break
     case 'layer':
       layer(arg as typeof v.layer)
+      break
+    case 'underground':
+      if (!v.canViewTunnels) {
+        notify('Switch to Select or Road to inspect tunnels.')
+        break
+      }
+      if (!['network', 'flow', 'speed'].includes(v.layer)) v.layer = 'network'
+      v.underground = !v.underground
+      v.dirty = true
+      v.hover = undefined
+      render()
       break
     case 'fit':
       v.follow = false
@@ -932,7 +949,12 @@ async function change(target: HTMLInputElement) {
     render()
     return
   }
-  editor.change(key, value)
+  try {
+    editor.change(key, value)
+  } catch (error) {
+    if (key === 'bridge' || key === 'tunnel') render()
+    throw error
+  }
 }
 
 function bind() {

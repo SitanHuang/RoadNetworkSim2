@@ -14,12 +14,22 @@ export function terrainReadout(map: TerrainData | undefined, p: Point) {
   return value.elevation.toFixed(1) + ' m' + (value.water ? ' · Water' : '') + coordinates
 }
 
-export function roadReadout(map: TerrainData | undefined, path: Point[], bridge = false) {
+export function roadReadout(
+  map: TerrainData | undefined,
+  path: Point[],
+  bridge = false,
+  tunnel = false,
+) {
   if (!map || path.length < 2) return ''
-  const spans = bridge ? [] : waterSpans(map, path)
+  const spans = bridge || tunnel ? [] : waterSpans(map, path)
   if (!spans.length) {
-    const road = profile(map, path, bridge)
-    return road ? 'Max ' + (road.maxGrade * 100).toFixed(1) + '%' + (bridge ? ' · Bridge' : '') : ''
+    const road = profile(map, path, bridge || tunnel)
+    return road
+      ? 'Max ' +
+          (road.maxGrade * 100).toFixed(1) +
+          '%' +
+          (tunnel ? ' · Tunnel' : bridge ? ' · Bridge' : '')
+      : ''
   }
   let grade = 0,
     deck = 0,

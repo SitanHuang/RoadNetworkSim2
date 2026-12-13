@@ -19,7 +19,7 @@ import { editPolicy } from './policies.ts'
 import { area, at, center, distance, inside, length, project } from '../core/geometry.ts'
 import { classes } from '../core/model.ts'
 import type { Kind, Point, Road, Use } from '../core/model.ts'
-import { moveNode, removeRoad, reverseRoad } from '../core/network.ts'
+import { changeRoadLevel, moveNode, removeRoad, reverseRoad } from '../core/network.ts'
 import { setDensity, type Density } from '../city/density.ts'
 import { develops } from '../city/development.ts'
 import { densityHint } from './density.ts'
@@ -37,6 +37,15 @@ function side(road: Road, p: Point) {
   const a = at(road.points, snap.along - 1),
     b = at(road.points, snap.along + 1)
   return (p.y - a.y) * (b.x - a.x) > (p.x - a.x) * (b.y - a.y) ? 1 : -1
+}
+
+function setStructure(
+  road: Pick<Road, 'bridge' | 'tunnel'>,
+  key: 'bridge' | 'tunnel',
+  enabled: boolean,
+) {
+  road[key] = enabled
+  if (enabled) road[key === 'bridge' ? 'tunnel' : 'bridge'] = false
 }
 
 export class Editor {
@@ -69,6 +78,7 @@ export class Editor {
     v.reset()
     if (key !== 'inspect' && key !== 'search') v.timeline = undefined
     v.tool = key
+    if (!v.canViewTunnels) v.underground = false
     if (study && this.game.sim.transit.network.stops.has(study.stop)) {
       v.stationWalk = { ...study, entrance: undefined }
     }
@@ -185,6 +195,7 @@ export class Editor {
         lanes: v.lanes,
         oneWay: v.oneWay,
         bridge,
+        tunnel: v.tunnel,
       })
       bridge = segments.some((r) => r.bridge)
       this.chainName = nameNew(c, segments, this.chainName)
@@ -309,7 +320,7 @@ export class Editor {
         this.remove(hit)
         return
       default: {
-        if (v.timeline !== undefined) return this.inspect(hit)
+        if (v.timeline !== undefined || v.underground) return this.inspect(hit)
         const walker = walkerHit(game, v, p)
         const rider = transitWalkerHit(game, v, p)
         if (rider && (!walker || rider.distance <= walker.distance))
@@ -437,7 +448,8 @@ export class Editor {
         const { speed, lanes, oneWay } = classes[kind]
         Object.assign(v, { kind, speed, lanes, oneWay })
       } else if (key === 'angle') v.angle = Number(value)
-      else if (['roadName', 'speed', 'lanes', 'oneWay', 'bridge'].includes(key))
+      else if (key === 'bridge' || key === 'tunnel') setStructure(v, key, !!value)
+      else if (['roadName', 'speed', 'lanes', 'oneWay'].includes(key))
         Object.assign(v, { [key]: value })
       else return
     } else if (v.tool === 'zone') {
@@ -506,6 +518,8 @@ export class Editor {
         }
         if (hit.type === 'road') {
           const r = c.roads.find((r) => r.id === hit.id)!
+          if (key === 'bridge' || key === 'tunnel')
+            return changeRoadLevel(c, r, !value ? 0 : key === 'bridge' ? 1 : -1)
           if (key.startsWith('allow/')) return editPolicy(r, key.slice(6), value)
           if (key === 'kind') {
             const { speed, oneWay, lanes } = classes[value as Kind]
@@ -646,6 +660,7 @@ export class Editor {
         !v.roadEdit &&
         !v.laneEdit &&
         v.timeline === undefined &&
+        !v.underground &&
         v.tool === 'inspect' &&
         v.zoom >= 0.2 &&
         v.vehicles
@@ -659,7 +674,7 @@ export class Editor {
       if (this.game.city.terrain) {
         const info =
           v.tool === 'road' && v.points.length
-            ? roadReadout(this.game.city.terrain, v.preview(), v.bridge)
+            ? roadReadout(this.game.city.terrain, v.preview(), v.bridge, v.tunnel)
             : v.tool === 'terrain' ||
                 v.tool === 'measure' ||
                 v.tool === 'trace' ||

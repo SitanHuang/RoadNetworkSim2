@@ -84,6 +84,7 @@ export class Vehicles {
   private count = 0
   private zoom = 0
   private emphasis = false
+  private underground = false
 
   constructor(gl: WebGL2RenderingContext) {
     this.gl = gl
@@ -109,6 +110,7 @@ export class Vehicles {
   private upload(sim: Simulation, v: View) {
     this.zoom = v.zoom
     this.emphasis = v.lanesVisible
+    this.underground = v.underground
     const gl = this.gl
     const size = sim.cars.size * 8
     if (this.data.length < size) this.data = new Float32Array(Math.ceil(size * 1.2))
@@ -117,6 +119,7 @@ export class Vehicles {
     for (const car of sim.cars.values()) {
       const e = sim.graph.edges.get(car.path[0])!,
         r = e.road
+      if (!v.onLevel(r)) continue
       const travel = dt * car.speed
       const through =
         r.points.length === 2 &&
@@ -146,7 +149,7 @@ export class Vehicles {
       data[i++] = lateral
       data[i++] = car.purpose === 'Event' ? -Math.max(0.001, car.speed) : car.speed
     }
-    if (size) gl.bufferData(gl.ARRAY_BUFFER, data.subarray(0, size), gl.DYNAMIC_DRAW)
+    if (i) gl.bufferData(gl.ARRAY_BUFFER, data.subarray(0, i), gl.DYNAMIC_DRAW)
     this.count = i / 8
     this.tick = sim.tick
     this.graph = sim.graph
@@ -159,6 +162,7 @@ export class Vehicles {
       sim.tick !== this.tick ||
       this.graph !== sim.graph ||
       this.emphasis !== v.lanesVisible ||
+      this.underground !== v.underground ||
       v.zoom > 0.8 !== this.zoom > 0.8 ||
       Math.abs(this.zoom / v.zoom - 1) > 0.09
     )

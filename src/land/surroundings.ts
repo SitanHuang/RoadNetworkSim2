@@ -60,6 +60,7 @@ function siteGeometry(city: City, sim: Simulation) {
   })
   const roads = centres.map(() => new Map<number, number>())
   for (const road of city.roads) {
+    if (road.tunnel) continue
     for (const i of sites.within(bounds(road.points, radius))) {
       const weight = roadWeight(road, centres[i])
       if (weight) roads[i].set(road.id, weight)

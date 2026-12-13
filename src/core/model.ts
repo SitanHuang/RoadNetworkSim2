@@ -74,9 +74,14 @@ export interface Road {
   oneWay: boolean
   speed: number
   bridge: boolean
+  tunnel?: boolean
   closed: boolean
   roundabout?: number
 }
+export function roadLevel(road: Pick<Road, 'bridge' | 'tunnel'>) {
+  return road.tunnel ? -1 : road.bridge ? 1 : 0
+}
+
 export const uses = {
   housing: 'Residential',
   office: 'Office',

@@ -29,6 +29,7 @@ function crosses(a: Point, b: Point, c: Point, d: Point) {
 }
 
 function intersects(road: Road, z: Zone) {
+  if (road.tunnel) return false
   if (z.frontage === road.id) return true
   if (road.bridge) return false
   const line = road.points,

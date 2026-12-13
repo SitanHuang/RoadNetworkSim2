@@ -20,7 +20,7 @@ export function drawTraffic(ctx: Context, game: Game, v: View, mode: 'gpu' | 'ca
   if (mode === 'gpu') {
     if (selected?.type === 'car') {
       const car = sim.cars.get(selected.id)
-      if (car) {
+      if (car && v.onLevel(sim.graph.edges.get(car.path[0])!.road)) {
         const p = v.locate(game, car, fraction)
         dot(ctx, p, 8 / z, accent)
         dot(ctx, p, 5 / z, 'white')
@@ -77,7 +77,7 @@ export function drawTraffic(ctx: Context, game: Game, v: View, mode: 'gpu' | 'ca
       : sim.graph.edges.values()
   for (const edge of signals) {
     if (edge.to.x < x0 || edge.to.x > x1 || edge.to.y < y0 || edge.to.y > y1) continue
-    if (edge.control === 'signal') {
+    if (edge.control === 'signal' && v.onLevel(edge.road)) {
       const p = signalPosition(sim.graph, edge, z, v.lanesVisible)
       dot(ctx, p, 3.4 / z, '#1f2729')
       dot(ctx, p, 2.3 / z, green(edge, sim.time) ? '#6cdea0' : '#ff715e')

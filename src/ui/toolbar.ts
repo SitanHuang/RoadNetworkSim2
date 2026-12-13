@@ -94,6 +94,7 @@ export function initBar() {
     .map(([k, l]) => btn('layer/' + k, l))
     .join('')
   el('zoom').innerHTML =
+    btn('underground', icon('underground'), '', 'Toggle underground roads (H)') +
     btn('fit', icon('fit'), '', 'Fit map (F)') +
     btn('out', icon('minus'), '', 'Zoom out') +
     btn('in', icon('plus'), '', 'Zoom in')
@@ -281,9 +282,10 @@ export function bindShortcuts(
     if (key === 'f') execute('fit')
     if (key === 't') execute(v.layer === 'speed' ? 'layer/network' : 'layer/speed')
     if (key === '[' || key === ']') execute(key === ']' ? 'shift/1' : 'shift/-1')
-    if (key === 'b' && v.tool === 'road') {
-      v.bridge = !v.bridge
-      render()
+    if (key === 'h' && !e.repeat && !e.altKey) execute('underground')
+    if ((key === 'b' || key === 'n') && v.tool === 'road' && !e.repeat) {
+      const field = key === 'b' ? 'bridge' : 'tunnel'
+      editor.change(field, !v[field])
     }
     if (key === 'c' && v.tool === 'road')
       execute(

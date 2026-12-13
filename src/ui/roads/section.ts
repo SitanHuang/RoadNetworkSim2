@@ -75,6 +75,7 @@ export class SectionDraft {
     const warn =
       (r.kind === 'street' || r.kind === 'avenue') &&
       !r.bridge &&
+      !r.tunnel &&
       Math.min(this.metres, this.total - this.metres) < 32
     return (
       row(

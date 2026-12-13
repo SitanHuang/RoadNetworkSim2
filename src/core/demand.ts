@@ -135,11 +135,14 @@ function access(zone: Zone, graph: Graph, nodes: SpatialIndex<Junction>, city: C
     const links = [...graph.outgoing.get(id)!, ...graph.incoming.get(id)!]
     if (
       !links.some(
-        (e) => !e.road.roundabout && (e.road.kind === 'street' || e.road.kind === 'avenue'),
+        (e) =>
+          !e.road.tunnel &&
+          !e.road.roundabout &&
+          (e.road.kind === 'street' || e.road.kind === 'avenue'),
       )
     )
       continue
-    if (zone.frontage && !links.some((e) => e.road.id === zone.frontage)) continue
+    if (zone.frontage && !links.some((e) => !e.road.tunnel && e.road.id === zone.frontage)) continue
     if (links.some((e) => e.road.kind === 'highway' || e.road.kind === 'ramp')) continue
     const near = inside(p, node) ? { distance: 0, point: node } : project(boundary, node)
     if (!dryConnection(city.terrain, near.point, node)) continue

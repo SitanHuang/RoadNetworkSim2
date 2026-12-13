@@ -71,6 +71,8 @@ const fields: Record<string, string> = {
     'Posted limit in km/h. Curves, gradients, weather and other traffic can reduce actual speeds.',
   oneWay:
     'Allow travel only from the start of the road to its end. Reverse the direction in the road inspector.',
+  tunnel:
+    'Pass beneath roads and water. Existing junctions stay connected when a section is converted. Press H to inspect underground.',
   bridge: 'Keep intermediate crossings separate. Connections are made at the ends of the overpass.',
   closed: 'Exclude this road from vehicle routes while preserving its geometry and settings.',
   angle: 'Hold Shift while drawing to snap the direction to multiples of this angle.',

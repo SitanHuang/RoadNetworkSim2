@@ -52,12 +52,17 @@ const numeric = (key: string, label: string, n: number, min: number, max: number
   input(key, label, n, `min="${min}" max="${max}" step="1"`)
 const nodeLink = (id: number) => btn('node-id/' + id, 'Junction ' + id, 'ref')
 const remove = btn('remove', 'Remove', 'danger')
-function roadFields(r: Pick<Road, 'kind' | 'speed' | 'lanes' | 'oneWay' | 'bridge'>) {
+function roadFields(
+  r: Pick<Road, 'kind' | 'speed' | 'lanes' | 'oneWay' | 'bridge' | 'tunnel'>,
+  v: View,
+) {
   return `${select('kind', 'Road class', r.kind, kinds)}
     ${numeric('lanes', 'Lanes per direction', r.lanes, 1, 6)}
     ${numeric('speed', 'Speed limit (km/h)', r.speed, 10, 160)}
     ${input('oneWay', 'One-way', r.oneWay)}
-    ${input('bridge', 'Overpass', r.bridge)}`
+    ${input('bridge', 'Overpass', r.bridge)}
+    ${input('tunnel', 'Tunnel', !!r.tunnel)}
+    <div class="buttons">${btn('underground', v.underground ? 'Surface view (H)' : 'Underground view (H)')}</div>`
 }
 
 export function search(city: City, q: string) {
@@ -144,9 +149,9 @@ export function panel(game: Game, v: View) {
     <div class="buttons">${btn('extend', 'Add by length and angle')}</div>
     </section>
     <section>${input('roadName', 'Name', v.roadName, 'placeholder="Optional" maxlength="80"')}
-    ${roadFields(v)}<p>Overpasses connect at their ends. The other crossings stay separate.</p>
+    ${roadFields(v, v)}<p>Overpasses and tunnels connect only at their ends. Press H to inspect tunnel traffic.</p>
     ${input('auto', 'Automatic frontage', game.policy.auto)}</section>
-    <section><p><kbd>Shift</kbd> Lock angle &nbsp; <kbd>Alt</kbd> Freehand<br><kbd>C</kbd> Change curve &nbsp; <kbd>B</kbd> Overpass</p></section>`
+    <section><p><kbd>Shift</kbd> Lock angle &nbsp; <kbd>Alt</kbd> Freehand<br><kbd>C</kbd> Change curve &nbsp; <kbd>B</kbd> Overpass &nbsp; <kbd>N</kbd> Tunnel</p></section>`
   if (v.tool === 'zone')
     return `${head('Land use')}<section>
     ${tabs('zoneStyle', { district: 'Polygon', frontage: 'Street side' }, v.zoneStyle)}
@@ -194,7 +199,9 @@ export function panel(game: Game, v: View) {
       ${intentPanel(game, v)}
       <section>${input('name', 'Name', r.name, 'maxlength="80"')}
       <div class="buttons">${btn('corridor', 'Use name on ' + n + ' sections')}</div></section>
-      <section>${sectionTool(r)}${roadFields(r)}${input('closed', 'Close to traffic', r.closed)}
+      <section>${sectionTool(r)}${roadFields(r, v)}
+      ${city.zones.some((zone) => zone.frontage === r.id) ? '<p>After conversion to a tunnel or overpass, adjoining zones will need another street for access.</p>' : ''}
+      ${input('closed', 'Close to traffic', r.closed)}
       <div class="buttons">${btn('reverse', 'Reverse direction')}${remove}</div></section>
       ${incidentTools(game, r)}
       ${profileChart(sim.graph.edges.get(r.id)?.profile)}

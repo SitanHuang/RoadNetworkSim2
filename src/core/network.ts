@@ -1,5 +1,5 @@
 import type { City, Junction, Kind, Point, Road } from './model.ts'
-import { classes } from './model.ts'
+import { classes, roadLevel } from './model.ts'
 import { at, distance, length, project } from './geometry.ts'
 import { moveFrontage, splitFrontage } from './frontage.ts'
 
@@ -10,7 +10,7 @@ const OVERLAP = 2
 const TOO_SHORT = `Roads must be at least ${MIN} m long.`
 const TOO_CLOSE = `Junctions must be at least ${MIN} m apart.`
 
-type Options = Partial<Pick<Road, 'name' | 'lanes' | 'speed' | 'oneWay' | 'bridge'>>
+type Options = Partial<Pick<Road, 'name' | 'lanes' | 'speed' | 'oneWay' | 'bridge' | 'tunnel'>>
 // A junction on the new road: an existing node, a split of an existing road at pos, or a new node.
 type Cut = { along: number; point: Point; node?: number; road?: Road; pos?: number }
 
@@ -36,10 +36,12 @@ export function addSections(
   const total = length(pts)
   if (total < MIN) throw new Error(TOO_SHORT)
   if (crossesItself(pts, closed)) throw new Error('A road cannot cross itself.')
-  const bridge = options.bridge ?? false
+  const bridge = !options.tunnel && (options.bridge ?? false)
 
-  const start = endCut(city, pts[0], 0)
-  const end = closed ? { ...start, along: total } : endCut(city, pts[pts.length - 1], total)
+  const start = endCut(city, pts[0], 0, options.tunnel)
+  const end = closed
+    ? { ...start, along: total }
+    : endCut(city, pts[pts.length - 1], total, options.tunnel)
   const cuts = [start, end]
   const onDeck = (d: number) => spans.some((s) => d > s.from && d < s.to)
   function overpass(d: number) {
@@ -52,16 +54,16 @@ export function addSections(
     else return true
     return false
   }
-  if (!bridge) {
+  if (!bridge && !options.tunnel) {
     for (const r of city.roads)
-      if (!r.bridge)
+      if (roadLevel(r) === 0)
         for (const x of crossings(pts, r.points))
           if (!overpass(x.along)) cuts.push(roadCut(city, r, x.pos, x.along, x.point))
     for (const n of city.nodes) {
       const hit = project(pts, n)
       if (
         hit.distance <= SNAP &&
-        city.roads.some((r) => !r.bridge && (r.a === n.id || r.b === n.id)) &&
+        city.roads.some((r) => roadLevel(r) === 0 && (r.a === n.id || r.b === n.id)) &&
         !overpass(hit.along)
       )
         cuts.push({ along: hit.along, point: { x: n.x, y: n.y }, node: n.id })
@@ -119,16 +121,40 @@ export function addSections(
       lanes: options.lanes ?? defaults.lanes,
       oneWay: options.oneWay ?? defaults.oneWay,
       speed: options.speed ?? defaults.speed,
+      ...(options.tunnel && { tunnel: true }),
       bridge: bridge || onDeck((merged[i].along + c.along) / 2),
       closed: false,
     }
     pin(city, road)
     if (length(road.points) < MIN) throw new Error(TOO_SHORT)
-    if (city.roads.some((r) => r.bridge === road.bridge && overlaps(road, r)))
+    if (city.roads.some((r) => roadLevel(r) === roadLevel(road) && overlaps(road, r)))
       throw new Error('The new road would overlap an existing road.')
     city.roads.push(road)
     return road
   })
+}
+
+export function changeRoadLevel(city: City, road: Road, level: -1 | 0 | 1) {
+  if (roadLevel(road) === level) return
+  if (
+    city.roads.some(
+      (other) =>
+        other !== road &&
+        roadLevel(other) === level &&
+        (overlaps(road, other) || overlaps(other, road)),
+    )
+  )
+    throw new Error('The section would overlap another road at this level.')
+  road.bridge = level === 1
+  road.tunnel = level === -1
+  if (level !== 0) {
+    // Keep existing parcels in place and let them find new surface access.
+    for (const zone of city.zones) {
+      if (zone.frontage !== road.id) continue
+      delete zone.frontage
+      delete zone.automatic
+    }
+  }
 }
 
 export function removeRoad(city: City, id: number): void {
@@ -191,15 +217,22 @@ export function reverseRoad(road: Road): void {
   road.points.reverse()
 }
 
-function endCut(city: City, p: Point, along: number): Cut {
+function endCut(city: City, p: Point, along: number, tunnel = false): Cut {
   const n = city.nodes
     .filter((o) => distance(o, p) <= SNAP)
     .sort((a, b) => distance(a, p) - distance(b, p))[0]
   if (n) return { along, point: { x: n.x, y: n.y }, node: n.id }
   let best: { road: Road; hit: ReturnType<typeof project> } | undefined
   for (const road of city.roads) {
+    if (road.tunnel && !tunnel) continue
     const hit = project(road.points, p)
-    if (hit.distance <= SNAP && (!best || hit.distance < best.hit.distance)) best = { road, hit }
+    if (
+      hit.distance <= SNAP &&
+      (!best ||
+        hit.distance < best.hit.distance ||
+        (hit.distance === best.hit.distance && road.tunnel && !best.road.tunnel))
+    )
+      best = { road, hit }
   }
   return best
     ? roadCut(city, best.road, best.hit.along, along, best.hit.point)

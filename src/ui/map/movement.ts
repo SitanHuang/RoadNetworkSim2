@@ -38,6 +38,7 @@ export function drawMovement(ctx: Context, game: Game, v: View) {
   ctx.save()
   ctx.beginPath()
   for (const car of movingCars(game.sim, z)) {
+    if (!v.onLevel(game.sim.graph.edges.get(car.path[0])!.road)) continue
     const { x, y, a } = v.pose(game, car)
     if (Math.abs(x - v.x) > halfWidth || Math.abs(y - v.y) > halfHeight) continue
     const dx = Math.cos(a) / z,

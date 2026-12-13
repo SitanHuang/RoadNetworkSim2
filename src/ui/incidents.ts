@@ -48,9 +48,15 @@ export function incidentTools(game: Game, r: Road) {
     <div class="buttons">${btn('block/Crash', 'Simulate crash')}${btn('block/Works', 'Roadworks')}</div></details></section>`
 }
 
-export function drawIncidents(ctx: CanvasRenderingContext2D, game: Game, z: number) {
+export function drawIncidents(
+  ctx: CanvasRenderingContext2D,
+  game: Game,
+  z: number,
+  underground = false,
+) {
   for (const i of game.sim.incidents.active) {
     const e = game.sim.graph.edges.get(i.edge)!
+    if (!!e.road.tunnel !== underground) continue
     const p = at(e.road.points, i.edge > 0 ? i.x : e.length - i.x)
     ctx.save()
     ctx.translate(p.x, p.y)

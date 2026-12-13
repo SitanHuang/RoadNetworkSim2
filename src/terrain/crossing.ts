@@ -33,7 +33,7 @@ export function waterSpans(map: TerrainData, line: Point[]) {
 }
 
 export const buildRoad: typeof addRoad = (city, line, kind, options = {}) => {
-  if (!city.terrain || options.bridge) return addRoad(city, line, kind, options)
+  if (!city.terrain || options.bridge || options.tunnel) return addRoad(city, line, kind, options)
   const spans = waterSpans(city.terrain, line)
   return addSections(city, line, kind, options, spans)
 }

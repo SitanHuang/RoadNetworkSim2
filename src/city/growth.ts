@@ -1,3 +1,4 @@
+import { roadLevel } from '../core/model.ts'
 import { type Density, densities, densityPlan, frontagePlan, initialCapacity } from './density.ts'
 import type { City, Kind, Point, Road, Use, Zone } from '../core/model.ts'
 import { type Market, advanceZone, develops, growthBalance, workerShare } from './development.ts'
@@ -42,7 +43,12 @@ export function defaults(): Policy {
 
 export function cost(road: Road) {
   const lanes = road.oneWay ? road.lanes : 2 * road.lanes
-  return length(road.points) * lanes * perLaneMetre[road.kind] * (road.bridge ? bridgeFactor : 1)
+  return (
+    length(road.points) *
+    lanes *
+    perLaneMetre[road.kind] *
+    (roadLevel(road) !== 0 ? bridgeFactor : 1)
+  )
 }
 
 export function value(city: City) {
@@ -116,7 +122,9 @@ export function frontage(city: City, road: Road, use: Use, density: number, side
 }
 
 function local(road: Road) {
-  return !road.roundabout && !road.bridge && (road.kind === 'street' || road.kind === 'avenue')
+  return (
+    !road.roundabout && roadLevel(road) === 0 && (road.kind === 'street' || road.kind === 'avenue')
+  )
 }
 
 // Shops and offices go on avenues and homes on streets after the functional road hierarchy,

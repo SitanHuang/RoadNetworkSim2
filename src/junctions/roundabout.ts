@@ -1,3 +1,4 @@
+import { roadLevel } from '../core/model.ts'
 import type { City, Junction, Point, Road } from '../core/model.ts'
 import { distance, mix, project } from '../core/geometry.ts'
 import { profile } from '../terrain/model.ts'
@@ -82,11 +83,13 @@ function checkSite(city: City, center: Junction, forks: number, offset: number) 
   const arms: Arm[] = []
   for (const road of city.roads) {
     if (road.a === center.id || road.b === center.id) {
-      if (road.bridge)
-        throw new DesignError('Move the junction clear of the bridge before conversion.')
+      if (roadLevel(road) !== 0)
+        throw new DesignError(
+          `Move the junction clear of the ${road.tunnel ? 'tunnel' : 'bridge'} before conversion.`,
+        )
       if (road.roundabout) throw new DesignError('This junction belongs to an existing roundabout.')
       arms.push(trim(road, center, forks))
-    } else if (!road.bridge && project(road.points, center).distance < forks + 3) {
+    } else if (roadLevel(road) === 0 && project(road.points, center).distance < forks + 3) {
       throw new DesignError(`The approaches conflict with road ${road.id}. Try a smaller diameter.`)
     }
   }

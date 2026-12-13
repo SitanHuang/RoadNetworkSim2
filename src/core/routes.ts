@@ -1,3 +1,4 @@
+import { roadLevel } from './model.ts'
 import { compileConnections } from '../junctions/connections.ts'
 import { applyAdvanceGreen } from '../junctions/advance-green.ts'
 import { reverseRamp } from './ramps.ts'
@@ -125,7 +126,7 @@ export class Graph {
       arms.get(road.a)!.push(road)
       arms.get(road.b)!.push(road)
       const total = length(road.points)
-      const grade = profile(city.terrain, road.points, road.bridge)
+      const grade = profile(city.terrain, road.points, roadLevel(road) !== 0)
       for (const reverse of road.oneWay ? [false] : [false, true]) {
         const from = this.nodes.get(reverse ? road.b : road.a)!
         const to = this.nodes.get(reverse ? road.a : road.b)!
@@ -177,12 +178,14 @@ export class Graph {
             : 'signal'
       const control = node.control === 'auto' ? automatic : node.control
       const axis = angle(main, main.b === id)
-      // Only a dedicated bridge connector can cross the opposite
+      // Only a grade-separated connector can cross the opposite
       // carriageway without competing for its lanes.
       const interchange =
         roads.length > 2 &&
         roads.filter((r) => r.kind === 'highway').length === 2 &&
-        roads.every((r) => r.kind === 'highway' || (r.kind === 'ramp' && r.oneWay && r.bridge))
+        roads.every(
+          (r) => r.kind === 'highway' || (r.kind === 'ramp' && r.oneWay && roadLevel(r) !== 0),
+        )
       // At skew crossings a 45° threshold can give all four approaches the
       // same green. Pair opposite arms in clockwise order, including one-ways.
       const opposite =

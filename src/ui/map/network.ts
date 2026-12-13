@@ -180,6 +180,7 @@ export function drawRoads(
         : signalTotals(game, v.mapMinutes).rows
     const markers = new Map<number, { point: Point; band: number }>()
     for (const { edge, band } of rows) {
+      if (!v.onLevel(edge.road)) continue
       const point = spill ? edge.from : edge.to
       if ((markers.get(point.id)?.band ?? 0) < band) markers.set(point.id, { point, band })
     }

@@ -47,6 +47,7 @@ function zonePosition(
     if (!inside(xy, q)) continue
     let clear = true
     for (const road of v.nearby(city, q, Math.max(30, tw / z)).roads) {
+      if (road.tunnel) continue
       const snap = project(road.points, q)
       const w = width(road, z, v.lanesVisible)
       if (
@@ -132,7 +133,7 @@ function drawZoneLabels(
 function clearOfRoads(game: Game, v: View, road: Road, label: Point, half: number, a: number) {
   const z = v.zoom
   for (const other of v.nearby(game.city, label, half + 24 + 8 / z).roads) {
-    if (other === road) continue
+    if (other === road || !v.onLevel(other)) continue
     const line = pavement(game.sim.graph, other)
     const clearance = width(other, z, v.lanesVisible) / 2 + 7
     for (let d = -half; d <= half; d += 7 / z) {
@@ -265,7 +266,7 @@ export function drawLabels(ctx: Context, game: Game, v: View, roads: Road[], lay
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
   drawDistricts(ctx, game.city, v, reserve)
-  drawZoneLabels(ctx, game, v, layers, reserve)
+  if (!v.underground) drawZoneLabels(ctx, game, v, layers, reserve)
   drawRoadLabels(ctx, game, v, roads, layers, reserve)
   drawJunctionLabels(ctx, game, v, layers)
 }

@@ -1,3 +1,4 @@
+import { roadLevel } from './model.ts'
 import type { Graph } from './routes.ts'
 import { area, at, center, inside, length, mix, project } from './geometry.ts'
 import { bounds, SpatialIndex } from './space.ts'
@@ -61,7 +62,7 @@ function entrances(row: Lot[], road: Road, pitch: number, total: number, out: Dr
 }
 
 function hasFrontage(r: Road) {
-  return !r.roundabout && !r.bridge && r.kind !== 'highway' && r.kind !== 'ramp'
+  return !r.roundabout && roadLevel(r) === 0 && r.kind !== 'highway' && r.kind !== 'ramp'
 }
 
 export function usableDriveway(graph: Graph, entry: Driveway) {
@@ -89,7 +90,7 @@ export function streetLots(city: City) {
   const access = new Map<number, Driveway[]>()
   for (const z of city.zones) access.set(z.id, [])
   const roads = new SpatialIndex<Road>(200)
-  for (const r of city.roads) if (!r.bridge) roads.insert(r, bounds(r.points, 80))
+  for (const r of city.roads) if (roadLevel(r) === 0) roads.insert(r, bounds(r.points, 80))
   for (const r of city.roads) {
     if (!hasFrontage(r)) continue
     const total = length(r.points)

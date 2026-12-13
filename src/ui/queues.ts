@@ -99,6 +99,7 @@ export function drawQueues(ctx: CanvasRenderingContext2D, game: Game, v: View) {
   for (const span of saved.spans) {
     if (span.end <= span.start) continue
     const { road } = span.edge
+    if (!v.onLevel(road)) continue
     const w = width(road, z, v.lanesVisible)
     const split = !road.oneWay && w >= 2.4
     const points = sliceQueue(span, split ? w / (4 * z) : 0)

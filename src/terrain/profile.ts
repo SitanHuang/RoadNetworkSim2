@@ -37,7 +37,7 @@ function alongRoad(map: TerrainData, points: Point[]) {
 export function profile(
   map: TerrainData | undefined,
   points: Point[],
-  bridge = false,
+  gradeSeparated = false,
 ): RoadProfile | undefined {
   if (!map) return
   const total = length(points)
@@ -62,9 +62,9 @@ export function profile(
   if (first < 0 && !water) return
   if (first > 0) heights.fill(heights[first], 0, first)
   const rise = heights[n] - heights[0]
-  // The approach levels determine the deck grade. Ground samples under
-  // the span still count toward the length of water crossed.
-  if (bridge) for (let i = 1; i < n; i++) heights[i] = heights[0] + (rise * i) / n
+  // Decks and tunnels use the grade between their endpoints. The water
+  // distance is measured along the ground trace in either case.
+  if (gradeSeparated) for (let i = 1; i < n; i++) heights[i] = heights[0] + (rise * i) / n
   const grades = new Float32Array(n)
   let climb = 0,
     descent = 0,

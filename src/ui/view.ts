@@ -88,6 +88,20 @@ export class View {
   lanes = 1
   oneWay = false
   bridge = false
+  tunnel = false
+  underground = false
+
+  get canViewTunnels() {
+    return (
+      ['road', 'inspect', 'erase', 'route', 'search', 'measure'].includes(this.tool) &&
+      !this.catchment &&
+      !this.stationWalk
+    )
+  }
+
+  onLevel(road: Road) {
+    return !!road.tunnel === this.underground
+  }
   roadName = ''
   use: Use = 'housing'
   density = 0
@@ -284,7 +298,8 @@ export class View {
   }
 
   underDeck(game: Game, road: Road, p: Point) {
-    if (road.bridge || this.zoom < 1.25) return false
+    if (!this.onLevel(road)) return true
+    if (road.tunnel || road.bridge || this.zoom < 1.25) return false
     this.index(game.city)
     let decks = this.decks.get(road)
     if (!decks) {
@@ -323,6 +338,7 @@ export class View {
       return zone ? { type: 'zone', id: zone.id } : undefined
     }
     if (
+      !this.underground &&
       !this.roadEdit &&
       this.tool === 'inspect' &&
       (this.layer === 'growth' || this.layer === 'zones' || this.layer === 'mobility')
@@ -363,8 +379,19 @@ export class View {
     }
     if (hit && this.tool !== 'erase' && this.tool !== 'zone') return hit
     best = (this.tool === 'zone' ? 45 : 9) / this.zoom
+    let fallback: Selection | undefined
+    let gap = best
     for (const r of nearby.roads) {
       const d = project(this.tool === 'road' ? r.points : pavement(sim.graph, r), p).distance
+      if (!this.onLevel(r)) {
+        // A tunnel portal can snap to a street on either map.
+        if (this.tool === 'road' && (this.tunnel || !r.tunnel) && d < gap) {
+          fallback = { type: 'road', id: r.id }
+          gap = d
+        }
+        continue
+      }
+      if (this.tool === 'road' && !this.tunnel && r.tunnel) continue
       const tolerance = Math.max(best, (width(r, this.zoom, this.lanesVisible) / 2 + 2) / this.zoom)
       if (d < (hit?.type === 'road' ? best : tolerance)) {
         hit = { type: 'road', id: r.id }
@@ -372,6 +399,8 @@ export class View {
       }
     }
     if (hit?.type === 'road' || this.timeline !== undefined) return hit
+    if (fallback) return fallback
+    if (this.underground) return
     for (let i = city.zones.length - 1; i >= 0; i--) {
       const z = city.zones[i]
       if (inside(z.polygon, p)) return { type: 'zone', id: z.id }

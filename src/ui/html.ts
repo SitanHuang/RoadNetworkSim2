@@ -12,6 +12,7 @@ const paths: Record<string, string> = {
   erase: 'M5 17l-2-2 11-12 7 7-10 11H9zM8 10l7 7M11 21h10',
   undo: 'M9 5l-6 6 6 6M4 11h10q6 0 6 7v1',
   redo: 'M15 5l6 6-6 6M20 11H10q-6 0-6 7v1',
+  underground: 'M3 20h18M5 20v-8a7 7 0 0 1 14 0v8M9 20v-8a3 3 0 0 1 6 0v8',
   fit: 'M3 9V3h6M15 3h6v6M21 15v6h-6M9 21H3v-6M10 10h4v4h-4z',
   walk: 'M14 4a1.5 1.5 0 1 0 3 0 1.5 1.5 0 1 0-3 0M5 12l3-5h5l3 5h4M13 7l-3 7 5 3v5M10 14l-2 5-4 2',
   transit: 'M5 15V6Q5 3 12 3T19 6v9q0 3-3 3H8q-3 0-3-3M5 11h14M8 14h1m6 0h1M9 18l-3 3m9-3 3 3',
