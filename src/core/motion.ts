@@ -268,8 +268,7 @@ export function moveVehicle(
     const close = gap <= 2 + 1.4 * car.gap * (1 + 0.25 * rain)
     if (car.hold === 'storage' || (car.hold === 'leader' && close)) blockedBy = blocker?.id
   }
-  if (blockedBy !== undefined) car.blockedBy = blockedBy
-  else if (car.blockedBy !== undefined) delete car.blockedBy
+  car.blockedBy = blockedBy
   if (next && admitted && car.committed === undefined && car.x > line) {
     car.committed = index
     junctions.reserve(state, edge, next.edge, index, car)

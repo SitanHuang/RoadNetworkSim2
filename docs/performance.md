@@ -43,6 +43,24 @@ In two trials in a 1440 × 900 offline browser at device scale 1, both views ave
 
 For a smaller regression case, run `node --experimental-strip-types scripts/soak.mjs 24`. In a 24-hour Linton run, 23,227,078 vehicle positions were checked for lane order and spacing. There were 48,203 arrivals and no failures. The next 72 seconds were repeated from each of 24 hourly saves and compared with continuous operation.
 
+## Simulation steps
+
+In CPU profiles of Chicago Friday and Beijing Inner city, much of the time per step was spent in vehicle motion and lane traversal. The [vehicle state](../src/core/driving.ts) now has the same property layout on admission and after a reload. Optional values can change without removing fields. In the [lane pass](../src/core/simulation.ts), the occupied lanes and their vehicle counts are recorded after lane changes. A vehicle entering another lane during motion is appended beyond that count and so cannot move twice in one step.
+
+The [simulation benchmark](../scripts/simulation-study.mjs) was run on revision `0dc1317` and again with only the motion changes applied. In Chicago the evening save was advanced one minute before the trial. In Beijing the clock started at 07:15 with seed 7331 and five minutes of warm-up. Each timed run began from the same restored state for that city and covered 450 steps of 0.4 simulated seconds. The order of the two versions was reversed for a second batch of five runs per city. The figures are medians over all ten runs for each version.
+
+| Map | Demand | Vehicles at end | Before (ms/step) | After (ms/step) |
+| --- | ---: | ---: | ---: | ---: |
+| Chicago Friday | 0.70× | 2,388 | 7.13 | 4.41 |
+| Beijing Inner city | 0.55× | 2,110 | 3.61 | 2.26 |
+
+The final simulation saves had matching SHA-256 hashes across versions for each city after vehicle property names were sorted for comparison. Only `Simulation.step` and the loop around it were timed. City growth, land studies, rendering, loading and hashing are excluded. Other processes shared the machine, so times can vary between runs.
+
+```sh
+node --experimental-strip-types scripts/simulation-study.mjs chicago 3 5
+node --experimental-strip-types scripts/simulation-study.mjs beijing 3 5
+```
+
 ## Regional road benchmark
 
 The [Chicago Regional TNTP data](https://github.com/bstabler/TransportationNetworks/tree/master/chicago-regional) contain 12,982 nodes and 39,018 links. In [the importer](../scripts/chicago.mjs), zone connectors are replaced by access junctions and compatible road directions are paired. The result has 11,204 junctions, 20,115 road sections and 35,460 directed links. Sampling the accumulated demand at intervals of ten gives 131,599 origin and destination pairs, with repeats for higher-volume movements. Speeds and lane counts are inferred. This case exercises the route planner and road simulation without district growth or rail traffic.

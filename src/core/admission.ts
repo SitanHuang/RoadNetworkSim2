@@ -3,7 +3,7 @@ import { DrivewayGaps } from './driveway-gaps.ts'
 import type { TrafficState } from '../junctions/priority.ts'
 import type { Random, Trip } from './demand.ts'
 import { plannedSources } from '../junctions/lane-plan.ts'
-import { chooseLane } from './driving.ts'
+import { chooseLane, drivingState } from './driving.ts'
 import type { Car, Traffic } from './driving.ts'
 import { bits, vehicleFor } from './vehicles.ts'
 
@@ -157,7 +157,7 @@ export class Admission {
       return 'waiting'
     }
     this.plans.delete(trip)
-    const car: Car = {
+    const car = drivingState({
       ...trip,
       entry,
       exit,
@@ -176,7 +176,7 @@ export class Admission {
       factor: heavy ? 0.86 + style * 0.12 : 0.88 + style * 0.23,
       changed: 0,
       lastCheck: time,
-    }
+    })
     line.splice(slot, 0, car)
     return car
   }

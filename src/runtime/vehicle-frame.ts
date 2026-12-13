@@ -60,8 +60,7 @@ export function updateVehicles(cars: Map<number, Car>, buffer: Float64Array) {
     if (loss >= 0) car.sectionLoss = loss
     else if (car.sectionLoss !== undefined) delete car.sectionLoss
     const committed = buffer[start + field.committed]
-    if (committed >= 0) car.committed = committed
-    else if (car.committed !== undefined) delete car.committed
+    car.committed = committed >= 0 ? committed : undefined
     if (buffer[start + field.approach]) {
       car.approach = buffer[start + field.approach]
       car.approachLane = buffer[start + field.approachLane]
@@ -71,8 +70,7 @@ export function updateVehicles(cars: Map<number, Car>, buffer: Float64Array) {
       car.lastLaneChange = buffer[start + field.changedAt]
     }
     const blocker = buffer[start + field.blockedBy]
-    if (blocker) car.blockedBy = blocker
-    else if (car.blockedBy !== undefined) delete car.blockedBy
+    car.blockedBy = blocker ? blocker : undefined
     const hold = buffer[start + field.hold]
     if (hold >= 0) car.hold = holds[hold]
   }

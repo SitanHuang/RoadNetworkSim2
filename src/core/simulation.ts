@@ -23,7 +23,7 @@ import { Demand, Random } from './demand.ts'
 import type { Trip } from './demand.ts'
 import { observeExit, measureTraffic } from './link-delay.ts'
 import { exitMargin, receivingMask } from '../junctions/lane-plan.ts'
-import { changeLane } from './driving.ts'
+import { changeLane, drivingState } from './driving.ts'
 import type { Car, Traffic } from './driving.ts'
 import { lossLog, recordLoss } from './losses.ts'
 import type { Reason } from './losses.ts'
@@ -115,6 +115,7 @@ export class Simulation {
 
   private init(queues?: ReturnType<SignalQueues['save']>) {
     this.traffic.clear()
+    this.occupied.length = 0
     for (const edge of this.graph.edges.values()) {
       this.traffic.set(edge.id, {
         edge,
@@ -296,13 +297,12 @@ export class Simulation {
     }
   }
 
-  private advanceLane(link: Traffic, lane: Car[], controlled: boolean) {
+  private advanceLane(link: Traffic, lane: Car[], controlled: boolean, count: number) {
     const edge = link.edge
     let leader: Car | undefined
     let front = Infinity
-    for (let i = 0; i < lane.length; i++) {
+    for (let i = 0; count > 0; i++, count--) {
       const car = lane[i]
-      if (this.moved.has(car)) break
       const before = car.x,
         velocity = car.speed
       const remaining = edge.length - before
@@ -380,7 +380,7 @@ export class Simulation {
         lane.splice(i--, 1)
         if (next) {
           this.laneStats.cross(edge, car.lane, next.edge, index)
-          delete car.committed
+          car.committed = undefined
           car.x -= edge.length
           car.approach = edge.id
           car.approachLane = car.lane
@@ -390,7 +390,6 @@ export class Simulation {
           car.lane = index
           if (car.lastLaneChange !== undefined) car.previousLane = index
           next.lanes[index].push(car)
-          this.moved.add(car)
         } else {
           this.finish(car)
           this.cars.delete(car.id)
@@ -403,7 +402,49 @@ export class Simulation {
     }
   }
 
-  private moved = new Set<Car>()
+  private occupied: { link: Traffic; lane: Car[]; count: number }[] = []
+
+  private laneChanges(t: Traffic) {
+    // Stagger decisions over five ticks so a platoon does not switch at once.
+    for (const lane of t.lanes)
+      for (let i = lane.length - 1; i >= 0; i--) {
+        const car = lane[i]
+        if ((car.id + this.tick) % 5 === 0) {
+          const prior = car.lane
+          if (
+            changeLane(t, car, i, this.time, this.graph.edges.get(car.path[1]), this.graph) ===
+            'required'
+          )
+            this.laneStats.change(t.edge, prior)
+        }
+      }
+  }
+
+  // Freeze the count after lane changes and before any driver moves.
+  // Drivers entering a lane are appended, so they wait until the next
+  // step even when the receiving lane comes later in the road order.
+  private moveTraffic(controlled: boolean) {
+    let active = 0
+    for (const t of this.traffic.values()) {
+      if (t.lanes.length > 1) this.laneChanges(t)
+      for (const lane of t.lanes)
+        if (lane.length) {
+          const slot = this.occupied[active]
+          if (slot) {
+            slot.link = t
+            slot.lane = lane
+            slot.count = lane.length
+          } else {
+            this.occupied.push({ link: t, lane, count: lane.length })
+          }
+          active++
+        }
+    }
+    for (let i = 0; i < active; i++) {
+      const { link, lane, count } = this.occupied[i]
+      this.advanceLane(link, lane, controlled, count)
+    }
+  }
 
   private measure(updateDelay = true) {
     for (const link of this.traffic.values()) {
@@ -458,7 +499,7 @@ export class Simulation {
       car.driver?.perception,
     )
     if (path) {
-      if (car.path[1] !== path[0]) delete car.committed
+      if (car.path[1] !== path[0]) car.committed = undefined
       car.path = [edge.id, ...path]
       car.changed++
       this.history.rerouted++
@@ -535,26 +576,7 @@ export class Simulation {
       if (this.pending.length) this.pending = this.pending.filter((trip) => !this.spawn(trip))
       this.entryHistory.observe(this.time, this.pending)
     }
-    // Stagger decisions over five ticks so a platoon does not switch at once.
-    for (const t of this.traffic.values()) {
-      if (t.lanes.length === 1) continue
-      for (const lane of t.lanes)
-        for (let i = lane.length - 1; i >= 0; i--) {
-          const car = lane[i]
-          if ((car.id + this.tick) % 5 === 0) {
-            const prior = car.lane
-            if (
-              changeLane(t, car, i, this.time, this.graph.edges.get(car.path[1]), this.graph) ===
-              'required'
-            )
-              this.laneStats.change(t.edge, prior)
-          }
-        }
-    }
-    this.moved.clear()
-    for (const t of this.traffic.values()) {
-      for (const lane of t.lanes) if (lane.length) this.advanceLane(t, lane, controlled)
-    }
+    this.moveTraffic(controlled)
     this.tick++
     this.signals.update(this.time, this.traffic)
     this.signalQueues.update(this.time, this.roadSamples)
@@ -743,7 +765,7 @@ export class Simulation {
     this.mobility.restore(state.mobility)
     this.walk.restore(state.walk)
     this.pending = state.pending
-    this.displaced = state.displaced ?? []
+    this.displaced = state.displaced?.map(drivingState) ?? []
     this.junctions.restore(state.busy)
     this.signals.restore(state.phases)
     this.demand.events = state.events
@@ -757,7 +779,8 @@ export class Simulation {
       for (const entry of this.incidents.active) this.attach(entry)
     }
     this.cars.clear()
-    for (const car of state.cars) {
+    for (const saved of state.cars) {
+      const car = drivingState(saved)
       this.cars.set(car.id, car)
       this.traffic.get(car.path[0])!.lanes[car.lane].push(car)
     }

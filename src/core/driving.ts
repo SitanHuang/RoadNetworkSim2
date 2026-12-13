@@ -48,6 +48,59 @@ export interface Car extends Trip {
   changed: number
   lastCheck: number
 }
+
+// All drivers use the same property layout through admission, movement
+// and recovery from older saves. Keep optional fields in place as their
+// values change so the motion loop can reuse property offsets.
+export function drivingState(saved: Car): Car {
+  return {
+    id: saved.id,
+    path: saved.path,
+    lane: saved.lane,
+    x: saved.x,
+    speed: saved.speed,
+    standstill: saved.standstill,
+    distance: saved.distance,
+    delay: saved.delay,
+    sectionLoss: saved.sectionLoss,
+    profile: saved.profile,
+    gap: saved.gap,
+    power: saved.power,
+    factor: saved.factor,
+    changed: saved.changed,
+    lastCheck: saved.lastCheck,
+    hold: saved.hold,
+    blockedBy: saved.blockedBy,
+    committed: saved.committed,
+    approach: saved.approach,
+    approachLane: saved.approachLane,
+    previousLane: saved.previousLane,
+    lastLaneChange: saved.lastLaneChange,
+    lastCourtesy: saved.lastCourtesy,
+    vehicle: saved.vehicle,
+    market: saved.market,
+    marketLink: saved.marketLink,
+    boundary: saved.boundary,
+    fixture: saved.fixture,
+    inactiveEntry: saved.inactiveEntry,
+    entryWait: saved.entryWait,
+    commute: saved.commute,
+    driver: saved.driver,
+    trial: saved.trial,
+    holdsParking: saved.holdsParking,
+    busRun: saved.busRun,
+    parkRide: saved.parkRide,
+    entry: saved.entry,
+    exit: saved.exit,
+    origin: saved.origin,
+    target: saved.target,
+    source: saved.source,
+    destination: saved.destination,
+    purpose: saved.purpose,
+    start: saved.start,
+  } satisfies Record<keyof Car, unknown>
+}
+
 export interface Traffic {
   courtesy?: Map<number, { lane: number; at: number }>
   block?: import('./incidents.ts').Incident
