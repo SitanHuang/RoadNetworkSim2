@@ -19,6 +19,7 @@ import type { View } from './view.ts'
 import { el } from './html.ts'
 import { overlays, type Context } from './map/drawing.ts'
 import { roadContext } from './map/tunnels.ts'
+import { drawExport } from './map/exports.ts'
 import { drawZones, visibleRoads, drawRoads } from './map/network.ts'
 import { drawCatchment } from './map/catchment.ts'
 import { drawLabels } from './map/labels.ts'
@@ -181,6 +182,7 @@ export class MapRenderer {
     drawRoads(ctx, game, v, roads, layers)
     if (v.tool === 'walk' && z > 1) drawCrossings(ctx, game.sim.transit.network.foot.crossings, z)
     if (!v.underground) drawPaths(ctx, city, z)
+    drawExport(ctx, game, v)
     if (layers.aggregate) drawQueues(ctx, game, v)
     if (v.catchment) drawCatchment(ctx, game, v, v.catchment)
     else if (!navigating) drawLabels(ctx, game, v, roads, layers)

@@ -1,3 +1,4 @@
+import { exportRoads, tradeMap } from './map/exports.ts'
 import { selectEntrance, accessHint } from '../transit/access-map.ts'
 import { applyRoadEdit, corridorFor, disband } from '../city/road-corridors.ts'
 import { RouteComparison } from './route-panel.ts'
@@ -124,8 +125,12 @@ export class Editor {
       else if (hit.type === 'road') {
         const r = c.roads.find((r) => r.id === hit.id)!
         p = at(r.points, length(r.points) / 2)
-      } else if (hit.type === 'zone') p = center(c.zones.find((z) => z.id === hit.id)!.polygon)
-      else if (hit.type === 'node') p = this.game.sim.graph.nodes.get(hit.id)
+      } else if (hit.type === 'zone') {
+        const zone = c.zones.find((z) => z.id === hit.id)!
+        const roads = tradeMap(v) ? exportRoads(this.game, hit.id) : []
+        if (roads.length) v.fitPoints([...zone.polygon, ...roads.flatMap((road) => road.points)])
+        else p = center(zone.polygon)
+      } else if (hit.type === 'node') p = this.game.sim.graph.nodes.get(hit.id)
       if (p) {
         v.center(p)
         v.zoom = Math.max(0.8, v.zoom)

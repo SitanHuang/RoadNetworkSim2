@@ -1,3 +1,4 @@
+import { firmReport } from './ui/enterprise.ts'
 import { sitePanel } from './ui/land/inspector.ts'
 import { walkStudyAction } from './transit/access-panel.ts'
 import { updateTimelinePanel } from './ui/roads/timeline-panel.ts'
@@ -211,6 +212,12 @@ function update(refreshStats = true) {
   }
   if (v.selection?.type === 'zone' && el('detail')) {
     const zone = game.city.zones.find((z) => z.id === v.selection!.id)!
+    const firm = el('firm')
+    if (firm) {
+      const content = firmReport(game, zone)
+      firm.hidden = !content
+      updateReport(firm, content)
+    }
     const site = el('site-study')
     if (site) updateReport(site, sitePanel(game, zone))
     const capacity = field('capacity')
@@ -454,6 +461,12 @@ async function action(command: string) {
       break
     case 'inspect':
       editor.tool('inspect')
+      break
+    case 'freight':
+      v.growthMetric = 'orders'
+      v.layer = 'growth'
+      v.underground = false
+      editor.inspect({ type: 'zone', id }, true)
       break
     case 'land-map':
       dialog.close()

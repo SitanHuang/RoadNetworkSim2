@@ -1,3 +1,4 @@
+import { tradeMap } from './map/exports.ts'
 import { residentLink } from './residents/link.ts'
 import { draftPanel, editButton } from './roads/road-edit.ts'
 import { sectionTool } from './roads/section.ts'
@@ -217,7 +218,11 @@ export function panel(game: Game, v: View) {
     const market =
       z.use === 'airport' &&
       city.markets?.find((m) => m.links.some((l) => l.kind === 'air' && l.ref === z.id))
-    return `${head(z.name)}<section>${btn('reach/open', 'Destination access…', 'wide', 'Compare travel to this zone by car, transit and walking')}</section><section>${input('name', 'Name', z.name, 'maxlength="80"')}
+    const firm =
+      z.use === 'industry' || z.use === 'office' || z.use === 'retail'
+        ? '<section id="firm"></section>'
+        : ''
+    return `${head(z.name)}${tradeMap(v) ? firm : ''}<section>${btn('reach/open', 'Destination access…', 'wide', 'Compare travel to this zone by car, transit and walking')}</section><section>${input('name', 'Name', z.name, 'maxlength="80"')}
       ${select('use', 'Use', z.use, uses)}${planPicker(city, z)}${numeric('capacity', 'Capacity', z.capacity, 1, 1000000)}
       ${develops(z.use) ? input('capacityLocked', 'Lock capacity', !!z.capacityLocked) : ''}
       ${district ? row('District', btn('district-id/' + district.id, esc(district.name), 'ref')) : ''}
@@ -227,6 +232,7 @@ export function panel(game: Game, v: View) {
       ${districtControls(game, z)}
       ${z.use === 'housing' || z.use === 'office' || z.use === 'industry' ? `<section>${btn('residents/zone/' + z.id, 'Residents and regular visitors…', 'wide')}</section>` : ''}
       <section id="detail">${detail(game, hit, v)}</section>
+      ${tradeMap(v) ? '' : firm}
       ${develops(z.use) ? '<section id="site-study"></section>' : ''}
       ${intentPanel(game, v)}
       ${policyPanel(z)}
