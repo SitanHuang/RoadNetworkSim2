@@ -1,3 +1,5 @@
+import { themes } from './appearance.ts'
+import { appearance } from './settings.ts'
 import { streetPolicy } from './settlement.ts'
 import { marketSettings } from './market.ts'
 import { mobilitySettings } from './mobility/controls.ts'
@@ -81,7 +83,7 @@ export function citySettings(game: Game, v: View) {
       ${row('Balance', num(policy.balance) + ' cr')}${row('Daily tax', num(funds.income) + ' cr')}${row('Daily upkeep', num(funds.maintenance) + ' cr')}`
         : ''
     }
-  </section>${mobilitySettings(game)}<section><h3>Map</h3>${select('theme', 'Appearance', document.documentElement.dataset.theme ?? 'light', { light: 'Light', dark: 'Dark' })}${select('sensitivity', 'Zoom sensitivity', controls.sensitivity, { 0.6: 'Fine', 1: 'Standard', 1.6: 'Fast', 2.3: 'Very fast' })}
+  </section>${mobilitySettings(game)}<section><h3>Map</h3>${select('theme', 'Appearance', appearance.choice, themes)}${select('sensitivity', 'Zoom sensitivity', controls.sensitivity, { 0.6: 'Fine', 1: 'Standard', 1.6: 'Fast', 2.3: 'Very fast' })}
     ${select('momentum', 'Pan momentum', controls.momentum, { 0: 'None', 0.5: 'Low', 1: 'Standard', 1.6: 'High' })}
     ${input('labels', 'Names', v.labels)}${input('vehicles', 'Traffic overlay', v.vehicles)}${select('detail', 'Traffic detail', v.detail, { auto: 'By scale', individual: 'Individual vehicles', roads: 'Queues only' })}${input('nodes', 'Junction markers', v.nodes)}${input('lots', 'Buildings and lots', v.lots)}${input('lanesVisible', 'Emphasise lanes', v.lanesVisible)}
     ${row('Road length', (city.roads.reduce((sum, r) => sum + length(r.points), 0) / 1000).toFixed(2) + ' km')}

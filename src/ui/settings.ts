@@ -1,13 +1,24 @@
+import { Appearance, type Theme } from './appearance.ts'
 import type { Game } from '../city/game.ts'
 import type { Naming } from '../city/names.ts'
 import { controls } from './navigation.ts'
 import { preferences } from './preferences.ts'
 import type { View } from './view.ts'
 
+export let appearance: Appearance
+let dark: MediaQueryList
+
+function applyPalette() {
+  document.documentElement.dataset.theme = appearance.palette(dark.matches)
+}
+
 export function restorePreferences() {
   controls.momentum = Number(preferences.getItem('momentum') ?? 1)
   controls.sensitivity = Number(preferences.getItem('sensitivity') ?? 1)
-  document.documentElement.dataset.theme = preferences.getItem('theme') ?? 'light'
+  appearance = new Appearance(preferences.getItem('theme'))
+  dark = matchMedia('(prefers-color-scheme: dark)')
+  dark.addEventListener('change', applyPalette)
+  applyPalette()
 }
 
 export function applySetting(game: Game, v: View, key: string, value: string | number | boolean) {
@@ -34,8 +45,9 @@ export function applySetting(game: Game, v: View, key: string, value: string | n
     preferences.setItem(key, String(value))
   }
   if (key === 'theme') {
-    preferences.setItem('theme', String(value))
-    document.documentElement.dataset.theme = String(value)
+    appearance.choice = value as Theme
+    preferences.setItem('theme', appearance.choice)
+    applyPalette()
   }
   if (key === 'mode') {
     game.policy.mode = value as typeof game.policy.mode

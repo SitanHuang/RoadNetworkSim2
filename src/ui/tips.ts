@@ -52,7 +52,7 @@ const fields: Record<string, string> = {
   frequency:
     'Multiply the likelihood of simulated crashes. Use higher exposure to test detours and recovery.',
   auto: 'Allow new streets and avenues to develop adjacent lots. You can replace them by drawing a zone.',
-  theme: 'Choose the map and control palette for this browser.',
+  theme: 'Follow the system appearance as it changes, or keep the map and controls light or dark.',
   sensitivity:
     'Set how far the map zooms for a wheel or trackpad movement. Zoom is centred on the pointer.',
   momentum: 'Control how far the view keeps moving after you release a drag.',

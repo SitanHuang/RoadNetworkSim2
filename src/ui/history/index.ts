@@ -64,7 +64,9 @@ export async function openHistory(
   const button = (id: string) => find(id) as HTMLButtonElement
   const slider = find('index') as HTMLInputElement
   const overlay = find('overlay') as HTMLInputElement
-  const c = document.documentElement.dataset.theme === 'dark' ? colors.dark : colors.light
+  const palette = () =>
+    document.documentElement.dataset.theme === 'dark' ? colors.dark : colors.light
+  let c = palette()
   const openings = frames.flatMap((frame, i) => (frame.opening ? [i] : []))
   const opening = button('opening')
   if (!openings.length) opening.remove()
@@ -84,6 +86,20 @@ export async function openHistory(
   key()
   const map = pane.querySelector<SVGSVGElement>('svg[role=img]')!
   map.style.background = c.surface
+  let current = today
+  let focus = frames[last].opened
+  function draw() {
+    map.innerHTML = mapFrame(current, box, overlay.checked ? today : undefined, c, focus)
+  }
+  const observer = new MutationObserver(() => {
+    if (!active() || c === palette()) return
+    c = palette()
+    map.style.background = c.surface
+    key()
+    draw()
+  })
+  observer.observe(document.documentElement, { attributeFilter: ['data-theme'] })
+  dialog.addEventListener('close', () => observer.disconnect(), { once: true })
   let view = navigate()
   const finalTotals = visibleTotals(today, box)
   let totals = finalTotals
@@ -125,7 +141,9 @@ export async function openHistory(
     if (!active() || request !== serial) return
     totals = index === last ? finalTotals : visibleTotals(city, box)
     summarize()
-    map.innerHTML = mapFrame(city, box, overlay.checked ? today : undefined, c, frame.opened)
+    current = city
+    focus = frame.opened
+    draw()
     const note = frame.opening
       ? frame.opening + ' · highlighted in purple'
       : last === 0

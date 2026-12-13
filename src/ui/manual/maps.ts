@@ -61,7 +61,7 @@ export const maps: Record<string, [string, string]> = {
     `
     <h3>Navigation</h3>
     <p>Drag the background in <b>Select</b> or use the middle button while drawing. Wheel or pinch to zoom about the pointer. <kbd>F</kbd> fits the road network. To see the entire region beyond the roads, choose <b>Terrain → Edit → Fit terrain</b>.</p>
-    <p>In <b>City → Map</b>, increase <b>Zoom sensitivity</b> for short touchpad gestures. Set <b>Pan momentum</b> to None for precise placement. These settings and <b>Appearance</b> are saved in the browser.</p>
+    <p>In <b>City → Map</b>, increase <b>Zoom sensitivity</b> for short touchpad gestures. Set <b>Pan momentum</b> to None for precise placement. <b>Appearance</b> defaults to <b>Follow system</b>. Choose Light or Dark to keep that palette when the system changes. These settings are saved in the browser.</p>
     <p>Hover over a linked zone, stop, road or line in the right panel to see its location. For a place outside the view, the arrow gives its direction and distance from the map centre. Right-click the name to centre the map at the current zoom. The selected journey stays open and any active camera follow ends.</p>
     <h3>Names and visibility</h3>
     <p><b>Find</b> (<kbd>Ctrl+F</kbd> on the map) matches any part of a road, junction or zone name. Expand a road name to see its sections. To find a number from a report, enter <b>Road 841</b> or <b>Junction 8</b>. Under <b>City → Automatic names</b>, switching between English and 中文 updates generated names and preserves manual edits. Off suppresses new names. An automatic extension can still inherit an existing name.</p>
