@@ -61,11 +61,11 @@ function total(arms: ArmComparison[], plan: 'before' | 'after') {
   return sum
 }
 
-export function junctionRows(game: Game, junction: JunctionComparison) {
+export function junctionRows(game: Game | undefined, junction: JunctionComparison) {
   const { arms, id } = junction
-  const node = game.sim.graph.nodes.has(id)
+  const node = game?.sim.graph.nodes.has(id)
     ? btn('node-id/' + id, 'Inspect junction ' + id, 'ref')
-    : 'Former junction ' + id
+    : (game ? 'Former junction ' : 'Junction ') + id
   const before = total(arms, 'before'),
     after = total(arms, 'after')
   const delta = difference({ before, after })
@@ -76,7 +76,7 @@ export function junctionRows(game: Game, junction: JunctionComparison) {
   )
   const rows = arms.map((arm) => {
     const { edge, name, from, before, after } = arm
-    const road = game.sim.graph.edges.get(edge)
+    const road = game?.sim.graph.edges.get(edge)
     const present = road?.from.id === from && road.to.id === id
     const label = present
       ? btn(
@@ -95,7 +95,11 @@ export function junctionRows(game: Game, junction: JunctionComparison) {
     ${arrivalCell(before)}${arrivalCell(after)}<td>${units(before)}</td><td>${units(after)}</td>${change(delta, scale)}</tr></tfoot></table>`
 }
 
-export function junctionResults(game: Game, junctions: JunctionComparison[], selected?: number) {
+export function junctionResults(
+  game: Game | undefined,
+  junctions: JunctionComparison[],
+  selected?: number,
+) {
   if (!junctions.length) return ''
   const current = junctions.find((j) => j.id === selected) ?? junctions[0]
   const options = junctions.map(

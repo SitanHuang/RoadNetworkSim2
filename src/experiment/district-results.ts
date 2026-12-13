@@ -57,5 +57,5 @@ export function districtResults(
   <select data-field="trial-district" aria-label="District in comparison" title="Boundaries in plan B are used for both plans">${choices.join('')}</select></div>
   ${accessTime ? `<p>District access is measured at ${esc(accessTime)}. Trip totals cover the full measured period.</p>` : ''}
   <div id="trial-district-results">${districtRows(area)}</div>
-  <p>${impacts.length > 1 ? 'Both plans use B’s district boundaries.' : 'Draw a district before running the comparison to see local effects.'} Growth is off during the trial. Expansion estimates assume construction is enabled and reflect demand, access and building limits.</p></section>`
+  <p>${impacts.length > 1 ? 'Both plans use B’s district boundaries.' : 'Local estimates require district boundaries in B.'} Growth is off during the trial. Expansion estimates assume construction is enabled and reflect demand, access and building limits.</p></section>`
 }

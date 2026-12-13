@@ -22,8 +22,8 @@ function row(
   return `<tr><td>${label}</td><td>${a === null ? '—' : format(a)}</td><td>${b === null ? '—' : format(b)}</td><td>${delta}</td></tr>`
 }
 
-function zones(game: Game, origins: Origin[], improvements: boolean) {
-  const names = new Set(game.city.zones.map((z) => z.id))
+function zones(game: Game | undefined, origins: Origin[], improvements: boolean) {
+  const names = new Set(game?.city.zones.map((z) => z.id))
   const rows = improvements ? origins.slice(-12).reverse() : origins.slice(0, 12)
   return `<div class="row" style="margin-bottom:6px"><h3>Origin impact · total capped time</h3>
     ${btn(improvements ? 'trial/worst' : 'trial/best', improvements ? 'Largest costs' : 'Largest savings')}</div>
@@ -31,8 +31,8 @@ function zones(game: Game, origins: Origin[], improvements: boolean) {
     <th>Δ min</th></tr></thead><tbody>
     ${rows
       .map(({ id, name, trips, before: a, after: b }) => {
-        const market = game.city.markets?.find((m) => m.id === -id)
-        const exists = id < 0 ? !!market || game.sim.graph.nodes.has(-id) : names.has(id)
+        const market = game?.city.markets?.find((m) => m.id === -id)
+        const exists = id < 0 ? !!market || game?.sim.graph.nodes.has(-id) : names.has(id)
         const label = `<span class="ell" title="${esc(name)}">${esc(name)}</span>`
         const action = market ? 'region/' + market.id : id < 0 ? 'node-id/' + -id : 'zone-id/' + id
         return `<tr><td style="max-width:155px;overflow:hidden;text-overflow:ellipsis">${exists ? btn(action, label, 'flat') : esc(name)}</td>
@@ -42,14 +42,14 @@ function zones(game: Game, origins: Origin[], improvements: boolean) {
       .join('')}</tbody></table>`
 }
 
-function spillbackTable(game: Game, comparison: Comparison['spillback']) {
+function spillbackTable(game: Game | undefined, comparison: Comparison['spillback']) {
   if (!comparison?.rows.length) return ''
   const label = (kind?: string) =>
     kind === 'section' ? ' · Section' : kind === 'lanes' ? ' · Lanes' : ''
   const rows = comparison.rows
     .slice(0, 8)
     .map(({ id, from, to, name, before, after, boundaryBefore, boundaryAfter }) => {
-      const edge = game.sim.graph.edges.get(id)
+      const edge = game?.sim.graph.edges.get(id)
       const present = edge?.from.id === from && edge.to.id === to
       const road = present
         ? btn('focus/' + Math.abs(id), esc(name), 'ref', 'Inspect receiving road ' + Math.abs(id))
@@ -66,7 +66,7 @@ function spillbackTable(game: Game, comparison: Comparison['spillback']) {
 }
 
 export function results(
-  game: Game,
+  game: Game | undefined,
   result: Comparison,
   improvements: boolean,
   junction?: number,

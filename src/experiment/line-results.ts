@@ -17,27 +17,22 @@ export function serviceChanges(a: City, b: City) {
 const decimal = (n: number) => n.toFixed(1)
 
 // The first dispatch can be up to a headway after the start of warm-up.
-function startupTime(network: TransitNetwork) {
+export function startupTime(network?: TransitNetwork) {
   let longest = 0,
     name = ''
-  for (const { line, offsets } of network.patterns.values()) {
+  for (const { line, offsets } of network?.patterns.values() ?? []) {
     const delay = offsets.at(-2)! + line.headway
     if (delay > longest) {
       longest = delay
       name = line.name
     }
   }
-  return { name, minutes: Math.ceil(longest / 60) }
+  const minutes = Math.ceil(longest / 60)
+  return { name, minutes, warmup: Math.min(60, 15 * Math.ceil(minutes / 15)) }
 }
 
-export function suggestedWarmup(network: TransitNetwork) {
-  return Math.min(60, 15 * Math.ceil(startupTime(network).minutes / 15))
-}
-
-export function startupGuide(network: TransitNetwork) {
-  const { name, minutes } = startupTime(network)
+export function startupGuide({ name, minutes, warmup }: ReturnType<typeof startupTime>) {
   if (!minutes) return ''
-  const warmup = suggestedWarmup(network)
   const action = btn(
     'trial/warmup',
     'Use ' + warmup + ' min warm-up',

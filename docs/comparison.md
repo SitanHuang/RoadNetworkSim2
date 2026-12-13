@@ -2,7 +2,13 @@
 
 Open **Statistics → Compare plans** and pin plan A before making edits. Return to the same dialog after editing plan B. For a single change already made, choose **Use previous layout**. The last layout or service edit is taken from the undo history. Changes to names or colours are skipped. To compare several edits together, pin A before the first one. Both options capture the current trip multiplier and scheduled event waves. With the last-edit shortcut, the earlier occupancy and gateway settings come from the undo history.
 
-The comparison runs in a separate offline worker. You can close the window, keep editing and reopen the results. Each result refers to the revision of B at the start of that run. The tables are hidden after a new edit, even when the comparison finished in the background. Run again to include the changes. If only the trial settings have changed, restoring those settings reveals the earlier result. Cancel stops the worker. Switching cities, clearing the reference or reloading the page discards the comparison.
+To use an earlier save, click **Choose saved plans**. Select the reference for A and use the current map or a second save for B. Demand, scheduled event waves, the default simulation day and the market for expansion estimates come from A. The open city and both saves are left unchanged.
+
+Use two versions of the same city. Zones, junctions and transit lines are paired by ID, so two places with the same name can still count as different places. **Check the maps** appears if B has lost all the junction IDs from A or all its zone IDs. It also appears if a junction has moved or the bounding boxes of two zones with the same ID no longer overlap. A deliberate edit can cause this warning. Two independent copies of a city can also reuse IDs for different additions without a warning.
+
+The comparison runs in a separate offline worker. You can close the window and keep editing. When B is the current map, the tables are hidden after a layout or service edit. Run again to include the changes. When B is a save, the results remain available after edits and the tables have no links to the current map.
+
+If only the trial settings have changed, restoring those settings reveals the earlier result. **Cancel run** stops the worker. Switching cities, replacing or clearing the plans, or reloading the page discards the comparison.
 
 ## Trial design
 
@@ -103,7 +109,7 @@ In this run, walking accounted for the largest increase in trips. Transit choice
 
 ## Time window
 
-In **Compare plans**, **Simulation duration** defaults to 1,440 minutes (24 hours) from midnight on the current simulation day. On Day 1, Day 2 is selected so that warm-up can begin at 23:00 on Day 1. The measured period excludes warm-up and any additional time for the last trips to finish. In an all-mode trial both parking inventories start empty and arrival error estimates need four observations for a section. The warm-up defaults to 60 minutes in the game and is shortened if it would extend before day one. Warm-up trips load the network and are excluded from the departure totals. They contribute to queue measurements while they remain on the road during the reporting period. [FHWA Traffic Analysis Toolbox, volume III, appendix C](https://ops.fhwa.dot.gov/trafficanalysistools/tat_vol3/sectapp_c.htm) discusses choosing a warm-up from the time needed for network loading. A large network may need a longer interval.
+In **Compare plans**, **Simulation duration** defaults to 1,440 minutes (24 hours) from midnight on the simulation day in A. On Day 1, Day 2 is selected so that warm-up can begin at 23:00 on Day 1. The measured period excludes warm-up and any additional time for the last trips to finish. In an all-mode trial both parking inventories start empty and arrival error estimates need four observations for a section. The warm-up defaults to 60 minutes in the game and is shortened if it would extend before day one. Warm-up trips load the network and are excluded from the departure totals. They contribute to queue measurements while they remain on the road during the reporting period. [FHWA Traffic Analysis Toolbox, volume III, appendix C](https://ops.fhwa.dot.gov/trafficanalysistools/tat_vol3/sectapp_c.htm) discusses choosing a warm-up from the time needed for network loading. A large network may need a longer interval.
 
 All requests within the selected departure window are counted, including those still waiting for space. Each request has its own deadline, which defaults to 90 minutes after its scheduled start in the game. Background demand continues beyond the window while the measured trips are followed, so the final departures encounter traffic too.
 
