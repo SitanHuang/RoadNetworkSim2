@@ -12,14 +12,15 @@ The two allowed network paths in [the content security policy](../src/index.html
 | --- | --- |
 | [core](../src/core/) | Street topology, turn graph, route search, land access, trip generation, driving, incidents and minute samples |
 | [city](../src/city/) | Scenario creation, imports, user edits, development, access and construction accounts |
+| [districts](../src/districts/) | [District boundaries](districts.md), zone membership, services and journey totals |
 | [junctions](../src/junctions/) | Approach rules, roundabout geometry, gap acceptance and junction editing |
-| [mobility](../src/mobility/) | [Local mode choice](mobility.md), district parking reservations and hourly decision counts |
+| [mobility](../src/mobility/) | [Local mode choice](mobility.md), zone parking reservations and hourly decision counts |
 | [transit](../src/transit/) | Service patterns, trip choice, boarding, transfers, parking and transit inspection |
 | [walk](../src/walk/) | Pedestrian graph, route costs, direct walking trips and footpath editing |
 | [region](../src/region/) | [Outside markets](region.md), link assignment, seat inventory and demand reports |
 | [events](../src/events/) | Venue calendar, recurring bookings and forecasts |
 | [terrain](../src/terrain/) and [presets](../src/presets/) | Georeferencing, terrain samples, water crossings, profiles and bundled maps |
-| [experiment](../src/experiment/) | Matched trip generation, endpoint mapping, paired travel times and comparison controls |
+| [experiment](../src/experiment/) | Matched trip generation, endpoint mapping, paired travel times, [line service comparisons](comparison.md) and comparison controls |
 | [runtime](../src/runtime/) | Worker protocol, time accumulation, display frames and snapshots |
 | [ui](../src/ui/) | Camera, drafting, hit testing, rendering, statistics, dialogs and local storage |
 
@@ -63,11 +64,11 @@ In **By scale**, a [sample of moving vehicles](../src/ui/map/movement.ts) is dra
 
 The time selected under **Demand time** is stored in `policy.demandMinute` as minutes from midnight. When present, it is used for the daily profiles of new local and gateway trips. Changing the demand time leaves the city clock and existing departure timestamps unchanged. Travel times can still change as queues grow or clear. Calendar allocations, event waves, service timetables, growth and hourly road restrictions follow simulation time. In paired comparisons the value is captured when the reference plan is pinned.
 
-[District history](../src/core/district-trips.ts) is collected in the worker. The entries for each nonempty minute are sorted pairs of a numeric key and a count. The key combines the signed endpoint ID, the mode and the direction. Keep mode positions stable in saved data. Both the completed minutes and pending counts are saved. On an ordinary frame only new minute records are sent. A full refresh after an edit replaces the visible history. For a selected district or gateway, [active journeys](../src/city/active-journeys.ts) are counted in the worker so that the passenger lists can remain there. Changing the selection while paused requests a frame with no simulation steps.
+[Zone history](../src/core/district-trips.ts) is collected in the worker. The entries for each nonempty minute are sorted pairs of a numeric key and a count. The key combines the signed endpoint ID, the mode and the direction. Keep mode positions stable in saved data. Both the completed minutes and pending counts are saved. On an ordinary frame only new minute records are sent. A full refresh after an edit replaces the visible history. For a selected zone or gateway, [active journeys](../src/city/active-journeys.ts) are counted in the worker so that the passenger lists can remain there. Changing the selection while paused requests a frame with no simulation steps.
 
 [Road entry](../src/core/entry-history.ts) is measured at each admission pass. Outcomes are grouped by journey origin and requested direction in the minute of the decision. [Queue changes](../src/core/entry-queues.ts) are stored as signed differences within each closed minute. A queue of constant length needs one record per minute. Each difference contributes its value times the seconds left in the minute to the waiting total. Changes at the same time are applied together before measuring a peak. The open minute is saved with its original two-second readings so it can be resumed between passes. Closed minutes are sent to the display with the other history updates.
 
-After a section is split, observations through the last closed minute are treated as belonging to a former direction. Earlier requests in the open minute are marked separately. Both remain in district and city totals. After undo, the next available identifier is kept at least as high as it was before undo so that an unrelated object cannot inherit trips from the discarded layout.
+After a section is split, observations through the last closed minute are treated as belonging to a former direction. Earlier requests in the open minute are marked separately. Both remain in zone and city totals. After undo, the next available identifier is kept at least as high as it was before undo so that an unrelated object cannot inherit trips from the discarded layout.
 
 [Road history](../src/city/road-history.ts) is recorded once a minute during preparation and from incoming frames during play. Each time the worker completes a minute, a frame is sent before the next minute starts. This keeps the exit count and all six ten-second measurements together even during fast forward. The rings are kept on the display side. On save, the packed history is attached to the worker snapshot. It is restored before new observations are recorded. Per direction, one ring holds 181 minute samples and another holds 96 quarter-hour sums. Storage is allocated on first use. The extra minute is needed to subtract the oldest sample as the three-hour map average advances. Results for visible roads are cached until a new sample, period change or graph revision. If either endpoint changes, old measurements for that direction are discarded.
 
@@ -85,7 +86,7 @@ An edit is applied to a candidate layout. It can be rejected for geometric or bu
 
 Names and service colours can be changed through `Game.metadata`. These operations are undoable and the worker receives the changed fields without rebuilding the graph or clearing the trip choice sample.
 
-The [match records](../src/events/visits.ts) contain one home district and return plan per spectator still at the venue. The departure count for each two-second admission interval is a binomial draw. Runs of failures are skipped with geometric draws, then each traveller is drawn uniformly and removed by swapping in the last record. The work per interval depends on the number leaving. Pending visitors are retained in saves. Only [counts by arrival mode and current activity](../src/city/active-journeys.ts) are sent to the display with the minute history. A passenger on a driving leg is counted through the passenger record, since the corresponding road vehicle represents the same journey.
+The [match records](../src/events/visits.ts) contain one home zone and return plan per spectator still at the venue. The departure count for each two-second admission interval is a binomial draw. Runs of failures are skipped with geometric draws, then each traveller is drawn uniformly and removed by swapping in the last record. The work per interval depends on the number leaving. Pending visitors are retained in saves. Only [counts by arrival mode and current activity](../src/city/active-journeys.ts) are sent to the display with the minute history. A passenger on a driving leg is counted through the passenger record, since the corresponding road vehicle represents the same journey.
 
 Each layout revision is sent to the worker. Frames for older revisions are discarded. Affected vehicles and pending driveway positions are matched to the edited geometry. If a legal route is unavailable, the trip is recorded as unserved. After a topology change the first frame is a full vehicle update.
 
@@ -103,8 +104,11 @@ Browser tests are optional development tools. Set `PLAYWRIGHT_MODULE` to an inst
 | `node scripts/entry-play.mjs save.json` | Check the 22:30 save from `chicago-match.mjs` in an offline browser. Follow an origin to a requested road and back in both themes. |
 | `node scripts/mobility-play.mjs` | Offline car availability, parking controls, maps, snapshots and travel statistics in both themes. |
 | `node scripts/playtest.mjs` | Offline editing, selection, events, disruptions, charts, comparisons, sample cities and reload. Screenshots are written to `SCREENSHOTS` or /tmp. |
-| `node scripts/inspections.mjs` | Held demand, rolling map periods, road and district mode tables, right-click navigation and persistence |
-| `node scripts/urban-play.mjs` | Preparation of both urban starters, district capacity edits, undo, map overlays and corridor measurements |
+| `node scripts/density-play.mjs` | Zone overrides, capacity, the land use legend and dark mode |
+| `node scripts/district-play.mjs` | District boundaries, links to transport services, history and undo |
+| `node scripts/headway-play.mjs` | Beijing Line 2, warm-up, transit results and changes to the comparison settings |
+| `node scripts/inspections.mjs` | Held demand, rolling map periods, road and zone mode tables, right-click navigation and persistence |
+| `node scripts/urban-play.mjs` | Preparation of both urban starters, zone capacity edits, undo, map overlays and corridor measurements |
 | `node scripts/reporting.mjs` | Chicago line totals, time periods, passenger maps, mode shares and map controls at 1366 × 768 |
 | `node scripts/wiki.mjs` | Search, article navigation, small-window layout and station construction from the offline instructions |
 | `node scripts/pointer.mjs` | Anchor and rendered pointer position after wheel zoom and dragging at three device scale factors, plus a 60-frame check for reversal after release |

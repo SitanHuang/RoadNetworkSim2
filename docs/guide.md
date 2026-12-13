@@ -6,9 +6,10 @@ Open [index.html](../index.html) in a desktop browser. The game, manual, example
 
 Click the city name in the top left to open **City files**. A snapshot is saved before you switch cities.
 
-- Start in **Millbrook** to grow a town. Extend an avenue with **R**, add side streets and press **Z** to show land use and assign districts. In **City**, leave **Develop new roads** on for automatic frontage development.
+- Start in **Millbrook** to grow a town. Extend an avenue with **R**, add side streets and press **Z** to show land use and draw zones. In **City**, leave **Develop new roads** on for automatic frontage development.
+- Press **A** and choose **New district** to group homes, workplaces and stops. Set a [density plan](districts.md) for the area or compare trips across district boundaries.
 - Use **Growth** to compare [construction and access](growth.md). Try **[Beijing · Urban](beijing.md)** for the Second Ring interchanges or **[Chicago · Urban](chicago-urban.md)** for peak congestion near the Loop. In Statistics, compare [inbound and through traffic](journeys.md) with trips within the city.
-- In **[Beijing · Inner city](beijing.md#beijing--inner-city)**, follow queues on 西二环 back from the 阜成门桥 exit. Press **U** to inspect the [Line 2 loop](beijing-metro.md) and check transfers at 西直门.
+- In **[Beijing · Inner city](beijing.md#beijing--inner-city)**, follow queues on 西二环 back from the 阜成门桥 exit. Press **U** to inspect the [Line 2 loop](beijing-metro.md) and check transfers at 西直门. Try a [two-minute headway](comparison.md#beijing-line-2) and compare passenger waits with the original service.
 - In **Chicago · Friday** at 18:30, open [Traffic → Timeline](road-statistics.md#traffic-timeline). Choose a road from the ranking and compare its peak with the city peak. Switch to **Volume** to check how much traffic got through.
 - In **Linton**, press **T** and select a queued approach. Inspect the first vehicle in a lane to see what is holding it. Open [Corridor history](corridor.md) to trace the queue upstream. Pin the current layout in **Statistics → Compare plans**, edit a junction and run the comparison with the same departures.
 - In **[Chicago](chicago.md)**, press **U** to pick a service on the map. Look for trips between the western branches that require a transfer downtown and try a crosstown route. Under **Chicago · Friday**, select **20:45 · Match end** to work on the stadium queues near Soldier Field.

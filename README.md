@@ -12,6 +12,8 @@ In **Linton**, press **T** to see road speeds. Click a road under **Queues by ap
 
 Click the city name to switch maps. Try **Millbrook** to grow a town, **[Beijing · Inner city](docs/beijing.md#beijing--inner-city)** for the complete Second Ring and four metro lines or **Chicago · Urban** for the morning commute. Open **Growth** to see where homes and jobs are being added.
 
+Press **Z** to draw zones and **A** to group them into [districts](docs/districts.md). In Beijing, try a [shorter headway on Line 2](docs/comparison.md#beijing-line-2) and compare boardings and wait times.
+
 Under **Chicago · Friday**, choose **18:30 · Rush hour** to compare routes and boardings since morning, or **20:45 · Match end** to plan a shuttle for the crowd leaving Soldier Field.
 
 On **Traffic**, compare **Speed**, **Queues** and **Frequency**. A single car at a light can turn a street red on Speed. Select the street to see how often a queue formed and what held up the first vehicle in each lane.
