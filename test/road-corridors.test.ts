@@ -2,7 +2,9 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { RoadDraft } from '../src/ui/roads/road-draft.ts'
 import { corridor } from './fixture.ts'
-import { Game } from '../src/city/game.ts'
+import { nameNew, nameExtension } from '../src/city/names.ts'
+import { emptyCity } from '../src/core/model.ts'
+import { Game, corridorIds } from '../src/city/game.ts'
 import { innerBeijing } from '../src/city/beijing-inner.ts'
 import { splitRoad, reverseRoad, removeRoad, addRoad } from '../src/core/network.ts'
 import {
@@ -202,4 +204,45 @@ test('a failed budget check leaves the entire draft unapplied', () => {
   assert.equal(game.past.length, 0)
   assert.equal(game.city.corridors, undefined)
   assert.ok(game.city.roads.every((r) => r.lanes === 1 && r.speed === 40))
+})
+
+test('a fork cannot transfer an alignment name to both diverging arms', () => {
+  const c = emptyCity()
+  for (const [x, y] of [
+    [-180, 0],
+    [145, 96],
+    [147, -80],
+  ]) {
+    addRoad(
+      c,
+      [
+        { x: 0, y: 0 },
+        { x, y },
+      ],
+      'street',
+    )
+  }
+  assert.deepEqual(corridorIds(c, c.roads[1].id), new Set([c.roads[0].id, c.roads[1].id]))
+})
+
+test('a local extension of a named avenue does not select the avenue by default', () => {
+  const c = corridor()
+  c.roads[0].kind = 'avenue'
+  const draft = new RoadDraft(c, c.roads[2])
+  assert.deepEqual(draft.ids, new Set([6, 7]))
+  draft.choose('named')
+  assert.deepEqual(draft.ids, new Set([5, 6, 7]))
+})
+test('a connection between two names favours the hand-named road in either drawing direction', () => {
+  for (const reverse of [false, true]) {
+    const c = emptyCity()
+    c.naming = 'en'
+    const a = { x: 0, y: 0 },
+      b = { x: 160, y: 0 }
+    nameNew(c, addRoad(c, [{ x: -160, y: 0 }, a], 'street'))
+    addRoad(c, [b, { x: 320, y: 0 }], 'street', { name: 'Grand Street' })
+    const gap = addRoad(c, reverse ? [b, a] : [a, b], 'street')
+    nameExtension(c, gap)
+    assert.equal(gap[0].name, 'Grand Street')
+  }
 })

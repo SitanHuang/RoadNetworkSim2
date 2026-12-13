@@ -48,7 +48,9 @@ export class RoadDraft {
     this.from = road.a
     this.to = road.b
     this.rule = this.policyFor(this.group ? 'saved' : 'section')
-    this.scope = this.group ? 'saved' : this.named.length > 1 ? 'named' : 'chain'
+    const alignment = new Set(this.chain.ids)
+    const continuous = this.named.length > 1 && this.named.every((id) => alignment.has(id))
+    this.scope = this.group ? 'saved' : continuous ? 'named' : 'chain'
     this.choose(this.scope)
   }
 

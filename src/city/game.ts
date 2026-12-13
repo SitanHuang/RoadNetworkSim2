@@ -10,7 +10,8 @@ import { applyMetadata, type Metadata } from './metadata.ts'
 import { type Connection, accessibility } from './access.ts'
 import { defaults, grow, value } from './growth.ts'
 import { Simulation, dt } from '../core/simulation.ts'
-import type { City, Road, Point } from '../core/model.ts'
+import { roadChain } from './road-corridors.ts'
+import type { City, Point } from '../core/model.ts'
 import type { TripPeriod } from '../core/trip-report.ts'
 import type { Summary } from '../core/history.ts'
 
@@ -18,34 +19,8 @@ export type Underlay = Point & { src: string; width: number; opacity: number }
 type Edit = { city: City; charge: number; editedZones: Set<number> } | { metadata: Metadata[] }
 
 export function corridorIds(city: City, id: number) {
-  const found = new Set<number>()
-  const first = city.roads.find((r) => r.id === id)!
-  function heading(road: Road, node: number) {
-    const p = road.points
-    const a = node === road.a ? p[0] : p.at(-1)!
-    const b = node === road.a ? p[1] : p.at(-2)!
-    return Math.atan2(b.y - a.y, b.x - a.x)
-  }
-  const stack = [first]
-  while (stack.length) {
-    const current = stack.pop()!
-    if (found.has(current.id)) continue
-    found.add(current.id)
-    for (const node of [current.a, current.b]) {
-      let best = -0.75,
-        next
-      for (const road of city.roads) {
-        if (road.kind !== first.kind || (road.a !== node && road.b !== node)) continue
-        const dot = Math.cos(heading(current, node) - heading(road, node))
-        if (dot < best) {
-          best = dot
-          next = road
-        }
-      }
-      if (next) stack.push(next)
-    }
-  }
-  return found
+  const road = city.roads.find((r) => r.id === id)!
+  return new Set(road.roundabout ? [id] : roadChain(city, road).ids)
 }
 
 export type DevelopmentSample = { time: number; residents: number; jobs: number }

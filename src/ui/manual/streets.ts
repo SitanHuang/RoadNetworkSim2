@@ -24,7 +24,7 @@ export const streets: Record<string, [string, string]> = {
       <tr><td>Section</td><td>Only the section under inspection.</td></tr>
       <tr><td>Alignment or Full loop</td><td>One continuous run of the same road class, even through a change of name or a closure. On a divided highway each carriageway is a separate run.</td></tr>
       <tr><td>Stretch</td><td>Choose junctions A and B from the lists or click them on the dashed guide. On a loop, <b>Swap ends</b> selects the other arc.</td></tr>
-      <tr><td>Named road</td><td>All sections with the same name, even in other parts of town. Ramps are grouped separately.</td></tr>
+      <tr><td>Named road</td><td>All sections with the same name across road classes, even in other parts of town. Ramps are grouped separately. If the name spans more than one alignment, choose Named road explicitly.</td></tr>
       <tr><td>Corridor</td><td>The saved group, which can include both carriageways and several street names.</td></tr>
     </tbody></table>
     <p>Click a section to add or remove it. Shift-click to add an entire alignment. Changing an endpoint or the starting selection clears manual picks. Changing the starting selection also resets <b>Vehicle access</b> to <b>Unchanged</b>.</p>

@@ -5,7 +5,7 @@ import {
   exceptions,
   sharedDefaults,
 } from '../../city/road-corridors.ts'
-import type { Road } from '../../core/model.ts'
+import { classes, type Road } from '../../core/model.ts'
 import { names } from '../../core/vehicles.ts'
 import { length } from '../../core/geometry.ts'
 import { routeEstimate } from '../../core/travel-time.ts'
@@ -52,10 +52,16 @@ function selection(d: RoadDraft, game: Game) {
   if (d.group) scopes.saved = 'Corridor · ' + d.group.name
   const span = d.roads.reduce((sum, r) => sum + length(r.points), 0)
   const current = sharedDefaults(d.roads)
+  const counts = new Map<string, number>()
+  for (const road of d.roads) {
+    const name = classes[road.kind].title
+    counts.set(name, (counts.get(name) ?? 0) + 1)
+  }
   return `<section>
    ${select('road-edit/scope', 'Start with', d.scope, scopes)}
    ${d.scope === 'stretch' ? endpoints(d, game) : ''}
    <div class="row"><b>${d.ids.size} ${d.ids.size === 1 ? 'section' : 'sections'} · ${metres(span)}</b>${btn('road-edit/fit', 'Fit selection', 'ref')}</div>
+   ${counts.size > 1 ? row('Sections by class', [...counts].map(([key, n]) => key + ' ' + n).join(' · ')) : ''}
    ${d.ids.size ? row('Current limits', (current.speed ? current.speed + ' km/h' : 'Mixed speeds') + ' · ' + (current.lanes ? current.lanes + ' lane' + (current.lanes === 1 ? '' : 's') : 'Mixed lanes')) : ''}
    <p>${d.manual ? 'Custom selection. ' : ''}Click a section to add or remove it. Shift-click to add a whole alignment.</p>
    </section>`

@@ -110,6 +110,11 @@ export function renameGenerated(city: City) {
 export function nameExtension(city: City, pieces: Road[]) {
   let match: Road | undefined
   let best = Math.cos(Math.PI / 6)
+  function preferred(candidate: Road, other: Road) {
+    const manual = candidate.generated?.label !== candidate.name
+    const previous = other.generated?.label !== other.name
+    return manual === previous ? candidate.id < other.id : manual
+  }
   function heading(r: Road, id: number) {
     const from = r.a === id ? r.points[0] : r.points.at(-1)!
     const to = r.a === id ? r.points[1] : r.points.at(-2)!
@@ -129,7 +134,8 @@ export function nameExtension(city: City, pieces: Road[]) {
       )
         continue
       const alignment = -Math.cos(heading(r, node) - axis)
-      if (alignment > best) {
+      const tied = Math.abs(alignment - best) < 1e-10
+      if (tied ? !match || preferred(r, match) : alignment > best) {
         match = r
         best = alignment
       }
