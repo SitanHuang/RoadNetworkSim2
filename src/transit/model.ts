@@ -80,10 +80,12 @@ export interface Journey {
 
 export function loseRider(state: TransitState, rider: Rider) {
   state.totals.lost++
+  if (rider.resident) (state.interruptedResidents ??= []).push(rider.resident)
   rider.finishTrial?.()
 }
 
 export interface Rider extends Journey {
+  resident?: number
   market?: number
   marketLink?: number
   boundary?: import('../core/demand.ts').Trip['boundary']
@@ -174,6 +176,7 @@ export interface TransitTotals {
 export type Sample = { time: number; boarded: number; waiting: number; denied: number }
 
 export interface TransitState {
+  interruptedResidents?: number[]
   /** Recent running time errors by signed line ID and section index. */
   runningErrors?: Record<number, number[][]>
   markets?: Record<number, MarketReport[]>

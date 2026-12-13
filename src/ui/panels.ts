@@ -1,3 +1,4 @@
+import { residentLink } from './residents/link.ts'
 import { draftPanel, editButton } from './roads/road-edit.ts'
 import { sectionTool } from './roads/section.ts'
 import { catchmentPanel } from './catchment.ts'
@@ -224,6 +225,7 @@ export function panel(game: Game, v: View) {
       ${numeric('occupied', 'In use', Math.round(z.occupied), 0, z.capacity)}
       ${numeric('parkingSeconds', 'Parking penalty (s)', z.parkingSeconds ?? (z.use === 'airport' ? 420 : 210), 0, 7200)}</section>
       ${districtControls(game, z)}
+      ${z.use === 'housing' || z.use === 'office' || z.use === 'industry' ? `<section>${btn('residents/zone/' + z.id, 'Residents and regular visitors…', 'wide')}</section>` : ''}
       <section id="detail">${detail(game, hit, v)}</section>
       ${develops(z.use) ? '<section id="site-study"></section>' : ''}
       ${intentPanel(game, v)}
@@ -233,12 +235,12 @@ export function panel(game: Game, v: View) {
   if (hit.type === 'walker')
     return (
       head('Pedestrian ' + hit.id) +
-      `<section id="detail">${walkerDetail(game, hit.id)}</section><section>${btn('follow', v.follow ? 'Stop following' : 'Follow pedestrian', 'wide', 'Keep this pedestrian centred on the map')}</section>`
+      `<section id="detail">${walkerDetail(game, hit.id)}</section><section>${residentLink(game, 'walker', hit.id)}${btn('follow', v.follow ? 'Stop following' : 'Follow pedestrian', 'wide', 'Keep this pedestrian centred on the map')}</section>`
     )
   if (hit.type === 'car')
     return (
       head('Vehicle ' + hit.id) +
-      `<section id="detail">${detail(game, hit, v)}</section><section>${btn('follow', v.follow ? 'Stop following' : 'Follow vehicle', 'wide')}</section>`
+      `<section id="detail">${detail(game, hit, v)}</section><section>${residentLink(game, 'car', hit.id)}${btn('follow', v.follow ? 'Stop following' : 'Follow vehicle', 'wide')}</section>`
     )
   return junctionPanel(game, v)
 }

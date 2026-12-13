@@ -1,6 +1,16 @@
 import type { Pages } from './search.ts'
 
 export const passengers: Pages = {
+  residents: [
+    'Residents and daily routines',
+    `<p>Open <b>Residents</b> to find a traveller in the current city. Select a name and click <b>Bookmark</b>. A bookmark keeps the resident at the top of the directory and is saved with the city. In a housing or office zone, choose <b>Residents and regular visitors</b> to see the people associated with that address.</p>
+    <h3>Follow a journey</h3>
+    <p>Choose a name under <b>Travelling now</b> and click <b>Follow trip</b>. On transit trips the map follows the passenger through walks, waits and changes of vehicle. Drag the map to stop following. The resident’s name in the inspector leads back to the journal.</p>
+    <p>Try a new footbridge or a direct line between home and work. Let another day run and return to the bookmark. If the route or mode changed, the last two visits appear together. Duration includes walking and waiting.</p>
+    <h3>Sampling</h3>
+    <p>Up to 128 residents have names and individual records. They come from ordinary departures for office work, shifts, shopping and leisure. Their journeys replace anonymous trips. No trips are added for bookmarks. Homes and usual destinations are retained across days, but a trip can be skipped if too few people leave the neighbourhood. During a fixed demand period new routines are suspended. Existing travellers finish their journeys.</p>
+    <p>The journal holds the most recent 16 journeys. Names can disappear from the directory after three days without a trip or the loss of a home. Bookmarked records are kept. A removed address appears as <b>Former zone</b>.</p>`,
+  ],
   transfers: [
     'Transfers and interchanges',
     `<p>Two lines can meet at a shared stop or at separate stops linked on foot. A track crossing by itself supplies no transfer. Stop names are labels, so giving two stations the same name does not link them.</p>

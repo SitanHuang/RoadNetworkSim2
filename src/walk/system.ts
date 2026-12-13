@@ -94,12 +94,16 @@ export class Walking {
     if (route && draw < share(route.metres) * multiplier) return route
   }
 
+  onResident?: (resident: number, walker: number) => void
+
   start(trip: Trip, route: WalkRoute) {
     const { source, destination, start, purpose } = trip
     const trial = trip.trial?.passenger
     trial?.choose('walk')
     this.state.totals.chosen++
+    if (trip.resident) this.onResident?.(trip.resident, this.state.next)
     this.state.walkers.push({
+      ...(trip.resident && { resident: trip.resident }),
       id: this.state.next++,
       ...route,
       ...(trial && { finishTrial: trial.finish }),

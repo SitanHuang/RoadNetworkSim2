@@ -1,3 +1,4 @@
+import { residentLink } from '../ui/residents/link.ts'
 import { periods } from './activity.ts'
 import type { Game } from '../city/game.ts'
 import type { View } from '../ui/view.ts'
@@ -168,7 +169,10 @@ export function passengerDetail(game: Game, frame: TransitFrame, id: number) {
   const wait = r.wait + (phase === 'waiting' ? time - r.ready : 0)
   const run = frame.runs.find((run) => run.id === watched.run)
   const returning = phase === 'egress' && r.pickup
-  const details = [row('Status', returning ? 'Walking to car' : phases[phase])]
+  const details = [
+    residentLink(game, 'passenger', id),
+    row('Status', returning ? 'Walking to car' : phases[phase]),
+  ]
   if (phase !== 'lost')
     details.push(row('Elapsed', minutes(elapsed)), row('Platform waits', minutes(wait)))
   if (phase === 'access' || phase === 'transfer' || phase === 'egress') {

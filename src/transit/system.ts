@@ -221,6 +221,8 @@ export class TransitSystem {
     return road
   }
 
+  onResident?: (rider: Rider) => void
+
   private beginJourney(trip: Trip, itinerary: Journey, road: Trip[]) {
     const { state, network } = this
     const trial = trip.trial?.passenger
@@ -244,6 +246,10 @@ export class TransitSystem {
     }
     if (trip.fixture) r.fixture = trip.fixture
     r.districtMode = riderMode(r, network)
+    if (trip.resident) {
+      r.resident = trip.resident
+      this.onResident?.(r)
+    }
     if (trial) {
       trial.choose(r.parkingNode ? 'parkRide' : r.districtMode)
       r.finishTrial = trial.finish

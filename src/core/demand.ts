@@ -47,6 +47,7 @@ export interface PassengerTrial {
 }
 
 export interface Trip {
+  resident?: number
   market?: number
   marketLink?: number
   boundary?: { line: number; stop: number; inbound: boolean }
@@ -295,6 +296,7 @@ export class Demand {
     rng: Random,
     demandMinute?: number,
     matches?: MatchVisits,
+    residents?: import('../residents/book.ts').Residents,
   ) {
     if (this.period !== Math.floor(time / 60) || demandMinute !== this.demandMinute)
       this.update(time, demandMinute)
@@ -314,7 +316,14 @@ export class Demand {
         else lo = mid + 1
       }
       const { pair, outbound, purpose } = this.streams[lo]
-      trips.push(this.trip(pair, outbound, purpose, time, rng))
+      const assignment =
+        demandMinute === undefined && residents
+          ? residents.assign(pair.home, pair.site, outbound, purpose, time)
+          : undefined
+      const locations = assignment ? { ...pair, site: assignment.site } : pair
+      const trip = this.trip(locations, outbound, purpose, time, rng)
+      if (assignment) trip.resident = assignment.id
+      trips.push(trip)
     }
     this.calendar.generate(
       time,

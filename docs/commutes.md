@@ -8,7 +8,8 @@ tour, such as whether to drive to a station.
 
 In this simulation, departures in the two directions are still generated
 separately. The connection between trips is estimated from arrivals for
-each pair of districts. No individual or household is tracked across trips.
+each pair of districts. For [named residents](residents.md), each office
+arrival is reserved for that person's own return and excluded from the pool.
 The matching rule and the midnight cutoff are modelling assumptions.
 
 ## Matching

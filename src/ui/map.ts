@@ -1,3 +1,4 @@
+import { passengerPosition } from '../transit/position.ts'
 import { separateDirections } from './map/directions.ts'
 import { drawAccess } from '../transit/access-map.ts'
 import { constrainPeriod } from './roads/timeline.ts'
@@ -263,6 +264,10 @@ export class MapRenderer {
     const selected = v.selection
     const walker =
       selected?.type === 'walker' ? sim.walk.walkers.find((w) => w.id === selected.id) : undefined
+    if (v.follow && v.tool === 'transit' && sim.transit.watching) {
+      const passenger = passengerPosition(game, v, sim.transit.frame())
+      if (passenger) v.center(passenger)
+    }
     if (v.follow && walker) v.center(pedestrianPoint(walker, sim.time + fraction))
     const target = selected?.type === 'car' ? sim.cars.get(selected.id) : undefined
     const highlighted = target

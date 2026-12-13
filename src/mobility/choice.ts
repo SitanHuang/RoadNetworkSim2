@@ -1,4 +1,4 @@
-import type { Random, Trip } from '../core/demand.ts'
+import { Random, type Trip } from '../core/demand.ts'
 import type { DrivewayForecast } from '../core/driveway-forecast.ts'
 import { vehicleFor } from '../core/vehicles.ts'
 import type { TransitState } from '../transit/model.ts'
@@ -61,7 +61,10 @@ export function chooseLocal(
   }
   const config = settings(city)
   const home = source.use === 'housing' ? source : destination
-  const carAvailable = rng.draw() * 100 < availability(city, home)
+  // Car access and preferences persist for a named person. Day-to-day
+  // uncertainty still enters the final choice and taxi availability.
+  const profile = trip.resident ? new Random(Math.imul(trip.resident, 0x9e3779b1) ^ home.id) : rng
+  const carAvailable = profile.draw() * 100 < availability(city, home)
   const taxiAvailable = rng.draw() * 100 < config.taxiAccess
   const needsSpace = destination.use !== 'housing'
   const full =
@@ -73,7 +76,7 @@ export function chooseLocal(
     ? drivingEstimate(network, { ...trip, vehicle: 'taxi' }, waits)
     : undefined
   const direct = walk.option(trip)
-  const pref = preferences(rng)
+  const pref = preferences(profile)
   const journey = (access: 'walk' | 'park') =>
     planJourney(network, state, occupied, trip, undefined, examined, waits, access, pref)
   const transit = network.patterns.size ? journey('walk') : undefined

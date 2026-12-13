@@ -22,6 +22,7 @@ export type DistrictMode = (typeof districtModes)[number]
 export type JourneyScope = 'all' | 'internal' | 'inbound' | 'outbound' | 'through'
 type Counts = Record<DistrictMode, number>
 export type Endpoints = {
+  resident?: number
   exit?: Driveway
   target?: number
   source: number

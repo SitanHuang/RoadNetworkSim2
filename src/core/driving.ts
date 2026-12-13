@@ -82,6 +82,7 @@ export function drivingState(saved: Car): Car {
     marketLink: saved.marketLink,
     boundary: saved.boundary,
     fixture: saved.fixture,
+    resident: saved.resident,
     inactiveEntry: saved.inactiveEntry,
     entryWait: saved.entryWait,
     commute: saved.commute,

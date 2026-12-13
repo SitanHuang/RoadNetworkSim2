@@ -21,6 +21,7 @@ export interface WalkRoute {
 }
 
 export interface Walker extends WalkRoute {
+  resident?: number
   finishTrial?: (arrival: number) => void
   id: number
   source: number

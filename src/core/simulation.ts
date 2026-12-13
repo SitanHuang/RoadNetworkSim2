@@ -29,6 +29,7 @@ import type { Car, Traffic } from './driving.ts'
 import { lossLog, recordLoss } from './losses.ts'
 import type { Reason } from './losses.ts'
 import { History } from './history.ts'
+import { Residents } from '../residents/book.ts'
 import { Commutes } from './commutes.ts'
 import { DistrictTrips, type JourneyLog } from './district-trips.ts'
 import type { City } from './model.ts'
@@ -68,11 +69,13 @@ export class Simulation {
   districtTrips: DistrictTrips
   entryHistory: EntryHistory
   commutes: Commutes
+  readonly residents: Residents
   matches = new MatchVisits()
   private heldDemand = false
   private journeys: JourneyLog = {
     record: (trip, mode, parking, time = this.time) => {
       this.districtTrips.record(trip, mode)
+      if (trip.resident) this.residents.arrive(trip.resident, mode, time, parking)
       if (trip.fixture) this.matches.arrive(trip, mode, parking)
       if (!this.heldDemand) this.commutes.arrive(trip, mode, time, parking)
     },
@@ -91,10 +94,19 @@ export class Simulation {
 
   constructor(city: City, start = 7 * 3600, seed = Math.random() * 2 ** 32) {
     this.commutes = new Commutes(city)
+    this.residents = new Residents(city)
     this.graph = new Graph(city)
     this.demand = new Demand(city, this.graph)
     this.transit = new TransitSystem(city, this.graph)
     this.walk = new Walking(city, this.transit.network.foot)
+    this.walk.onResident = (id, walker) => this.residents.board(id, walker, 'walk')
+    this.transit.onResident = (r) =>
+      this.residents.board(
+        r.resident!,
+        r.id,
+        r.districtMode!,
+        r.legs.map((l) => l.line),
+      )
     this.rng = new Random(seed)
     this.hazards = new Random(seed ^ 0x1a5d328)
     this.incidents.exposure = -Math.log(1 - this.hazards.draw())
@@ -221,6 +233,7 @@ export class Simulation {
     this.observeTrip?.(trip, undefined)
     this.transit.finish(trip, this.time, false)
     if (trip.busRun !== undefined || trip.parkRide !== undefined) return
+    if (trip.resident) this.residents.lost(trip.resident, this.time)
     recordLoss(this.losses, trip, this.time, reason)
     this.failed++
     this.history.failed++
@@ -233,6 +246,8 @@ export class Simulation {
     if (typeof result === 'string') this.fail(trip, result)
     else {
       if (!trip.trial) this.next++
+      if (trip.resident && !trip.parkRide)
+        this.residents.board(trip.resident, result.id, result.vehicle ?? 'car')
       this.cars.set(result.id, result)
     }
     return true
@@ -513,13 +528,29 @@ export class Simulation {
     }
   }
 
+  private interruptResidents() {
+    const state = this.transit.state
+    if (!state.interruptedResidents) return
+    for (const id of state.interruptedResidents) this.residents.lost(id, this.time)
+    delete state.interruptedResidents
+  }
   private assignModes(requests: Trip[]) {
     if (!requests.length) return
     const local = this.transit.network.city.mobility
       ? { walk: this.walk, mobility: this.mobility }
       : undefined
     const remaining = this.walk.assign(requests, this.rng, !!local)
-    this.pending.push(...this.transit.assign(remaining, this.rng, this.pending, this.demand, local))
+    const road = this.transit.assign(remaining, this.rng, this.pending, this.demand, local)
+    this.pending.push(...road)
+    for (const request of requests) {
+      const id = request.resident
+      if (
+        id &&
+        !this.residents.people.get(id)?.active?.agent &&
+        !road.some((t) => t.resident === id)
+      )
+        this.residents.lost(id, this.time)
+    }
   }
 
   step(scale = 1, controlled = false, demandMinute?: number) {
@@ -543,6 +574,7 @@ export class Simulation {
     if (!controlled) {
       this.heldDemand = demandMinute !== undefined
       if (this.tick % perMinute === 0) this.commutes.advance(this.time)
+      if (!this.heldDemand && this.tick % (perMinute * 60) === 0) this.residents.retire(this.time)
     }
     if (!controlled || requests) {
       const log = controlled ? undefined : this.journeys
@@ -563,11 +595,16 @@ export class Simulation {
           this.rng,
           demandMinute,
           this.matches,
+          this.residents,
         )
         if (!this.heldDemand)
           for (const trip of fresh) {
             const match = this.commutes.take(trip, this.rng)
             if (match) trip.commute = match
+            else if (trip.resident) {
+              const plan = this.residents.people.get(trip.resident)?.returnPlan
+              if (plan) trip.commute = plan
+            }
           }
         this.assignModes(fresh)
       } else if (requests) {
@@ -578,6 +615,7 @@ export class Simulation {
       this.entryHistory.observe(this.time, this.pending)
     }
     this.moveTraffic(controlled)
+    if (this.transit.state.interruptedResidents) this.interruptResidents()
     this.tick++
     this.signals.update(this.time, this.traffic)
     this.signalQueues.update(this.time, this.roadSamples)
@@ -606,9 +644,11 @@ export class Simulation {
     this.signals = new ActuatedSignals(this.graph, this.time, previousGraph)
     this.graph.setHour(Math.floor(this.time / 3600) % 24)
     this.commutes.replace(city)
+    this.residents.replace(city)
     this.districtTrips.replace(city, this.time)
     const { relocate, restoreCar } = relocation(previous, this.graph, this.traffic)
     this.transit.replace(city, this.graph, relocate)
+    this.interruptResidents()
     this.mobility.replace(city)
     this.walk.replace(city, this.transit.network.foot)
     const events = this.demand.events
@@ -720,6 +760,7 @@ export class Simulation {
       attendance: this.demand.calendar.attendance,
       history: this.history.save(),
       commutes: this.commutes.save(),
+      residents: this.residents.save(),
       matchSince: this.matches.since,
       matches: this.matches.save(),
       districtTrips: this.districtTrips.save(),
@@ -759,6 +800,7 @@ export class Simulation {
     this.losses.entryByOrigin ??= {}
     this.history = History.restore(this.time, state.history)
     this.commutes.restore(state.commutes)
+    this.residents.restore(state.residents)
     this.matches = MatchVisits.restore(state.matches)
     this.matches.since = state.matchSince
     this.districtTrips = DistrictTrips.restore(this.time, state.districtTrips)
