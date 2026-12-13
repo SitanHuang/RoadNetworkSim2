@@ -85,7 +85,7 @@ export function lineResults(lines?: LineComparison[], selected?: number) {
     const changes = l.changes.length ? ' · ' + l.changes.join(' · ') : ''
     return `<option value="${l.id}" ${l.id === line.id ? 'selected' : ''}>${name}${changes}</option>`
   })
-  return `<section class="trial-modes"><div class="row"><h3>Transit service · departure window</h3>
+  return `<section class="trial-modes"><div class="row"><h3>Transit service · simulation period</h3>
     <select data-field="trial-line" aria-label="Line in comparison" title="Edited lines come first">${options.join('')}</select></div>
     <div id="trial-line-results">${lineRows(line)}</div>
     <p>Requests count journeys assigned to this line during the window, including transfers. Boardings count people who got on during the window, even if they started earlier. Mean wait covers those who boarded. Each time a full vehicle leaves someone behind counts as a denial.</p>

@@ -1,3 +1,4 @@
+import { weekday } from '../events/calendar.ts'
 import { modeRows } from './mode-results.ts'
 import { lineRows, serviceChanges, startupGuide, suggestedWarmup } from './line-results.ts'
 import { junctionRows } from './junction-results.ts'
@@ -56,7 +57,7 @@ export function disposeExperiment(game: Game) {
 function pin(game: Game, previous: boolean) {
   disposeExperiment(game)
   const city = previous ? game.previousLayout! : game.city
-  const start = Math.floor(game.sim.time / 60) * 60
+  const start = Math.max(1, Math.floor(game.sim.time / 86400)) * 86400
   sessions.set(game, {
     reference: structuredClone(city),
     scale: game.scale,
@@ -64,25 +65,44 @@ function pin(game: Game, previous: boolean) {
     market: game.policy.market,
     events: structuredClone(game.sim.demand.events),
     source: previous ? 'Layout before revision ' + game.revision : 'Revision ' + game.revision,
-    settings: { start, minutes: 15, warmup: 5, limit: 30, seed: 1729, multimodal: true },
+    settings: { start, minutes: 1440, warmup: 60, limit: 90, seed: 1729, multimodal: true },
     improvements: false,
     progress: 0,
   })
 }
 
 const day = (s: number) => Math.floor(s / 86400) + 1
+const timestamp = (s: number) => `Day ${day(s)} (${weekday(s)}) ${clock(s)}`
+
+function period({ start, minutes }: Settings) {
+  const hours = Math.floor(minutes / 60)
+  const remaining = minutes % 60
+  const duration = [hours && hours + ' h', remaining && remaining + ' min']
+    .filter(Boolean)
+    .join(' ')
+  return `${duration} · ${timestamp(start)} → ${timestamp(start + minutes * 60)}`
+}
+
+function schedule(settings: Settings) {
+  const { start, minutes, warmup, limit } = settings
+  const begin = Math.max(0, start - warmup * 60)
+  const setup = begin < start ? 'Warm-up starts ' + timestamp(begin) + '.' : 'No warm-up.'
+  return `${period(settings)}. Trips requested during this period count. ${setup} Trips requested near the end may continue until ${timestamp(start + (minutes + limit) * 60)}.`
+}
+
 function parameters(settings: Settings, game: Game) {
   const field = (name: string, label: string, value: number, min: number, max: number) =>
     `<label class="row"><span>${label}</span><input required type="number" name="${name}" min="${min}" max="${max}" value="${value}"></label>`
   const { start, minutes, warmup, limit, seed } = settings
   return `<section id="trial-options"><div class="grid">
     <div>${field('day', 'Simulation day', day(start), 1, 100000)}
-      <label class="row"><span>From</span><input required type="time" step="60" name="start" value="${clock(start)}"></label>
-      ${field('minutes', 'Departure window (min)', minutes, 1, 1440)}</div>
+      <label class="row"><span>Start time</span><input required type="time" step="60" name="start" value="${clock(start)}"></label>
+      ${field('minutes', 'Simulation duration (min)', minutes, 1, 1440)}</div>
     <div>${field('warmup', 'Warm-up (min)', warmup, 0, 60)}
       ${field('limit', 'Time limit per trip (min)', limit, 1, 120)}
       ${field('seed', 'Random seed', seed, 0, 4294967295)}</div>
-    </div><label class="line" title="Apply car availability, parking, walking settings and scheduled services in each plan to the same travellers. Longer runs may be needed for transfers.">
+    </div><p id="trial-schedule">${schedule(settings)}</p>
+    <label class="line" title="Apply car availability, parking, walking settings and scheduled services in each plan to the same travellers. Longer runs may be needed for transfers.">
     <input type="checkbox" name="multimodal" ${settings.multimodal ? 'checked' : ''}> Include walking and scheduled transit</label>
     <p class="trial-all">All modes · Each plan uses its own services, walking links and parking rules.${startupGuide(game.sim.transit.network)}</p>
     <p class="trial-roads bad"><strong>Roads only</strong> · Changes to line headways, stations, walking links and local parking rules are excluded. District impacts require all modes.</p></section>`
@@ -112,6 +132,7 @@ export function updateTrialSettings(game: Game) {
   if (!state || state.worker) return
   const settings = readSettings(false)
   if (settings) state.settings = settings
+  el('trial-schedule').textContent = settings ? schedule(settings) : ''
   if (!state.previous || state.previous.revision !== game.revision) return
   const stale = !settings || changed(state.previous, settings)
   el('trial-changed').hidden = !stale
@@ -161,8 +182,8 @@ function startTrial(game: Game, state: State, settings: Settings, render: () => 
 }
 
 function summary(settings: Settings) {
-  const { start, minutes, seed, warmup, limit } = settings
-  return `Day ${day(start)} · ${clock(start)}–${clock(start + minutes * 60)}${day(start + minutes * 60) > day(start) ? ' (+1 day)' : ''} · ${Math.min(start / 60, warmup)} min warm-up · ${limit} min limit · Seed ${seed} · ${settings.multimodal ? 'All modes' : 'Roads only'}`
+  const { start, seed, warmup, limit } = settings
+  return `${period(settings)} · ${Math.min(start / 60, warmup)} min warm-up · ${limit} min limit · Seed ${seed} · ${settings.multimodal ? 'All modes' : 'Roads only'}`
 }
 
 export function selectTrialOrigin(game: Game, id: number) {
@@ -204,7 +225,7 @@ export function experimentPanel(game: Game) {
     return `${title}<section>
     <h3>Reference plan A</h3>
     <p>Pin the current layout and demand. Edit roads, signals, walking links or transit services, then return here to compare the two plans with the same trips.</p>
-    <p>Both plans start empty and include walking and scheduled transit by default. Growth and incidents are off.</p>
+    <p>By default, both plans run for a full day with walking and scheduled transit. Growth and incidents are off.</p>
     ${game.previousLayout ? '<p>To test the last layout or service edit, choose <b>Use previous layout</b>. Name and colour changes are skipped.</p>' : ''}
     <div class="line">${back}${btn('trial/pin', 'Pin current plan', 'solid')}
     ${game.previousLayout ? btn('trial/previous', 'Use previous layout') : ''}</div>
@@ -238,7 +259,7 @@ export function experimentPanel(game: Game) {
       ${edited ? '<p class="bad">Plan B has changed. Run again to include the edits.</p>' : ''}
       ${previous && !edited ? `<p id="trial-changed" class="bad" ${stale ? '' : 'hidden'}>The comparison settings have changed. Run again or restore the previous settings to see the results.</p>` : ''}
     </section>
-    ${previous && !edited ? `<div id="trial-output" ${stale ? 'hidden' : ''}>${results(game, previous.result, state.improvements, previous.junction, previous.origin, previous.line, previous.district)}</div>` : ''}`
+    ${previous && !edited ? `<div id="trial-output" ${stale ? 'hidden' : ''}>${results(game, previous.result, state.improvements, previous.junction, previous.origin, previous.line, previous.district, timestamp(previous.settings.start + previous.settings.minutes * 60))}</div>` : ''}`
 }
 
 export function experimentAction(command: string, game: Game, render: () => void) {

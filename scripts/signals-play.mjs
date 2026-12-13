@@ -124,7 +124,13 @@ try {
   await click('trial/open')
   await click('trial/previous')
   await page.locator('input[name=multimodal]').uncheck()
-  if (!process.env.FULL_TRIAL) {
+  await page.locator('input[name=day]').fill('1')
+  await page.locator('input[name=start]').fill('18:30')
+  if (process.env.FULL_TRIAL) {
+    await page.locator('input[name=minutes]').fill('15')
+    await page.locator('input[name=warmup]').fill('5')
+    await page.locator('input[name=limit]').fill('30')
+  } else {
     await page.locator('input[name=minutes]').fill('2')
     await page.locator('input[name=warmup]').fill('2')
     await page.locator('input[name=limit]').fill('1')

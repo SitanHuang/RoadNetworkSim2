@@ -54,6 +54,7 @@ try {
   await dialog.locator('.trial-roads').waitFor()
   await shot('excluded')
   await modes.check()
+  await input('day').fill('1')
   await input('start').fill('07:45')
   await input('minutes').fill('6')
   await click('trial/warmup')

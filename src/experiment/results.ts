@@ -62,7 +62,7 @@ function spillbackTable(game: Game, comparison: Comparison['spillback']) {
     })
   return `<section class="spill-report"><h3>Spillback · ${num(comparison.samples)} readings per direction</h3>
     <table><thead><tr><th>Receiving road</th><th>Entry at</th><th>To</th><th>Blocked A</th><th>Blocked B</th><th>B − A</th></tr></thead><tbody>${rows.join('')}</tbody></table>
-    <p>Section marks a queue across two parts of one road. Lanes marks a change in lane count. Other readings are at junctions. Each ten-second reading counts once per direction during the departure window. A dash marks a missing section.</p></section>`
+    <p>Section marks a queue across two parts of one road. Lanes marks a change in lane count. Other readings are at junctions. Each ten-second reading counts once per direction during the measured period. A dash marks a missing section.</p></section>`
 }
 
 export function results(
@@ -73,10 +73,11 @@ export function results(
   origin?: number,
   line?: number,
   district?: number,
+  accessTime?: string,
 ) {
   const { before: a, after: b, matched, pairedDelta: delta, trips, gained, lost, limit } = result
   const transit = lineResults(result.lines, line)
-  const areas = districtResults(result.districts, district)
+  const areas = districtResults(result.districts, district, accessTime)
   const signals =
     junctionResults(game, result.junctions, junction) + spillbackTable(game, result.spillback)
   if (!trips)

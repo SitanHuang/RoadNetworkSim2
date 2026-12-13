@@ -216,7 +216,7 @@ const fields: Record<string, string> = {
     'Day of the measured departures. This affects recurring events and the daily schedule.',
   'trial/start': 'Simulated start of the measured departures. Warm-up traffic starts earlier.',
   'trial/minutes':
-    'Count trips requested within this window, even if they have to wait for road space.',
+    'Measured simulation time in minutes. Warm-up and time for trips to finish are additional.',
   'trial/warmup':
     'Allow time for traffic to build up and scheduled vehicles to reach the stops before the reporting window.',
   'trial/limit':

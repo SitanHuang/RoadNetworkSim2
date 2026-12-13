@@ -8,7 +8,7 @@ import { compare } from '../src/experiment/compare.ts'
 import type { TrialSpec } from '../src/experiment/compare.ts'
 import { disposeExperiment, experimentPanel, experimentAction } from '../src/experiment/ui.ts'
 
-function fixture() {
+function fixture(start?: number) {
   const city = emptyCity('<Morrow>')
   const [road] = addRoad(
     city,
@@ -19,7 +19,7 @@ function fixture() {
     'street',
   )
   city.regional = { pairs: [road.a, road.b], hourly: 300 }
-  const game = new Game(city)
+  const game = new Game(city, start)
   const panel = () => experimentPanel(game)
   let draws = 0
   const action = (key: string) =>
@@ -48,6 +48,24 @@ test('the reference belongs to a city and is retained across edits until explici
   assert.match(panel(), /trial\/run/)
   action('clear')
   assert.doesNotMatch(panel(), /trial\/run/)
+})
+
+test('a new comparison measures a full day with room for the preceding hour', () => {
+  const { panel, action } = fixture(8 * 3600)
+  action('pin')
+  assert.match(panel(), /Simulation duration \(min\).*name="minutes".*value="1440"/)
+  assert.match(panel(), /24 h · Day 2 \(Sat\) 00:00 → Day 3 \(Sun\) 00:00/)
+  assert.match(panel(), /Warm-up starts Day 1 \(Fri\) 23:00/)
+  assert.match(panel(), /until Day 3 \(Sun\) 01:30/)
+})
+
+test('a previous layout keeps the current simulation day on later days', () => {
+  const { game, panel, action } = fixture(4 * 86400 + 3600)
+  game.edit((city) => {
+    city.roads[0].closed = true
+  })
+  action('previous')
+  assert.match(panel(), /24 h · Day 5 \(Tue\) 00:00 → Day 6 \(Wed\) 00:00/)
 })
 
 class TrialWorker {

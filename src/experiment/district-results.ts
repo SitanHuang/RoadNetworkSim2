@@ -17,7 +17,7 @@ export function districtRows(area: DistrictImpact) {
   const header = (label: string) => `<tr><th>${label}</th><th>A</th><th>B</th><th>B − A</th></tr>`
   return `<div class="grid">
   <table><tbody>
-    ${header('Access at window end')}
+    ${header('Access at period end')}
     ${row('Jobs in 30 min', 'jobs30', 1, 0, 'Estimated jobs within 30 weighted minutes, adjusted for car availability')}
     ${row('Weighted jobs', 'weightedJobs', 1, 0, 'Jobs with longer travel times count less')}
     ${row('Weighted jobs without a car', 'carFreeJobs', 1, 0, 'Weighted jobs reachable on foot or by transit')}
@@ -43,7 +43,11 @@ export function districtRows(area: DistrictImpact) {
   <p>Access at homes is averaged over ${num(matchedResidents)} residents in A whose zones remain residential. Workforce access is averaged over ${num(matchedJobs)} jobs in A whose sites retain their use. Each plan’s land index is relative to its own city average of 100.</p>`
 }
 
-export function districtResults(impacts?: DistrictImpact[], selected?: number) {
+export function districtResults(
+  impacts?: DistrictImpact[],
+  selected?: number,
+  accessTime?: string,
+) {
   if (!impacts?.length) return ''
   const area = impacts.find((d) => d.id === selected) ?? impacts[0]
   const choices = impacts.map(
@@ -51,6 +55,7 @@ export function districtResults(impacts?: DistrictImpact[], selected?: number) {
   )
   return `<section class="trial-modes"><div class="row"><h3>District impacts</h3>
   <select data-field="trial-district" aria-label="District in comparison" title="Boundaries in plan B are used for both plans">${choices.join('')}</select></div>
+  ${accessTime ? `<p>District access is measured at ${esc(accessTime)}. Trip totals cover the full measured period.</p>` : ''}
   <div id="trial-district-results">${districtRows(area)}</div>
   <p>${impacts.length > 1 ? 'Both plans use B’s district boundaries.' : 'Draw a district before running the comparison to see local effects.'} Growth is off during the trial. Expansion estimates assume construction is enabled and reflect demand, access and building limits.</p></section>`
 }
