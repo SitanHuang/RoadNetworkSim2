@@ -4,7 +4,7 @@ Open [index.html](../index.html) in a desktop browser. The game, manual, example
 
 ## First session
 
-Click the city name in the top left to open **City files**. A snapshot is saved before you switch cities.
+Click the city name in the top left to open **City files**. Choose **New city…** for the example cities and maps. The current city is saved before you switch.
 
 - Start in **Millbrook** to grow a town. Extend an avenue with **R**, add side streets and press **Z** to show land use and draw zones. In **City**, leave **Develop new roads** on for automatic frontage development.
 - Under **City → Street growth**, choose [Autonomous](settlement.md) to let streets grow around new stations. Try **Guided by districts** to keep development within a boundary you draw. Use [City history](history.md) to compare the neighbourhood before and after a station opens.
@@ -23,7 +23,14 @@ Press **Space** to pause, **F** to fit the network and **V** to return to select
 
 ## Saves
 
-An autosave is attempted every 45 seconds and when the tab is hidden. **Ctrl+S** creates a named snapshot. Both depend on the browser profile and may be inaccessible if you move the HTML file. Use **City files → Export JSON** for a portable copy, then **Open file** to restore it. The terrain, tracing image and trips in progress are included. Before travelling, open an export offline in the browser you plan to use.
+Open **City files** to search by city or snapshot name. Each city has its own list of versions, even if two cities have the same name. Select a version to see the date of the save, the day and time in the simulation, and the population and network counts.
+
+- **Ctrl+S** saves a snapshot. Press **Ctrl+Shift+S** to give it a name first, such as “Before the east bypass”. Snapshots are kept until you remove them.
+- An autosave is attempted every 45 seconds outside City files and when the tab is hidden. **Checkpoints** keeps up to six of these saves at the selected interval in real time. Choose **Off** to stop keeping new checkpoints. The latest version is still saved.
+- Choose **Open** to resume another city. **Restore** makes an earlier version current and preserves the version it replaces. **Open as copy** starts a separate city with the saved traffic and statistics.
+- To test an edit without switching cities, open **Statistics → Compare plans → Choose saved plans**. Use the [same demand](comparison.md) on two saved layouts or compare a save with the current map.
+
+Browser saves may become inaccessible if you move the HTML file, change profiles or clear site data. **Export JSON** downloads the open city. To download an earlier save, select it and click **Export version as JSON**. The terrain, tracing image and trips in progress are included. Before travelling, use **Open file** to try the export offline in the browser you plan to use.
 
 ## Development
 
