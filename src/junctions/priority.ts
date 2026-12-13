@@ -1,9 +1,10 @@
 import { exitLane, waitForMerge } from './lanes.ts'
-import type { Car, Traffic } from '../core/driving.ts'
-import { green, turn } from '../core/routes.ts'
+import { uTurnDepth } from '../core/alignment.ts'
+import { stopLineDistance, stopTolerance, type Car, type Traffic } from '../core/driving.ts'
+import { green, rightOnRed, turn } from '../core/routes.ts'
 import type { Edge, Graph } from '../core/routes.ts'
 import { conflicts } from './conflicts.ts'
-import { canJoinRing } from './control.ts'
+import { canJoinRing, signalState } from './control.ts'
 
 type Reservation = {
   owner?: number
@@ -19,6 +20,7 @@ export interface TrafficState {
   readonly cars: ReadonlyMap<number, Car>
   readonly traffic: Map<number, Traffic>
   readonly time: number
+  pedestrianConflict?(from: Edge, to: Edge): boolean
 }
 
 // A slow turn or a skew crossing can take longer than the initial estimate.
@@ -27,6 +29,12 @@ function active(state: TrafficState, movement: Reservation) {
   if (movement.until > state.time) return true
   if (movement.owner === undefined) return false
   const driver = state.cars.get(movement.owner)
+  if (
+    movement.from === -movement.exit &&
+    driver?.approach === movement.from &&
+    driver.path[0] === movement.exit
+  )
+    return driver.x < uTurnDepth(state.graph.edges.get(movement.exit)!)
   return (
     driver?.committed === movement.lane &&
     driver.path[0] === movement.from &&
@@ -48,7 +56,24 @@ export class RightOfWay {
 
   hold(state: TrafficState, car: Car, edge: Edge, exit: Edge, lane: number) {
     const { graph, time, traffic } = state
-    if (!green(edge, time)) return 'signal'
+    const reversing = edge.road === exit.road
+    const red = !green(edge, time)
+    if (red) {
+      if (!rightOnRed(edge, exit)) return 'signal'
+      const clearing = edge.phase
+        ? edge.phase.clearing !== undefined
+        : signalState(edge.to, time).active === 'clear'
+      if (clearing) return 'signal'
+      if (
+        car.speed > 0 ||
+        car.standstill < 1 ||
+        edge.length - car.x > stopLineDistance(edge, car) + stopTolerance
+      )
+        return 'stop'
+    }
+    const nearCrossing =
+      reversing && edge.length - car.x < stopLineDistance(edge, car) + 5 + car.speed ** 2 / 4
+    if ((red || nearCrossing) && state.pedestrianConflict?.(edge, exit)) return 'yield'
     const held = this.busy.get(edge.to.id)
     if (held)
       for (const movement of held) {
@@ -56,6 +81,7 @@ export class RightOfWay {
         // Successive vehicles in the same lane follow their leader through
         // the junction. Keep the reservation against all other streams.
         if (
+          !reversing &&
           movement.from === edge.id &&
           movement.incoming === car.lane &&
           movement.exit === exit.id &&
@@ -72,7 +98,7 @@ export class RightOfWay {
           return 'conflict'
       }
     if (waitForMerge(state, car, edge, exit, lane)) return 'yield'
-    if (edge.control === 'free') return 'clear'
+    if (edge.control === 'free' && !reversing) return 'clear'
     const ringEntry =
       edge.road.roundabout &&
       edge.road.kind === 'ramp' &&
@@ -81,16 +107,22 @@ export class RightOfWay {
     if (ringEntry) return canJoinRing(car, edge, graph.incoming, traffic) ? 'clear' : 'yield'
     if (edge.control === 'stop') {
       if (car.standstill < 1) return 'stop'
-      if (edge.to.rules?.[edge.road.id] !== 'stop') return 'clear'
+      if (!reversing && edge.to.rules?.[edge.road.id] !== 'stop') return 'clear'
     }
     const left = turn(edge, exit) === 'left'
-    if ((edge.primary && !left) || car.standstill > 30) return 'clear'
+    const mustYield = red || reversing
+    if (!mustYield && ((edge.primary && !left) || car.standstill > 30)) return 'clear'
     for (const other of graph.incoming.get(edge.to.id)!) {
       if (other === edge || !green(other, time)) continue
-      if (!other.primary && !left) continue
+      if (!mustYield && !other.primary && !left) continue
       for (const queue of traffic.get(other.id)!.lanes) {
         const head = queue[0]
-        if (!head || head.speed <= 1 || other.length - head.x >= head.speed * 3) continue
+        if (!head) continue
+        if (mustYield) {
+          // A queue at the line can begin to move as soon as its light changes.
+          const distance = other.length - head.x - stopLineDistance(other, head)
+          if (distance > Math.max(2, head.speed * 3)) continue
+        } else if (head.speed <= 1 || other.length - head.x >= head.speed * 3) continue
         const next = traffic.get(head.path[1])
         if (!next) continue
         const otherLane = exitLane(head, other, next, graph)
@@ -106,6 +138,7 @@ export class RightOfWay {
     const { time, graph } = state
     if (
       edge.control === 'free' &&
+      !edge.to.uTurns?.length &&
       !edge.to.connectors?.[edge.road.id] &&
       edge.road.lanes <= exit.road.lanes &&
       edge.next.length === 1 &&

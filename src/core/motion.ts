@@ -1,8 +1,8 @@
 import type { Car, Traffic } from './driving.ts'
-import { advance, stopLineDistance } from './driving.ts'
+import { advance, stopLineDistance, stopTolerance } from './driving.ts'
 import { size } from './vehicles.ts'
-import { green } from './routes.ts'
-import { speedAt, approachSpeed } from './alignment.ts'
+import { green, rightOnRed } from './routes.ts'
+import { speedAt, approachSpeed, uTurnDepth, uTurnSpeed } from './alignment.ts'
 import { gradeAt } from '../terrain/model.ts'
 import { courtesyGap, exitLane, laneDrop, mergingNeighbour } from '../junctions/lanes.ts'
 import type { RightOfWay, TrafficState } from '../junctions/priority.ts'
@@ -185,6 +185,17 @@ function constraints(
   const holdAtLine =
     car.path.length > 1 && car.committed === undefined && !admitted && car.x <= line
   let stopLimit = holdAtLine ? Math.min(gap, line - car.x) : gap
+  // The following model approaches the stop line asymptotically.
+  // End the last few centimetres of creep before accepting a gap on red.
+  if (
+    holdAtLine &&
+    next &&
+    car.speed < 0.4 &&
+    line - car.x <= stopTolerance &&
+    rightOnRed(edge, next.edge) &&
+    !green(edge, state.time)
+  )
+    stopLimit = 0
   let stepLimit = Infinity
   // A short section can end within this step. Permission at its entrance
   // does not extend to the next junction. Brake for a visible red upstream.
@@ -227,8 +238,10 @@ export function moveVehicle(
   )
   const remaining = edge.length - car.x
   const before = car.x
+  const moving = car.speed > 0
   const heavy = car.vehicle === 'truck' || car.vehicle === 'bus'
   let limit = speedAt(edge, before, heavy)
+  if (car.approach === -edge.id && before < uTurnDepth(edge)) limit = Math.min(limit, uTurnSpeed)
   if (remaining < (edge.limit * edge.limit) / 4 + 5 && car.path.length > 1) {
     const exit = next?.edge ?? state.graph.edges.get(car.path[1])!
     limit = Math.min(limit, approachSpeed(edge, exit, remaining))
@@ -246,6 +259,8 @@ export function moveVehicle(
     stopLimit,
     stepLimit,
   )
+  // Time spent creeping in the queue does not count towards the stop.
+  if (moving && !car.speed && car.hold === 'stop' && edge.control === 'signal') car.standstill = 0
   // Keep the observed dependency for inspection. The receiving lane may
   // change by the time the next display frame is drawn.
   let blockedBy: number | undefined

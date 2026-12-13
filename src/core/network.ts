@@ -145,6 +145,11 @@ export function removeRoad(city: City, id: number): void {
     }
     const node = city.nodes[j]
     node.banned = node.banned.filter((pair) => !pair.includes(id))
+    for (const key of ['noRightOnRed', 'uTurns'] as const) {
+      if (!node[key]) continue
+      node[key] = node[key].filter((road) => road !== id)
+      if (!node[key].length) delete node[key]
+    }
     if (node.advanceGreen?.road === id) delete node.advanceGreen
     if (node.priority === id) delete node.priority
     if (node.rules) delete node.rules[id]
@@ -273,6 +278,8 @@ function split(city: City, road: Road, cuts: Cut[], clearance: number) {
       }
     }
   }
+  for (const key of ['noRightOnRed', 'uTurns'] as const)
+    if (far[key]) far[key] = far[key].map((id) => (id === road.id ? last : id))
   if (far.advanceGreen?.road === road.id) far.advanceGreen.road = last
   if (far.priority === road.id) far.priority = last
   if (far.rules?.[road.id]) {

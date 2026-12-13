@@ -1,3 +1,4 @@
+import { uTurnDepth } from '../core/alignment.ts'
 import type { Car } from '../core/driving.ts'
 import { lateralPosition } from '../core/driving.ts'
 import type { Edge, Graph } from '../core/routes.ts'
@@ -59,7 +60,14 @@ function predictedLane(from: Edge, to: Edge, lane: number) {
   return nearestLane(mask, Math.round(lane))
 }
 
-// Both sides of a link transition use the same two lane anchors and cubic,
+export function uTurnArc(graph: Graph, from: Edge, to: Edge, z: number, emphasis: boolean) {
+  const depth = uTurnDepth(from)
+  const start = lanePose(graph, from, from.length - depth, 0, z, emphasis)
+  const end = lanePose(graph, to, depth, 0, z, emphasis)
+  return { start, end, center: mix(start, end, 0.5), radius: distance(start, end) / 2 }
+}
+
+// Both halves of a turn use the same lane anchors and curve,
 // so crossing the node changes the route index without moving the vehicle.
 function transition(
   graph: Graph,
@@ -71,6 +79,13 @@ function transition(
   z: number,
   emphasis: boolean,
 ) {
+  if (from.id === -to.id) {
+    const depth = uTurnDepth(from)
+    if (Math.abs(offset) >= depth) return
+    const { start, center, radius } = uTurnArc(graph, from, to, z, emphasis)
+    const a = start.a - (Math.PI * (offset + depth)) / (2 * depth)
+    return { x: center.x - radius * Math.sin(a), y: center.y + radius * Math.cos(a), a }
+  }
   const arriving = rampLayout(graph, from.road)
   const departing = rampLayout(graph, to.road)
   // A return ramp can join two tapers on opposite carriageways.

@@ -67,7 +67,17 @@ export function speedAt(edge: Edge, x: number, heavy = false) {
   return Math.min(speed, 80 / 3.6 / (1 + Math.max(0, grade) * 10))
 }
 
+// A semicircle between the innermost lanes is about 5.5 m long.
+// Half of its length is travelled on each side of the junction.
+export function uTurnDepth(edge: Edge) {
+  return Math.min(2.75, edge.length * 0.45)
+}
+
+export const uTurnSpeed = 2.2
+
 export function approachSpeed(edge: Edge, exit: Edge, remaining: number) {
+  if (edge.road === exit.road)
+    return Math.sqrt(uTurnSpeed ** 2 + 4 * Math.max(0, remaining - uTurnDepth(edge)))
   const cosine = Math.cos(exit.start - edge.end)
   const turn = cosine > 0.93 ? Infinity : Math.max(4, Math.min(16, 6 / Math.sqrt(1 - cosine)))
   const speed = Math.min(turn, speedAt(exit, 0))

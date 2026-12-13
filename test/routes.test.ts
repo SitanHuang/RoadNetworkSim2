@@ -174,7 +174,9 @@ test('expected red wait includes clearance on both approaches and stops at the d
   assert.equal(roadTime(graph, [1]), 9)
   assert.equal(roadTime(graph, [1, 2]), 18 + 35 ** 2 / 160)
   assert.equal(roadTime(graph, [5, 2]), 18 + 51 ** 2 / 160 + 5)
-  assert.equal(roadTime(graph, [1, 3]), 18 + 35 ** 2 / 160 + 2)
+  assert.equal(roadTime(graph, [1, 3]), 18 + (5 * 35) / 80 + 2)
+  city.nodes[1].noRightOnRed = [1]
+  assert.equal(roadTime(new Graph(city), [1, 3]), 18 + 35 ** 2 / 160 + 2)
   graph.edges.get(1)!.delay = 20
   graph.edges.get(2)!.delay = 4
   graph.edges.get(2)!.disruption = 10

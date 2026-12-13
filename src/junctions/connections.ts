@@ -42,6 +42,12 @@ export function automaticConnections(edge: Edge, exit: Edge): number[] {
   const n = a.lanes,
     m = b.lanes
   const rows = Array<number>(n).fill(0)
+  // At 180 degrees the sign of the sine is unstable. A U-turn always
+  // connects the two lanes beside the median.
+  if (exit.id === -edge.id) {
+    if (edge.to.uTurns?.includes(a.id)) rows[0] = 1
+    return rows
+  }
   const leaving = b.kind === 'ramp' && a.kind !== 'ramp'
   const entering = a.kind === 'ramp' && b.kind !== 'ramp'
   const angle = exit.start - edge.end
@@ -83,7 +89,10 @@ export function compileConnections(edge: Edge) {
   for (const exit of edge.next) {
     const saved = overrides?.[exit.road.id]
     const rows = automaticConnections(edge, exit)
-    if (saved) {
+    if (saved && exit.id === -edge.id) {
+      // A saved restriction can close this pair but cannot widen it.
+      rows[0] &= saved[0] ?? 1
+    } else if (saved) {
       for (let i = 0; i < Math.min(saved.length, rows.length); i++) {
         const remaining = saved[i] & allLanes(exit)
         // If a receiving lane was removed, restore the automatic assignment

@@ -4,7 +4,9 @@ import { reverseRamp } from './ramps.ts'
 import { alignment } from './alignment.ts'
 import { profile } from '../terrain/model.ts'
 import type { RoadProfile } from '../terrain/model.ts'
-import { minimumGreen, type Phase } from '../junctions/actuated.ts'
+import type { Phase } from '../junctions/actuated.ts'
+import { controlWait, penalty } from '../junctions/movements.ts'
+export { redDuration, rightOnRed, turn } from '../junctions/movements.ts'
 import { applyRules, clearance } from '../junctions/control.ts'
 import { bits, restricted, rules } from './vehicles.ts'
 import type { VehicleKind, PolicyRule } from './model.ts'
@@ -50,17 +52,13 @@ function angle(road: Road, reverse: boolean) {
   return Math.atan2(second.y - first.y, second.x - first.x)
 }
 
-export function turn(a: Edge, b: Edge) {
-  const d = b.start - a.end
-  if (Math.cos(d) > 0.75) return 'straight'
-  return Math.sin(d) > 0 ? 'right' : 'left'
-}
-
 // A queue can straddle a cut in an uninterrupted road. Check for other
 // approaches on both sides since a third arm can carry only outbound traffic.
 export function entryBoundary(graph: Graph, edge: Edge) {
   const id = edge.from.id
   const incoming = graph.incoming.get(id)!
+  if (edge.from.uTurns?.length && incoming.some((e) => e.next.some((exit) => exit.road === e.road)))
+    return 'junction'
   const approach = incoming.find((e) => e.road !== edge.road)
   if (!approach || approach.control !== 'free') return 'junction'
   const other = (e: Edge) => e.road !== edge.road && e.road !== approach.road
@@ -91,33 +89,6 @@ function setback(edge: Edge, arms: Road[]) {
     depth = Math.max(depth, halfWidth / sine)
   }
   return depth ? Math.min(depth + 4, edge.length * 0.45) : 2
-}
-
-export function redDuration(edge: Edge) {
-  const { cycle, split, actuated } = edge.to
-  if (actuated) return (edge.primary ? actuated.cross : actuated.main) + 2 * clearance
-  return cycle * (edge.primary ? 1 - split : split) + clearance + (edge.greenDelay ?? 0)
-}
-
-function controlWait(edge: Edge) {
-  if (edge.control === 'stop') return 5
-  if (edge.control === 'priority' && !edge.primary) return 3
-  if (edge.control !== 'signal') return 0
-  // With uniformly distributed arrivals, R / C of drivers see red and
-  // those drivers have R / 2 seconds left to wait on average.
-  // For detectors, start with alternating minimum greens. Measured
-  // approach delay accounts for longer holds under sustained traffic.
-  if (edge.to.actuated) {
-    const red = minimumGreen + 2 * clearance
-    return (red * red) / (4 * (minimumGreen + clearance))
-  }
-  const red = redDuration(edge)
-  return (red * red) / (2 * edge.to.cycle)
-}
-
-function penalty(a: Edge, b: Edge) {
-  const movement = turn(a, b)
-  return a.controlWait + (movement === 'straight' ? 0 : movement === 'left' ? 5 : 2)
 }
 
 // Each arrival direction is a separate state since a turn may be prohibited
@@ -233,7 +204,7 @@ export class Graph {
         edge.controlWait = controlWait(edge)
         for (const exit of this.outgoing.get(id)!) {
           if (
-            edge.road === exit.road ||
+            (edge.road === exit.road && !node.uTurns?.includes(edge.road.id)) ||
             reverseRamp(edge, exit) ||
             node.banned.some(([a, b]) => a === edge.road.id && b === exit.road.id)
           )
@@ -241,6 +212,8 @@ export class Graph {
           edge.next.push(exit)
         }
         compileConnections(edge)
+        if (node.uTurns?.length && edge.next.some((exit) => exit.road === edge.road))
+          edge.setback = Math.max(edge.setback, Math.min(5, edge.length * 0.45))
         for (const exit of edge.next) edge.penalty.push(penalty(edge, exit))
       }
     }

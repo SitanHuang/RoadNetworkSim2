@@ -185,7 +185,7 @@ export function corridorPaths(graph: Graph, ids: Set<number>) {
   const next = new Map<number, number>()
   const arrivals = new Map<number, number>()
   for (const edge of edges.values()) {
-    const exits = edge.next.filter((e) => edges.has(e.id))
+    const exits = edge.next.filter((e) => e.road !== edge.road && edges.has(e.id))
     for (const e of exits) arrivals.set(e.id, (arrivals.get(e.id) ?? 0) + 1)
     if (exits.length === 1) next.set(edge.id, exits[0].id)
   }

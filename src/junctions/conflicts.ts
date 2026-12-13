@@ -13,6 +13,10 @@ export function conflicts(
   incoming: number,
   otherIncoming: number,
 ) {
+  // The innermost lane turns back before the centre of the junction.
+  // Adjacent lanes can discharge past it in either direction.
+  if (from.road === to.road || other.road === out.road)
+    return (from === other && incoming === otherIncoming) || (to === out && lane === otherLane)
   // A bridge ramp joins a lane of the divided mainline. The clockwise
   // order of the centre lines cannot identify the receiving carriageway.
   if (from.interchange && other.interchange) {

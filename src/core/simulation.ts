@@ -1,3 +1,4 @@
+import { Crosswalks } from '../junctions/crosswalks.ts'
 import { detectArrival } from '../junctions/arrivals.ts'
 import { SignalQueues } from '../junctions/signal-queues.ts'
 import { LaneStats } from '../junctions/lane-stats.ts'
@@ -12,7 +13,7 @@ import { Walking } from '../walk/system.ts'
 import { RightOfWay } from '../junctions/priority.ts'
 import { risk, cause, baseline } from './incidents.ts'
 import type { Incident, IncidentLog } from './incidents.ts'
-import { radiusAt } from './alignment.ts'
+import { radiusAt, uTurnDepth } from './alignment.ts'
 import { moveVehicle } from './motion.ts'
 import { TransitSystem } from '../transit/system.ts'
 import { bits } from './vehicles.ts'
@@ -78,6 +79,11 @@ export class Simulation {
   failed = 0
   losses = lossLog()
   private junctions = new RightOfWay()
+  private crossings = new Crosswalks()
+
+  pedestrianConflict(from: Edge, to: Edge) {
+    return this.crossings.conflict(from, to, this.time, this.walk, this.transit)
+  }
 
   constructor(city: City, start = 7 * 3600, seed = Math.random() * 2 ** 32) {
     this.commutes = new Commutes(city)
@@ -406,7 +412,7 @@ export class Simulation {
       car.delay += elapsed
       car.standstill += elapsed
       const link = this.traffic.get(car.path[0])!
-      if (!rejoin(link, car,this.graph)) {
+      if (!rejoin(link, car, this.graph)) {
         car.speed = 0
         if (car.standstill <= 600 || link.block) return true
         this.signalQueues.lost(car)
@@ -636,6 +642,12 @@ export class Simulation {
       const incoming = this.graph.edges.get(car.path[0])!
       const exit = this.graph.edges.get(car.path[1])!
       this.junctions.reserve(this, incoming, exit, car.committed, car)
+    } else if (car.approach === -car.path[0]) {
+      // The vehicle enters the receiving lane halfway around a U-turn.
+      const incoming = this.graph.edges.get(car.approach)
+      const exit = this.graph.edges.get(car.path[0])!
+      if (incoming && car.x < uTurnDepth(exit))
+        this.junctions.reserve(this, incoming, exit, car.lane, car)
     }
   }
 

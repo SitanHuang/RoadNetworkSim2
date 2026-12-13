@@ -1,4 +1,5 @@
 import type { Driveway } from './frontage.ts'
+import { redTurnWait, rightOnRed } from '../junctions/movements.ts'
 import type { Edge, Graph } from './routes.ts'
 
 // Measured time loss already includes vehicles waiting at the stop line.
@@ -38,9 +39,11 @@ export function roadTime(graph: Graph, path: number[], options?: Options) {
       const penalty = approach.penalty[approach.next.indexOf(edge)]
       duration += penalty
       if (breakdown) {
-        if (approach.control === 'signal') breakdown.signals += approach.controlWait
-        else breakdown.stops += approach.controlWait
-        breakdown.turns += penalty - approach.controlWait
+        const permissive = rightOnRed(approach, edge)
+        const wait = permissive ? redTurnWait(approach) : approach.controlWait
+        if (approach.control === 'signal' && !permissive) breakdown.signals += wait
+        else breakdown.stops += wait
+        breakdown.turns += penalty - wait
       }
     }
     const fraction = exit && i === path.length - 1 ? exit.x / edge.length : 1

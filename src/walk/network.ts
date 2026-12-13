@@ -10,7 +10,14 @@ type Segment = { a: Point; b: Point }
 type Vertex = { id: number; p: Point; links: { to: Vertex; metres: number }[] }
 type Link = { a: Vertex; b: Vertex }
 type Anchor = { link: Link; point: Point; gap: number }
-type Arm = { angle: number; width: number; trim: number; left?: Vertex; right?: Vertex }
+type Arm = {
+  edge: number
+  angle: number
+  width: number
+  trim: number
+  left?: Vertex
+  right?: Vertex
+}
 
 export const speed = 1.35
 const width = (road: Road) => (road.oneWay ? 1 : 2) * road.lanes * 1.75 + 1.5
@@ -88,7 +95,7 @@ export class WalkNetwork {
   private index = new SpatialIndex<Link>(100)
   private entrances = new Map<string, Anchor[]>()
   private nodes: Vertex[] = []
-  private stripes: Segment[] = []
+  private stripes: (Segment & { arm: number })[] = []
   private open?: OpenSet
 
   constructor(city: City) {
@@ -206,7 +213,12 @@ export class WalkNetwork {
   private build() {
     const junctions = new Map<number, Arm[]>()
     function arm(id: number, p: Point, q: Point, r: Road) {
-      const entry: Arm = { angle: tangent(p, q), width: width(r), trim: 0 }
+      const entry: Arm = {
+        edge: id === r.b ? r.id : -r.id,
+        angle: tangent(p, q),
+        width: width(r),
+        trim: 0,
+      }
       if (!junctions.has(id)) junctions.set(id, [])
       junctions.get(id)!.push(entry)
       return entry
@@ -254,7 +266,7 @@ export class WalkNetwork {
         if (!from || !to) continue
         if (this.clear(from.p, to.p)) {
           join(from, to)
-          if (arms.length > 1) this.stripes.push({ a: from.p, b: to.p })
+          if (arms.length > 1) this.stripes.push({ arm: arm.edge, a: from.p, b: to.p })
         }
         if (arms.length === 1) continue
         const next = arms[(i + 1) % arms.length]

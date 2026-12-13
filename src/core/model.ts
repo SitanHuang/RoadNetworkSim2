@@ -17,6 +17,10 @@ export interface Junction extends Point {
   name?: string
   rules?: Record<number, 'stop' | 'yield' | 'priority'>
   control: Control
+  /** Incoming roads where right turns require green. */
+  noRightOnRed?: number[]
+  /** Two-way roads where drivers may turn back at this junction. */
+  uTurns?: number[]
   advanceGreen?: { road: number; seconds: number }
   actuated?: { main: number; cross: number }
   cycle: number
