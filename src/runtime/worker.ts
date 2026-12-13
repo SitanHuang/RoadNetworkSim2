@@ -129,7 +129,7 @@ self.onmessage = ({ data }: MessageEvent<Request>) => {
       scope.postMessage({
         type: 'snapshot',
         id: data.id,
-        state: game.sim.cars.size >= 10000 ? archive(state) : state,
+        state: archive(state),
       })
       break
     }

@@ -2,7 +2,22 @@ import { Game } from '../city/game.ts'
 
 import { unpack, type Save, type StoredSave } from '../runtime/archive.ts'
 export type { Save }
-export type Entry = { id: string; name: string; when: number; time: number; temporary?: boolean }
+import { expandSave } from '../runtime/save-file.ts'
+import {
+  planSave,
+  removeFamily,
+  forgetRevision,
+  type Revision,
+  type Entry,
+  type Changes,
+  type Edit,
+} from './saves/catalog.ts'
+export type { Entry }
+type RecordData = StoredSave | Blob
+
+function decode(record: RecordData) {
+  return record instanceof Blob ? expandSave(record) : unpack(record)
+}
 
 function database() {
   return new Promise<IDBDatabase>((resolve, reject) => {
@@ -20,7 +35,7 @@ function database() {
   })
 }
 
-async function readDisk(id: string): Promise<StoredSave | undefined> {
+async function readDisk(id: string): Promise<RecordData | undefined> {
   const db = await database()
   const req = db.transaction('cities').objectStore('cities').get(id)
   db.close()
@@ -58,6 +73,31 @@ async function storeDisk(id: string, save?: StoredSave) {
   })
 }
 
+// Read the current head and publish its replacement in a single transaction.
+// Quota failures roll back both the new file and any checkpoint expiry.
+async function changeDisk(edit: Edit, payload?: Blob) {
+  const db = await database()
+  const tx = db.transaction(['cities', 'index'], 'readwrite')
+  db.close()
+  const list = tx.objectStore('index')
+  const cities = tx.objectStore('cities')
+  const request = list.getAll()
+  return new Promise<Changes>((resolve, reject) => {
+    let result: Changes
+    request.onsuccess = () => {
+      result = edit(request.result)
+      for (const id of result.remove) {
+        list.delete(id)
+        cities.delete(id)
+      }
+      for (const entry of result.put) list.put(entry, entry.id)
+      if (payload) cities.add(payload, result.put[0].id)
+    }
+    tx.oncomplete = () => resolve(result)
+    tx.onabort = () => reject(tx.error)
+  })
+}
+
 export function download(name: string, data: string | Blob, type: string) {
   const link = document.createElement('a')
   link.download = name
@@ -77,14 +117,20 @@ const indexed = { read: readDisk, store: storeDisk, entries: entriesDisk }
 type Warning = (message: string) => void
 
 export class CityStore {
-  private repository: typeof indexed
-  private memory = new Map<string, { save: StoredSave; entry: Entry }>()
-  private unreadable?: StoredSave
+  private repository: typeof indexed & { change?: typeof changeDisk }
+  private memory = new Map<string, { save: RecordData; entry: Entry }>()
+  private unreadable?: RecordData
+  private failedId?: string
   private canRead = true
   private listener?: Warning
   readonly status = { temporary: false, recovery: false, warning: '' }
 
-  constructor(repository = indexed) {
+  constructor(
+    repository: typeof indexed & { change?: typeof changeDisk } = {
+      ...indexed,
+      change: changeDisk,
+    },
+  ) {
     this.repository = repository
   }
 
@@ -110,10 +156,10 @@ export class CityStore {
     this.warn(reason + ' New saves are kept in this tab only. Export JSON before closing.', error)
   }
 
-  private async fetch(id: string): Promise<StoredSave | undefined> {
+  private async fetch(id: string): Promise<RecordData | undefined> {
     const copy = this.memory.get(id)
     if (copy) return structuredClone(copy.save)
-    if (id === 'auto' && this.status.recovery) return
+    if (id === this.failedId) return
     if (this.canRead) {
       let saved
       try {
@@ -128,7 +174,7 @@ export class CityStore {
 
   async read(id: string) {
     const save = await this.fetch(id)
-    if (save) return unpack(save)
+    if (save) return decode(save)
   }
 
   async entries() {
@@ -136,7 +182,7 @@ export class CityStore {
     if (this.canRead) {
       try {
         for (const entry of await this.repository.entries()) {
-          if (entry.id === 'auto' && this.status.recovery) continue
+          if (entry.id === this.failedId) continue
           index.set(entry.id, entry)
         }
       } catch (error) {
@@ -166,14 +212,60 @@ export class CityStore {
     this.memory.set(id, { save: structuredClone(save), entry })
   }
 
+  async commit(revision: Revision, payload: Blob) {
+    const edit = (rows: Entry[]) => planSave(rows, { ...revision, bytes: payload.size })
+    if (!this.status.temporary && this.repository.change) {
+      try {
+        return (await this.repository.change(edit, payload)).put[0]
+      } catch (error) {
+        this.temporary(error, true)
+      }
+    }
+    // Keep durable snapshots visible when the quota runs out. A separate
+    // in-memory city can be exported without disturbing the last disk copy.
+    const changes = edit([...this.memory.values()].map((m) => m.entry))
+    for (const id of changes.remove) this.memory.delete(id)
+    const [latest, ...older] = changes.put
+    for (const row of older) this.memory.get(row.id)!.entry = row
+    latest.temporary = true
+    this.memory.set(latest.id, { entry: latest, save: payload })
+    return latest
+  }
+
+  async removeCity(cityId: string, expectedHead: string) {
+    const edit = (rows: Entry[]) => removeFamily(rows, cityId, expectedHead)
+    const changes = this.memory.has(expectedHead)
+      ? edit([...this.memory.values()].map((item) => item.entry))
+      : await this.repository.change!(edit)
+    if (!changes.remove.length)
+      throw new Error(
+        'The city changed in another tab. Reopen City files to review the latest save.',
+      )
+    for (const id of changes.remove) this.memory.delete(id)
+  }
+
+  async forget(id: string) {
+    const item = this.memory.get(id)
+    if (item) {
+      const changes = forgetRevision([item.entry], id)
+      if (changes.put.length) item.entry = changes.put[0]
+      else this.memory.delete(id)
+      return
+    }
+    await this.repository.change!((rows) => forgetRevision(rows, id))
+  }
+
   async restoreAuto() {
-    const record = await this.fetch('auto')
+    const rows = await this.entries()
+    const entry = rows.find((e) => e.latest) ?? rows.find((e) => e.id === 'auto')
+    const record = await this.fetch(entry?.id ?? 'auto')
     if (record === undefined) return
     try {
-      const saved = await unpack(record)
-      return { game: Game.load(saved.state), camera: saved.camera, history: saved.history }
+      const saved = await decode(record)
+      return { entry, game: Game.load(saved.state), camera: saved.camera, history: saved.history }
     } catch (error) {
       this.status.recovery = true
+      this.failedId = entry?.id ?? 'auto'
       this.unreadable = record
       this.warn(
         'The previous autosave could not be opened and has been preserved. Use Save snapshot or Export JSON to keep new work.',
@@ -183,6 +275,7 @@ export class CityStore {
   }
 
   get recoveryPayload() {
+    if (this.unreadable instanceof Blob) return this.unreadable
     const state = this.unreadable?.state
     if (state && 'payload' in state) return state.payload
   }
@@ -192,7 +285,7 @@ export class CityStore {
   }
 }
 
-const files = new CityStore()
+export const files = new CityStore()
 export const storageStatus = files.status
 export const onStorageWarning = (fn: Warning) => files.onWarning(fn)
 export const warnPreferences = (error: unknown) =>
@@ -203,7 +296,9 @@ export const entries = () => files.entries()
 export const restoreAuto = () => files.restoreAuto()
 export const downloadRecovery = () =>
   download(
-    'unreadable-autosave.json',
+    files.recoveryPayload?.type === 'application/gzip'
+      ? 'unreadable-autosave.gz'
+      : 'unreadable-autosave.json',
     files.recoveryPayload ?? files.recoveryJSON(),
     'application/json',
   )
