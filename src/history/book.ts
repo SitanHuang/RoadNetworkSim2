@@ -4,7 +4,7 @@ import type { Policy } from '../city/growth.ts'
 import type { City } from '../core/model.ts'
 
 type Plan = { city: City; policy: Policy; scale: number }
-type Capture = { extent: Extent; time: number; plan: string }
+type Capture = { opening?: string; opened?: number[]; extent: Extent; time: number; plan: string }
 export type Frame = Capture & { number: number }
 export type Archive = readonly Frame[]
 
@@ -43,7 +43,7 @@ function thin(frames: Frame[], count: number, bytes: number) {
     let drop = 1
     let gap = Infinity
     for (let i = 1; i < frames.length - 1; i++) {
-      const span = frames[i + 1].number - frames[i - 1].number
+      const span = (frames[i + 1].number - frames[i - 1].number) * (frames[i].opening ? 4 : 1)
       if (span < gap) {
         drop = i
         gap = span
@@ -54,7 +54,18 @@ function thin(frames: Frame[], count: number, bytes: number) {
   }
 }
 
+function services(city: City) {
+  return new Map(
+    city.transit?.lines
+      .filter((l) => l.enabled && l.mode !== 'bus')
+      .map((l) => [l.id, l.stops.length]),
+  )
+}
+
 export class Book {
+  private revision = -1
+  private stops = new Map<number, number>()
+
   private frames: Frame[] = []
   private initial?: Capture
   private queue: Promise<void> = Promise.resolve()
@@ -67,9 +78,27 @@ export class Book {
   }
 
   start(game: Game, history?: Archive) {
+    this.revision = game.revision
+    this.stops = services(game.city)
     this.frames = history?.slice() ?? []
     thin(this.frames, this.count, this.bytes)
     if (!this.frames.length) this.initial = sample(game)
+  }
+
+  recordOpening(game: Game) {
+    if (this.revision === game.revision) return
+    this.revision = game.revision
+    const before = this.stops
+    this.stops = services(game.city)
+    const openings: string[] = []
+    const opened: number[] = []
+    for (const line of game.city.transit?.lines ?? []) {
+      if ((this.stops.get(line.id) ?? 0) > (before.get(line.id) ?? 0)) {
+        opened.push(line.id)
+        openings.push(line.name + (before.has(line.id) ? ' extended' : ' opened'))
+      }
+    }
+    if (openings.length) return this.capture(game, openings.join(' · '), opened)
   }
 
   private async append(capture: Capture) {
@@ -79,14 +108,15 @@ export class Book {
     this.frames.push({
       number: (last?.number ?? 0) + 1,
       time: capture.time,
+      ...(capture.opening ? { opening: capture.opening, opened: capture.opened } : {}),
       extent: capture.extent,
       plan,
     })
     thin(this.frames, this.count, this.bytes)
   }
 
-  async capture(game: Game): Promise<Archive> {
-    const current = sample(game)
+  async capture(game: Game, opening?: string, opened?: number[]): Promise<Archive> {
+    const current = { ...sample(game), opening, opened }
     // Serialize overlapping requests from autosave, visibility and the dialog.
     const prior = this.queue
     let release!: () => void

@@ -1,8 +1,9 @@
 import type { Game } from '../../city/game.ts'
-import { growthBalance } from '../../city/development.ts'
+import { navigate, visibleTotals } from '../../history/camera.ts'
+import { bindMap } from './navigation.ts'
 import { Book, openPlan, type Archive } from '../../history/book.ts'
 import { combined } from '../../history/extent.ts'
-import { mapFrame, animatedMap } from '../../history/map.ts'
+import { mapFrame, animatedMap, colors } from '../../history/map.ts'
 import { clock, head } from '../html.ts'
 import { download } from '../storage.ts'
 
@@ -33,21 +34,25 @@ export async function openHistory(
     head('City history · ' + today.name, 'close') +
     `
     <section>
-    <div class="row" style="font-family:var(--mono)"><b id="history-date"></b><span id="history-total"></span></div>
-    <svg viewBox="0 0 1200 600" role="img" aria-label="Historical street and rail plan" style="display:block;background:#fafaf8;width:100%;height:min(49vh,465px);border:1px solid var(--rule)"></svg>
-    <div class="row">
-      <span>Housing in green · Industry in ochre · Other uses in blue · Rail in purple</span>
-      <label title="Show the streets that have changed since the selected plan"><input type="checkbox" id="history-overlay"> Compare roads with latest</label>
+    <div class="row" style="font-family:var(--mono)"><b id="history-date"></b><span id="history-total" title="Counts include zones whose centres are in view. Arrows compare the selected plan with the latest layout."></span></div>
+    <div style="display:flex;justify-content:center;background:var(--field);border:1px solid var(--line)">
+      <svg viewBox="0 0 1200 600" role="img" aria-label="Historical street and rail plan" style="filter:none;display:block;width:min(100%,92vh);aspect-ratio:2;cursor:grab;touch-action:none;user-select:none"></svg>
     </div>
-    <p id="history-key" hidden>Removed or changed roads appear in dashed orange. New alignments and changes appear in blue.</p>
+    <div style="display:flex;align-items:center;gap:12px;margin:6px 0;flex-wrap:wrap">
+      <span id="history-key" style="display:flex;gap:12px;flex-wrap:wrap" title="In comparison, color intensity represents the change in residents or jobs relative to zone capacity."></span>
+      <label style="margin-left:auto" title="Overlay road, rail and occupancy changes between this plan and the latest"><input type="checkbox" id="history-overlay"> Compare with latest</label>
+      <span style="color:var(--mute)">Wheel to zoom · Drag to pan</span>
+      <button id="history-fit" title="Double-click the map to fit all plans">Fit</button>
+    </div>
     <div style="display:flex;gap:8px;align-items:center">
       <button id="history-play" style="min-width:70px">Replay</button>
       <button id="history-prev" title="Previous plan" aria-label="Previous plan">‹</button>
       <input aria-label="Historical plan" id="history-index" type="range" min="0" max="${last}" value="${last}" style="flex:1;min-width:120px">
       <button id="history-next" title="Next plan" aria-label="Next plan">›</button>
       <span style="font-family:var(--mono)" id="history-counter"></span>
+      <button id="history-opening" title="Jump to the previous rail opening or extension, then wrap to the latest">Rail openings</button>
     </div>
-    <p>${last === 0 ? 'This is the first layout. Change a road or let the town grow, then return to see both plans.' : 'Plans are recorded on save, including autosaves. Older plans are spaced farther apart as the history fills.'}</p>
+    <p id="history-note" class="ell"></p>
     </section>
     <section><div class="buttons">
     <button id="history-branch" title="Save the current city and start a separate game from this plan">Branch from this plan…</button>
@@ -59,7 +64,47 @@ export async function openHistory(
   const button = (id: string) => find(id) as HTMLButtonElement
   const slider = find('index') as HTMLInputElement
   const overlay = find('overlay') as HTMLInputElement
-  const map = pane.querySelector('svg[role=img]')!
+  const c = document.documentElement.dataset.theme === 'dark' ? colors.dark : colors.light
+  const openings = frames.flatMap((frame, i) => (frame.opening ? [i] : []))
+  const opening = button('opening')
+  if (!openings.length) opening.remove()
+  const legend = (ink: string, label: string, dash = false) =>
+    `<span style="white-space:nowrap"><i style="display:inline-block;width:20px;vertical-align:middle;border-top:4px ${dash ? 'dashed' : 'solid'} ${ink}"></i> ${label}</span>`
+  function key() {
+    find('key').innerHTML = overlay.checked
+      ? legend(c.old, 'Removed', true) +
+        legend(c.new, 'Added') +
+        legend(c.gain, 'Occupancy up') +
+        legend(c.loss, 'Down')
+      : legend(c.housing, 'Housing') +
+        legend(c.industry, 'Industry') +
+        legend(c.other, 'Other uses') +
+        legend(c.rail, 'Rail')
+  }
+  key()
+  const map = pane.querySelector<SVGSVGElement>('svg[role=img]')!
+  map.style.background = c.surface
+  let view = navigate()
+  const finalTotals = visibleTotals(today, box)
+  let totals = finalTotals
+  const number = (n: number) => Math.round(n).toLocaleString('en-US')
+  function summarize() {
+    const start = totals(view),
+      end = finalTotals(view)
+    const metric = (n: number, m: number) =>
+      overlay.checked ? number(n) + ' → ' + number(m) : number(n)
+    find('total').textContent =
+      (view.width === 1200 ? 'City' : 'In view') +
+      ' · ' +
+      metric(start.residents, end.residents) +
+      ' residents · ' +
+      metric(start.jobs, end.jobs) +
+      ' jobs'
+  }
+  bindMap(map, button('fit'), (next) => {
+    view = next
+    summarize()
+  })
   let serial = 0
   let playing = false
   let timer = 0
@@ -78,13 +123,20 @@ export async function openHistory(
     const frame = frames[index]
     const city = index === last ? today : (await openPlan(frame)).city
     if (!active() || request !== serial) return
-    const { residents, jobs } = growthBalance(city)
-    const number = (value: number) => Math.round(value).toLocaleString('en-US')
-    map.innerHTML = mapFrame(city, box, overlay.checked ? today : undefined)
+    totals = index === last ? finalTotals : visibleTotals(city, box)
+    summarize()
+    map.innerHTML = mapFrame(city, box, overlay.checked ? today : undefined, c, frame.opened)
+    const note = frame.opening
+      ? frame.opening + ' · highlighted in purple'
+      : last === 0
+        ? 'This is the first layout. Change a road or let the town grow, then return to see both plans.'
+        : overlay.checked
+          ? 'Blue and orange mark changes to roads and rail. The totals compare the selected plan with the latest.'
+          : 'Plans are recorded on save and when rail services open or extend. Stronger shading means higher occupancy.'
+    find('note').textContent = note
+    find('note').title = note
     find('date').textContent =
       `Day ${1 + Math.floor(frame.time / 86400)} · ${clock(frame.time)} · Plan ${frame.number}`
-    find('total').textContent =
-      `${number(residents)} residents · ${number(jobs)} jobs · ${city.roads.length} road sections · ${city.transit?.stops.length ?? 0} stops`
     find('counter').textContent = index + 1 + ' / ' + frames.length
     if (playing && index < last) {
       timer = window.setTimeout(() => {
@@ -110,8 +162,11 @@ export async function openHistory(
   button('prev').onclick = () => seek(slider.valueAsNumber - 1)
   slider.oninput = () => seek(slider.valueAsNumber)
   overlay.onchange = () => {
-    find('key').hidden = !overlay.checked
-    seek(slider.valueAsNumber)
+    key()
+    seek(overlay.checked && slider.valueAsNumber === last ? last - 1 : slider.valueAsNumber)
+  }
+  opening.onclick = () => {
+    seek(openings.findLast((i) => i < slider.valueAsNumber) ?? openings.at(-1)!)
   }
   button('branch').onclick = async () => {
     const index = slider.valueAsNumber
@@ -146,6 +201,6 @@ export async function openHistory(
       target.textContent = 'Export animated SVG'
     }
   }
-  slider.disabled = button('play').disabled = button('export').disabled = !last
+  overlay.disabled = slider.disabled = button('play').disabled = button('export').disabled = !last
   await paint(last)
 }

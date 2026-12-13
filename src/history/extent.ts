@@ -17,6 +17,11 @@ export function viewport(cities: City[]) {
     for (const line of city.transit?.lines ?? []) {
       for (const section of line.guides ?? []) section?.forEach(include)
     }
+    if (!city.roads.length && !city.zones.length && !city.transit?.stops.length && city.terrain) {
+      const { x, y, cols, rows, cell } = city.terrain
+      include({ x, y })
+      include({ x: x + cols * cell, y: y + rows * cell })
+    }
   }
   if (!Number.isFinite(minX)) include({ x: 0, y: 0 })
   const width = 1.08 * Math.max(600, maxX - minX, 2 * (maxY - minY))
