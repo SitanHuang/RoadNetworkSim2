@@ -41,6 +41,8 @@ const home: Pages = {
     <h3>Common tasks</h3>
     <table>
       <tr><td>Give a town room to grow</td><td>${link('roads', 'Road classes')} · ${link('districts', 'Districts and density')} · ${link('growth', 'Access and jobs')}</td></tr>
+      <tr><td>Plan a city centre</td><td>${link('buildings', 'Buildings')} · ${link('output', 'Output')} · ${link('residents', 'Residents')}</td></tr>
+      <tr><td>Connect a factory</td><td>${link('freight', 'Docks and rail yards')} · ${link('enterprise', 'Orders')}</td></tr>
       <tr><td>Trace a traffic jam</td><td>${link('traffic', 'Queue causes')} · ${link('junctions', 'Signals')} · ${link('comparison', 'Compare plans')}</td></tr>
       <tr><td>Build a Chicago-style station</td><td>${link('stations', 'Platforms')} · ${link('transit', 'Metro vs rail')} · ${link('transfers', 'Transfers')}</td></tr>
       <tr><td>Investigate an empty line</td><td>${link('riders', 'Ridership')} · ${link('walk', 'Walking access')} · ${link('schedule', 'Timetables')}</td></tr>
@@ -59,12 +61,12 @@ export const pages: Pages = {
   ...output,
   freight: [
     'Freight trains, docks and factories',
-    `<p>Choose Inherited cities → Railway city or Coastal towns. Open Growth → Orders and select a terminal to inspect its queue. Choose a supplying factory to see the truck route.</p>
+    `<p>Open <b>City files → Inherited cities</b>. Try layout 73 of Railway city or Coastal towns. Open <b>Growth → Orders</b> and select Works Yard or Salt Quay. Truck routes to the terminal appear in teal. Select a supplier to trace a single route. The section with the largest delay is marked in orange. You can also select a freight train or a ship on Network to inspect its terminal.</p>
     <h3>Construction</h3>
     <p>Use Zone → Industrial. Select the site and set Freight role to Rail freight terminal or Dock. The terminal employs workers and handles loads from other factories. Leave some industrial land as factories. Turn on Regional competition in City and choose access-based development.</p>
     <p>For rail, build a regional line with at least two stops. Under Region, link the far end to an outside market. Place the terminal within 220 m of another stop on that service. For a dock, the centre of a water cell connected to the map edge must lie within 100 m of the site boundary.</p>
-    <h3>Service</h3><p>A truck delivers one load to the terminal. Loaded freight trains leave every 15 minutes with up to 10 loads and follow the regional tracks. Ships take up to 40 loads every half hour. Only loaded departures run. The ship leaves the simulation at the berth. Passenger trains and freight trains have separate capacity.</p>
-    <p>Factories choose between accessible terminals and road gateways. Large queues can divert the next orders. Allow trucks to reach both sites. A removed connection interrupts dispatch and resets that terminal’s counts.</p>`,
+    <h3>Service</h3><p>Each truck brings one load. A train can take ten loads each quarter hour. If another freight train is travelling in the same direction on that line, the departure is held until the track clears. Passenger services use separate capacity. Ships take up to 40 loads on the hour and half hour. Empty departures are skipped. Exports are counted when the train arrives at the outside station or the ship leaves its berth.</p>
+    <p>Each factory uses the least costly road gateway, yard or dock it can reach. At a terminal the cost includes local access, 20 seconds for transfer and one departure interval for each full train or ship already waiting to be loaded. A queue can divert the next orders. Allow trucks to reach both sites. A removed connection interrupts dispatch and resets that terminal’s counts.</p>`,
   ],
   settlement: [
     'Automatic streets and new towns',
@@ -82,10 +84,10 @@ export const pages: Pages = {
   ],
   enterprise: [
     'Regional competition and productivity',
-    `<p>Under City, leave Regional competition on and choose access-based development. Open Growth → Orders to find outside business. Click an industrial zone and follow its export route to a gateway. A factory without a truck route has only local orders.</p>
+    `<p>Under City, leave Regional competition on and choose access-based development. Open Growth → Orders to find outside business. Select a factory and follow its export route to a road gateway, rail yard or dock. A factory without a truck route has only local orders.</p>
   <h3>Delivery reliability</h3><p>Try a bypass near a congested factory. Every 15 minutes and after network edits the cheapest legal truck route is measured. A route with large swings in cost loses orders even when its average is good. The delivery estimate includes junction costs and local access. The cost of delivery is the estimated mean plus 0.58 times its standard deviation. Four trips at the smoothed survey estimate are combined with completed deliveries over eight quarter-hour buckets including the current one. Failed loads reduce the bid. The orange section has the largest delay, including turns. Trucks may take another route as traffic changes.</p>
   <h3>Customers and jobs</h3><p>Factories compete for a share of each gateway’s business. Shops and offices compete across the region. Outside producers can also win orders. The productivity map compares output per worker with a site near 4,900 accessible jobs. Jobs count less with increasing travel time. Offices benefit most from proximity to other firms.</p>
-  <h3>Local effects</h3><p>Orders are measured in days of a typical worker’s output per day. Winning orders raises demand for jobs and can lead to expansion. Vacancies appear gradually after losses. One export truck is requested per four workdays, before the trip multiplier. Each marked factory loading bay represents part of this volume. The site report gives a daily rate, not a count of completed deliveries.</p>`,
+  <h3>Local effects</h3><p>Orders are measured in days of a typical worker’s output per day. Winning orders raises demand for jobs and can lead to expansion. Vacancies appear gradually after losses. One export truck is requested per four workdays, before the trip multiplier. Each marked factory loading bay represents part of this volume. The site report gives a daily rate. Check the terminal for the number of loads exported.</p>`,
   ],
   ...reference,
   ...examples,

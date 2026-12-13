@@ -11,8 +11,14 @@ The two allowed network paths in [the content security policy](../src/index.html
 | Directory | Responsibilities |
 | --- | --- |
 | [core](../src/core/) | Street topology, turn graph, route search, land access, trip generation, driving, incidents and minute samples |
-| [city](../src/city/) | Scenario creation, imports, user edits, development, access and construction accounts |
+| [city](../src/city/) | Scenario creation, imports, user edits, [building design](buildings.md), development, access and construction accounts |
 | [land](../src/land/) | [Cumulative access](land-access.md), [site suitability, competition and survey history](land.md) |
+| [economy](../src/economy/) | [Regional orders](enterprise.md), delivery records and [workplace output](output.md) |
+| [freight](../src/freight/) | Terminal siting, [rail and dock departures](freight-dispatch.md) and vehicle positions |
+| [settlement](../src/settlement/) | [Automatic streets](settlement.md), station sites, frontage and building setbacks |
+| [residents](../src/residents/) | [Recurring trips](residents.md), destination changes and individual histories |
+| [inherited](../src/inherited/) | [Seeded town layouts](inherited.md), local terrain and initial development |
+| [history](../src/history/) | [City plans](history.md), comparison, branches and animated SVG export |
 | [districts](../src/districts/) | [District boundaries](districts.md), zone membership, services and journey totals |
 | [junctions](../src/junctions/) | Approach rules, roundabout geometry, gap acceptance and junction editing |
 | [mobility](../src/mobility/) | [Local mode choice](mobility.md), zone parking reservations and hourly decision counts |

@@ -9,6 +9,17 @@ Each [export truck](enterprise.md) adds one load to the queue when it reaches th
 
 These capacities and intervals are game settings. Service continues through the night, but empty departures are skipped. The queue and export counts are in truckloads. Loads still on a train are listed under **In transit**.
 
+## Construction and inspection
+
+Open **City files → Inherited cities** and try layout 73 of **Railway city** or **Coastal towns**. Under **Growth → Orders**, choose **Works Yard** or **Salt Quay** to see its suppliers. Their truck routes are drawn in teal. Select a supplier to inspect that route and its largest delay. On **Network**, select a train or ship to open the same terminal report.
+
+To build a terminal, draw an **Industrial** zone beside a street, then select the site and change **Freight role**. Keep at least one factory with a truck route to the terminal. In **City**, enable **Regional competition** with access-based development and a positive pace.
+
+- **Rail freight terminal** requires an enabled regional line. In **Region**, link one end of the line to an outside market. A different stop must lie within 220 m of the site boundary. The nearest eligible stop is used.
+- **Dock** requires a water cell whose centre is within 100 m of the site boundary. The cell must connect to the edge of the terrain through water cells that share sides. Water depth and channel width are omitted, so a river can qualify.
+
+In the [freight survey](../src/land/driving.ts), a positive gateway ID identifies a road junction and a negative one identifies a terminal by the opposite of its zone ID. The truck destination uses the zone ID for a terminal and the negative junction ID for an outside road. The ordinary vehicle routing and admission rules apply. Up to four local entrances are considered per zone.
+
 ## Trains
 
 On the network map, look for a yellow locomotive with five wagons of up to two loads each. The train follows the [regional track](rail.md) from the loading platform to the end of the line linked to the outside market, without stopping at intermediate stations. The regional speed profile is calculated for the whole journey and the running time is multiplied by 1.5, so the maximum freight speed on a straight is 80 km/h.
