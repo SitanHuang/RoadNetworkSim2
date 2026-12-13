@@ -379,8 +379,12 @@ function intersect(p: Point, p2: Point, q: Point, q2: Point): [number, number] |
     ry = p2.y - p.y,
     sx = q2.x - q.x,
     sy = q2.y - q.y
-  const d = rx * sy - ry * sx
-  if (!d) return
+  // With nearly parallel segments, all three cross products can round to
+  // values that suggest a false crossing at the start of both segments.
+  const a = rx * sy,
+    b = ry * sx,
+    d = a - b
+  if (Math.abs(d) <= 4 * Number.EPSILON * (Math.abs(a) + Math.abs(b))) return
   const qx = q.x - p.x,
     qy = q.y - p.y
   const t = (qx * sy - qy * sx) / d,

@@ -269,3 +269,28 @@ test('reverseRoad swaps ends and points', () => {
   assert.deepEqual([road.a, road.b], [2, 1])
   assert.deepEqual(road.points, [p(10, 0), p(5, 5), p(0, 0)])
 })
+
+// Four survey points along one radial road in Motor suburbs, layout 54989.
+// The first and last segments are parallel up to floating point roundoff.
+const radial = [
+  p(-1058.584994316238, 1136.312813361044),
+  p(-1198.3209401210213, 1286.309031480177),
+  p(-1338.0568859258049, 1436.3052495993104),
+  p(-1477.7928317305884, 1586.3014677184437),
+]
+
+test('a straight radial road does not cross itself between survey points', () => {
+  const city = emptyCity()
+  addRoad(city, radial, 'street')
+  assert.equal(city.roads.length, 1)
+  check(city)
+})
+
+test('two disjoint pieces of a radial road retain the gap between them', () => {
+  const city = emptyCity()
+  addRoad(city, radial.slice(0, 2), 'street')
+  addRoad(city, radial.slice(2), 'street')
+  assert.equal(city.nodes.length, 4)
+  assert.equal(city.roads.length, 2)
+  check(city)
+})

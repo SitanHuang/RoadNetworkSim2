@@ -231,7 +231,7 @@ export const belt: Origin = {
     const polar = (i: number, j: number) => {
       const theta = (i - turn) * 0.15
       const r = radius + j * 205
-      return point(Math.round(r * Math.sin(theta)), Math.round(r * Math.cos(theta)))
+      return point(r * Math.sin(theta), r * Math.cos(theta))
     }
     const arc = s.ward({
       name: 'Parklands',
