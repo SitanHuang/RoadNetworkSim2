@@ -162,3 +162,26 @@ test('a timer and two overlapping quick saves commit in order for one city', asy
   session.activate(c)
   assert.equal((await session.save()).cityId, a.cityId)
 })
+
+test('startup retries if a concurrent autosave has just replaced the selected revision', async () => {
+  const game = new Game(corridor())
+  let read = 0
+  const files = new CityStore({
+    entries: async () => [
+      { id: read ? 'new' : 'old', cityId: 'a', name: 'Town', latest: true, when: 1, time: 0 },
+    ],
+    read: async (id) => {
+      read++
+      if (id === 'new') return { state: game.save(), camera: { x: 0, y: 0, zoom: 1 } }
+    },
+    store: async () => {},
+  })
+  assert.equal((await files.restoreAuto())?.entry?.id, 'new')
+  const missing = new CityStore({
+    entries: async () => [{ id: 'gone', name: 'Town', latest: true, when: 1, time: 0 }],
+    read: async () => undefined,
+    store: async () => {},
+  })
+  assert.equal(await missing.restoreAuto(), undefined)
+  assert.match(missing.status.warning, /autosave/i)
+})

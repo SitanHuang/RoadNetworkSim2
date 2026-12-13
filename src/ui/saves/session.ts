@@ -21,6 +21,10 @@ export class SaveSession {
     this.storage = storage
   }
 
+  idle() {
+    return this.queue
+  }
+
   activate(entry?: Entry) {
     this.head = entry?.latest ? entry : undefined
     this.cityId = this.head?.cityId ?? crypto.randomUUID()

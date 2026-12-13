@@ -1,3 +1,4 @@
+import { unpack, type Snapshot } from '../src/runtime/archive.ts'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { Game } from '../src/city/game.ts'
@@ -12,10 +13,10 @@ test('changing a service colour preserves junctions and the worker snapshot foll
   const id = game.city.transit!.lines[0].id
   editing(game).line = id
   const graph = game.sim.graph
-  let saved: ReturnType<Game['save']>
+  let saved: Snapshot
   const scope: {
     onmessage?: (event: { data: Request }) => void
-    postMessage: (data: { state: ReturnType<Game['save']> }) => void
+    postMessage: (data: { state: Snapshot }) => void
   } = {
     postMessage: ({ state }) => {
       saved = structuredClone(state)
@@ -35,7 +36,8 @@ test('changing a service colour preserves junctions and the worker snapshot foll
   for (const colour of ['#007799', undefined]) {
     send({ type: 'metadata', changes: game.drainMetadata() })
     send({ type: 'snapshot', id: 1 })
-    assert.equal(saved!.city.transit!.lines[0].color, colour)
+    const { state } = await unpack({ state: saved!, camera: { x: 0, y: 0, zoom: 1 } })
+    assert.equal(state.city.transit!.lines[0].color, colour)
     assert.equal(game.revision, 0)
     if (colour) game.undo()
   }

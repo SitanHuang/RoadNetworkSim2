@@ -255,10 +255,22 @@ export class CityStore {
     await this.repository.change!((rows) => forgetRevision(rows, id))
   }
 
-  async restoreAuto() {
+  async restoreAuto(
+    retry = true,
+  ): Promise<
+    { entry?: Entry; game: Game; camera: Save['camera']; history: Save['history'] } | undefined
+  > {
     const rows = await this.entries()
     const entry = rows.find((e) => e.latest) ?? rows.find((e) => e.id === 'auto')
-    const record = await this.fetch(entry?.id ?? 'auto')
+    let record: RecordData | undefined
+    try {
+      record = await this.fetch(entry?.id ?? 'auto')
+    } catch (error) {
+      // A newer commit may have retired this key after we read the index.
+      if (retry) return this.restoreAuto(false)
+      this.warn('The autosave could not be read. Open City files to select another version.', error)
+      return
+    }
     if (record === undefined) return
     try {
       const saved = await decode(record)

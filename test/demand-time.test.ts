@@ -1,3 +1,4 @@
+import { unpack, type Snapshot } from '../src/runtime/archive.ts'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { Game } from '../src/city/game.ts'
@@ -99,10 +100,10 @@ test('a worker applies demand changes to new trips and keeps the original clock 
   const game = new Game(corridor(), evening)
   game.sim.rng = new Random(55)
   game.sim.conditions.frequency = 0
-  const snapshots: ReturnType<Game['save']>[] = []
+  const snapshots: Snapshot[] = []
   const scope: {
     onmessage?: (event: { data: Request }) => void
-    postMessage: (data: { type: string; state: ReturnType<Game['save']> }) => void
+    postMessage: (data: { type: string; state: Snapshot }) => void
   } = {
     postMessage: ({ type, state }) => {
       if (type === 'snapshot') snapshots.push(structuredClone(state))
@@ -127,7 +128,8 @@ test('a worker applies demand changes to new trips and keeps the original clock 
   })
   for (let i = 0; i < 30; i++) post({ type: 'advance', steps: 10 })
   post({ type: 'snapshot', id: 1 })
-  const saved = Game.load(snapshots[0])
+  const { state } = await unpack({ state: snapshots[0], camera: { x: 0, y: 0, zoom: 1 } })
+  const saved = Game.load(state)
   assert.equal(saved.policy.demandMinute, rush)
   assert.ok(saved.sim.time > evening)
   assert.ok(saved.sim.cars.size > 0)
