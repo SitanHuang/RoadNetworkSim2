@@ -1,3 +1,5 @@
+import { buildings } from './buildings.ts'
+import { output } from './output.ts'
 import { btn } from '../html.ts'
 import { land } from './land.ts'
 import { city } from './city.ts'
@@ -53,6 +55,17 @@ const home: Pages = {
 
 export const pages: Pages = {
   ...home,
+  ...buildings,
+  ...output,
+  freight: [
+    'Freight trains, docks and factories',
+    `<p>Choose Inherited cities → Railway city or Coastal towns. Open Growth → Orders and select a terminal to inspect its queue. Choose a supplying factory to see the truck route.</p>
+    <h3>Construction</h3>
+    <p>Use Zone → Industrial. Select the site and set Freight role to Rail freight terminal or Dock. The terminal employs workers and handles loads from other factories. Leave some industrial land as factories. Turn on Regional competition in City and choose access-based development.</p>
+    <p>For rail, build a regional line with at least two stops. Under Region, link the far end to an outside market. Place the terminal within 220 m of another stop on that service. For a dock, the centre of a water cell connected to the map edge must lie within 100 m of the site boundary.</p>
+    <h3>Service</h3><p>A truck delivers one load to the terminal. Loaded freight trains leave every 15 minutes with up to 10 loads and follow the regional tracks. Ships take up to 40 loads every half hour. Only loaded departures run. The ship leaves the simulation at the berth. Passenger trains and freight trains have separate capacity.</p>
+    <p>Factories choose between accessible terminals and road gateways. Large queues can divert the next orders. Allow trucks to reach both sites. A removed connection interrupts dispatch and resets that terminal’s counts.</p>`,
+  ],
   settlement: [
     'Automatic streets and new towns',
     `<p>Try <b>Millbrook</b> or choose <b>City → Street growth</b> on another map. At the normal development pace, the first review is at the next five-minute mark, then roughly every half hour. Open Growth and click a recent street to locate it.</p>
@@ -94,6 +107,9 @@ export const groups: Record<string, string[]> = {
     'growth',
     'land',
     'enterprise',
+    'buildings',
+    'output',
+    'freight',
     'settlement',
     'gateways',
     'region',
@@ -116,7 +132,13 @@ export const related: Record<string, string[]> = {
   traffic: ['junctions', 'route', 'stats'],
   route: ['traffic', 'vehicles', 'walk'],
   districts: ['town', 'growth', 'land', 'stats'],
-  town: ['districts', 'growth', 'demand', 'gateways', 'parking'],
+  buildings: ['town', 'districts', 'growth', 'demand'],
+  freight: ['enterprise', 'rail', 'region', 'output'],
+  enterprise: ['output', 'freight', 'growth'],
+  output: ['enterprise', 'buildings', 'districts'],
+  settlement: ['town', 'districts', 'growth', 'cityhistory'],
+  cityhistory: ['settlement', 'examples', 'files'],
+  town: ['buildings', 'districts', 'growth', 'demand', 'gateways', 'parking'],
   access: ['growth', 'schedule', 'walk', 'route'],
   growth: ['land', 'town', 'districts', 'stats', 'models'],
   land: ['growth', 'districts', 'comparison', 'access'],

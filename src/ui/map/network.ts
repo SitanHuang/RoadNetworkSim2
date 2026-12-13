@@ -45,7 +45,12 @@ export function drawZones(ctx: Context, game: Game, v: View, layers: Overlays) {
       ctx.stroke()
     }
     if (!v.lots) continue
-    if (!shading && !thematic && drawLandmark(ctx, zone, z)) continue
+    if (
+      !shading &&
+      !thematic &&
+      drawLandmark(ctx, zone, z, zone.hub ? game.sim.dispatch.report(zone.id).queued : 0)
+    )
+      continue
     drawRoofs(ctx, v, zone, game.sim.demand.lots.get(zone.id)!, color, selected, layers)
   }
 }

@@ -1,3 +1,4 @@
+import { drawFreight } from '../freight/render.ts'
 import { passengerPosition } from '../transit/position.ts'
 import { separateDirections } from './map/directions.ts'
 import { drawAccess } from '../transit/access-map.ts'
@@ -299,7 +300,10 @@ export class MapRenderer {
     if (!muted) drawTraffic(ctx, game, v, gpu ? 'gpu' : dots ? 'canvas' : 'none')
     drawSelection(ctx, game, v)
     if (!muted && !v.underground && v.vehicles) drawWalkers(ctx, sim.walk, sim.time + fraction, z)
-    if (!v.catchment && !v.underground) drawTransit(ctx, game, v, fraction)
+    if (!v.catchment && !v.underground) {
+      drawTransit(ctx, game, v, fraction)
+      if (sim.hubs.length && v.vehicles) drawFreight(ctx, sim.dispatch, v, sim.time + fraction)
+    }
     drawIntent(ctx, game, v)
     drawDemand(ctx, game, v)
     if (walker) traceWalk(ctx, walker, sim.time + fraction, z)

@@ -1,16 +1,30 @@
+import { valueAdded } from '../economy/output.ts'
+import { terminalLinks, terminalReport } from './freight.ts'
 import { business, shipments } from '../economy/enterprise.ts'
 import type { Game } from '../city/game.ts'
 import type { Zone } from '../core/model.ts'
 import { btn, clock, esc, num, row } from './html.ts'
 
 export function firmReport(game: Game, z: Zone) {
+  const added = valueAdded(z)
+  const output =
+    added === undefined
+      ? ''
+      : row(btn('land-map/output', 'Value added · worker-days/day', 'ref'), added.toFixed(1))
+  if (z.hub && z.use === 'industry') return terminalReport(game, z) + output
   const firm = business(z)
   if (!firm || game.policy.economy === false) return ''
   const route = game.city.nodes.find((n) => n.id === firm.gateway)
+  const hub =
+    firm.gateway && firm.gateway < 0
+      ? game.city.zones.find((site) => site.id === -firm.gateway!)
+      : undefined
   const freight = firm.sector === 'industry'
-  const link = route?.gateway
-    ? btn('node-id/' + route.id, esc(route.gateway.name), 'ref')
-    : 'No truck route'
+  const link = hub
+    ? btn('zone-id/' + hub.id, esc(hub.name), 'ref')
+    : route?.gateway
+      ? btn('node-id/' + route.id, esc(route.gateway.name), 'ref')
+      : 'No truck route'
   const loss = game.land.readings.get(z.id)?.bottleneck
   const road = loss && game.sim.graph.edges.get(loss.road)?.road
   const evidence =
@@ -21,11 +35,17 @@ export function firmReport(game: Game, z: Zone) {
           : '')
       : '<p>No delivery observations in the last eight quarter hours. The bid uses the route estimate.</p>'
   const deliveries =
-    freight && route
+    freight && (route || hub)
       ? row(
-          'Bid time · mean ± SD',
+          'Truck time · mean ± SD',
           (firm.mean / 60).toFixed(1) + ' ± ' + (Math.sqrt(firm.variance) / 60).toFixed(1) + ' min',
         ) +
+        (hub
+          ? row(
+              'Transfer cost · equivalent',
+              Math.round(game.land.readings.get(z.id)?.handling ?? 0) + ' s',
+            )
+          : '') +
         row('Planned trucks/day', (shipments(z) * game.scale).toFixed(1)) +
         evidence +
         btn(
@@ -50,15 +70,15 @@ export function firmReport(game: Game, z: Zone) {
     firm.awarded > firm.orders + 1
       ? 'Current staff cannot fill all the orders won. Improve access from residential areas.'
       : freight
-        ? !route
-          ? 'Connect this site to a road gateway and check truck restrictions.'
+        ? !route && !hub
+          ? 'Connect this site to a road gateway or a freight terminal and check truck restrictions.'
           : firm.variance > 3600
             ? 'Delivery times vary. Try a second route around the queue.'
             : 'Faster, steadier deliveries help win orders.'
         : firm.sector === 'office'
           ? 'Better access to workers and other employers helps attract clients.'
           : 'A wider customer catchment helps local shops compete.'
-  return `<h3>Regional business · ${clock(firm.sampled)}</h3>${row('Output per worker · reference 100', (100 * firm.productivity).toFixed(1))}
+  return `<h3>Regional business · ${clock(firm.sampled)}</h3>${output}${row('Output per worker · reference 100', (100 * firm.productivity).toFixed(1))}
   ${row('Orders won · worker-days/day', firm.awarded.toFixed(1))}
   ${row('Filled by current staff', firm.orders.toFixed(1))}
   ${row('Share of market served', (firm.share * 100).toFixed(1) + '%')}
@@ -77,14 +97,16 @@ export function tradeOverview(game: Game) {
     if (!firm) continue
     orders += firm.orders
     loads += shipments(z)
-    if (firm.sector === 'industry' && !firm.gateway) missing++
+    if (firm.sector === 'industry' && !z.hub && !firm.gateway) missing++
     if (firm.orders > 0) sites++
   }
-  if (!sites && !missing)
+  const terminals = terminalLinks(game)
+  if (!sites && !missing && !terminals)
     return '<section>Regional business is assessed every 15 minutes during access-based development. Connect an outside market to attract orders.</section>'
   return `<section>${row('Sites serving outside buyers', num(sites))}
   ${row('Workdays sold per day', num(orders))}
   ${row('Export trucks/day at current demand', num(loads * game.scale))}
   ${missing ? row('Factories without a truck route', num(missing)) : ''}
+  ${terminals}
   ${btn('help/enterprise', 'Regional competition', 'ref')}</section>`
 }

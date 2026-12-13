@@ -94,12 +94,20 @@ function drawZoneLabels(
         : ''
     if (zone.name.startsWith('Block ') && !zoning && !project) continue
     const text = zone.name.toUpperCase()
+    const cargo =
+      zone.hub && size > 68 && v.layer === 'network'
+        ? (zone.hub === 'rail' ? 'Rail yard' : 'Dock') +
+          ' · ' +
+          game.sim.dispatch.report(zone.id).queued +
+          ' waiting'
+        : ''
     const subtitle =
       zoning && size > 73
         ? v.layer === 'growth' || v.layer === 'mobility'
           ? (readings?.get(zone.id) ?? uses[zone.use])
           : zoneLabel(city, zone)
-        : project ||
+        : cargo ||
+          project ||
           (size > 90 && v.layer === 'network' && shipments(zone) > 0
             ? Math.ceil(shipments(zone) * game.scale) + ' loads/day'
             : '')

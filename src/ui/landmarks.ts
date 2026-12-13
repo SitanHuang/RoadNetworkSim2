@@ -1,3 +1,4 @@
+import { drawYard } from './map/yard.ts'
 import { drawRoofPlan } from './map/roof-plan.ts'
 import { lotOccupied, type BuildingProfile } from './map/buildings.ts'
 import type { Use, Zone } from '../core/model.ts'
@@ -171,11 +172,11 @@ function frame(zone: Zone) {
   return { p, w: w * fit, h: h * fit, heading }
 }
 
-export function drawLandmark(ctx: Context, zone: Zone, zoom: number) {
+export function drawLandmark(ctx: Context, zone: Zone, zoom: number, waiting = 0) {
   const use = zone.use
-  if ((!zone.building && !labels[use]) || zone.frontage) return false
+  if (!zone.hub && ((!zone.building && !labels[use]) || zone.frontage)) return false
   const site = frame(zone)
-  if (!site || (!zone.building && site.h < 24)) return false
+  if (!site || (!zone.hub && !zone.building && site.h < 24)) return false
   const { p, w, h, heading } = site
   ctx.save()
   ctx.beginPath()
@@ -192,7 +193,9 @@ export function drawLandmark(ctx: Context, zone: Zone, zoom: number) {
     ctx.fillRect(x * w, y * h, width * w, height * h)
   }
   const roof = roofs[use]
-  if (zone.building) {
+  if (zone.hub) {
+    drawYard(ctx, zone.hub === 'rail', w, h, zoom, waiting)
+  } else if (zone.building) {
     drawRoofPlan(ctx, zone, w, h, zoom)
   } else if (use === 'airport') {
     rect(-0.94, -0.78, 1.88, 0.12, '#a5b3bc')

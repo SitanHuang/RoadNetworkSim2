@@ -190,11 +190,24 @@ function update(refreshStats = true) {
     }
   } else if (home && v.layer === 'growth') {
     const root = el('panel')
-    const stamp = [game.development.at(-1)!.time, game.land.at, game.land.market].join('/')
+    const stamp = [
+      game.revision,
+      v.growthMetric,
+      game.development.at(-1)!.time,
+      game.land.at,
+      game.land.market,
+      game.policy.economy,
+      game.policy.settlement,
+      game.policy.mode,
+      game.policy.pace,
+      v.growthMetric === 'orders'
+        ? game.sim.hubs.map((h) => game.sim.dispatch.report(h.id).queued).join(',')
+        : '',
+    ].join('/')
     if (
       !root.firstElementChild ||
       (root.dataset.sample !== String(stamp) &&
-        !root.querySelector('button:hover, svg:hover,select:focus'))
+        !root.querySelector('button:active, svg:hover,select:focus-visible'))
     ) {
       root.innerHTML = developmentOverview(game, v.growthMetric)
       root.dataset.sample = String(stamp)
@@ -225,7 +238,7 @@ function update(refreshStats = true) {
     const parking = field('parkingSpaces')
     if (parking && zone.parkingSpaces === undefined)
       parking.placeholder = String(game.sim.mobility.spaces(game.city, zone))
-    if (capacity !== document.activeElement) capacity.value = String(zone.capacity)
+    if (capacity && capacity !== document.activeElement) capacity.value = String(zone.capacity)
     if (occupied !== document.activeElement) {
       occupied.max = String(zone.capacity)
       occupied.value = String(Math.round(zone.occupied))
@@ -942,6 +955,17 @@ async function change(target: HTMLInputElement) {
         editor.tool('trace')
       }
     }
+    return
+  }
+  if (key === 'hub' && v.selection?.type === 'zone') {
+    const id = v.selection.id
+    game.edit((city) => {
+      const site = city.zones.find((z) => z.id === id)!
+      if (target.value === 'factory') delete site.hub
+      else site.hub = target.value as 'rail' | 'dock'
+      delete site.enterprise
+    })
+    render()
     return
   }
   if (key?.startsWith('road-edit/')) {

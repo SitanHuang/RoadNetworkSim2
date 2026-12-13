@@ -1,3 +1,5 @@
+import { buildingPicker } from './building.ts'
+import { terminalPicker } from './freight.ts'
 import { tradeMap } from './map/exports.ts'
 import { residentLink } from './residents/link.ts'
 import { draftPanel, editButton } from './roads/road-edit.ts'
@@ -161,7 +163,7 @@ export function panel(game: Game, v: View) {
     ${tabs('zoneStyle', { district: 'Polygon', frontage: 'Street side' }, v.zoneStyle)}
     ${select('use', 'Use', v.use, uses)}
     ${densityPicker(v.use, v.density)}
-    <p>${v.zoneStyle === 'district' ? 'Click the corners of a zone. Click the first corner or press Enter to finish.' : 'Click beside a road to assign that side. A new use replaces the existing frontage.'}</p>
+    <p>${v.zoneStyle === 'district' ? 'Click the corners and press Enter. Select the zone to choose a building or an industrial freight terminal.' : 'Click beside a road to assign that side. A new use replaces the existing frontage.'}</p>
     ${v.zoneStyle === 'district' ? `<div class="buttons">${btn('finish', 'Finish zone', 'solid')}${btn('back', 'Back')}</div>` : ''}
     </section><section>${input('auto', 'Automatic frontage', game.policy.auto)}
     <p>New streets and avenues can attract housing, shops and offices. Zones use nearby street and avenue junctions within 320 m.</p></section>`
@@ -222,9 +224,13 @@ export function panel(game: Game, v: View) {
       z.use === 'industry' || z.use === 'office' || z.use === 'retail'
         ? '<section id="firm"></section>'
         : ''
-    return `${head(z.name)}${tradeMap(v) ? firm : ''}<section>${btn('reach/open', 'Destination access…', 'wide', 'Compare travel to this zone by car, transit and walking')}</section><section>${input('name', 'Name', z.name, 'maxlength="80"')}
-      ${select('use', 'Use', z.use, uses)}${planPicker(city, z)}${numeric('capacity', 'Capacity', z.capacity, 1, 1000000)}
-      ${develops(z.use) ? input('capacityLocked', 'Lock capacity', !!z.capacityLocked) : ''}
+    const controls = z.building
+      ? ''
+      : planPicker(city, z) +
+        numeric('capacity', 'Capacity', z.capacity, 1, 1000000) +
+        (develops(z.use) ? input('capacityLocked', 'Lock capacity', !!z.capacityLocked) : '')
+    return `${head(z.name)}${tradeMap(v) || z.hub ? firm : ''}<section>${btn('reach/open', 'Destination access…', 'wide', 'Compare travel to this zone by car, transit and walking')}</section><section>${input('name', 'Name', z.name, 'maxlength="80"')}
+      ${select('use', 'Use', z.use, uses)}${buildingPicker(z)}${terminalPicker(z)}${controls}
       ${district ? row('District', btn('district-id/' + district.id, esc(district.name), 'ref')) : ''}
       ${market ? row('Flight market', btn('region/' + market.id, esc(market.name), 'ref')) : ''}
       ${numeric('occupied', 'In use', Math.round(z.occupied), 0, z.capacity)}
@@ -232,7 +238,7 @@ export function panel(game: Game, v: View) {
       ${districtControls(game, z)}
       ${z.use === 'housing' || z.use === 'office' || z.use === 'industry' ? `<section>${btn('residents/zone/' + z.id, 'Residents and regular visitors…', 'wide')}</section>` : ''}
       <section id="detail">${detail(game, hit, v)}</section>
-      ${tradeMap(v) ? '' : firm}
+      ${tradeMap(v) || z.hub ? '' : firm}
       ${develops(z.use) ? '<section id="site-study"></section>' : ''}
       ${intentPanel(game, v)}
       ${policyPanel(z)}
