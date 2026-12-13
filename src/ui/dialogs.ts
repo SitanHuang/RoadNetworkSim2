@@ -14,7 +14,7 @@ import { btn, clock, esc, head, input, num, row, select, icon } from './html.ts'
 export function files(game: Game, saves: Entry[]) {
   return `${head('City files', 'close')}
   <section>${storageStatus.warning ? `<p class="bad">${esc(storageStatus.warning)}</p>` : ''}${storageStatus.recovery ? btn('recovery', 'Export unreadable autosave') : ''}${input('cityName', 'City name', game.city.name, 'maxlength="80"')}
-    <div class="buttons">${btn('save', 'Save snapshot', 'solid')}${btn('export', 'Export JSON')}${btn('open', 'Open file')}</div>
+    <div class="buttons">${btn('save', 'Save snapshot', 'solid')}${btn('export', 'Export JSON')}${btn('open', 'Open file')}</div><div class="buttons">${btn('history', 'City history', '', 'Replay old layouts, compare streets or start a branch')}</div>
     <p>${storageStatus.temporary || storageStatus.recovery ? '' : 'Autosaves and snapshots are stored in this browser. '}Export a file for a portable copy. Original RoadNetworkSim files can also be opened.</p></section>
   <section><h3>Start another city</h3>
     <div class="buttons">${btn('new/empty', 'Blank map')}${btn('new/linton', 'Linton')}${btn('new/beijing', 'Beijing · original')}</div>

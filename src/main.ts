@@ -14,6 +14,7 @@ import { districtAction, districtChange } from './ui/districts/editor.ts'
 import { updateDistricts } from './ui/districts/panel.ts'
 import { estimates } from './ui/roads/road-edit.ts'
 import { displayClock, demandClock } from './ui/demand-clock.ts'
+import { cityHistory, openHistory } from './ui/history/index.ts'
 import { example, scenario } from './city/examples.ts'
 import { checkpoint } from './city/checkpoint.ts'
 import { populate } from './runtime/launch.ts'
@@ -247,7 +248,8 @@ function show(key: string, html: string) {
   el('modal').innerHTML = html
   dialog.classList.toggle(
     'large',
-    key === 'stats' ||
+    key === 'history' ||
+      key === 'stats' ||
       key === 'region' ||
       key === 'trial' ||
       key === 'help' ||
@@ -260,10 +262,11 @@ function show(key: string, html: string) {
   }
 }
 
-function load(next: Game, camera?: Save['camera']) {
+function load(next: Game, camera?: Save['camera'], history?: Save['history']) {
   if (game) disposeExperiment(game)
   runtime?.dispose()
   game = next
+  cityHistory(game).start(game, history)
   recordRoadStats(game)
   let readings = game.land.readings
   runtime = new Clock(game, report, () => {
@@ -297,7 +300,8 @@ function load(next: Game, camera?: Save['camera']) {
 
 async function snapshot() {
   const { x, y, zoom } = v
-  return { state: await runtime.snapshot(), camera: { x, y, zoom } }
+  const [state, history] = await Promise.all([runtime.snapshot(), cityHistory(game).capture(game)])
+  return { state, history, camera: { x, y, zoom } }
 }
 
 async function save(id = String(Date.now())) {
@@ -717,6 +721,19 @@ async function action(command: string) {
     case 'recovery':
       downloadRecovery()
       break
+    case 'history':
+      show(key, '')
+      await openHistory(
+        el('modal'),
+        game,
+        async (next, history) => {
+          await save()
+          load(next, undefined, history)
+          await save('auto')
+        },
+        report,
+      )
+      break
     case 'files':
       show(key, files(game, await entries()))
       break
@@ -730,7 +747,7 @@ async function action(command: string) {
       const next = data ? Game.load(data.state) : await startExample(arg)
       if (!next) return
       await save()
-      load(next, data?.camera)
+      load(next, data?.camera, data?.history)
       await save('auto')
       break
     }
@@ -865,7 +882,7 @@ async function change(target: HTMLInputElement) {
       const data = JSON.parse(await file.text())
       const next = data.state ? Game.load(data.state) : new Game(importMap(data))
       await save()
-      load(next, data.camera)
+      load(next, data.camera, data.history)
       await save('auto')
     } else {
       const active = game
@@ -1089,7 +1106,7 @@ async function start() {
   initBar()
   installTips()
   const saved = await restoreAuto()
-  if (saved) load(saved.game, saved.camera)
+  if (saved) load(saved.game, saved.camera, saved.history)
   else load(example('linton'))
   bind()
   requestAnimationFrame(frame)
