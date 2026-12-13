@@ -1,3 +1,5 @@
+import { valueAdded } from '../../economy/output.ts'
+import { outputOverview } from './output.ts'
 import { business } from '../../economy/enterprise.ts'
 import { tradeOverview } from '../enterprise.ts'
 import type { Game } from '../../city/game.ts'
@@ -18,6 +20,12 @@ const index = { cuts: [10, 25, 50, 75], colors: harm }
 const counts = { cuts: [], colors: amount }
 type Definition = [string, string, Scale, (r: LandReading, z: Zone, g: Game) => number | undefined]
 export const landMaps = {
+  output: [
+    'Economic output',
+    'Daily value added is estimated in worker-days from filled jobs and productivity. Filled regional orders are included in the total.',
+    counts,
+    (_, z) => valueAdded(z),
+  ],
   orders: [
     'Regional orders',
     'Daily orders from outside buyers, measured in worker-days. Select a site to see its market and delivery route.',
@@ -159,6 +167,7 @@ export function landControls(metric: string) {
         vacancy: 'Vacancy',
         noise: 'Noise',
         orders: 'Orders',
+        output: 'Output',
       },
       metric,
     ) + select('landMetric', 'Land study', isLandMetric(metric) ? metric : '', options)
@@ -171,10 +180,10 @@ function scaleCuts(max: number) {
   return [1, 2, 3, 4].map((i) => i * interval)
 }
 
-function survey(game: Game, metric: LandMetric) {
+function survey(game: Game, metric: LandMetric, active: boolean) {
   const [, , scale, read]: Definition = landMaps[metric]
   const rows: { zone: Zone; value: number }[] = []
-  for (const zone of game.city.zones) {
+  for (const zone of active ? game.city.zones : []) {
     const r = game.land.readings.get(zone.id)
     if (!r || !develops(zone.use)) continue
     const value = read(r, zone, game)
@@ -214,6 +223,7 @@ const cache = new WeakMap<
   {
     metric: LandMetric
     at: number
+    active: boolean
     readings: Game['land']['readings']
     data: ReturnType<typeof survey>
   }
@@ -222,10 +232,19 @@ export function landSurvey(game: Game, metric: LandMetric) {
   const previous = cache.get(game)
   const at = game.development.at(-1)!.time
   const readings = game.land.readings
-  if (previous?.metric === metric && previous.at === at && previous.readings === readings)
+  const { economy, mode, pace } = game.policy
+  const active =
+    (metric !== 'output' && metric !== 'orders' && metric !== 'productivity') ||
+    (economy !== false && mode !== 'fixed' && mode !== 'planned' && pace > 0)
+  if (
+    previous?.metric === metric &&
+    previous.active === active &&
+    previous.at === at &&
+    previous.readings === readings
+  )
     return previous.data
-  const data = survey(game, metric)
-  cache.set(game, { metric, at, readings, data })
+  const data = survey(game, metric, active)
+  cache.set(game, { metric, at, active, readings, data })
   return data
 }
 
@@ -248,7 +267,6 @@ function districtTable(game: Game) {
 export function landOverview(game: Game, metric: LandMetric) {
   const { rows, paint, format } = landSurvey(game, metric)
   if (game.land.at < 0) return '<section>Calculating access and land value…</section>'
-  const d = districtLand(game.city.zones, game.land.readings)
   const entries = rows.map(({ zone: z, value }) => {
     const link = btn(
       'zone-id/' + z.id,
@@ -264,6 +282,16 @@ export function landOverview(game: Game, metric: LandMetric) {
       '<tr><td>' + link + '</td><td>' + uses[z.use] + '</td><td>' + format(value) + '</td></tr>'
     )
   })
+  const ranking = `<div class="head"><h1>${landMaps[metric][0]}</h1><span class="mono">${num(rows.length)} zones</span></div>
+ <table class="growth-ranking"><thead><tr><th>Zone</th><th>Use</th><th>${metric === 'output' ? 'Output' : 'Reading'}</th></tr></thead><tbody>${entries.join('')}</tbody></table>`
+  if (metric === 'output')
+    return (
+      outputOverview(
+        game,
+        rows.map(({ zone }) => zone),
+      ) + (rows.length ? ranking : '')
+    )
+  const d = districtLand(game.city.zones, game.land.readings)
   const start = game.land.history[0]?.time
   const period =
     metric === 'change' && start !== undefined
@@ -277,6 +305,5 @@ export function landOverview(game: Game, metric: LandMetric) {
  ${row('Abandoned zones', num(d.abandoned))}
  ${btn('help/land', 'Land study methods', 'ref')}</section>
  ${metric === 'value' || metric === 'pressure' ? districtTable(game) : ''}
- <div class="head"><h1>${landMaps[metric][0]}</h1><span class="mono">${num(rows.length)} zones</span></div>
- <table class="growth-ranking"><thead><tr><th>Zone</th><th>Use</th><th>Reading</th></tr></thead><tbody>${entries.join('')}</tbody></table>`
+ ${ranking}`
 }

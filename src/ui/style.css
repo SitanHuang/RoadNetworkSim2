@@ -1496,7 +1496,8 @@ input[type='color'] {
 }
 
 .growth-overview .tabs button {
-  padding-inline: 5px;
+  flex-basis: auto;
+  padding-inline: 4px;
 }
 .growth-overview .head .mono {
   font-size: 11px;
