@@ -1,0 +1,115 @@
+import { center, distance } from '../core/geometry.ts'
+import type { City, Zone } from '../core/model.ts'
+import type { Edge, Graph } from '../core/routes.ts'
+import { OpenSet } from '../core/search.ts'
+import type { Simulation } from '../core/simulation.ts'
+import { congestion } from '../core/travel-time.ts'
+import { bits, restricted } from '../core/vehicles.ts'
+import { feeSeconds } from '../mobility/model.ts'
+import { districtParking } from '../transit/planner.ts'
+
+type Gate = { id: number; seconds: number }
+
+// Compile movements once per observation. Both directions use the same
+// turning costs, and updated signal timing is picked up on the next study.
+function movements(edges: Edge[], graph: Graph) {
+  const slots = new Map([...graph.nodes.keys()].map((id, i) => [id, i]))
+  const count = edges.reduce((sum, e) => sum + e.next.length, 0)
+  function columns() {
+    return {
+      end: new Int32Array(edges.length),
+      offset: new Int32Array(edges.length + 1),
+      to: new Int32Array(count),
+      delay: new Float64Array(count),
+    }
+  }
+  const forward = columns(),
+    backward = columns()
+  for (const e of edges) {
+    forward.end[e.index] = slots.get(e.to.id)!
+    backward.end[e.index] = slots.get(e.from.id)!
+    for (const exit of e.next) backward.offset[exit.index + 1]++
+  }
+  for (let i = 1; i < backward.offset.length; i++) backward.offset[i] += backward.offset[i - 1]
+  const cursor = backward.offset.slice()
+  let k = 0
+  for (const e of edges) {
+    for (let j = 0; j < e.next.length; j++) {
+      const exit = e.next[j].index
+      const prev = cursor[exit]++
+      forward.to[k] = exit
+      backward.to[prev] = e.index
+      forward.delay[k++] = backward.delay[prev] = e.penalty[j]
+    }
+    forward.offset[e.index + 1] = k
+  }
+  return { slots, forward, backward }
+}
+
+// Each search is rooted at either an origin or a destination, so that a
+// one-way trip to work counts both for the resident and for the employer.
+export function driving(city: City, sim: Simulation) {
+  const { graph } = sim
+  const edges = [...graph.edges.values()]
+  const open = new OpenSet(edges.length)
+  const weights = Float64Array.from(edges, (e) => e.seconds + congestion(e) + e.disruption)
+  const { slots, forward, backward } = movements(edges, graph)
+  const forbidden = Uint8Array.from(edges, (e) => e.forbidden)
+  const hour = Math.floor(sim.time / 3600) % 24
+  function gates(z: Zone, kind: 'car' | 'truck') {
+    if (z.policy?.exclude.includes(kind) && restricted(z.policy, hour)) return []
+    if (z.frontage) {
+      const e = graph.edges.get(z.frontage)
+      if (!e || e.forbidden & bits[kind]) return []
+    }
+    const c = center(z.polygon)
+    return sim.demand.gates
+      .get(z.id)!
+      .map((id) => ({ id, seconds: Math.min(45, distance(c, graph.nodes.get(id)!) / 4) }))
+  }
+  const access = city.zones.map((z) => gates(z, 'car'))
+  const parking = city.zones.map((z) => {
+    if (
+      city.mobility &&
+      z.use !== 'housing' &&
+      sim.mobility.occupied(z.id) >= sim.mobility.spaces(city, z)
+    )
+      return Infinity
+    return districtParking(z) + feeSeconds(city, z)
+  })
+  function travel(starts: Gate[], reverse: boolean, mask: number) {
+    open.reset()
+    const times = new Float64Array(slots.size).fill(Infinity)
+    const { end, offset, to, delay } = reverse ? backward : forward
+    const incident = reverse ? graph.incoming : graph.outgoing
+    function offer(i: number, time: number) {
+      if (forbidden[i] & mask) return
+      const cost = time + weights[i]
+      if (cost <= 5400 && cost < open.cost[i]) open.offer(i, cost, 0, -1)
+    }
+    for (const { id, seconds } of starts) {
+      times[slots.get(id)!] = seconds
+      for (const e of incident.get(id)!) offer(e.index, seconds)
+    }
+    while (open.size) {
+      const i = open.pop(),
+        cost = open.cost[i]
+      if (cost < times[end[i]]) times[end[i]] = cost
+      for (let j = offset[i]; j < offset[i + 1]; j++) offer(to[j], cost + delay[j])
+    }
+    return (ends: Gate[]) => {
+      let best = Infinity
+      for (const { id, seconds } of ends) best = Math.min(best, seconds + times[slots.get(id)!])
+      return best
+    }
+  }
+  const gateways = city.nodes.filter((n) => n.gateway).map((n) => ({ id: n.id, seconds: 0 }))
+  const trucks = travel(gateways, true, bits.truck)
+  return {
+    freight: (z: Zone) => (gateways.length ? trucks(gates(z, 'truck')) : Infinity),
+    car: (sample: number, inbound: boolean) => {
+      const lookup = travel(access[sample], !inbound, bits.car)
+      return (other: number) => lookup(access[other]) + parking[inbound ? other : sample]
+    },
+  }
+}
