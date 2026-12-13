@@ -101,10 +101,14 @@ function sameAccess(a?: PolicyRule | null, b?: PolicyRule | null) {
 
 export function exceptions(road: Road, group: RoadCorridor) {
   const defaults = group.defaults
-  return (['speed', 'lanes', 'policy'] as const).filter(
+  return (['speed', 'lanes', 'policy', 'pedestrians'] as const).filter(
     (key) =>
       defaults[key] !== undefined &&
-      (key === 'policy' ? !sameAccess(road.policy, defaults.policy) : road[key] !== defaults[key]),
+      (key === 'policy'
+        ? !sameAccess(road.policy, defaults.policy)
+        : key === 'pedestrians'
+          ? (road.pedestrians ?? 'auto') !== defaults.pedestrians
+          : road[key] !== defaults[key]),
   )
 }
 
@@ -114,6 +118,9 @@ export function sharedDefaults(roads: Road[]): RoadDefaults {
   if (!first) return settings
   for (const key of ['speed', 'lanes'] as const)
     if (roads.every((r) => r[key] === first[key])) settings[key] = first[key]
+  const pedestrians = first.pedestrians ?? 'auto'
+  if (roads.every((r) => (r.pedestrians ?? 'auto') === pedestrians))
+    settings.pedestrians = pedestrians
   if (roads.every((r) => sameAccess(r.policy, first.policy)))
     settings.policy = structuredClone(first.policy ?? null)
   return settings
@@ -166,6 +173,7 @@ export function applyRoadEdit(
     if (group) road.corridor = group.id
     for (const key of ['speed', 'lanes'] as const)
       if (patch[key] !== undefined && !keep.includes(key)) road[key] = patch[key]
+    if (patch.pedestrians && !keep.includes('pedestrians')) road.pedestrians = patch.pedestrians
     if (patch.policy !== undefined && !keep.includes('policy')) {
       if (patch.policy) road.policy = structuredClone(patch.policy)
       else delete road.policy

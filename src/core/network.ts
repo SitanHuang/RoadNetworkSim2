@@ -10,7 +10,9 @@ const OVERLAP = 2
 const TOO_SHORT = `Roads must be at least ${MIN} m long.`
 const TOO_CLOSE = `Junctions must be at least ${MIN} m apart.`
 
-type Options = Partial<Pick<Road, 'name' | 'lanes' | 'speed' | 'oneWay' | 'bridge' | 'tunnel'>>
+type Options = Partial<
+  Pick<Road, 'name' | 'pedestrians' | 'lanes' | 'speed' | 'oneWay' | 'bridge' | 'tunnel'>
+>
 // A junction on the new road: an existing node, a split of an existing road at pos, or a new node.
 type Cut = { along: number; point: Point; node?: number; road?: Road; pos?: number }
 
@@ -121,6 +123,7 @@ export function addSections(
       lanes: options.lanes ?? defaults.lanes,
       oneWay: options.oneWay ?? defaults.oneWay,
       speed: options.speed ?? defaults.speed,
+      ...(options.pedestrians && { pedestrians: options.pedestrians }),
       ...(options.tunnel && { tunnel: true }),
       bridge: bridge || onDeck((merged[i].along + c.along) / 2),
       closed: false,

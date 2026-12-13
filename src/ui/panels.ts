@@ -19,7 +19,7 @@ import { intentPanel } from './intent.ts'
 import { policyPanel } from './policies.ts'
 import { names } from '../core/vehicles.ts'
 import { endpoint } from '../core/external.ts'
-import { classes, uses } from '../core/model.ts'
+import { classes, uses, hasSidewalks } from '../core/model.ts'
 import type { Road, City } from '../core/model.ts'
 import type { Game } from '../city/game.ts'
 import { area, length } from '../core/geometry.ts'
@@ -53,12 +53,14 @@ const numeric = (key: string, label: string, n: number, min: number, max: number
 const nodeLink = (id: number) => btn('node-id/' + id, 'Junction ' + id, 'ref')
 const remove = btn('remove', 'Remove', 'danger')
 function roadFields(
-  r: Pick<Road, 'kind' | 'speed' | 'lanes' | 'oneWay' | 'bridge' | 'tunnel'>,
+  r: Pick<Road, 'kind' | 'speed' | 'lanes' | 'oneWay' | 'pedestrians' | 'bridge' | 'tunnel'>,
   v: View,
 ) {
+  const automatic = hasSidewalks({ ...r, pedestrians: 'auto' })
   return `${select('kind', 'Road class', r.kind, kinds)}
     ${numeric('lanes', 'Lanes per direction', r.lanes, 1, 6)}
     ${numeric('speed', 'Speed limit (km/h)', r.speed, 10, 160)}
+    ${r.tunnel ? row('Pedestrians', 'Blocked in tunnels') : select('pedestrians', 'Pedestrians', r.pedestrians ?? 'auto', { auto: automatic ? 'Auto · Allow' : 'Auto · Block', allow: 'Allow', block: 'Block' })}
     ${input('oneWay', 'One-way', r.oneWay)}
     ${input('bridge', 'Overpass', r.bridge)}
     ${input('tunnel', 'Tunnel', !!r.tunnel)}

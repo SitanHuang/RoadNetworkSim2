@@ -69,6 +69,10 @@ const fields: Record<string, string> = {
   lanes: 'Set the number of traffic lanes in each permitted direction.',
   speed:
     'Posted limit in km/h. Curves, gradients, weather and other traffic can reduce actual speeds.',
+  pedestrians:
+    'Auto adds sidewalks to streets and avenues at 80 km/h or less. Block removes sidewalks and surface crossings. Tunnels always exclude pedestrians.',
+  'road-edit/pedestrians':
+    'Auto uses each section’s class and speed limit. Tunnels remain closed to pedestrians.',
   oneWay:
     'Allow travel only from the start of the road to its end. Reverse the direction in the road inspector.',
   tunnel:

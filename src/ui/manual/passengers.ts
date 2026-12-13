@@ -45,7 +45,9 @@ export const passengers: Pages = {
   ],
   walk: [
     'Walking and footbridges',
-    `<p>Streets and avenues have sidewalks on both sides, even along one-way roads. At a junction, adjacent sidewalks meet at the corners. Crosswalks are added automatically across streets and avenues unless a surface expressway, ramp or water blocks the crossing. You can draw a footpath for a shortcut between junctions. Press <kbd>W</kbd> and zoom in to see striped crossings. Pedestrians walk at 1.35 m/s. Crowding, signal delays and interactions with turning vehicles are omitted.</p>
+    `<p>Set <b>Pedestrians</b> in Road, on a selected section or in Edit road sections. <b>Auto</b> adds sidewalks on both sides of streets and avenues at 80 km/h or less, even on one-way roads. The rule is evaluated whenever the speed limit or class changes. Expressways and ramps default to blocked. <b>Allow</b> overrides the class and speed rules. Tunnels always exclude pedestrians.</p>
+    <p><b>Block</b> removes sidewalks and automatic crossings. A blocked surface road also cuts off direct walks to stations across it. Use a footbridge to carry a path over the road. A blocked overpass leaves the ground beneath it open.</p>
+    <p>At a junction, adjacent sidewalks meet at the corners. Crosswalks are added automatically across streets and avenues unless a restricted road or water blocks the crossing. You can draw a footpath for a shortcut between junctions. Press <kbd>W</kbd> and zoom in to see striped crossings. Pedestrians walk at 1.35 m/s without waiting for signals or crowds. Drivers turning right on red or making U-turns yield at occupied crossings.</p>
     <h3>Walking network</h3>
     <table><tr><th>Walk tool</th><th>Connections</th></tr>
     <tr><td>Footpath</td><td>Click points and press Enter to build. Place the ends within 35 m of a sidewalk or another accessible link.</td></tr>

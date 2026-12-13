@@ -95,6 +95,7 @@ function membership(d: RoadDraft) {
   const labels = []
   if (defaults?.speed) labels.push(defaults.speed + ' km/h')
   if (defaults?.lanes) labels.push(defaults.lanes + ' lane' + (defaults.lanes === 1 ? '' : 's'))
+  if (defaults?.pedestrians) labels.push('Pedestrians · ' + defaults.pedestrians)
   if (defaults?.policy !== undefined) labels.push(defaults.policy ? 'Restricted' : 'All vehicles')
   return (
     save +
@@ -124,6 +125,7 @@ export function draftPanel(d: RoadDraft, game: Game) {
     `<section>
   ${numberField('speed', 'Speed limit (km/h)', d, 10, 160)}
   ${numberField('lanes', 'Lanes per direction', d, 1, 6)}
+  ${select('road-edit/pedestrians', 'Pedestrians', d.patch.pedestrians ?? 'keep', { keep: 'Unchanged', auto: 'Auto by section', allow: 'Allow', block: 'Block' })}
   ${access(d)}
   ${membership(d)}
   ${game.policy.mode === 'budget' ? row('Construction', '<b id="bulk-cost">' + num(d.charge) + '</b>') : ''}

@@ -135,7 +135,10 @@ export class RoadDraft {
   update(key: string, target: HTMLInputElement) {
     if (key === 'scope') this.choose(target.value as Scope)
     else if (key === 'from' || key === 'to') this.setEnd(key, Number(target.value.slice(1)))
-    else if (key === 'access') this.access = target.value as RoadDraft['access']
+    else if (key === 'pedestrians') {
+      if (target.value === 'keep') delete this.patch.pedestrians
+      else this.patch.pedestrians = target.value as RoadDefaults['pedestrians']
+    } else if (key === 'access') this.access = target.value as RoadDraft['access']
     else if (key === 'keep' || key === 'save') this[key] = target.checked
     else if (key === 'name') this.name = target.value
     else if (key === 'speed' || key === 'lanes') {

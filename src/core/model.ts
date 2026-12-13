@@ -48,7 +48,9 @@ export const classes = {
   ramp: { title: 'Ramp', speed: 50, lanes: 1, oneWay: true },
 }
 export type Kind = keyof typeof classes
+export type PedestrianAccess = 'auto' | 'allow' | 'block'
 export interface RoadDefaults {
+  pedestrians?: PedestrianAccess
   speed?: number
   lanes?: number
   policy?: PolicyRule | null
@@ -61,6 +63,7 @@ export interface RoadCorridor {
 }
 
 export interface Road {
+  pedestrians?: PedestrianAccess
   corridor?: number
   generated?: Generated
   policy?: PolicyRule
@@ -78,6 +81,12 @@ export interface Road {
   closed: boolean
   roundabout?: number
 }
+export function hasSidewalks(road: Pick<Road, 'kind' | 'speed' | 'pedestrians' | 'tunnel'>) {
+  if (road.tunnel) return false
+  if (road.pedestrians && road.pedestrians !== 'auto') return road.pedestrians === 'allow'
+  return road.kind !== 'highway' && road.kind !== 'ramp' && road.speed <= 80
+}
+
 export function roadLevel(road: Pick<Road, 'bridge' | 'tunnel'>) {
   return road.tunnel ? -1 : road.bridge ? 1 : 0
 }

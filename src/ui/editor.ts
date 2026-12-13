@@ -187,6 +187,7 @@ export class Editor {
         speed: v.speed,
         lanes: v.lanes,
         oneWay: v.oneWay,
+        pedestrians: v.pedestrians,
         bridge,
         tunnel: v.tunnel,
       })
@@ -438,7 +439,7 @@ export class Editor {
         Object.assign(v, { kind, speed, lanes, oneWay })
       } else if (key === 'angle') v.angle = Number(value)
       else if (key === 'bridge' || key === 'tunnel') setStructure(v, key, !!value)
-      else if (['roadName', 'speed', 'lanes', 'oneWay'].includes(key))
+      else if (['roadName', 'speed', 'lanes', 'oneWay', 'pedestrians'].includes(key))
         Object.assign(v, { [key]: value })
       else return
     } else if (v.tool === 'zone') {

@@ -86,6 +86,7 @@ export class View {
   kind: Kind = 'street'
   speed = 40
   lanes = 1
+  pedestrians: Road['pedestrians'] = 'auto'
   oneWay = false
   bridge = false
   tunnel = false

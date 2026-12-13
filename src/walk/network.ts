@@ -1,4 +1,4 @@
-import { roadLevel } from '../core/model.ts'
+import { hasSidewalks, roadLevel } from '../core/model.ts'
 import type { City, Point, Road, Zone } from '../core/model.ts'
 import type { Driveway } from '../core/frontage.ts'
 import { at, center, distance, inside, length, mix, project } from '../core/geometry.ts'
@@ -91,7 +91,7 @@ function corner(a: Arm, b: Arm) {
 export class WalkNetwork {
   private city: City
   private roads?: Map<number, Road>
-  private barriers?: SpatialIndex<Segment>
+  private barriers?: SpatialIndex<Segment & { width: number; road: number }>
   private streets = new SpatialIndex<Segment>(100)
   private index = new SpatialIndex<Link>(100)
   private entrances = new Map<string, Anchor[]>()
@@ -116,7 +116,7 @@ export class WalkNetwork {
     const p = at(r.points, d),
       angle = tangent(at(r.points, d - 0.5), at(r.points, d + 0.5))
     const q = offset(p, angle, width(r) * Math.sign(door.edge))
-    return this.clear(p, q) ? q : p
+    return this.clear(p, q, r.id) ? q : p
   }
 
   // Routes already follow the selected side, including reversed egress trips.
@@ -124,21 +124,21 @@ export class WalkNetwork {
     return walk
   }
 
-  clear(a: Point, b: Point) {
+  clear(a: Point, b: Point, drivewayRoad?: number) {
     if (!dryConnection(this.city.terrain, a, b)) return false
     if (!this.barriers) {
       this.barriers = new SpatialIndex(160)
       for (const r of this.city.roads)
-        if (roadLevel(r) === 0 && (r.kind === 'highway' || r.kind === 'ramp')) {
+        if (roadLevel(r) === 0 && !hasSidewalks(r)) {
           for (let i = 1; i < r.points.length; i++) {
             const a = r.points[i - 1],
               b = r.points[i]
-            this.barriers.insert({ a, b }, bounds([a, b]))
+            this.barriers.insert({ a, b, road: r.id, width: width(r) }, bounds([a, b], width(r)))
           }
         }
     }
     for (const wall of this.barriers.within(bounds([a, b])))
-      if (intersects(a, b, wall.a, wall.b)) return false
+      if (wall.road !== drivewayRoad && intersects(a, b, wall.a, wall.b)) return false
     return true
   }
 
@@ -153,6 +153,22 @@ export class WalkNetwork {
       const start = side(c, d, a),
         end = side(c, d, b)
       if (start * end < 0 || (start === 0 && end === 0 && distance(a, b) > 0)) return false
+    }
+    return true
+  }
+
+  // A direct walk over open land must not substitute for a missing sidewalk
+  // along a restricted carriageway. Explicit footpaths remain usable.
+  private openGround(a: Point, b: Point, access = false) {
+    if (!this.connector(a, b, access)) return false
+    for (const wall of this.barriers!.within(bounds([a, b]))) {
+      if (
+        project([wall.a, wall.b], a).distance <= wall.width ||
+        project([wall.a, wall.b], b).distance <= wall.width ||
+        project([a, b], wall.a).distance <= wall.width ||
+        project([a, b], wall.b).distance <= wall.width
+      )
+        return false
     }
     return true
   }
@@ -231,7 +247,7 @@ export class WalkNetwork {
         b = arm(r.b, p.at(-1)!, p.at(-2)!, r)
       // A limited-access arm sets back neighbouring crossings and breaks
       // the circuit of sidewalks. No sidewalk continues along that arm.
-      if (r.tunnel || r.kind === 'highway' || r.kind === 'ramp') continue
+      if (!hasSidewalks(r)) continue
       streets.push({ r, a, b })
       if (!r.bridge)
         for (let i = 1; i < p.length; i++)
@@ -358,10 +374,10 @@ export class WalkNetwork {
         if (gap > limit || gap >= best) continue
         if (!gap) return 0
         if (!starts.length || !anchors.length) {
-          if (this.connector(start, p, true)) best = gap
+          if (this.openGround(start, p, true)) best = gap
           continue
         }
-        if (gap <= 120 && starts[0].gap > 1 && anchors[0].gap > 1 && this.connector(start, p))
+        if (gap <= 120 && starts[0].gap > 1 && anchors[0].gap > 1 && this.openGround(start, p))
           best = gap
         for (const entry of starts)
           for (const exit of anchors)
@@ -380,8 +396,8 @@ export class WalkNetwork {
     const entrances = this.access(a),
       exits = this.access(b)
     if (!entrances.length || !exits.length)
-      return this.connector(a, b, true) ? route([a, b]) : undefined
-    if (gap <= 120 && entrances[0].gap > 1 && exits[0].gap > 1 && this.connector(a, b))
+      return this.openGround(a, b, true) ? route([a, b]) : undefined
+    if (gap <= 120 && entrances[0].gap > 1 && exits[0].gap > 1 && this.openGround(a, b))
       return route([a, b])
 
     // Origins and destinations can lie partway along the same link. Their
