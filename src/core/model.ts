@@ -88,6 +88,9 @@ export const uses = {
 }
 export type Use = keyof typeof uses
 export interface Zone {
+  carAvailability?: number
+  parkingSpaces?: number
+  parkingFee?: number
   generated?: Generated
   policy?: PolicyRule
   id: number
@@ -109,6 +112,7 @@ export interface Zone {
   automatic?: boolean
 }
 export interface City {
+  mobility?: import('../mobility/model.ts').MobilitySettings
   markets?: Market[]
   name: string
   next: number
