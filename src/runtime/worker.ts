@@ -41,7 +41,7 @@ export type Request =
       lastTick?: number
     }
   | { type: 'settings'; settings: Settings }
-  | { type: 'advance'; district?: number; steps: number; buffer?: ArrayBuffer }
+  | { type: 'advance'; district?: number | number[]; steps: number; buffer?: ArrayBuffer }
   | { type: 'snapshot'; id: number }
 
 let game: Game,

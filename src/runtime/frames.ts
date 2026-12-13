@@ -1,7 +1,7 @@
 import { copyDevelopment } from '../city/development.ts'
 import { surveyDelta, displaySurvey } from '../transit/survey.ts'
 import { boardingDelta, mergeBoardings } from '../transit/boarding.ts'
-import { activeJourneys, matchActivity } from '../city/active-journeys.ts'
+import { journeysByEndpoint, matchActivity } from '../city/active-journeys.ts'
 import { updateExternalDemand } from '../city/boundary.ts'
 import type { Game } from '../city/game.ts'
 import type { Car } from '../core/driving.ts'
@@ -40,7 +40,7 @@ export class FrameWriter {
     this.sentBoardings = sim.transit.state.boardings?.total ?? -1
   }
 
-  write(game: Game, buffer?: ArrayBuffer, district?: number) {
+  write(game: Game, buffer?: ArrayBuffer, district?: number | number[]) {
     const { sim } = game
     const changed: Car[] = [],
       removed: number[] = []
@@ -156,7 +156,10 @@ export class FrameWriter {
       entryHistory: history ? sim.entryHistory.frame(after) : undefined,
       commuteCounts: sim.commutes.counts,
       matchCounts: history ? matchActivity(sim) : undefined,
-      activeJourneys: district === undefined ? undefined : activeJourneys(sim, district),
+      journeysByEndpoint:
+        district === undefined
+          ? undefined
+          : journeysByEndpoint(sim, Array.isArray(district) ? district : [district]),
       roadDemand: history ? sim.roadDemand.last : undefined,
       roadMix: history ? sim.roadMix.last : undefined,
       laneStats: history ? sim.laneStats.last : undefined,
@@ -184,7 +187,8 @@ export function applyFrame(game: Game, frame: Frame) {
   const { sim } = game
   const { positions, links, growth, history } = frame
   if (frame.residents) sim.residents.restore(frame.residents, true)
-  game.activeJourneys = frame.activeJourneys
+  game.journeysByEndpoint = frame.journeysByEndpoint
+  game.activeJourneys = frame.journeysByEndpoint?.values().next().value
   sim.demand.calendar.attendance = frame.attendance
   sim.transit.display(frame.transit)
   displaySurvey(sim.transit.state, frame.observations, frame.reset)

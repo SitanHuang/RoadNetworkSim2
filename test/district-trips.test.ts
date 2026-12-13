@@ -227,3 +227,16 @@ test('district journeys include an ordinary road request waiting to enter, once'
   advance(sim, 10)
   assert.equal(activeJourneys(sim, 8).outbound.car, 1)
 })
+
+test('two floating endpoints share one frame and keep inbound and outbound counts separate', () => {
+  const game = new Game(corridor(), 0)
+  const view = Game.load(structuredClone(game.save()))
+  const writer = new FrameWriter(game)
+  game.sim.request({ ...request, vehicle: 'truck' })
+  applyFrame(view, structuredClone(writer.write(game, undefined, [8, 9, 8])))
+  assert.equal(view.journeysByEndpoint?.size, 2)
+  assert.equal(view.journeysByEndpoint?.get(8)?.outbound.truck, 1)
+  assert.equal(view.journeysByEndpoint?.get(9)?.inbound.truck, 1)
+  applyFrame(view, structuredClone(writer.write(game)))
+  assert.equal(view.journeysByEndpoint, undefined)
+})

@@ -14,6 +14,7 @@ export class Clock {
   private game: Game
   private sentRevision = 0
   private district?: number
+  private comparisons: number[] = []
   private watching?: number
   private settings = ''
   private pending = new Map<number, Pending>()
@@ -59,6 +60,13 @@ export class Clock {
   watchDistrict(id?: number) {
     if (this.district === id) return
     this.district = id
+    this.edited = true
+  }
+
+  watchComparisons(ids: number[]) {
+    if (ids.length === this.comparisons.length && ids.every((id, i) => id === this.comparisons[i]))
+      return
+    this.comparisons = ids
     this.edited = true
   }
 
@@ -127,7 +135,11 @@ export class Clock {
       this.send(
         {
           type: 'advance',
-          district: this.district,
+          district: !this.comparisons.length
+            ? this.district
+            : this.district === undefined
+              ? this.comparisons
+              : [this.district, ...this.comparisons],
           steps: delta ? Math.floor(this.elapsed / dt) : 0,
           buffer,
         },

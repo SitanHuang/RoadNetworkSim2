@@ -39,6 +39,7 @@ export class Game {
   development: DevelopmentSample[]
   city: City
   sim: Simulation
+  journeysByEndpoint?: Map<number, ReturnType<typeof activeJourneys>>
   activeJourneys?: ReturnType<typeof activeJourneys>
   policy = defaults()
   scale = 1

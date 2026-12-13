@@ -34,22 +34,34 @@ function eachJourney(
 }
 
 export function activeJourneys(sim: Simulation, id: number) {
-  const inbound = districtCounts(),
-    outbound = districtCounts()
+  return journeysByEndpoint(sim, [id]).get(id)!
+}
+
+function counts(id: number) {
+  return { id, inbound: districtCounts(), outbound: districtCounts() }
+}
+
+// A single pass covers the sidebar and every floating report, even when
+// both ends of a trip are visible or the same zone is open twice.
+export function journeysByEndpoint(sim: Simulation, ids: number[]) {
+  const rows = new Map<number, ReturnType<typeof counts>>()
+  for (const id of ids) rows.set(id, counts(id))
   function visit({ source, destination }: Endpoints, mode: DistrictMode) {
-    if (source === id) outbound[mode]++
-    if (destination === id) inbound[mode]++
+    const from = rows.get(source)
+    const to = rows.get(destination)
+    if (from) from.outbound[mode]++
+    if (to) to.inbound[mode]++
   }
   eachJourney(
     sim,
     (car) => visit(car, car.vehicle ?? 'car'),
     (w) => visit(w, 'walk'),
     (rider) => {
-      if (rider.source === id || rider.destination === id)
+      if (rows.has(rider.source) || rows.has(rider.destination))
         visit(rider, riderMode(rider, sim.transit.network))
     },
   )
-  return { id, inbound, outbound }
+  return rows
 }
 
 export function matchActivity(sim: Simulation) {

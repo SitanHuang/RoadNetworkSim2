@@ -16,7 +16,7 @@ export function districtModesPanel(game: Game, id: number, minutes: number) {
     String(minutes),
   )
   const history = minutes ? game.sim.districtTrips.totals(id, minutes) : undefined
-  const live = game.activeJourneys
+  const live = game.journeysByEndpoint?.get(id) ?? game.activeJourneys
   const data = history ?? (live?.id === id ? live : undefined)
   const title = history ? 'Completed journeys' : 'Journeys in progress'
   const header = `<h3>${title}</h3>${controls}`
