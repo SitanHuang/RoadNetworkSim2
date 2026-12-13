@@ -149,3 +149,147 @@ test('bookmarks retain the journal when a workplace is withdrawn and a new one o
   assert.equal(book.people.get(id)?.site, newOffice.id)
   assert.equal(book.people.get(id)?.history.length, 1)
 })
+
+function officePair() {
+  const city = corridor()
+  city.mobility = { availability: 100, taxiAccess: 0 }
+  city.zones[1].name = 'Harbour'
+  const near = {
+    ...city.zones[1],
+    id: 10,
+    name: 'Garden',
+    polygon: city.zones[1].polygon.map(({ x, y }) => ({ x: x - 800, y })),
+  }
+  city.zones.push(near)
+  return city
+}
+
+function firstDay(book: Residents, city: ReturnType<typeof corridor>) {
+  const [home, office] = city.zones
+  const p = book.assign(home, office, false, 'Work', 8 * hour)!
+  book.arrive(p.id, 'car', 8 * hour + 220)
+  assert.equal(book.assign(home, office, true, 'Work', 17 * hour)?.id, p.id)
+  book.arrive(p.id, 'car', 17 * hour + 215)
+  return book.people.get(p.id)!
+}
+
+test('a closed bridge leads to a reachable workplace and preserves the old job in the journal', () => {
+  const city = officePair()
+  const game = new Game(city, 8 * hour)
+  const book = game.sim.residents,
+    p = firstDay(book, city)
+  book.pins = [p.id]
+  game.edit((c) => {
+    c.roads.pop()
+  })
+  const [home, oldOffice, near] = game.city.zones
+  const next = book.assign(home, oldOffice, false, 'Work', day + 8 * hour)!
+  assert.equal(next.id, p.id)
+  assert.equal(next.site.id, near.id)
+  assert.equal(p.site, near.id)
+  assert.equal(p.changes?.at(-1)?.reason, 'disconnected')
+  assert.ok(residentDetails(game, p).includes('Harbour'))
+  assert.ok(residentDetails(game, p).includes('Garden'))
+  assert.ok(residentDirectory(game).includes('New workplace'))
+})
+
+test('a repeated commute can improve voluntarily while a small gain leaves the routine in place', () => {
+  const slow = officePair()
+  slow.zones[1].parkingSeconds = 3300
+  const fast = officePair()
+  const changed = (city: ReturnType<typeof corridor>) => {
+    const sim = new Simulation(city, 8 * hour, 3)
+    const book = sim.residents,
+      p = firstDay(book, city)
+    const [home, office] = city.zones
+    for (let i = 1; i <= 40; i++) {
+      const start = i * day + 8 * hour
+      const departure = book.assign(home, office, false, 'Work', start)!
+      if (departure.site.id !== office.id) return p.changes?.at(-1)
+      book.arrive(p.id, 'car', start + 300)
+      book.assign(home, office, true, 'Work', start + 9 * hour)
+      book.arrive(p.id, 'car', start + 9 * hour + 300)
+    }
+  }
+  assert.equal(changed(fast), undefined)
+  assert.equal(changed(slow)?.reason, 'access')
+})
+
+test('a new home after demolition is an existing occupied home and the journal is retained', () => {
+  const city = corridor(),
+    book = new Residents(city)
+  const p = firstDay(book, city)
+  book.pins = [p.id]
+  const previous = city.zones.shift()!
+  const next = { ...previous, id: 12, name: 'New home', occupied: 2 }
+  city.zones.push({ ...previous, id: 11, occupied: 0 }, next)
+  book.replace(city)
+  assert.equal(p.home, next.id)
+  assert.equal(p.at, next.id)
+  assert.equal(p.changes?.at(-1)?.reason, 'moved')
+  assert.equal(p.history.length, 2)
+  assert.equal(next.occupied, 2)
+})
+
+test('an overdue resident can use a nearby homebound slot without adding a trip', () => {
+  const city = corridor()
+  const [home, office] = city.zones
+  const second = { ...home, id: 15, polygon: home.polygon.map(({ x, y }) => ({ x: x + 150, y })) }
+  city.zones.push(second)
+  const book = new Residents(city)
+  const p = book.assign(home, office, false, 'Work', 8 * hour)!
+  book.arrive(p.id, 'car', 8 * hour + 300)
+  const request = book.assign(second, office, true, 'Work', 20 * hour)
+  assert.equal(request?.id, p.id)
+  assert.equal(request?.home.id, home.id)
+})
+
+test('a mature city keeps bookmarks and samples new streets once the directory is full', () => {
+  const city = corridor(),
+    office = city.zones[1]
+  const homes = Array.from({ length: 129 }, (_, i) => ({ ...city.zones[0], id: i + 20 }))
+  city.zones.push(...homes)
+  const book = new Residents(city)
+  for (let i = 0; i < 128; i++) {
+    const at = 300 * i
+    const p = book.assign(homes[i], office, false, 'Work', at)!
+    book.arrive(p.id, 'car', at + 96)
+  }
+  for (let i = 0; i < 128; i++) {
+    const at = 300 * i + 9 * hour
+    const p = book.assign(homes[i], office, true, 'Work', at)!
+    book.arrive(p.id, 'car', at + 90)
+  }
+  assert.equal(book.people.size, 128)
+  book.pins = [1]
+  book.retire(3 * day + 2 * hour)
+  assert.equal(book.people.has(1), true)
+  assert.equal(book.people.has(2), false)
+  assert.equal(book.people.size, 127)
+  const fresh = book.assign(homes[128], office, false, 'Work', 3 * day + 8 * hour)!
+  assert.equal(book.people.get(fresh.id)?.home, homes[128].id)
+  assert.equal(book.people.size, 128)
+})
+
+test('an overdue homebound journey keeps the same departure count and resumes with the correct address', () => {
+  const city = corridor(),
+    [home, office] = city.zones
+  const second = { ...home, id: 99, polygon: home.polygon.map(({ x, y }) => ({ x: x + 250, y })) }
+  city.zones.push(second)
+  home.occupied = 1
+  const d = new Demand(city, new Graph(city)),
+    book = new Residents(city)
+  const p = book.assign(home, office, false, 'Work', 6 * hour)!
+  book.arrive(p.id, 'car', 6 * hour + 120)
+  const resumed = new Residents(city)
+  resumed.restore(JSON.parse(JSON.stringify(book.save())))
+  const reference = d.generate(19 * hour, 600, 2, new Random(2026))
+  const actual = d.generate(19 * hour, 600, 2, new Random(2026), undefined, undefined, resumed)
+  assert.equal(actual.length, reference.length)
+  const index = actual.findIndex((t) => t.resident === p.id)
+  assert.ok(index >= 0)
+  assert.equal(reference[index].destination, 99)
+  assert.equal(actual[index].destination, home.id)
+  assert.equal(actual[index].source, office.id)
+  assert.equal(actual[index].purpose, reference[index].purpose)
+})

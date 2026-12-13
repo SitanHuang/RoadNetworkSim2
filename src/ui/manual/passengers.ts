@@ -7,9 +7,12 @@ export const passengers: Pages = {
     <h3>Follow a journey</h3>
     <p>Choose a name under <b>Travelling now</b> and click <b>Follow trip</b>. On transit trips the map follows the passenger through walks, waits and changes of vehicle. Drag the map to stop following. The resident’s name in the inspector leads back to the journal.</p>
     <p>Try a new footbridge or a direct line between home and work. Let another day run and return to the bookmark. If the route or mode changed, the last two visits appear together. Duration includes walking and waiting.</p>
+    <h3>Changes of address and workplace</h3>
+    <p>Bookmark a commuter before building an express link. At the next ordinary departure, their current destination is compared with up to four others. Faster access or more opportunities can attract a commuter over several days. If the old workplace shuts or becomes unreachable and an alternative is available, the change can happen on the next trip. A resident whose home disappears can move into another occupied block.</p>
+    <p>The directory flags recent changes under the name of the destination. Open the journal to see the previous address and the reason for the change. Estimated savings include waiting, parking and other travel costs. An individual trip can take longer than expected.</p>
     <h3>Sampling</h3>
     <p>Up to 128 residents have names and individual records. They come from ordinary departures for office work, shifts, shopping and leisure. Their journeys replace anonymous trips. No trips are added for bookmarks. Homes and usual destinations are retained across days, but a trip can be skipped if too few people leave the neighbourhood. During a fixed demand period new routines are suspended. Existing travellers finish their journeys.</p>
-    <p>The journal holds the most recent 16 journeys. Names can disappear from the directory after three days without a trip or the loss of a home. Bookmarked records are kept. A removed address appears as <b>Former zone</b>.</p>`,
+    <p>The journal holds the most recent 16 journeys. After three days, older entries in a full directory gradually give way to new residents. A name can also disappear if the home is lost or there has been no trip for three days. Bookmarked records are kept. A removed address appears as <b>Former zone</b>.</p>`,
   ],
   transfers: [
     'Transfers and interchanges',

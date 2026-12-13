@@ -4,6 +4,7 @@ import type { Editor } from '../editor.ts'
 import type { View } from '../view.ts'
 import { btn, clock, esc, head, row } from '../html.ts'
 import { selectPassenger } from '../../transit/editor.ts'
+import type { Change } from '../../residents/locations.ts'
 import type { Leg, Resident } from '../../residents/book.ts'
 import type { DistrictMode } from '../../core/district-trips.ts'
 
@@ -34,6 +35,46 @@ function minutes(leg: Leg) {
   return ((leg.end! - leg.start) / 60).toFixed(1) + ' min'
 }
 
+function eventTitle(person: Resident, change: Change) {
+  if (change.reason === 'moved') return 'New home'
+  return person.routine === 'Work' || person.routine === 'Shift'
+    ? 'New workplace'
+    : 'New destination'
+}
+
+function eventNote(change: Change) {
+  switch (change.reason) {
+    case 'moved':
+      return 'The old home was lost or vacated.'
+    case 'closed':
+      return 'The previous destination closed or changed use.'
+    case 'disconnected':
+      return 'No available route to the previous destination at departure.'
+    case 'access':
+      return 'The new route saves about ' + change.minutes + ' weighted min per trip.'
+  }
+}
+
+function recentChange(game: Game, p: Resident) {
+  const event = p.changes?.[0]
+  if (event && game.sim.time - event.time < 2 * 86400)
+    return eventTitle(p, event) + ' · ' + esc(event.after)
+  let last: Leg | undefined
+  for (let i = p.history.length - 1; i >= 0; i--) {
+    const entry = p.history[i]
+    if (entry.interrupted || entry.from !== p.home || entry.to !== p.site) continue
+    if (!last) {
+      if (game.sim.time - entry.start > 86400) return
+      last = entry
+    } else {
+      const previous = route(game, entry),
+        current = route(game, last)
+      if (current !== previous) return previous + ' → ' + current
+      return
+    }
+  }
+}
+
 export function residentDirectory(game: Game, zone?: number) {
   const book = game.sim.residents
   const people = [...book.people.values()].filter(
@@ -54,7 +95,8 @@ export function residentDirectory(game: Game, zone?: number) {
               : p.at === p.home
                 ? 'Home · ' + esc(place(game, p.home))
                 : esc(place(game, p.at))
-            return `<div class="row">${btn('residents/open/' + p.id, esc(p.name), 'ref')}<span class="ell">${label}</span></div>`
+            const change = recentChange(game, p)
+            return `<div class="row">${btn('residents/open/' + p.id, esc(p.name), 'ref')}<span class="ell">${label}${change ? '<br><small>' + change + '</small>' : ''}</span></div>`
           })
           .join('') +
         '</section>'
@@ -83,6 +125,16 @@ export function residentDetails(game: Game, p: Resident) {
     latest && previous && route(game, latest) !== route(game, previous)
       ? `<p>Last two trips to ${esc(place(game, p.site))} · ${route(game, previous)} (${minutes(previous)}) → ${route(game, latest)} (${minutes(latest)})</p>`
       : ''
+  const events = (p.changes ?? [])
+    .map((event) => {
+      const age = today - Math.floor(event.time / 86400)
+      const when = age === 0 ? 'Today' : age === 1 ? 'Yesterday' : age + ' days ago'
+      return (
+        row(eventTitle(p, event), when + ' · ' + clock(event.time)) +
+        `<p>${esc(event.before)} → ${esc(event.after)}<br>${eventNote(event)}</p>`
+      )
+    })
+    .join('')
   const lines = history
     .map((l) => {
       const age = today - Math.floor(l.start / 86400)
@@ -111,7 +163,7 @@ ${
         : '<p>Waiting to enter the network.</p>')
     : row('Now at', zoneLink(game, p.at))
 }
-${change}</section><section><h3>Recent journeys</h3>
+${change}</section>${events ? `<section><h3>Changes</h3>${events}</section>` : ''}<section><h3>Recent journeys</h3>
 ${lines ? `<table><thead><tr><th>Left</th><th>To · via</th><th>Duration</th></tr></thead><tbody>${lines}</tbody></table>` : '<p>The first journey is in progress.</p>'}</section>`
   )
 }

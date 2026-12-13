@@ -1,10 +1,10 @@
-import { chooseLocal, type LocalTravel } from '../mobility/choice.ts'
+import { chooseLocal, destinationCost, type LocalTravel } from '../mobility/choice.ts'
 import { parkedUntil } from '../mobility/model.ts'
 import { DrivewayForecast } from '../core/driveway-forecast.ts'
 import { releaseMinutes } from '../events/profile.ts'
 import { expireBoardings } from './boarding.ts'
 import { expireActivity } from './activity.ts'
-import type { City } from '../core/model.ts'
+import type { City, Zone } from '../core/model.ts'
 import { completeMarket } from '../region/history.ts'
 import { chooseConnection } from '../region/assignment.ts'
 import type { Demand, Trip, Random } from '../core/demand.ts'
@@ -85,6 +85,11 @@ export class TransitSystem {
   private reserve(rider: Rider, amount: number) {
     const stop = rider.legs[0].from
     this.occupied[stop] = (this.occupied[stop] ?? 0) + amount
+  }
+
+  destinationCost(local: LocalTravel, trip: Trip, home: Zone, site: Zone) {
+    this.network.refresh(trip.start)
+    return destinationCost(local, this.network, this.state, this.occupied, trip, home, site)
   }
 
   assign(

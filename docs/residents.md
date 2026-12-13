@@ -19,12 +19,54 @@ in the city. This allows for later shifts and shopping trips. The sample
 is intended for following people and is biased toward active neighbourhoods.
 Use citywide journey counts to estimate travel shares.
 
-A person can start one regular trip per day within 90 minutes of their
-initial departure time. A return requires an inbound request to the same
-home with the same purpose. The minimum stay is four hours for a shift or
-office visit and 15 minutes elsewhere. If a matching request never occurs,
-the person stays put. Shopping and leisure trips are also possible after
-returning home. Fixed demand and paired experiments bypass assignment.
+A person can start one regular trip per day. The departure window around
+the first day's time narrows with home population `n`. Its half-width
+is `90 × sqrt(100/n)` minutes, limited to 10–150 minutes. At homes with
+over 100 occupants, the minimum stay is 7½ hours for a work visit and
+45 minutes elsewhere. For smaller origins it is four hours and 15 minutes.
+Shopping and leisure trips are possible after returning home.
+
+A return normally requires a request to the same home with the same
+purpose. After ten hours away for work or three hours elsewhere, a
+[late return](../src/residents/returns.ts) can replace a trip to a
+neighbouring home. Matching starts within 1 km and expands by 500 m per
+hour to 5 km. The original time, purpose and direction are preserved,
+but the actual traveller's addresses and entrances are used. After an
+interrupted return the retry delay is 30 minutes. Without a matching
+request the person stays put. Fixed demand and paired experiments bypass
+assignment.
+
+## Destination changes
+
+[ActivitySim's work location model](https://activitysim.github.io/activitysim/v1.6.0/dev-guide/components/work_location_choice.html)
+uses sampled alternatives and a logsum across transport modes.
+[Research on commuting and relocation in urban China](https://www.sciencedirect.com/science/article/abs/pii/S0966692325000055)
+also examines the connection between commute time, job changes and moving
+home. The game borrows this distinction. The response rates here are
+accelerated assumptions for play and have no annual labour-market interpretation.
+
+On the next regular departure, the [destination search](../src/residents/locations.ts)
+compares the old site with the sampled trip's site and up to three
+additional sites of the same use. Each cost is evaluated at a representative
+entrance with the live route planner. With mode costs in seconds and
+`s = 270`, the combined cost is `−s log(sum(w × exp(−cost/s)))`.
+Taxi weight is the configured probability of availability. Other
+available modes have unit weight. The final site score is the combined cost
+minus `180 × log(1 + occupancy)` to account for the number of opportunities.
+
+Lower scores are preferred. The current site is kept unless travel cost
+also falls and the score improves by more than 300 seconds for jobs or
+90 seconds for other visits. For excess improvement `g`, the probability
+of changing is `0.18 × g/(g+900)` for work and `0.55 × g/(g+900)` otherwise.
+After a voluntary job change, three days must elapse before another.
+Closure or loss of all available modes bypasses the wait if a reachable
+alternative is found. A separate random stream is used for destination
+search so evaluations consume no additional departure draws.
+
+When a home is removed, rezoned or vacated, the sample member can be
+assigned to another occupied block nearby. Existing occupancy is preserved.
+The journal retains the last four changes of address or destination,
+including the names at the time of the change.
 
 ## Travel decisions
 
@@ -43,7 +85,9 @@ The final walk counts toward arrival. An interrupted trip remains in the
 journal and the resident retains the prior address. A new eligible
 destination can replace a vacant or rezoned workplace. Unbookmarked
 records are retired at the next hourly check after three inactive days
-or the loss of a home. A bookmark preserves the journal without inducing
+or loss of a home without replacement. In a full directory one unbookmarked
+resident at home can leave the sample every two hours once their record
+is at least three days old. A bookmark preserves the journal without inducing
 a departure.
 
 ## Persistence

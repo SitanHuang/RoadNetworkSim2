@@ -284,6 +284,13 @@ export class Demand {
     return { source, destination, origin, target, purpose, start, entry, exit }
   }
 
+  compareSite(home: Zone, site: Zone, purpose: string, time: number, resident: number) {
+    const rng = new Random(Math.imul(resident, 0x85ebca6b) ^ site.id)
+    const trip = this.trip({ home, site, weight: 1 }, false, purpose, time, rng)
+    trip.resident = resident
+    return trip
+  }
+
   forecast(time: number) {
     if (this.period !== Math.floor(time / 60)) this.update(time, this.demandMinute)
     return this.calendar
@@ -320,7 +327,9 @@ export class Demand {
         demandMinute === undefined && residents
           ? residents.assign(pair.home, pair.site, outbound, purpose, time)
           : undefined
-      const locations = assignment ? { ...pair, site: assignment.site } : pair
+      const locations = assignment
+        ? { ...pair, home: assignment.home, site: assignment.site }
+        : pair
       const trip = this.trip(locations, outbound, purpose, time, rng)
       if (assignment) trip.resident = assignment.id
       trips.push(trip)
