@@ -200,7 +200,7 @@ export class Search {
           (perception ? perceived(table.ids[k], perception) * weight : weight) +
           table.disruptions[k]
         const start = this.shortStart[k]
-        if (!start && cost >= q.cost[k]) continue
+        if (!start && !(cost < q.cost[k])) continue
         if (lane >= 0 || start) {
           const rows = this.links[row]?.connections.get(table.ids[k])
           let available = 0

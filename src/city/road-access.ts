@@ -13,7 +13,7 @@ function minimum(
   roots: Map<number, number> | undefined,
   root: number,
 ) {
-  if (value >= (times.get(id) ?? Infinity)) return
+  if (!(value < (times.get(id) ?? Infinity))) return
   times.set(id, value)
   roots?.set(id, root)
 }
@@ -32,7 +32,7 @@ function propagate(
   function relax(edge: Edge, after: number, root: number) {
     if (edge.forbidden & bits.car) return
     const cost = edge.seconds + congestion(edge) + edge.disruption + after
-    if (cost >= open.cost[edge.index]) return
+    if (!(cost < open.cost[edge.index])) return
     // A turn ban can change the best destination on one approach. Keep
     // its site index in the heap's parent slot until that approach settles.
     open.offer(edge.index, cost, 0, root)
@@ -107,7 +107,7 @@ export function roadAccess(city: City, sim: Simulation) {
       let best = Infinity
       for (const [gate, time] of connections.get(origin)!) {
         const cost = time + (times.get(gate) ?? Infinity)
-        if (cost >= best) continue
+        if (!(cost < best)) continue
         best = cost
         winners?.set(origin, ids![roots!.get(gate)!])
       }

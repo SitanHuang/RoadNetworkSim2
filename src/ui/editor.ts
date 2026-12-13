@@ -16,14 +16,14 @@ import { transitClick } from '../transit/ui.ts'
 import { buildRoad } from '../terrain/crossing.ts'
 import { terrainReadout, roadReadout } from '../terrain/ui.ts'
 import { editPolicy } from './policies.ts'
-import { area, at, center, distance, inside, length, project } from '../core/geometry.ts'
+import { area, at, center, distance, inside, length } from '../core/geometry.ts'
 import { classes } from '../core/model.ts'
 import type { Kind, Point, Road, Use } from '../core/model.ts'
 import { changeRoadLevel, moveNode, removeRoad, reverseRoad } from '../core/network.ts'
 import { setDensity, type Density } from '../city/density.ts'
 import { develops } from '../city/development.ts'
 import { densityHint } from './density.ts'
-import { develop, district, frontage } from '../city/growth.ts'
+import { develop, district, zoneStreetSide } from '../city/growth.ts'
 import { nameNew } from '../city/names.ts'
 import { corridorIds } from '../city/game.ts'
 import type { Game } from '../city/game.ts'
@@ -32,13 +32,6 @@ import { el, metres, notify, report } from './html.ts'
 
 export const field = (key: string) =>
   document.querySelector<HTMLInputElement>(`[data-field="${key}"]`)!
-function side(road: Road, p: Point) {
-  const snap = project(road.points, p)
-  const a = at(road.points, snap.along - 1),
-    b = at(road.points, snap.along + 1)
-  return (p.y - a.y) * (b.x - a.x) > (p.x - a.x) * (b.y - a.y) ? 1 : -1
-}
-
 function setStructure(
   road: Pick<Road, 'bridge' | 'tunnel'>,
   key: 'bridge' | 'tunnel',
@@ -279,11 +272,7 @@ export class Editor {
         } else if (hit?.type === 'road') {
           game.edit((c) => {
             const r = c.roads.find((r) => r.id === hit.id)!
-            const which = side(r, p)
-            c.zones = c.zones.filter(
-              (z) => z.frontage !== r.id || side(r, center(z.polygon)) !== which,
-            )
-            frontage(c, r, v.use, v.density, which)
+            zoneStreetSide(c, r, v.use, v.density, p)
           })
           v.dirty = true
         } else notify('Choose a side of a road.')

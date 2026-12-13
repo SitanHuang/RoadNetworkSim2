@@ -1,10 +1,11 @@
+import { slice } from '../core/network.ts'
 import { roadLevel } from '../core/model.ts'
 import { type Density, densities, densityPlan, frontagePlan, initialCapacity } from './density.ts'
 import type { City, Kind, Point, Road, Use, Zone } from '../core/model.ts'
 import { type Market, advanceZone, develops, growthBalance, workerShare } from './development.ts'
 import { nameDistrict } from './names.ts'
 import { uses } from '../core/model.ts'
-import { area, at, center, distance, inside, length } from '../core/geometry.ts'
+import { area, at, center, distance, inside, length, project } from '../core/geometry.ts'
 import { dryConnection } from '../terrain/model.ts'
 
 export { growthBalance, growthTarget } from './development.ts'
@@ -108,6 +109,24 @@ function createZone(city: City, polygon: Point[], use: Use, tier: Density) {
   return zone
 }
 
+function side(road: Road, p: Point) {
+  const snap = project(road.points, p)
+  const a = at(road.points, snap.along - 1),
+    b = at(road.points, snap.along + 1)
+  return (p.y - a.y) * (b.x - a.x) > (p.x - a.x) * (b.y - a.y) ? 1 : -1
+}
+
+export function zoneStreetSide(city: City, road: Road, use: Use, density: number, point: Point) {
+  const which = side(road, point)
+  city.zones = city.zones.filter((zone) => {
+    if (zone.frontage !== road.id) return true
+    // Strips start on the kerb side. On a bend their centre and far
+    // edge can both be closer to a different stretch of the street.
+    return side(road, zone.polygon[0]) !== which
+  })
+  return frontage(city, road, use, density, which)
+}
+
 export function frontage(city: City, road: Road, use: Use, density: number, side: 1 | -1): Zone {
   if (!local(road)) throw new Error('Choose a street or avenue at ground level.')
   const polygons = strips(city, road, density || 2, side, false)
@@ -201,22 +220,12 @@ function available(city: City, polygon: Point[], p: Point) {
   return true
 }
 
-function slice(points: Point[], from: number, to: number): Point[] {
-  const out = [at(points, from)]
-  let run = 0
-  for (let i = 1; i < points.length; i++) {
-    run += distance(points[i - 1], points[i])
-    if (run > from && run < to) out.push(points[i])
-  }
-  out.push(at(points, to))
-  return out
-}
-
 function offset(points: Point[], d: number): Point[] {
   return points.map((p, i) => {
     const a = points[Math.max(0, i - 1)],
       b = points[Math.min(points.length - 1, i + 1)]
     const len = distance(a, b)
+    if (!len) throw new Error('Split the street at the reversal before zoning its sides.')
     return { x: p.x - ((b.y - a.y) / len) * d, y: p.y + ((b.x - a.x) / len) * d }
   })
 }
