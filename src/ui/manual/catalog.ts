@@ -1,4 +1,5 @@
 import { btn } from '../html.ts'
+import { land } from './land.ts'
 import { city } from './city.ts'
 import { maps } from './maps.ts'
 import { passengers } from './passengers.ts'
@@ -56,6 +57,7 @@ export const pages: Pages = {
   ...examples,
   ...streets,
   ...city,
+  ...land,
   ...transit,
   ...passengers,
   ...maps,
@@ -65,7 +67,7 @@ export const groups: Record<string, string[]> = {
   Overview: ['index', 'start', 'examples', 'keys', 'controls', 'files'],
   'Streets and traffic': Object.keys(streets),
   'Public transport': [...Object.keys(transit), ...Object.keys(passengers)],
-  'City development': ['town', 'districts', 'growth', 'gateways', 'region', 'events'],
+  'City development': ['town', 'districts', 'growth', 'land', 'gateways', 'region', 'events'],
   Maps: ['maps', 'world', 'trace'],
   Analysis: ['stats', 'access', 'split', 'comparison', 'demand', 'vehicles', 'models'],
 }
@@ -82,10 +84,11 @@ export const related: Record<string, string[]> = {
   restrictions: ['route', 'events', 'schedule'],
   traffic: ['junctions', 'route', 'stats'],
   route: ['traffic', 'vehicles', 'walk'],
-  districts: ['town', 'growth', 'stats'],
+  districts: ['town', 'growth', 'land', 'stats'],
   town: ['districts', 'growth', 'demand', 'gateways', 'parking'],
   access: ['growth', 'schedule', 'walk', 'route'],
-  growth: ['town', 'districts', 'stats', 'models'],
+  growth: ['land', 'town', 'districts', 'stats', 'models'],
+  land: ['growth', 'districts', 'comparison', 'access'],
   gateways: ['region', 'town', 'events', 'interchanges'],
   region: ['gateways', 'growth', 'lines', 'riders'],
   events: ['gateways', 'restrictions', 'examples'],

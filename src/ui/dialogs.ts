@@ -55,6 +55,7 @@ export function citySettings(game: Game, v: View) {
     ${select('mode', 'Development', policy.mode, { access: 'Access and jobs', planned: 'Planned growth', fixed: 'Hold occupancy', budget: 'Access with budget' })}
     ${input('pace', 'Development pace', policy.pace, 'min="0" max="48" step=".1"')}
     ${input('densify', 'Allow denser development', !!policy.densify)}
+    ${policy.mode === 'access' || policy.mode === 'budget' ? input('competition', 'Compete for locations', policy.competition !== false) : ''}
     ${marketSettings(game)}
     ${input('scale', 'Trip multiplier', game.scale, 'min="0" max="8" step=".1"')}
     ${input('holdDemand', 'Hold demand time', policy.demandMinute !== undefined)}
@@ -78,7 +79,7 @@ export function citySettings(game: Game, v: View) {
     }
   </section>${mobilitySettings(game)}<section><h3>Map</h3>${select('theme', 'Appearance', document.documentElement.dataset.theme ?? 'light', { light: 'Light', dark: 'Dark' })}${select('sensitivity', 'Zoom sensitivity', controls.sensitivity, { 0.6: 'Fine', 1: 'Standard', 1.6: 'Fast', 2.3: 'Very fast' })}
     ${select('momentum', 'Pan momentum', controls.momentum, { 0: 'None', 0.5: 'Low', 1: 'Standard', 1.6: 'High' })}
-    ${input('labels', 'Names', v.labels)}${input('vehicles', 'Traffic overlay', v.vehicles)}${select('detail', 'Traffic detail', v.detail, { auto: 'By scale', individual: 'Individual vehicles', roads: 'Queues only' })}${input('nodes', 'Junction markers', v.nodes)}${input('lots', 'Occupied lots', v.lots)}${input('lanesVisible', 'Emphasise lanes', v.lanesVisible)}
+    ${input('labels', 'Names', v.labels)}${input('vehicles', 'Traffic overlay', v.vehicles)}${select('detail', 'Traffic detail', v.detail, { auto: 'By scale', individual: 'Individual vehicles', roads: 'Queues only' })}${input('nodes', 'Junction markers', v.nodes)}${input('lots', 'Buildings and lots', v.lots)}${input('lanesVisible', 'Emphasise lanes', v.lanesVisible)}
     ${row('Road length', (city.roads.reduce((sum, r) => sum + length(r.points), 0) / 1000).toFixed(2) + ' km')}
     ${row('Replacement cost', num(value(city)) + ' cr')}
     ${row('Junctions and ends', num(city.nodes.length))}

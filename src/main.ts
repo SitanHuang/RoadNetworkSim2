@@ -1,3 +1,4 @@
+import { sitePanel } from './ui/land/inspector.ts'
 import { walkStudyAction } from './transit/access-panel.ts'
 import { updateTimelinePanel } from './ui/roads/timeline-panel.ts'
 import { setTimeline } from './ui/map/timeline.ts'
@@ -143,6 +144,15 @@ function render() {
   update()
 }
 
+// A paused inspection can refresh several times without a new reading.
+// Keep its buttons and text selection in place until the report changes.
+const reports = new WeakMap<HTMLElement, string>()
+function updateReport(container: HTMLElement, content: string) {
+  if (reports.get(container) === content) return
+  container.innerHTML = content
+  reports.set(container, content)
+}
+
 function update() {
   displayClock(game)
   const home = v.tool === 'inspect' && !v.selection
@@ -158,10 +168,11 @@ function update() {
     }
   } else if (home && v.layer === 'growth') {
     const root = el('panel')
-    const stamp = game.development.at(-1)!.time
+    const stamp = [game.development.at(-1)!.time, game.land.at, game.land.market].join('/')
     if (
       !root.firstElementChild ||
-      (root.dataset.sample !== String(stamp) && !root.querySelector('button:hover, svg:hover'))
+      (root.dataset.sample !== String(stamp) &&
+        !root.querySelector('button:hover, svg:hover,select:focus'))
     ) {
       root.innerHTML = developmentOverview(game, v.growthMetric)
       root.dataset.sample = String(stamp)
@@ -174,10 +185,13 @@ function update() {
     !el('detail').querySelector(
       'button:not([data-action^="roadstats/"],[data-action^="road-window/"],[data-action^="district-window/"]):hover, .road-chart:hover, .entry-plot:hover',
     )
-  )
-    el('detail').innerHTML = detail(game, v.selection, v)
+  ) {
+    updateReport(el('detail'), detail(game, v.selection, v))
+  }
   if (v.selection?.type === 'zone' && el('detail')) {
     const zone = game.city.zones.find((z) => z.id === v.selection!.id)!
+    const site = el('site-study')
+    if (site) updateReport(site, sitePanel(game, zone))
     const capacity = field('capacity')
     const occupied = field('occupied')
     const parking = field('parkingSpaces')
@@ -234,7 +248,12 @@ function load(next: Game, camera?: Save['camera']) {
   runtime?.dispose()
   game = next
   recordRoadStats(game)
+  let readings = game.land.readings
   runtime = new Clock(game, report, () => {
+    if (readings !== game.land.readings) {
+      readings = game.land.readings
+      v.dirty = true
+    }
     recordRoadStats(game)
     el('clock').dataset.tick = String(game.sim.tick)
     if (playback.paused) update()
@@ -296,7 +315,7 @@ function syncRoadPeriod() {
   if (!v.mapMinutes) return
   v.roadMinutes = v.mapMinutes
   if ((v.selection?.type === 'road' || v.selection?.type === 'node') && el('detail'))
-    el('detail').innerHTML = detail(game, v.selection, v)
+    updateReport(el('detail'), detail(game, v.selection, v))
 }
 
 function layer(key: typeof v.layer) {
@@ -306,7 +325,7 @@ function layer(key: typeof v.layer) {
   v.layer = key
   if (key === 'mobility' && (v.selection || v.tool !== 'inspect')) return editor.tool('inspect')
   syncRoadPeriod()
-  if (key === 'growth' && v.tool === 'inspect' && v.selection) return editor.tool('inspect')
+  if (key === 'growth' && (v.tool !== 'inspect' || v.selection)) return editor.tool('inspect')
   v.dirty = true
   render()
 }
@@ -389,6 +408,10 @@ async function action(command: string) {
       break
     case 'inspect':
       editor.tool('inspect')
+      break
+    case 'land-map':
+      v.growthMetric = arg as typeof v.growthMetric
+      layer('growth')
       break
     case 'growth-metric':
       v.growthMetric = arg as typeof v.growthMetric
@@ -599,7 +622,7 @@ async function action(command: string) {
     case 'district-window':
       v.districtMinutes = id
       runtime.watchDistrict(id ? undefined : districtId(game, v.selection))
-      el('detail').innerHTML = detail(game, v.selection!, v)
+      updateReport(el('detail'), detail(game, v.selection!, v))
       break
     case 'od-view':
     case 'od-mode':
@@ -608,13 +631,13 @@ async function action(command: string) {
     case 'od-back':
       demandAction(game, v, key, arg, context, period)
       if (key === 'od-pair') render()
-      else el('detail').innerHTML = detail(game, v.selection!, v)
+      else updateReport(el('detail'), detail(game, v.selection!, v))
       break
     case 'road-window':
     case 'roadstats':
       if (key === 'road-window') setRoadPeriod(id)
       else setRoadStats(v, arg)
-      el('detail').innerHTML = detail(game, v.selection!, v)
+      updateReport(el('detail'), detail(game, v.selection!, v))
       break
     case 'intent':
       clearDemandMap(v)
@@ -840,6 +863,10 @@ async function change(target: HTMLInputElement) {
       : target.type === 'number'
         ? Number(target.value)
         : target.value
+  if (key === 'landMetric') {
+    if (value) await action('growth-metric/' + value)
+    return
+  }
   if (key === 'trend') {
     trend = Number(value)
     updateOverview(el('panel'), game, trend, true)
@@ -869,7 +896,7 @@ async function change(target: HTMLInputElement) {
     applySetting(game, v, key, value)
     if (v.layer === 'growth') v.dirty = true
     const preview = document.getElementById('market-preview')
-    if (preview && ['market', 'pace', 'densify', 'boundary'].includes(key))
+    if (preview && ['market', 'pace', 'densify', 'boundary', 'competition'].includes(key))
       preview.innerHTML = marketPreview(game)
     if (key === 'mode' || key === 'holdDemand' || key === 'mobility/enabled') await action('city')
     if (key === 'holdDemand' || key === 'demandTime') displayClock(game)

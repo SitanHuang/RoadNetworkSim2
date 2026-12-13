@@ -44,7 +44,9 @@ export class View {
   y = 0
   dirty = true
   layer: keyof typeof layers = 'network'
-  growthMetric: import('../city/growth-report.ts').GrowthMetric = 'forecast'
+  growthMetric:
+    import('../city/growth-report.ts').GrowthMetric | import('./land/maps.ts').LandMetric =
+    'forecast'
   mobilityMetric: import('./mobility/overview.ts').MobilityMetric = 'parking'
   roadEdit?: import('./roads/road-draft.ts').RoadDraft
   laneEdit?: import('../junctions/lane-editor.ts').LaneDraft

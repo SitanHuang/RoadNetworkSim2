@@ -1,5 +1,6 @@
 import { editing } from '../transit/editor.ts'
 import { btn, el, icon } from './html.ts'
+import { isLandMetric } from './land/maps.ts'
 import { tools, layers } from './view.ts'
 import type { Tool } from './view.ts'
 import type { Editor } from './editor.ts'
@@ -121,7 +122,7 @@ function helpTopic(editor: Editor) {
       return { node: 'junctions', road: 'traffic', car: 'vehicles', zone: 'town', walker: 'walk' }[
         selection.type
       ]
-    if (layer === 'growth') return 'growth'
+    if (layer === 'growth') return isLandMetric(editor.v.growthMetric) ? 'land' : 'growth'
     if (layer === 'zones') return 'town'
     if (layer !== 'network') return 'stats'
     return 'index'

@@ -1583,3 +1583,24 @@ input[type='color'] {
 #market-preview {
   margin: 6px 0 10px;
 }
+
+.growth-overview .tabs + .tabs {
+  margin: 4px 0 7px;
+}
+.site-scores button.ref {
+  white-space: nowrap;
+  overflow-wrap: normal;
+  min-width: max-content;
+}
+.site-scores td:nth-child(2) {
+  width: 100%;
+}
+.site-scale {
+  height: 7px;
+  background: var(--line);
+}
+.site-scale i {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}

@@ -4,6 +4,7 @@ import { uses, type Use } from '../../core/model.ts'
 import { validateDistrict } from '../../districts/model.ts'
 import { districtReport } from '../../districts/report.ts'
 import { btn, clock, esc, head, input, num, row, select, tabs } from '../html.ts'
+import { districtStudy } from '../land/inspector.ts'
 import { modeTable } from '../mode-table.ts'
 import type { View } from '../view.ts'
 import { selectedDistrict, type Boundary } from './editor.ts'
@@ -86,7 +87,7 @@ function places(
   return `<details data-group="${key}"><summary>${title} · ${num(list.length)}</summary>${links.join('')}</details>`
 }
 
-function breakdown(r: Report, period: number) {
+function breakdown(game: Game, id: number, r: Report, period: number) {
   const rows = (Object.keys(uses) as Use[])
     .map((use) => {
       const group = r.byUse[use]
@@ -106,7 +107,7 @@ function breakdown(r: Report, period: number) {
     ])}
     ${row('Transit share', share)}
     <p>${length ? length + ' min through ' + clock(r.until) + '. ' : 'Counts start with the next minute. '}Each trip counts once at arrival under the boundary in effect then. Transit includes mixed trips.</p>
-    </section><section><h3>Land use</h3>
+    </section>${districtStudy(game, id, r.zones)}<section><h3>Land use</h3>
     ${rows ? '<table><thead><tr><th>Use</th><th>Zones</th><th>In use</th><th>Capacity</th></tr></thead><tbody>' + rows + '</tbody></table>' : '<p>No zone has its centroid inside this boundary.</p>'}
     </section><section><h3>Public transport</h3>
     ${row('Boardings · ' + length + ' min', num(r.boardings))}
@@ -128,11 +129,11 @@ function list(game: Game, period: number) {
 export function updateDistricts(game: Game, v: View) {
   const panel = document.getElementById('district-report')
   if (!panel || panel.querySelector('[data-action^="district-id/"]:hover, :focus-visible')) return
-  const stamp = String(game.sim.districtTrips.closedAt)
+  const stamp = [game.sim.districtTrips.closedAt, game.land.at, game.land.market].join('/')
   if (panel.dataset.stamp === stamp) return
   const d = selectedDistrict(game.city, v)
   panel.innerHTML = d
-    ? breakdown(districtReport(game, d, v.districtPeriod), v.districtPeriod)
+    ? breakdown(game, d.id, districtReport(game, d, v.districtPeriod), v.districtPeriod)
     : list(game, v.districtPeriod)
   panel.dataset.stamp = stamp
 }

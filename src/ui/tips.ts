@@ -54,7 +54,11 @@ const fields: Record<string, string> = {
   detail:
     'By scale shows queues and a sample of moving traffic at city scale. Zoom in for individual vehicles.',
   nodes: 'Mark junctions and road ends so you can see where roads connect.',
-  lots: 'Show occupied properties along road frontages.',
+  lots: 'Show occupied roofs, vacant outlines and special buildings on the network map.',
+  competition:
+    'Allow homes and employers to compete for locations. Vacant buildings can close and reopen. Clear to use only access and the balance of jobs and workers.',
+  landMetric:
+    'Choose a measure of development, transport access or environmental impact to map and rank.',
   lanesVisible:
     'Emphasise separate traffic lanes on the map. Change lane counts in the road inspector.',
   query: 'Find roads, zones and districts by any part of their name.',

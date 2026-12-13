@@ -1,8 +1,17 @@
+import { trend as chart } from './land/trend.ts'
+import {
+  landControls,
+  landMaps,
+  landOverview,
+  landSurvey,
+  isLandMetric,
+  type LandMetric,
+} from './land/maps.ts'
 import { marketName } from './market.ts'
 import { developmentReport, growthBand, type GrowthMetric } from '../city/growth-report.ts'
 import type { Game, DevelopmentSample } from '../city/game.ts'
 import { uses } from '../core/model.ts'
-import { btn, clock, esc, num, row, tabs } from './html.ts'
+import { btn, esc, num, row, tabs } from './html.ts'
 import { signed } from './growth.ts'
 
 type ZoneReport = ReturnType<typeof developmentReport>['districts'][number]
@@ -49,6 +58,9 @@ function current(game: Game) {
   const { mode, market, pace, densify, balance } = game.policy
   const key = [
     game.revision,
+    game.land.at,
+    game.land.market,
+    game.policy.competition,
     game.development.at(-1)!.time,
     mode,
     market,
@@ -65,7 +77,8 @@ function current(game: Game) {
   return saved
 }
 
-export function growthPaint(game: Game, metric: GrowthMetric) {
+export function growthPaint(game: Game, metric: GrowthMetric | LandMetric) {
+  if (isLandMetric(metric)) return landSurvey(game, metric).paint
   const { districts } = current(game).report
   return new Map(districts.map((d) => [d.zone.id, growthColours[metric][growthBand(d, metric)][0]]))
 }
@@ -94,6 +107,9 @@ function value(d: ZoneReport, metric: GrowthMetric) {
     debt: 'Debt',
     disabled: 'Off',
     locked: 'Locked',
+    abandoned: 'Abandoned',
+    restoring: 'Reopening',
+    competition: 'Competition',
     paused: 'Paused',
     held: 'District hold',
   }[d.plan.status]
@@ -108,11 +124,14 @@ function rank(d: ZoneReport, metric: GrowthMetric) {
     case 'density':
       return d.density
     case 'construction':
-      return d.plan.status === 'building' ? 100 + d.progress : d.progress
+      return d.plan.status === 'building' || d.plan.status === 'restoring'
+        ? 100 + d.progress
+        : d.progress
   }
 }
 
-export function growthHint(game: Game, id: number, metric: GrowthMetric) {
+export function growthHint(game: Game, id: number, metric: GrowthMetric | LandMetric) {
+  if (isLandMetric(metric)) return landSurvey(game, metric).hints.get(id) ?? ''
   const district = current(game).byId.get(id)
   if (!district) return ''
   const { zone } = district
@@ -130,41 +149,20 @@ export function growthHint(game: Game, id: number, metric: GrowthMetric) {
 }
 
 function series(samples: DevelopmentSample[], key: 'residents' | 'jobs') {
-  const title = key === 'jobs' ? 'Jobs' : 'Residents'
-  const first = samples[0],
-    last = samples.at(-1)!
-  const values = samples.map((d) => d[key])
-  const max = Math.max(...values),
-    min = Math.min(...values)
-  const x = (time: number) => 62 + (244 * (time - first.time)) / (last.time - first.time)
-  const points = samples.map(
-    (d) =>
-      x(d.time).toFixed(1) +
-      ',' +
-      (min === max ? 29 : 51 - (44 * (d[key] - min)) / (max - min)).toFixed(1),
+  return chart(
+    key === 'jobs' ? 'Jobs' : 'Residents',
+    samples.map((s) => ({ time: s.time, value: s[key] })),
+    key === 'jobs' ? '#ba7735' : 'var(--accent)',
   )
-  const targets = samples.map((d, i) => {
-    const start = i ? (x(samples[i - 1].time) + x(d.time)) / 2 : 62
-    const end = i + 1 < samples.length ? (x(samples[i + 1].time) + x(d.time)) / 2 : 306
-    return `<rect x="${start}" width="${end - start}" y="0" height="56"><title>${clock(d.time)} · ${num(d[key])} ${title.toLowerCase()}</title></rect>`
-  })
-  const axis =
-    min === max
-      ? `<text x="56" y="32">${num(min)}</text>`
-      : `<text x="56" y="11">${num(max)}</text><text x="56" y="54">${num(min)}</text>`
-  return `<div class="growth-trend">${row(title, signed(last[key] - first[key]) + ' · ' + clock(first.time) + '–' + clock(last.time))}
-    <svg viewBox="0 0 316 59" role="img" aria-label="${title}, ${num(first[key])} to ${num(last[key])}">
-      ${axis}<path stroke="var(--line)" d="M62 7H306M62 29H306M62 51H306M62 7V51M184 7V51M306 7V51"/>
-      <polyline fill="none" stroke="${key === 'jobs' ? '#ba7735' : 'var(--accent)'}" stroke-width="1.6" points="${points.join(' ')}"/>
-      ${targets.join('')}
-    </svg></div>`
 }
 
-export function developmentOverview(game: Game, metric: GrowthMetric) {
+export function developmentOverview(game: Game, metric: GrowthMetric | LandMetric) {
+  const header = `<div class="head"><h1>Development</h1>${btn('city', 'City settings', 'ref')}</div>
+    <section>${tabs('growth-metric', labels, metric)}${landControls(metric)}<p>${isLandMetric(metric) ? landMaps[metric][1] : details[metric]}</p></section>`
+  if (isLandMetric(metric))
+    return '<div class="growth-overview">' + header + landOverview(game, metric) + '</div>'
   const { districts, residents, jobs, building, workers } = current(game).report
   const balance = Math.round(jobs.count - workers)
-  const header = `<div class="head"><h1>Development</h1>${btn('city', 'City settings', 'ref')}</div>
-    <section>${tabs('growth-metric', labels, metric)}<p>${details[metric]}</p></section>`
   if (!districts.length)
     return (
       header + '<section>Build streets and assign housing or workplaces to see growth.</section>'

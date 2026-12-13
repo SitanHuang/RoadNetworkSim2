@@ -216,6 +216,7 @@ export function panel(game: Game, v: View) {
       ${numeric('parkingSeconds', 'Parking penalty (s)', z.parkingSeconds ?? (z.use === 'airport' ? 420 : 210), 0, 7200)}</section>
       ${districtControls(game, z)}
       <section id="detail">${detail(game, hit, v)}</section>
+      ${develops(z.use) ? '<section id="site-study"></section>' : ''}
       ${intentPanel(game, v)}
       ${policyPanel(z)}
       <section><div class="buttons">${z.use !== 'housing' ? btn('events/' + z.id, 'Create event') : ''}${remove}</div></section>`
