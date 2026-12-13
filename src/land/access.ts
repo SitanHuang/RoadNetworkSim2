@@ -7,6 +7,8 @@ import { driving } from './driving.ts'
 import { surroundings } from './surroundings.ts'
 
 export interface LandAccess {
+  gateway?: number
+  freightOrigin?: number
   jobs: number
   workers: number
   customers: number
@@ -94,6 +96,7 @@ export function landAccess(city: City, sim: Simulation, quick = false): Map<numb
     workers45: 0,
     services: 0,
     retail: 0,
+    ...roads.exportRoute(z),
     freight: decay(roads.freight(z)),
     noise: local.noise[i],
     severance: local.severance[i],

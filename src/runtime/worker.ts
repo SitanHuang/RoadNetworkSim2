@@ -84,7 +84,12 @@ self.onmessage = ({ data }: MessageEvent<Request>) => {
       const { policy, events, name, scale } = data.settings
       game.sim.transit.watch(data.settings.transitWatch)
       game.sim.conditions = data.settings.conditions
+      const changed =
+        game.policy.economy !== policy.economy ||
+        game.policy.mode !== policy.mode ||
+        game.policy.pace !== policy.pace
       game.policy = policy
+      if (changed) game.updateMarkets()
       game.scale = scale
       game.city.name = name
       game.sim.demand.events = events

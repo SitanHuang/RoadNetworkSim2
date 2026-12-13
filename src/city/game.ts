@@ -1,3 +1,4 @@
+import { compete } from '../economy/enterprise.ts'
 import { LandBook } from '../land/history.ts'
 import { exportRoadHistory, importRoadHistory } from './road-history.ts'
 import { copyDevelopment, growthBalance } from './development.ts'
@@ -106,7 +107,21 @@ export class Game {
   }
 
   measureLand() {
+    const before = this.land.readings
     this.land.measure(this)
+    if (before !== this.land.readings) this.updateMarkets()
+  }
+
+  updateMarkets() {
+    this.sim.demand.external.freight.invalidate()
+    if (
+      this.policy.economy !== false &&
+      this.policy.mode !== 'planned' &&
+      this.policy.mode !== 'fixed' &&
+      this.policy.pace
+    )
+      compete(this.city, this.land.readings, this.land.at)
+    else for (const zone of this.city.zones) delete zone.enterprise
   }
 
   step() {

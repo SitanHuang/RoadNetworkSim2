@@ -11,6 +11,7 @@ import { stroke, dot, ink, type Context, type Overlays } from './drawing.ts'
 import { visibleZone } from './zones.ts'
 import { drawZoneAccess } from './network.ts'
 import { drawDistricts } from '../districts/overlay.ts'
+import { shipments } from '../../economy/enterprise.ts'
 import { buildingProfile, projectLabel } from './buildings.ts'
 
 type Reserve = (point: Point, w: number, h: number) => boolean
@@ -98,7 +99,10 @@ function drawZoneLabels(
         ? v.layer === 'growth' || v.layer === 'mobility'
           ? (readings?.get(zone.id) ?? uses[zone.use])
           : zoneLabel(city, zone)
-        : project
+        : project ||
+          (size > 90 && v.layer === 'network' && shipments(zone) > 0
+            ? Math.ceil(shipments(zone) * game.scale) + ' loads/day'
+            : '')
     const tw = Math.max(
       subtitle.length * 5.3,
       text.length * (/[^\x00-\x7F]/.test(text) ? 11 : 6.65),

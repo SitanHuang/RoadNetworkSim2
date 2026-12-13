@@ -1,3 +1,4 @@
+import { shipments } from '../../economy/enterprise.ts'
 import { placesPerHectare } from '../../city/density.ts'
 import { phaseSeconds } from '../../city/development.ts'
 import { area } from '../../core/geometry.ts'
@@ -11,6 +12,7 @@ export function buildingProfile(zone: Zone) {
   const floors = zone.floorRatio ?? 1
   const fill = Math.min(1, zone.occupied / zone.capacity)
   return {
+    loading: Math.min(1, shipments(zone) / Math.max(1, zone.capacity / 12)),
     fill,
     coverage: Math.min(1, fill * floors),
     scale: Math.min(1, 0.56 + Math.log2(1 + relative / floors) * 0.14),

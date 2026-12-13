@@ -86,25 +86,35 @@ export class FrameWriter {
     const land = this.land === game.land.readings ? undefined : game.land.save(this.landThrough)
     if (land) this.landThrough = game.land.at
     this.land = game.land.readings
-    const growth = due(750)
-      ? {
-          access: game.access,
-          connections: game.connections,
-          balance: game.policy.balance,
-          development: game.development,
-          districts: game.city.zones.map(
-            ({ occupied, capacity, construction, floorRatio, vacancyTime, abandoned }) => ({
-              abandoned,
-              vacancyTime,
-              occupied,
-              capacity,
-              construction,
-              floorRatio,
-            }),
-          ),
-          events: sim.demand.events,
-        }
-      : undefined
+    const growth =
+      land || due(750)
+        ? {
+            access: game.access,
+            connections: game.connections,
+            balance: game.policy.balance,
+            development: game.development,
+            districts: game.city.zones.map(
+              ({
+                occupied,
+                capacity,
+                construction,
+                floorRatio,
+                vacancyTime,
+                abandoned,
+                enterprise,
+              }) => ({
+                enterprise,
+                abandoned,
+                vacancyTime,
+                occupied,
+                capacity,
+                construction,
+                floorRatio,
+              }),
+            ),
+            events: sim.demand.events,
+          }
+        : undefined
     const resetHistory = this.lastHistoryTick < 0
     const after = this.lastHistoryTick * dt
     const history = due(150) ? sim.history.frame(after) : undefined

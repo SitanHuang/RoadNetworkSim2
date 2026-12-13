@@ -16,7 +16,9 @@ test('all land maps have a reading, legend and ranked link to a zone without exp
     assert.doesNotMatch(html, /NaN|Infinity|<script>/)
     assert.match(html, /zone-id\//)
     assert.ok(growthPaint(game, metric).size > 0)
-    assert.ok(growthHint(game, city.zones[0].id, metric))
+    const workplace = metric === 'orders' || metric === 'productivity'
+    assert.ok(growthHint(game, city.zones[workplace ? 1 : 0].id, metric))
+    if (workplace) assert.ok(!growthPaint(game, metric).has(city.zones[0].id))
   }
   const site = sitePanel(game, city.zones[0])
   assert.match(site, /Employment/)

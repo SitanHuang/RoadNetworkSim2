@@ -53,6 +53,13 @@ const home: Pages = {
 
 export const pages: Pages = {
   ...home,
+  enterprise: [
+    'Regional competition and productivity',
+    `<p>Under City, leave Regional competition on and choose access-based development. Open Growth → Orders to find outside business. Click an industrial zone and follow its export route to a gateway. A factory without a truck route has only local orders.</p>
+  <h3>Delivery reliability</h3><p>Try a bypass near a congested factory. Every 15 minutes and after network edits the cheapest legal truck route is measured. A route with large swings in cost loses orders even when its average is good. The delivery estimate includes junction costs and local access. A two-hour moving average and one standard deviation enter the bid. Switching to another gateway starts a fresh series.</p>
+  <h3>Customers and jobs</h3><p>Factories compete for a share of each gateway’s business. Shops and offices compete across the region. Outside producers can also win orders. The productivity map compares output per worker with a site near 4,900 accessible jobs. Jobs count less with increasing travel time. Offices benefit most from proximity to other firms.</p>
+  <h3>Local effects</h3><p>Orders are measured in days of a typical worker’s output per day. Winning orders raises demand for jobs and can lead to expansion. Vacancies appear gradually after losses. One export truck is requested per four workdays, before the trip multiplier. Each marked factory loading bay represents part of this volume. The site report gives a daily rate, not a count of completed deliveries.</p>`,
+  ],
   ...reference,
   ...examples,
   ...streets,
@@ -67,7 +74,16 @@ export const groups: Record<string, string[]> = {
   Overview: ['index', 'start', 'examples', 'keys', 'controls', 'files'],
   'Streets and traffic': Object.keys(streets),
   'Public transport': [...Object.keys(transit), ...Object.keys(passengers)],
-  'City development': ['town', 'districts', 'growth', 'land', 'gateways', 'region', 'events'],
+  'City development': [
+    'town',
+    'districts',
+    'growth',
+    'land',
+    'enterprise',
+    'gateways',
+    'region',
+    'events',
+  ],
   Maps: ['maps', 'world', 'trace'],
   Analysis: ['stats', 'access', 'split', 'comparison', 'demand', 'vehicles', 'models'],
 }

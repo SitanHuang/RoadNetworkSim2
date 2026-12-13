@@ -1,3 +1,4 @@
+import { firmReport } from '../enterprise.ts'
 import type { Game } from '../../city/game.ts'
 import { develops, phaseSeconds } from '../../city/development.ts'
 import { uses, type Zone } from '../../core/model.ts'
@@ -40,7 +41,7 @@ export function sitePanel(game: Game, z: Zone) {
     : z.vacancyTime
       ? 'Low demand · ' + (z.vacancyTime / phaseSeconds).toFixed(1) + ' d'
       : ''
-  return `<h3 class="journey">Land study · ${clock(game.land.at)}</h3>
+  return `${firmReport(game, z)}<h3 class="journey">Land study · ${clock(game.land.at)}</h3>
  ${row(link('value', 'Land value'), r.value.toFixed(1) + ' · city 100')}${delta}
  ${row(link('pressure', 'Pressure'), percent(r.pressure))}
  ${row(link('vacancy', 'Vacancy'), percent(1 - z.occupied / z.capacity))}

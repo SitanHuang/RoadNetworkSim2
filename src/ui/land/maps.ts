@@ -1,3 +1,5 @@
+import { business } from '../../economy/enterprise.ts'
+import { tradeOverview } from '../enterprise.ts'
 import type { Game } from '../../city/game.ts'
 import { develops } from '../../city/development.ts'
 import { area } from '../../core/geometry.ts'
@@ -16,6 +18,21 @@ const index = { cuts: [10, 25, 50, 75], colors: harm }
 const counts = { cuts: [], colors: amount }
 type Definition = [string, string, Scale, (r: LandReading, z: Zone, g: Game) => number | undefined]
 export const landMaps = {
+  orders: [
+    'Regional orders',
+    'Daily orders from outside buyers, measured in worker-days. Select a site to see its market and delivery route.',
+    { cuts: [], colors: amount },
+    (_, z) => business(z)?.orders,
+  ],
+  productivity: [
+    'Productivity',
+    'Output per worker relative to a site with 4,900 accessible jobs. Better connections can increase output without adding workers.',
+    { cuts: [85, 95, 105, 115], colors: gain },
+    (_, z) => {
+      const f = business(z)
+      return f ? 100 * f.productivity : undefined
+    },
+  ],
   value: [
     'Land value',
     'Value reflects the current use. The city average is 100, weighted by land area.',
@@ -136,7 +153,13 @@ export function landControls(metric: string) {
   return (
     tabs(
       'growth-metric',
-      { value: 'Value', pressure: 'Pressure', vacancy: 'Vacancy', noise: 'Noise' },
+      {
+        value: 'Value',
+        pressure: 'Pressure',
+        vacancy: 'Vacancy',
+        noise: 'Noise',
+        orders: 'Orders',
+      },
       metric,
     ) + select('landMetric', 'Land study', isLandMetric(metric) ? metric : '', options)
   )
@@ -248,7 +271,7 @@ export function landOverview(game: Game, metric: LandMetric) {
         ? '24 h to '
         : clock(start) + '–'
       : ''
-  return `<section>${row('Survey · 15 min', period + clock(game.land.at))}${row('Typical daytime population', num(d.daytime))}
+  return `${metric === 'orders' || metric === 'productivity' ? tradeOverview(game) : ''}<section>${row('Survey · 15 min', period + clock(game.land.at))}${row('Typical daytime population', num(d.daytime))}
  ${row('Vacant places · residents / jobs', num(d.vacantHomes) + ' / ' + num(d.vacantJobs))}
  ${row('Expansion · residents / jobs', num(d.potentialHomes) + ' / ' + num(d.potentialJobs))}
  ${row('Abandoned zones', num(d.abandoned))}

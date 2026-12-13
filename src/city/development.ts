@@ -1,3 +1,4 @@
+import { business } from '../economy/enterprise.ts'
 import { densities, type DensityPlan } from './density.ts'
 import type { City, Use, Zone } from '../core/model.ts'
 import { area } from '../core/geometry.ts'
@@ -100,8 +101,10 @@ export function growthTarget(
   const demand = zone.use === 'housing' ? balance.ratio : 1 / balance.ratio
   const reachable = capacity * reach
   const supported = planned ? capacity : reachable * Math.min(1, 1.25 * demand)
-  const allocated =
-    planned || policy.competition === false ? supported : Math.min(capacity, supported * bid)
+  const contracts = policy.economy === false ? 1 : (business(zone)?.demand ?? 1)
+  const allocated = planned
+    ? supported
+    : Math.min(capacity, supported * contracts * (policy.competition === false ? 1 : bid))
   const debt = policy.mode === 'budget' && policy.balance < 0
   const target = debt ? Math.min(allocated, occupied) : allocated
   const tier =
@@ -224,9 +227,17 @@ export function copyDevelopment(
   to: Zone,
   from: Pick<
     Zone,
-    'occupied' | 'capacity' | 'construction' | 'floorRatio' | 'abandoned' | 'vacancyTime'
+    | 'enterprise'
+    | 'occupied'
+    | 'capacity'
+    | 'construction'
+    | 'floorRatio'
+    | 'abandoned'
+    | 'vacancyTime'
   >,
 ) {
+  if (from.enterprise) to.enterprise = from.enterprise
+  else delete to.enterprise
   to.occupied = from.occupied
   to.capacity = from.capacity
   for (const key of ['construction', 'floorRatio', 'vacancyTime'] as const) {

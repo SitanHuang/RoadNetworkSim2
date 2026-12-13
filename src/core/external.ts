@@ -1,3 +1,4 @@
+import { Freight } from '../economy/freight.ts'
 import { RegionalDemand } from '../region/demand.ts'
 import type { City, Junction, Zone } from './model.ts'
 import type { Driveway } from './frontage.ts'
@@ -21,6 +22,7 @@ export function endpoint(city: City, id: number) {
 // External endpoints use negative junction ids to keep them distinct from
 // local activity sites in the origin-destination counts.
 export class External {
+  readonly freight = new Freight()
   readonly region: RegionalDemand
   private gateways: Junction[]
   private city: City
@@ -115,6 +117,7 @@ export class External {
         }
       }
     }
+    this.freight.generate(this.city, this.doors, trips, start, hour, scale, rng, count)
     this.region.generate(trips, start, hour, scale, rng, count)
   }
 

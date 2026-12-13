@@ -87,6 +87,15 @@ export function drawLot(
     if (use === 'industry') {
       for (let bay = 0; bay < 3; bay++)
         ctx.fillRect(w * (0.12 + bay * 0.3), 0.1 * h, 0.13 * w, 0.8 * h)
+      if (profile.loading > 0) {
+        const active = Math.ceil(profile.loading * 5)
+        ctx.fillStyle = '#616c70'
+        ctx.fillRect(0, 0, w, 0.24 * h)
+        for (let i = 0; i < active; i++) {
+          ctx.fillStyle = i % 2 ? '#d8cfad' : '#96b8bb'
+          ctx.fillRect((0.04 + i * 0.19) * w, 0.025 * h, 0.15 * w, 0.18 * h)
+        }
+      }
     } else if (use === 'retail') {
       ctx.fillRect(0, 0.1 * h, w, 0.09 * h)
       for (let bay = 1; bay < 4; bay++) ctx.fillRect(w * bay * 0.25, 0, 0.65, 0.3 * h)

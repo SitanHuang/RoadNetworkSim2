@@ -56,6 +56,7 @@ export function citySettings(game: Game, v: View) {
     ${input('pace', 'Development pace', policy.pace, 'min="0" max="48" step=".1"')}
     ${input('densify', 'Allow denser development', !!policy.densify)}
     ${policy.mode === 'access' || policy.mode === 'budget' ? input('competition', 'Compete for locations', policy.competition !== false) : ''}
+    ${policy.mode === 'access' || policy.mode === 'budget' ? input('economy', 'Regional competition', policy.economy !== false) : ''}
     ${marketSettings(game)}
     ${input('scale', 'Trip multiplier', game.scale, 'min="0" max="8" step=".1"')}
     ${input('holdDemand', 'Hold demand time', policy.demandMinute !== undefined)}

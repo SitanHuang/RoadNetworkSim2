@@ -82,31 +82,47 @@ export function driving(city: City, sim: Simulation) {
     const times = new Float64Array(slots.size).fill(Infinity)
     const { end, offset, to, delay } = reverse ? backward : forward
     const incident = reverse ? graph.incoming : graph.outgoing
-    function offer(i: number, time: number) {
+    const terminal = mask === bits.truck ? new Map<number, number>() : undefined
+    function offer(i: number, time: number, root: number) {
       if (forbidden[i] & mask) return
       const cost = time + weights[i]
-      if (cost <= 5400 && cost < open.cost[i]) open.offer(i, cost, 0, -1)
+      if (cost <= 5400 && cost < open.cost[i]) open.offer(i, cost, 0, root)
     }
     for (const { id, seconds } of starts) {
       times[slots.get(id)!] = seconds
-      for (const e of incident.get(id)!) offer(e.index, seconds)
+      for (const e of incident.get(id)!) offer(e.index, seconds, id)
     }
     while (open.size) {
       const i = open.pop(),
         cost = open.cost[i]
-      if (cost < times[end[i]]) times[end[i]] = cost
-      for (let j = offset[i]; j < offset[i + 1]; j++) offer(to[j], cost + delay[j])
+      if (cost < times[end[i]]) {
+        times[end[i]] = cost
+        terminal?.set(end[i], open.parent[i])
+      }
+      for (let j = offset[i]; j < offset[i + 1]; j++) offer(to[j], cost + delay[j], open.parent[i])
     }
-    return (ends: Gate[]) => {
+    const lookup = (ends: Gate[]) => {
       let best = Infinity
       for (const { id, seconds } of ends) best = Math.min(best, seconds + times[slots.get(id)!])
       return best
     }
+    return Object.assign(lookup, { terminal })
   }
   const gateways = city.nodes.filter((n) => n.gateway).map((n) => ({ id: n.id, seconds: 0 }))
   const trucks = travel(gateways, true, bits.truck)
+  const exports = (z: Zone) =>
+    gates(z, 'truck').filter((e) => trucks.terminal!.has(slots.get(e.id)!))
   return {
-    freight: (z: Zone) => (gateways.length ? trucks(gates(z, 'truck')) : Infinity),
+    exportRoute(z: Zone) {
+      if (z.use !== 'industry' || !gateways.length) return {}
+      const entries = exports(z)
+      const entry = entries.find((e) => trucks([e]) === trucks(entries))
+      if (!entry) return {}
+      const gateway = trucks.terminal?.get(slots.get(entry.id)!)
+      return gateway ? { gateway, freightOrigin: entry.id } : {}
+    },
+    freight: (z: Zone) =>
+      gateways.length ? trucks(z.use === 'industry' ? exports(z) : gates(z, 'truck')) : Infinity,
     car: (sample: number, inbound: boolean) => {
       const lookup = travel(access[sample], !inbound, bits.car)
       return (other: number) => lookup(access[other]) + parking[inbound ? other : sample]
