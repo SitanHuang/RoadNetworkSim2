@@ -171,7 +171,7 @@ export class CityStore {
     if (record === undefined) return
     try {
       const saved = await unpack(record)
-      return { game: Game.load(saved.state), camera: saved.camera }
+      return { game: Game.load(saved.state), camera: saved.camera, history: saved.history }
     } catch (error) {
       this.status.recovery = true
       this.unreadable = record
