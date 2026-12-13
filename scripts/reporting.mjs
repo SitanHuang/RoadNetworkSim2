@@ -93,6 +93,32 @@ try {
   await plot.scrollIntoViewIfNeeded()
   await plot.locator('g[data-counts]').nth(2).hover()
   await shot('journey-share', 'dialog')
+  const layout = page.locator('.journey-layout')
+  await layout.locator('button[data-journey="metro"]').hover()
+  assert.ok(await plot.locator('.journey-segment.highlight[data-journey="metro"]').count())
+  assert.equal(
+    await plot.locator('.journey-segment.highlight:not([data-journey="metro"])').count(),
+    0,
+  )
+  await shot('journey-trace', 'dialog')
+  const largest = await plot
+    .locator('.journey-segment')
+    .evaluateAll(
+      (items) =>
+        items
+          .map((el, i) => ({ i, h: el.getBoundingClientRect().height, mode: el.dataset.journey }))
+          .sort((a, b) => b.h - a.h)[0],
+    )
+  await plot.locator('.journey-segment').nth(largest.i).hover()
+  assert.equal(await layout.locator('button.highlight').getAttribute('data-journey'), largest.mode)
+  await page.mouse.move(1, 1)
+  assert.equal(await layout.locator('.highlight').count(), 0)
+  await shot('journey-palette', 'dialog')
+  await layout.locator('button[data-journey="car"]').focus()
+  await page.keyboard.press('Tab')
+  assert.equal(await layout.locator('button.highlight').getAttribute('data-journey'), 'taxi')
+  await page.keyboard.press('Tab')
+  assert.equal(await layout.locator('button.highlight').getAttribute('data-journey'), 'truck')
   for (const scope of ['through', 'outbound', 'inbound', 'internal']) {
     await click('journey-scope/' + scope)
     await shot('journey-' + scope, 'dialog')
@@ -140,6 +166,15 @@ try {
   await click('corridor-mode/queue')
   await page.locator('.corridor-selected .corridor-strip').hover()
   await shot('corridor-rush', 'dialog')
+  await click('close')
+  await click('city')
+  await page.locator('[data-field="theme"]').selectOption('dark')
+  await click('close')
+  await click('stats')
+  await click('journey-mode/all')
+  await plot.scrollIntoViewIfNeeded()
+  await page.mouse.move(1, 1)
+  await shot('journey-dark', 'dialog')
   await click('close')
   await click('layer/growth')
   await shot('growth-rush')

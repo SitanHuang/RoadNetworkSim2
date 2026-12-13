@@ -80,3 +80,17 @@ test('older histories explain a missing split and leave the All filter available
   assert.match(split, /earlier|older/i)
   assert.match(journeyPlot(trips, 15, 'all'), /2 of 15 min recorded/)
 })
+
+test('journey bars identify their mode, count and share and reuse the legend swatches', () => {
+  const trips = new DistrictTrips(0)
+  for (const mode of districtModes) trips.record(trip, mode)
+  trips.sample(60)
+  for (const selection of ['all', 'share'] as const) {
+    const chart = journeyPlot(trips, 60, selection)
+    for (const mode of districtModes) {
+      assert.equal(chart.split('data-journey="' + mode + '"').length - 1, 2)
+    }
+    assert.match(chart, /Private car · 1 · 10.0%/)
+    assert.match(chart, /url\(#journey-mixed\)/)
+  }
+})

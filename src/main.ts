@@ -54,6 +54,7 @@ import { SignalTiming } from './ui/roads/timing.ts'
 import { Corridor } from './ui/roads/corridor.ts'
 import { recordRoadStats } from './ui/roads/history.ts'
 import { setRoadStats } from './ui/roads/inspection.ts'
+import { bindJourneyHighlight } from './ui/journey-plot.ts'
 import { analytics, updateOverview, strip, track } from './ui/stats.ts'
 import type { Series, JourneyMode, JourneyScope } from './ui/stats.ts'
 import { manual, ManualReader } from './ui/manual.ts'
@@ -153,7 +154,7 @@ function updateReport(container: HTMLElement, content: string) {
   reports.set(container, content)
 }
 
-function update() {
+function update(refreshStats = true) {
   displayClock(game)
   const home = v.tool === 'inspect' && !v.selection
   if (home && v.layer === 'mobility') {
@@ -229,6 +230,7 @@ function update() {
   if (modal === 'region' && dialog.open) region?.update()
   if (modal === 'corridor-view' && dialog.open) corridor?.refresh(el('modal'))
   if (
+    refreshStats &&
     modal === 'stats' &&
     dialog.open &&
     !dialog.querySelector('.plots:hover,tr[data-road]:hover,.entry-history:hover')
@@ -934,6 +936,7 @@ async function change(target: HTMLInputElement) {
 }
 
 function bind() {
+  bindJourneyHighlight(dialog)
   bindPreviews(el('panel'), () => game, v, render)
   const execute = (s: string) => action(s).catch(report)
   document.addEventListener('pointermove', (e) => {
@@ -1031,7 +1034,7 @@ function frame(now: number) {
     now - lastUI >= 650 &&
     !document.querySelector('button:active,tr:active')
   ) {
-    update()
+    update(!dialog.querySelector('.journey-key:hover,.journey-key :focus-visible'))
     lastUI = now
   }
   playback.measure(now, game.sim.time)

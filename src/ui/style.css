@@ -1450,9 +1450,25 @@ input[type='color'] {
     Arial,
     sans-serif;
 }
-.journey-key i {
-  width: 10px;
-  height: 10px;
+.journey-key svg {
+  flex: none;
+  filter: none;
+}
+.journey-layout[data-highlight]:has(.journey-segment.highlight) .journey-segment:not(.highlight) {
+  opacity: 0.22;
+}
+.journey-segment.highlight {
+  stroke: var(--label);
+  stroke-width: 1.25;
+  vector-effect: non-scaling-stroke;
+}
+.journey-key > button.highlight {
+  background: var(--hover);
+  box-shadow: inset 3px 0 var(--accent);
+  font-weight: 700;
+}
+.journey-key > button.highlight > span:first-child {
+  font-weight: 700;
 }
 .journey-key [data-interval] {
   display: none;

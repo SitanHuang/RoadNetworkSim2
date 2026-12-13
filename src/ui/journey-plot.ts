@@ -27,16 +27,62 @@ const endpoints: Record<JourneyScope, string> = {
 }
 
 const inks: Record<DistrictMode, string> = {
-  car: '#54789a',
-  taxi: '#d69d3d',
-  truck: '#a76a51',
-  service: '#9da8ae',
-  bus: '#798645',
-  walk: '#62aa90',
-  scheduledBus: '#d67360',
-  metro: '#458fa4',
-  rail: '#8475a3',
-  mixed: '#b86a89',
+  car: '#365b80',
+  taxi: '#eeb633',
+  truck: '#914626',
+  service: '#929ba5',
+  bus: '#717d21',
+  walk: '#37a478',
+  scheduledBus: '#e75d38',
+  metro: '#29accb',
+  rail: '#594798',
+  mixed: '#ad4381',
+}
+
+const markings: Partial<Record<DistrictMode, string>> = {
+  truck: 'M0 3H6',
+  bus: 'M3 0V6',
+  rail: 'M-1 -1L7 7',
+  mixed: 'M-1 7L7 -1',
+}
+
+function paint(mode: DistrictMode) {
+  return markings[mode] ? 'url(#journey-' + mode + ')' : inks[mode]
+}
+
+function patterns() {
+  return Object.entries(markings)
+    .map(
+      ([
+        mode,
+        path,
+      ]) => `<pattern id="journey-${mode}" width="6" height="6" patternUnits="userSpaceOnUse">
+ <rect width="6" height="6" fill="${inks[mode as DistrictMode]}"/>
+ <path d="${path}" stroke="white" stroke-opacity=".48" stroke-width="1.2"/></pattern>`,
+    )
+    .join('')
+}
+
+// The legend and the plot share one mode identifier. Only the active
+// series is outlined, so a thin segment keeps its area in the stack.
+export function bindJourneyHighlight(root: HTMLElement) {
+  function highlight(event: Event) {
+    const target = event.target as Element
+    const layout = target.closest<HTMLElement>('.journey-layout')
+    if (!layout) return
+    const source =
+      layout.querySelector<HTMLElement>('[data-journey]:hover') ??
+      layout.querySelector<HTMLElement>('button[data-journey]:focus-visible')
+    const mode = source?.dataset.journey
+    if (mode === layout.dataset.highlight) return
+    if (mode) layout.dataset.highlight = mode
+    else delete layout.dataset.highlight
+    for (const item of layout.querySelectorAll<HTMLElement>('[data-journey]')) {
+      item.classList.toggle('highlight', item.dataset.journey === mode)
+    }
+  }
+  for (const event of ['pointerover', 'pointerout', 'focusin', 'focusout'])
+    root.addEventListener(event, highlight)
 }
 
 function total(counts: Counts) {
@@ -59,8 +105,8 @@ function legend(counts: Counts, selected: JourneyMode) {
   const rows = districtModes
     .map((mode) => {
       const label = modeLabels[mode]
-      return `<button data-action="journey-mode/${mode}" aria-pressed="${mode === selected}" title="Plot ${label} journeys">
-      <span><i style="background:${inks[mode]}"></i>${label}</span>${cells(counts[mode])}</button>`
+      return `<button data-journey="${mode}" data-action="journey-mode/${mode}" aria-pressed="${mode === selected}" title="Plot ${label} journeys">
+      <span><svg width="16" height="12" aria-hidden="true"><rect width="16" height="12" fill="${paint(mode)}"/></svg>${label}</span>${cells(counts[mode])}</button>`
     })
     .join('')
   return `<div class="journey-key">
@@ -107,7 +153,7 @@ function bars({ bins }: Series, selection: JourneyMode) {
       const base = y(stack)
       stack += share ? (100 * counts[mode]) / sum : counts[mode]
       const edge = y(stack)
-      segments += `<rect class="journey-segment" x="${x + (width - barWidth) / 2}" y="${edge}" width="${barWidth}" height="${base - edge}" fill="${inks[mode]}"/>`
+      segments += `<rect class="journey-segment" data-journey="${mode}" x="${x + (width - barWidth) / 2}" y="${edge}" width="${barWidth}" height="${base - edge}" fill="${paint(mode)}"><title>${modeLabels[mode]} · ${num(counts[mode])} · ${esc(percent(counts[mode], sum))}</title></rect>`
     }
     svg += `<g data-counts="${districtModes.map((mode) => counts[mode]).join(' ')}" data-span="${clock(since)}–${clock(until)}">
       <rect class="journey-cursor" x="${x}" y="${top}" width="${width}" height="${bottom - top}"/>${segments}</g>`
@@ -115,7 +161,7 @@ function bars({ bins }: Series, selection: JourneyMode) {
       svg += `<text x="${x}" y="222" text-anchor="middle">${clock(since)}</text>`
   }
   return `<svg class="plot journey-plot" viewBox="0 0 670 228" role="img" aria-label="Completed journeys by arrival time">
-    ${svg}<text x="${right}" y="222" text-anchor="middle">${clock(bins.at(-1)!.until)}</text></svg>`
+    <defs>${patterns()}</defs>${svg}<text x="${right}" y="222" text-anchor="middle">${clock(bins.at(-1)!.until)}</text></svg>`
 }
 
 export function trackJourney(plot: SVGSVGElement) {
@@ -166,6 +212,6 @@ export function journeyPlot(
         <span>${title} · ${interval} min bars${partial}</span></div>
       <div class="plots">${bars(series, selected)}</div>
     </div>${legend(totals, selected)}</div>
-    <p>Select a mode to plot it alone. Hover over a bar for that interval’s totals. Each journey counts once on arrival. Mixed includes park and ride and transfers between modes.</p>
+    <p>Hover over a mode to trace it across intervals or select it to plot it alone. Hover over a bar for interval totals. Each journey counts once on arrival. Mixed includes park and ride and transfers between modes.</p>
   </section>`
 }
