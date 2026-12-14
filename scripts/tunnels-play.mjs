@@ -19,6 +19,7 @@ try {
   await page.waitForSelector('#panel .values')
   await click('pause')
   await click('files')
+  await click('examples')
   await click('new/empty')
   await page.waitForFunction(() => document.querySelector('#name').textContent === 'New town')
   const field = (key) => page.locator('#panel [data-field="' + key + '"]')

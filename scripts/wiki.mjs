@@ -67,6 +67,7 @@ try {
   await page.locator('[data-field="theme"]').selectOption('dark')
   await click('close')
   await click('files')
+  await click('examples')
   await click('new/empty')
   await page.waitForSelector('dialog', { state: 'hidden' })
   await key('r')

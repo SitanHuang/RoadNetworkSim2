@@ -39,6 +39,7 @@ try {
   const road = streets.get(source)
   if (road) {
     await click('files')
+    await click('examples')
     await click('new/' + source)
     await page.waitForFunction(
       () => document.querySelector('#name').textContent !== 'Linton',

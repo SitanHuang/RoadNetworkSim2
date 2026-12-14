@@ -40,6 +40,7 @@ try {
   assert.match(await panel.innerText(), /2 sections/)
   await click('road-edit/cancel')
   await click('files')
+  await click('examples')
   const start = performance.now()
   await click('new/beijing-inner')
   await page.waitForFunction(

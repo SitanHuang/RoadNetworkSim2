@@ -22,11 +22,13 @@ try {
   if (process.argv[2]) await page.locator('#open').setInputFiles(process.argv[2])
   else {
     await click('files')
+    await click('examples')
     await click('new/chicago')
     await page.locator('dialog #preparing').waitFor()
     await page.locator('dialog [data-action="close"]').click()
     assert.equal(await page.locator('#name').textContent(), 'Linton')
     await click('files')
+    await click('examples')
     await click('new/chicago')
   }
   await page.waitForFunction(() => document.querySelector('#name').textContent === 'Chicago')
@@ -102,6 +104,7 @@ try {
     ['match', '20:45'],
   ]) {
     await click('files')
+    await click('examples')
     await page.locator('dialog[open] [data-action="new/chicago-noon"]').waitFor()
     if (id === 'noon') await shot('files')
     await click('new/chicago-' + id)

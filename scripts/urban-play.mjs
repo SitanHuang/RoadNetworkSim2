@@ -23,6 +23,7 @@ try {
   await click('pause')
   for (const key of ['beijing', 'chicago']) {
     await click('files')
+    await click('examples')
     const start = performance.now()
     await click('new/' + key + '-urban')
     await page.waitForFunction(

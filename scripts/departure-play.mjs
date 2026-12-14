@@ -25,6 +25,7 @@ try {
   await page.waitForSelector('#panel .values')
   await click('pause')
   await click('files')
+  await click('examples')
   await click('new/chicago-match')
   await page.waitForFunction(() => document.querySelector('#name').textContent === 'Chicago')
   await click('events')

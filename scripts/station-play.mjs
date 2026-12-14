@@ -23,6 +23,7 @@ try {
   await page.waitForSelector('#panel .values')
   await click('pause')
   await click('files')
+  await click('examples')
   const start = performance.now()
   await click('new/beijing-inner')
   await page.waitForFunction(

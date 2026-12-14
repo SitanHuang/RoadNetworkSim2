@@ -83,6 +83,7 @@ try {
   await close()
 
   await page.click('#menu')
+  await page.click('[data-action="examples"]')
   await page.click('[data-action="new/northmoor"]')
   await page.waitForFunction(
     () => document.querySelector('#name').textContent === 'Northmoor',

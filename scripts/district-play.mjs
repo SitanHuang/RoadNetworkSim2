@@ -120,6 +120,7 @@ try {
   assert.equal(await zones.count(), count)
   page.setDefaultTimeout(30000)
   await click('files')
+  await click('examples')
   await click('new/northmoor')
   await page.waitForFunction(() => document.querySelector('#name').textContent === 'Northmoor')
   await click('tool/districts')

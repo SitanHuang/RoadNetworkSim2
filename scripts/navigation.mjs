@@ -24,6 +24,7 @@ try {
   if (save) await page.locator('#open').setInputFiles(save)
   else {
     await click('files')
+    await click('examples')
     await click('new/chicago')
   }
   await page.waitForFunction(() => document.querySelector('#name').textContent === 'Chicago')

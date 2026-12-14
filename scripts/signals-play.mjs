@@ -23,6 +23,7 @@ try {
   await page.waitForSelector('#panel .values')
   await click('pause')
   await click('files')
+  await click('examples')
   await click('new/chicago-rush')
   await page.waitForFunction(() => document.querySelector('#name').textContent === 'Chicago')
   await click('layer/speed')
