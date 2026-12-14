@@ -8,7 +8,7 @@ const url = pathToFileURL(resolve(process.argv[2] ?? 'index.html')).href
 const browser = await chromium.launch({ executablePath: process.env.CHROME, headless: true })
 const failures = []
 const action = (cmd) => '[data-action="' + cmd + '"]'
-const saved = 'dialog [data-action^="load/"]'
+const saved = 'dialog [data-version]'
 const tick = () => Number(document.querySelector('#clock').dataset.tick)
 
 async function session(blocked = false) {
@@ -33,7 +33,7 @@ async function session(blocked = false) {
   await page.waitForSelector('#panel .values')
   const click = async (cmd) => {
     await page.locator(action(cmd)).first().click()
-    if (cmd === 'files') await page.locator('dialog ' + action('save')).waitFor()
+    if (cmd === 'files') await page.locator('dialog #save-library:not([inert])').waitFor()
   }
   const file = (cmd) => page.locator('dialog ' + action(cmd)).click()
   const field = (key) => page.locator('[data-field="' + key + '"]')
@@ -42,9 +42,15 @@ async function session(blocked = false) {
     return readFile(await result.path())
   }
   async function snapshot() {
-    const before = await page.locator(saved).count()
-    await file('save')
-    await page.locator(saved).nth(before).waitFor()
+    const label = 'Check ' + Date.now()
+    await page.locator('dialog [name=snapshot]').fill(label)
+    await page.locator('dialog [data-save=snapshot]').click()
+    await page.locator('dialog #save-library:not([inert])').waitFor()
+    assert.equal(
+      await page.locator(saved).filter({ hasText: label }).count(),
+      1,
+      await page.locator('dialog').innerText(),
+    )
   }
   return { page, click, file, field, download, snapshot }
 }
@@ -55,17 +61,25 @@ async function disk(replacement) {
     request.onsuccess = () => resolve(request.result)
     request.onerror = () => reject(request.error)
   })
-  const tx = db.transaction('cities', replacement ? 'readwrite' : 'readonly')
+  const tx = db.transaction(['index', 'cities'], replacement ? 'readwrite' : 'readonly')
   const cities = tx.objectStore('cities')
-  if (replacement) cities.put(replacement, 'auto')
-  const data = cities.get('auto')
+  const index = tx.objectStore('index').getAll()
+  let data
+  index.onsuccess = () => {
+    const head = index.result.filter((row) => row.latest).sort((a, b) => b.when - a.when)[0]
+    if (replacement) cities.put(replacement, head.id)
+    data = cities.get(head.id)
+  }
   const count = cities.count()
   db.close()
   await new Promise((resolve, reject) => {
     tx.oncomplete = resolve
     tx.onabort = () => reject(tx.error)
   })
-  const row = data.result
+  const row =
+    data.result instanceof Blob
+      ? await new Response(data.result.stream().pipeThrough(new DecompressionStream('gzip'))).json()
+      : data.result
   const estimate = await navigator.storage.estimate()
   return {
     version: row.state.version,
@@ -111,7 +125,7 @@ async function soak() {
     await snapshot()
     const sample = await page.evaluate(disk)
     assert.ok(sample.quota > sample.used)
-    assert.equal(sample.count, pass + 2)
+    assert.equal(sample.count, pass + 1)
     assert.ok(sample.vehicles > 0)
     samples.push(sample)
     console.log('Linton', sample)
@@ -134,7 +148,7 @@ async function soak() {
   assert.deepEqual(JSON.parse(await download('recovery')), broken)
   await snapshot()
   const copy = await page.evaluate(disk)
-  assert.equal(copy.version, 999)
+  assert.notEqual(copy.version, 999)
   assert.equal(copy.count, samples.at(-1).count + 1)
   await file('close')
   await page.close()
@@ -150,9 +164,10 @@ async function blocked() {
   await click('files')
   assert.match(await page.locator('dialog').innerText(), /Export JSON before closing/i)
   await snapshot()
-  assert.equal(await page.locator(saved).count(), 2)
+  assert.equal(await page.locator(saved).count(), 1)
   const data = await download('export')
   assert.equal(JSON.parse(data).state.city.name, 'Linton')
+  await file('examples')
   await file('new/empty')
   const named = (name) =>
     page.waitForFunction(
@@ -161,9 +176,11 @@ async function blocked() {
     )
   await named('New town')
   await click('files')
-  await page.locator(saved).filter({ hasText: 'Linton' }).last().click()
+  await page.locator('dialog [data-city]').filter({ hasText: 'Linton' }).click()
+  await page.locator('dialog [data-save=restore]').click()
   await named('Linton')
   await click('files')
+  await file('examples')
   await file('new/empty')
   await named('New town')
   await page

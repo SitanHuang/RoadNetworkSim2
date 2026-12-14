@@ -22,13 +22,13 @@ const button = (cmd: string, label: string, style = '') =>
 function current(game: Game, interval: number) {
   return `<section class="save-current">
     <div class="line">${btn('examples', icon('plus', 14) + 'New city…')}${btn('open', 'Open file')}${btn('export', 'Export JSON')}${btn('history', 'City history')}
-      <span class="space"></span><small>Autosave every 45 s</small>
+      <span class="space"></span><small>Autosave every 45 s during play</small>
     </div>
     <div class="save-fields">
       <label>City name<input data-field="cityName" maxlength="80" value="${esc(game.city.name)}"></label>
       <label>Snapshot name<input name="snapshot" maxlength="80" placeholder="Optional"></label>
       ${button('snapshot', icon('save', 14) + 'Save snapshot', 'solid')}
-      <label>Checkpoints<select name="checkpoint">${Object.entries(intervals)
+      <label>Checkpoints · real time<select name="checkpoint">${Object.entries(intervals)
         .map(
           ([value, label]) =>
             `<option value="${value}" ${+value === interval ? 'selected' : ''}>${label}</option>`,
@@ -65,7 +65,13 @@ function details(entry: Entry, compare: boolean, session: SaveSession) {
       : ''
     : 'Delete version…'
   const load =
-    entry.id === session.head?.id ? 'Resume' : entry.latest || !entry.cityId ? 'Open' : 'Restore'
+    entry.id === session.head?.id
+      ? entry.timed || entry.label
+        ? 'Restore'
+        : 'Resume'
+      : entry.latest || !entry.cityId
+        ? 'Open'
+        : 'Restore'
   return `<h3>Version details</h3>
     <b>${esc(entry.name)}</b><div>${esc(title(entry))} · ${time(entry)}</div>
     <small>${when(entry)}${entry.temporary ? ' · Tab only' : ''}</small>
@@ -78,7 +84,9 @@ function details(entry: Entry, compare: boolean, session: SaveSession) {
             row('Zones', num(stats.zones)),
             row('Lines', num(stats.lines)),
             row('Stops', num(stats.stops)),
-            entry.bytes ? row('Compressed size', size(entry.bytes)) : '',
+            entry.bytes
+              ? row(entry.cityId ? 'Compressed size' : 'Export size', size(entry.bytes))
+              : '',
           ].join('')
         : button('inspect', 'Read counts from this version')
     }</div>
@@ -86,7 +94,7 @@ function details(entry: Entry, compare: boolean, session: SaveSession) {
       compare
         ? ''
         : `<div class="buttons">${button('restore', load, 'solid')}${button('copy', 'Open as copy')}</div>
-      <div class="buttons">${button('export', 'Export version as JSON')}</div>
+      <div class="buttons">${button('plan', 'Compare plans…')}${button('export', 'Export version')}</div>
       <div class="line save-remove">
         ${remove ? button('forget', remove, 'danger flat') : ''}
         ${entry.latest && entry.cityId !== session.cityId ? button('delete-city', 'Delete city…', 'danger flat') : ''}
@@ -116,7 +124,7 @@ async function persistence(target: HTMLElement, request = false) {
     }
     const granted = request ? await store.persist() : await store.persisted()
     target.innerHTML = granted
-      ? 'Persistent storage granted. Clearing site data still removes saves.'
+      ? 'Persistent storage was granted. Clearing site data will still remove these saves.'
       : request
         ? 'Persistent storage was not granted. Keep a JSON copy.'
         : 'The browser may remove saves when space runs low. ' +
@@ -137,7 +145,7 @@ export class Library {
     this.compare = compare
   }
 
-  async mount(root: HTMLElement, game: Game, compare = false) {
+  async mount(root: HTMLElement, game: Game, compare = false, reference?: Entry) {
     const { session } = this
     root.innerHTML = `<div id="save-library">${head(compare ? 'Choose saved plans' : 'City files', 'close')}
       <div class="save-warning" role="alert"></div>
@@ -154,7 +162,7 @@ export class Library {
         <div class="save-detail"></div>
       </div>
       <section class="save-bottom line">
-        ${compare ? btn('trial/open', 'Back') + '<span class="space"></span>' + button('compare', 'Use these plans', 'solid') : '<div class="save-storage line"></div>'}
+        ${compare ? btn(reference ? 'files' : 'trial/open', 'Back') + '<span class="space"></span>' + button('compare', 'Use these plans', 'solid') : '<div class="save-storage line"></div>'}
       </section>
       <div class="save-message" role="status"></div>
     </div>`
@@ -169,8 +177,8 @@ export class Library {
     let rows = await files.entries().finally(() => {
       panel.inert = false
     })
-    let selected = rows.find((r) => r.id === session.head?.id) ?? rows[0]
-    let target: 'a' | 'b' = 'a'
+    let selected = rows.find((r) => r.id === (reference?.id ?? session.head?.id)) ?? rows[0]
+    let target: 'a' | 'b' = reference ? 'b' : 'a'
     const plans: { a: Entry; b?: Entry } = { a: selected }
 
     function warning() {
@@ -235,6 +243,27 @@ export class Library {
     }
 
     const act = async (cmd: string) => {
+      if (cmd === 'plan') return this.mount(root, game, true, selected)
+      if (cmd === 'autosaved') {
+        rows = await files.entries()
+        // The current autosave changes when the tab is hidden. Keep named
+        // choices and follow the new head only for a replaced autosave.
+        function retained(entry?: Entry) {
+          if (!entry) return
+          return (
+            rows.find((row) => row.id === entry.id) ??
+            (entry.latest
+              ? rows.find((row) => row.cityId === entry.cityId && row.latest)
+              : undefined)
+          )
+        }
+        selected = retained(selected) ?? rows[0]
+        plans.a = retained(plans.a) ?? rows[0]
+        plans.b = retained(plans.b)
+        warning()
+        draw()
+        return
+      }
       if (cmd === 'compare') return this.compare(plans.a, plans.b)
       if (cmd === 'assign') return choose(selected)
       if (cmd === 'live') {
@@ -259,6 +288,7 @@ export class Library {
         if (!save) throw new Error('This version is no longer available.')
         if (cmd === 'inspect') {
           selected.stats = describe(save.state.city)
+          selected.bytes = new Blob([JSON.stringify(save)]).size
           draw()
           return
         }
@@ -305,6 +335,7 @@ export class Library {
       }
     }
 
+    panel.addEventListener('autosaved', () => void run('autosaved'))
     search.oninput = draw
     panel.onclick = (event) => {
       const b = (event.target as Element).closest('button')

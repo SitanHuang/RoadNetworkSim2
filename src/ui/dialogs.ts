@@ -10,15 +10,10 @@ import { incidentList } from './incidents.ts'
 import { finances, value } from '../city/growth.ts'
 import { length } from '../core/geometry.ts'
 import type { View } from './view.ts'
-import { storageStatus } from './storage.ts'
-import type { Entry } from './storage.ts'
-import { btn, clock, esc, head, input, num, row, select, icon } from './html.ts'
+import { btn, clock, esc, head, input, num, row, select } from './html.ts'
 
-export function files(game: Game, saves: Entry[]) {
-  return `${head('City files', 'close')}
-  <section>${storageStatus.warning ? `<p class="bad">${esc(storageStatus.warning)}</p>` : ''}${storageStatus.recovery ? btn('recovery', 'Export unreadable autosave') : ''}${input('cityName', 'City name', game.city.name, 'maxlength="80"')}
-    <div class="buttons">${btn('save', 'Save snapshot', 'solid')}${btn('export', 'Export JSON')}${btn('open', 'Open file')}</div><div class="buttons">${btn('history', 'City history', '', 'Replay old layouts, compare streets or start a branch')}</div>
-    <p>${storageStatus.temporary || storageStatus.recovery ? '' : 'Autosaves and snapshots are stored in this browser. '}Export a file for a portable copy. Original RoadNetworkSim files can also be opened.</p></section>
+export function newCities() {
+  return `${head('New city', 'files')}
   <section><h3>Start another city</h3>
     <div class="buttons">${btn('inherit', 'Inherited cities…', 'solid', 'Choose a town shaped by its railway, river, coast or ring road')}</div>
     <div class="buttons">${btn('new/empty', 'Blank map')}${btn('new/linton', 'Linton')}${btn('new/beijing', 'Beijing · original')}</div>
@@ -46,8 +41,6 @@ export function files(game: Game, saves: Entry[]) {
     ${btn('new/chicago-rush', '18:30 · Rush hour', '', 'Inspect the evening commute and spectators arriving at stadiums')}
     ${btn('new/chicago-match', '20:45 · Match end', '', 'Prepare for stadium departures near Museum Campus')}</div>
     <p>Resume the same day at three different times. Trips and statistics begin at 07:15. The starter network above generates a fresh morning.</p>
-  </section><section><h3>Local saves</h3>
-    ${saves.map((s) => `<div class="row">${btn('load/' + s.id, `<span class="ell">${s.temporary ? 'Tab only · ' : ''}${s.id === 'auto' ? 'Auto · ' : ''}${esc(s.name)} · ${clock(s.time)}<br><small>${new Date(s.when).toLocaleString()}</small></span>`, 'flat')}${s.id !== 'auto' ? btn('delete/' + s.id, icon('close'), 'clear', 'Delete snapshot') : ''}</div>`).join('') || '<p>No saved cities yet.</p>'}
   </section>`
 }
 
