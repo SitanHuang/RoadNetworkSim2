@@ -87,7 +87,7 @@ function originName(game: Game, v: View) {
     if (run) return 'Vehicle ' + run
     if (watching) return 'Passenger ' + watching
   }
-  return el('panel').querySelector('h1')!.textContent || tools[v.tool]
+  return el('panel').querySelector('h1')?.textContent || tools[v.tool]
 }
 
 export type Report = { name: string; open: () => void }

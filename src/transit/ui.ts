@@ -58,7 +58,7 @@ function overview(game: Game, frame: TransitFrame) {
   )
 }
 
-function lineDetail(game: Game, line: Line, frame: TransitFrame) {
+export function lineDetail(game: Game, line: Line, frame: TransitFrame, editor = editing(game)) {
   const { network } = game.sim.transit
   const pattern = network.patterns.get(line.id),
     reverse = network.patterns.get(-line.id)
@@ -75,17 +75,17 @@ function lineDetail(game: Game, line: Line, frame: TransitFrame) {
           ),
         )
       : ''
-  switch (editing(game).section) {
+  switch (editor.section) {
     case 'edit':
       return ''
     case 'demand':
-      return demand(game, line, frame)
+      return demand(game, line, frame, editor)
     case 'riders':
-      return riders(game, line, frame)
+      return riders(game, line, frame, editor)
     case 'runs':
       break
     default:
-      return diagram(game, line, frame) + lap
+      return diagram(game, line, frame, editor) + lap
   }
   const time = game.sim.time
   const stops = line.stops.map((id, i) => {
@@ -141,7 +141,7 @@ function lineDetail(game: Game, line: Line, frame: TransitFrame) {
   )
 }
 
-function stopDetail(game: Game, stop: Stop, frame: TransitFrame) {
+export function stopDetail(game: Game, stop: Stop, frame: TransitFrame, editor = editing(game)) {
   const { network } = game.sim.transit
   const rows = []
   for (const p of network.serves.get(stop.id) ?? []) {
@@ -159,7 +159,7 @@ function stopDetail(game: Game, stop: Stop, frame: TransitFrame) {
       ${row('Parking · incl. reservations', num(frame.parking[stop.id] ?? 0) + ' / ' + num(stop.parking))}
       ${row('Street access', network.nodes.has(stop.id) ? btn('node-id/' + network.nodes.get(stop.id), 'Junction ' + network.nodes.get(stop.id), 'ref') : 'No junction')}</section>`,
     ) +
-    manifest(game, serviceIntent(game, frame, 'stop', stop.id), 'stop') +
+    manifest(game, serviceIntent(game, frame, 'stop', stop.id, editor), 'stop', editor) +
     (rows.length
       ? block('Scheduled departures · local time', table(['Line', 'To / loop via', 'Next'], rows))
       : '') +

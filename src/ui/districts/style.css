@@ -1,4 +1,4 @@
-#district-report .tabs {
+:is(#district-report, .district-report) .tabs {
   margin: 6px 0;
 }
 [data-group] {
@@ -13,20 +13,20 @@ details[data-group] > summary {
 details[data-group] > summary:hover {
   color: var(--accent);
 }
-#district-report td,
-#district-report th {
+:is(#district-report, .district-report) td,
+:is(#district-report, .district-report) th {
   padding-inline: 4px;
 }
-#district-report .mode-table td small {
+:is(#district-report, .district-report) .mode-table td small {
   display: block;
   margin-left: auto;
 }
-#district-report table {
+:is(#district-report, .district-report) table {
   margin-top: 5px;
 }
-#district-report td .ref {
+:is(#district-report, .district-report) td .ref {
   max-width: 86px;
 }
-#district-report .ell {
+:is(#district-report, .district-report) .ell {
   min-width: 0;
 }

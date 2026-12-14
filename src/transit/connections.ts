@@ -38,8 +38,14 @@ export function lineIntent(runs: RunFrame[], id: number): Intent {
   return result
 }
 
-export function serviceIntent(game: Game, frame: TransitFrame, scope: Scope, id: number) {
-  const minutes = editing(game).window
+export function serviceIntent(
+  game: Game,
+  frame: TransitFrame,
+  scope: Scope,
+  id: number,
+  editor = editing(game),
+) {
+  const minutes = editor.window
   if (minutes)
     return boardingIntent(game.sim.transit.state.boardings, frame.time, scope, id, minutes)
   return scope === 'stop' ? frame.platforms[id] : lineIntent(frame.runs, id)

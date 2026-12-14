@@ -1,0 +1,65 @@
+.float-button {
+  color: var(--accent);
+  font-size: 12px;
+  gap: 4px;
+  flex-shrink: 0;
+}
+.floating {
+  position: fixed;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  resize: both;
+  min-width: min(330px, 95vw);
+  width: 374px;
+  max-width: calc(100vw - 16px);
+  min-height: 145px;
+  height: min(620px, 72vh);
+  max-height: calc(100vh - 16px);
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  box-shadow: 0 4px 15px #111a232b;
+}
+.floating:focus-within {
+  border-color: var(--tool-border);
+}
+.floating > .head {
+  cursor: grab;
+  gap: 4px;
+  padding: 4px 6px 4px 11px;
+  touch-action: none;
+}
+.floating > .head:active {
+  cursor: grabbing;
+}
+.floating > .head b {
+  flex: 1;
+}
+.floating-body {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  padding-bottom: 14px;
+}
+.floating-body .head {
+  position: static;
+}
+.floating-body .buttons:empty {
+  display: none;
+}
+.floating.collapsed {
+  resize: none;
+  min-height: 0;
+  height: auto !important;
+}
+.floating.collapsed .floating-body {
+  display: none;
+}
+.floating.collapsed > .head {
+  border: 0;
+}
+.floating [data-link] {
+  cursor: pointer;
+}

@@ -54,6 +54,9 @@ export const reference: Pages = {
     <li>Open the downstream junction from the road panel. Inspect its permitted exits and the queues on the other approaches. If the exit is full, follow the road through to the next junction before adding green time.</li>
     <li>Open <b>Statistics → Compare plans → Pin current plan</b>. Return to the map. At a signal, try increasing the main share by five percentage points or change the offset at the next signal. For a quiet side street, try vehicle detection.</li>
     <li>Run the comparison and check both directions. A lower mean trip time can hide a longer queue on a side street. Check how many travellers finished and how many missed the deadline.</li></ol>
+    <h3>Floating reports</h3>
+    <p>Press <kbd>A</kbd> and Shift-click two district names to compare their populations, jobs and travel patterns. Choose a reporting period in each window. You can also click <b>Float</b> in the sidebar. Drag a title bar to move a window or the lower right corner to resize it. Use the crosshair to centre the map and the minus sign to collapse the window.</p>
+    <p>Shift-click a linked zone, road, junction, line, stop, traveller, vehicle or market to inspect it alongside the current report. Links inside a floating window open another one. Use the sidebar for edits. A regular click in the sidebar opens the linked place there. Press <kbd>Backspace</kbd> to return to the previous report.</p>
     <h3>Other starting points</h3>
     <p>Grow Millbrook, run a transfer experiment in Northmoor or extend the original Beijing streets. The geographic maps also open with terrain alone. Click the city name to switch cities. The current city is saved before the switch.</p>`,
   ],

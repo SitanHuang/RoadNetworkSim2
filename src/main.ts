@@ -1,3 +1,4 @@
+import { backButton, panelPosition, type Report } from './ui/inspection.ts'
 import { firmReport } from './ui/enterprise.ts'
 import { sitePanel } from './ui/land/inspector.ts'
 import { walkStudyAction } from './transit/access-panel.ts'
@@ -63,18 +64,11 @@ import { bindJourneyHighlight } from './ui/journey-plot.ts'
 import { analytics, updateOverview, strip, track } from './ui/stats.ts'
 import type { Series, JourneyMode, JourneyScope } from './ui/stats.ts'
 import { manual, ManualReader } from './ui/manual.ts'
-import { citySettings, files, events } from './ui/dialogs.ts'
+import { FloatingWindows } from './ui/floating/windows.ts'
+import { CityFiles } from './ui/saves/controller.ts'
+import { citySettings, newCities, events } from './ui/dialogs.ts'
 import { btn, clock, el, esc, notify, report } from './ui/html.ts'
-import {
-  restoreAuto,
-  onStorageWarning,
-  storageStatus,
-  downloadRecovery,
-  download,
-  entries,
-  read,
-  store,
-} from './ui/storage.ts'
+import { onStorageWarning, storageStatus, downloadRecovery, download } from './ui/storage.ts'
 import { unpack, type Save } from './runtime/archive.ts'
 
 const v = new View(),
@@ -82,6 +76,10 @@ const v = new View(),
 const dialog = document.querySelector('dialog')!
 let game: Game, editor: Editor, runtime: Clock
 const playback = new Playback()
+const floating = new FloatingWindows(dialog, v, render, (ids, passengers) =>
+  runtime.watchComparisons(ids, passengers),
+)
+const cityFiles = new CityFiles(() => game, snapshot, load, show)
 let trend = 30,
   series: Series = 'speed',
   journeyScope: JourneyScope = 'all',
@@ -89,6 +87,8 @@ let trend = 30,
   windowSize = 60
 let corridor: Corridor | undefined
 let timing: SignalTiming | undefined
+let timingDrafts = new Map<string, SignalTiming>()
+let previousReport: Report | undefined
 let reader: ManualReader | undefined
 let region: RegionPanel | undefined
 let modal = '',
@@ -137,21 +137,8 @@ function render() {
   runtime.watchDistrict(v.districtMinutes ? undefined : districtId(game, v.selection))
   if (v.timeline !== undefined && v.tool === 'inspect') updateTimelinePanel(game, v)
   else el('panel').innerHTML = panel(game, v)
-  if (
-    v.timeline === undefined &&
-    !v.section &&
-    !v.roadEdit &&
-    !v.laneEdit &&
-    !v.catchment &&
-    v.selection &&
-    editor.trail.length
-  )
-    el('panel')
-      .querySelector('.head')
-      ?.insertAdjacentHTML(
-        'afterbegin',
-        btn('previous', '←', 'clear', 'Back to previous selection (Backspace)'),
-      )
+  editor.trail.update(game, v)
+  floating.decorate(game)
   update()
 }
 
@@ -165,6 +152,7 @@ function updateReport(container: HTMLElement, content: string) {
 }
 
 function update(refreshStats = true) {
+  floating.refresh(playback.paused)
   displayClock(game)
   const home = v.tool === 'inspect' && !v.selection
   if (home && v.layer === 'mobility') {
@@ -283,11 +271,13 @@ function update(refreshStats = true) {
 
 function show(key: string, html: string) {
   modal = key
+  backButton('report-back', previousReport?.name)
   reports.delete(el('modal'))
   el('modal').innerHTML = html
   dialog.classList.toggle(
     'large',
-    key === 'history' ||
+    key === 'files' ||
+      key === 'history' ||
       key === 'stats' ||
       key === 'region' ||
       key === 'trial' ||
@@ -303,6 +293,7 @@ function show(key: string, html: string) {
 
 function load(next: Game, camera?: Save['camera'], history?: Save['history']) {
   if (game) disposeExperiment(game)
+  floating.clear()
   runtime?.dispose()
   game = next
   cityHistory(game).start(game, history)
@@ -341,19 +332,6 @@ async function snapshot() {
   const { x, y, zoom } = v
   const [state, history] = await Promise.all([runtime.snapshot(), cityHistory(game).capture(game)])
   return { state, history, camera: { x, y, zoom } }
-}
-
-async function save(id = String(Date.now())) {
-  const save = await snapshot()
-  await store(id, save)
-  if (id !== 'auto') await store('auto', save)
-  lastSave = performance.now()
-  if (id !== 'auto')
-    notify(
-      storageStatus.temporary
-        ? 'Saved in this tab only. Export JSON before closing.'
-        : 'Snapshot saved in this browser.',
-    )
 }
 
 function setRoadPeriod(minutes: number) {
@@ -425,6 +403,49 @@ async function startExample(key: string) {
   }
 }
 
+function reportBookmark(): Report {
+  const key = modal
+  const name = el('modal').querySelector('h1')!.textContent || key
+  const parent = previousReport
+  const drafts = timingDrafts
+  const position = panelPosition(dialog)
+  const { resident, neighborhood } = el('modal').dataset
+  const previousTiming = timing
+  const previousCorridor = corridor
+  const filters = { windowSize, series, journeyMode, journeyScope }
+  function open() {
+    previousReport = parent
+    timingDrafts = drafts
+    if (key === 'stats') {
+      ;({ windowSize, series, journeyMode, journeyScope } = filters)
+      show(key, analytics(game, windowSize, series, journeyMode, journeyScope))
+    } else if (key === 'corridor-view') {
+      corridor = previousCorridor
+      show(key, corridor!.html())
+    } else if (key === 'timing') {
+      timing = previousTiming
+      show(key, timing!.html())
+    } else if (key === 'residents') {
+      const person = game.sim.residents.people.get(Number(resident))
+      el('modal').dataset.resident = resident ?? ''
+      el('modal').dataset.neighborhood = neighborhood ?? ''
+      show(
+        key,
+        person ? residentDetails(game, person) : residentDirectory(game, Number(neighborhood)),
+      )
+    } else if (key === 'trial') show(key, experimentPanel(game))
+    else if (key === 'events') show(key, events(game))
+    else if (key === 'city') show(key, citySettings(game, v))
+    position()
+  }
+  return { name, open }
+}
+
+function remember() {
+  editor.trail.remember(game, v, dialog.open ? reportBookmark() : undefined)
+  dialog.close()
+}
+
 async function action(command: string) {
   const [key, arg, context, period] = command.split('/')
   const id = Number(arg)
@@ -449,6 +470,7 @@ async function action(command: string) {
       await terrainAction(arg, game, v, render)
       break
     case 'tx':
+      if (['stop', 'line', 'run', 'passenger'].includes(arg)) remember()
       transitAction(game, v, command)
       render()
       if (['tab', 'section', 'stop', 'line', 'run', 'passenger'].includes(arg))
@@ -462,7 +484,8 @@ async function action(command: string) {
       editor.tool(arg as Tool)
       break
     case 'district-id':
-      if (v.tool !== 'districts') editor.tool('districts')
+      remember()
+      if (v.tool !== 'districts') editor.open('districts')
       districtAction(game, v, 'open', id)
       render()
       el('panel').scrollTop = 0
@@ -476,24 +499,27 @@ async function action(command: string) {
       editor.tool('inspect')
       break
     case 'freight':
+      remember()
       v.growthMetric = 'orders'
       v.layer = 'growth'
       v.underground = false
       editor.inspect({ type: 'zone', id }, true)
       break
     case 'land-map':
-      dialog.close()
-      v.growthMetric = arg as typeof v.growthMetric
-      layer('growth')
+    case 'mobility-map':
+      remember()
+      if (key === 'land-map') v.growthMetric = arg as typeof v.growthMetric
+      v.layer = key === 'land-map' ? 'growth' : 'mobility'
+      v.underground = false
+      v.timeline = undefined
+      editor.open('inspect')
+      render()
+      el('panel').scrollTop = 0
       break
     case 'growth-metric':
       v.growthMetric = arg as typeof v.growthMetric
       v.dirty = true
       render()
-      break
-    case 'mobility-map':
-      dialog.close()
-      layer('mobility')
       break
     case 'mobility-direction':
     case 'mobility-measure':
@@ -585,8 +611,10 @@ async function action(command: string) {
       render()
       break
     case 'vehicle':
-      if (game.sim.cars.has(id)) editor.inspect({ type: 'car', id }, true)
-      else notify('This vehicle has left the network.')
+      if (game.sim.cars.has(id)) {
+        remember()
+        editor.inspect({ type: 'car', id }, true)
+      } else notify('This vehicle has left the network.')
       break
     case 'driveway': {
       const site = previewPlace(game, v, command)
@@ -596,18 +624,21 @@ async function action(command: string) {
       }
       break
     }
+    case 'previous-report':
+      previousReport?.open()
+      break
     case 'previous':
       editor.back()
       break
     case 'focus':
     case 'node-id':
     case 'zone-id':
+      remember()
       if (context === 'entry') {
         if (key === 'focus') setRoadPeriod(Number(period))
         else v.districtMinutes = Number(period)
-      } else if ((key === 'focus' || key === 'node-id') && dialog.open && modal === 'stats')
+      } else if ((key === 'focus' || key === 'node-id') && modal === 'stats')
         setRoadPeriod(windowSize)
-      dialog.close()
       editor.inspect(
         { type: key === 'focus' ? 'road' : key === 'zone-id' ? 'zone' : 'node', id },
         true,
@@ -616,6 +647,7 @@ async function action(command: string) {
         el('panel').querySelector('.entry-detail')?.scrollIntoView({ block: 'center' })
       break
     case 'queue-history':
+      previousReport = reportBookmark()
       corridor = new Corridor(game, Math.abs(id), windowSize)
       corridor.select('corridor-mode', 'queue')
       corridor.select('corridor-direction', id < 0 ? 'reverse' : 'forward')
@@ -625,12 +657,16 @@ async function action(command: string) {
       break
     case 'timing':
       if (arg === 'open' || arg === 'profile') {
-        timing = new SignalTiming(
-          game,
-          Number(context),
-          Number(period) || v.roadMinutes,
-          arg === 'profile',
-        )
+        if (dialog.open) previousReport = reportBookmark()
+        timing =
+          timingDrafts.get(command) ??
+          new SignalTiming(
+            game,
+            Number(context),
+            Number(period) || v.roadMinutes,
+            arg === 'profile',
+          )
+        timingDrafts.set(command, timing)
         show('timing', timing.html())
         dialog.scrollTop = 0
       } else if (timing?.action(arg)) {
@@ -653,6 +689,7 @@ async function action(command: string) {
       corridor!.center(el('modal'))
       break
     case 'road-edit':
+      if (arg === 'find') remember()
       editor.editRoads(arg, Number(context))
       break
     case 'section':
@@ -770,7 +807,9 @@ async function action(command: string) {
       downloadRecovery()
       break
     case 'residents':
-      residentAction(command, game, v, editor, dialog, show, render)
+      if (arg === 'open' && dialog.open) previousReport = reportBookmark()
+      if (!arg) previousReport = undefined
+      residentAction(command, game, v, editor, dialog, show, render, remember)
       el('modal').dataset.resident = ['open', 'pin'].includes(arg) ? context : ''
       el('modal').dataset.neighborhood = arg === 'zone' ? context : ''
       break
@@ -789,37 +828,25 @@ async function action(command: string) {
       await openHistory(
         el('modal'),
         game,
-        async (next, history) => {
-          await save()
-          load(next, undefined, history)
-          await save('auto')
-        },
+        (next, history) => cityFiles.switchTo(next, undefined, history),
         report,
       )
       break
     case 'files':
-      show(key, files(game, await entries()))
+      await cityFiles.browse(arg)
+      break
+    case 'examples':
+      show(key, newCities())
       break
     case 'save':
-      await save()
-      if (dialog.open) await action('files')
+      await cityFiles.save(false)
+      lastSave = performance.now()
       break
-    case 'new':
-    case 'load': {
-      const data = key === 'load' ? await read(arg) : undefined
-      const next = data ? Game.load(data.state) : await startExample(arg)
-      if (!next) return
-      await save()
-      load(next, data?.camera, data?.history)
-      await save('auto')
+    case 'new': {
+      const next = await startExample(arg)
+      if (next) await cityFiles.switchTo(next)
       break
     }
-    case 'delete':
-      if (confirm('Delete this saved snapshot?')) {
-        await store(arg)
-        await action('files')
-      }
-      break
     case 'open':
       el('open').click()
       break
@@ -860,7 +887,8 @@ async function action(command: string) {
       if (arg === 'mobility') field('mobility/enabled').scrollIntoView({ block: 'center' })
       break
     case 'trial':
-      if (arg === 'open') show('trial', experimentPanel(game))
+      if (arg === 'saved') await cityFiles.browse('compare')
+      else if (arg === 'open') show('trial', experimentPanel(game))
       else
         experimentAction(command, game, () => {
           if (dialog.open && modal === 'trial') el('modal').innerHTML = experimentPanel(game)
@@ -944,9 +972,7 @@ async function change(target: HTMLInputElement) {
     if (target.id === 'open') {
       const data = JSON.parse(await file.text())
       const next = data.state ? Game.load(data.state) : new Game(importMap(data))
-      await save()
-      load(next, data.camera, data.history)
-      await save('auto')
+      await cityFiles.switchTo(next, data.camera, data.history)
     } else {
       const active = game
       const underlay = await referenceImage(file, v)
@@ -1089,7 +1115,7 @@ function bind() {
       Math.hypot(e.clientX - origin.x, e.clientY - origin.y) < 5
     const b = replaced ? pressed : (e.target as Element).closest<HTMLElement>('[data-action]')
     pressed = undefined
-    if (b) execute(b.dataset.action!)
+    if (b && !floating.handle(game, b.dataset.action!, e.shiftKey)) execute(b.dataset.action!)
     if (e.target === dialog) dialog.close()
   })
   document.addEventListener('change', (e) => change(e.target as HTMLInputElement).catch(report))
@@ -1121,21 +1147,26 @@ function bind() {
     // be open, or focus may have returned to the time series selector.
     if (dialog.open) return
     timing = undefined
+    timingDrafts = new Map()
+    previousReport = undefined
     corridor = undefined
     reader = undefined
     region = undefined
     modal = ''
-    const finding = v.tool === 'search' && document.activeElement === el('query')
-    if (finding || (v.tool === 'inspect' && !v.selection && v.layer !== 'growth')) {
+    if (v.tool === 'search' || (v.tool === 'inspect' && !v.selection && v.layer !== 'growth')) {
       updateToolbar()
       update()
-    } else render()
+    } else {
+      const position = panelPosition(el('panel'))
+      render()
+      position()
+    }
   })
   new ResizeObserver(() => map.resize()).observe(map.canvas)
   window.addEventListener('resize', () => map.resize())
   bindShortcuts(editor, dialog, execute, render)
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) save('auto').catch(report)
+    if (document.hidden) cityFiles.save().catch(report)
     previous = performance.now()
     playback.refresh(game.sim.time)
   })
@@ -1163,9 +1194,9 @@ function frame(now: number) {
     frames = 0
     lastCount = now
   }
-  if (now - lastSave > 45000) {
+  if (now - lastSave > 45000 && modal !== 'files') {
     lastSave = now
-    save('auto').catch(report)
+    cityFiles.save().catch(report)
   }
   requestAnimationFrame(frame)
 }
@@ -1185,9 +1216,7 @@ async function start() {
   restorePreferences()
   initBar()
   installTips()
-  const saved = await restoreAuto()
-  if (saved) load(saved.game, saved.camera, saved.history)
-  else load(example('linton'))
+  await cityFiles.start(() => example('linton'))
   bind()
   requestAnimationFrame(frame)
 }

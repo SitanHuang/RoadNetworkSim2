@@ -67,6 +67,22 @@ export function districtsPanel(game: Game, v: View) {
   )
 }
 
+export function comparison(game: Game, id: number, period: number) {
+  const d = game.city.districts?.find((row) => row.id === id)
+  if (!d) return
+  const report = districtReport(game, d, period)
+  return {
+    title: d.name,
+    html:
+      '<div class="district-report">' +
+      breakdown(game, id, report, period) +
+      '</div>' +
+      places(report.zones, 'zone-id/', 'Zones') +
+      places(report.stops, 'tx/stop/', 'Stops') +
+      places(report.lines, 'tx/line/', 'Lines'),
+  }
+}
+
 function places(
   list: { id: number; name: string; enabled?: boolean }[],
   key: string,

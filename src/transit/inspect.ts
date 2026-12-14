@@ -273,9 +273,14 @@ export function itinerary(game: Game, r: Rider) {
     </section>`
 }
 
-export function manifest(game: Game, intent: Intent | undefined, scope: 'stop' | 'run' | 'line') {
+export function manifest(
+  game: Game,
+  intent: Intent | undefined,
+  scope: 'stop' | 'run' | 'line',
+  editor = editing(game),
+) {
   const { network } = game.sim.transit
-  const { group, endpoint: selection, window, line } = editing(game)
+  const { group, endpoint: selection, window, line } = editor
   const minutes = scope === 'run' ? undefined : window
   const origins = group === 'origins'
   let switcher = tabs('tx/group', { origins: 'Origins', destinations: 'Destinations' }, group)
@@ -407,7 +412,7 @@ function occupancy(run: RunFrame, line: Line) {
  <span>${Math.round(ratio * 100)}%</span></div>`
 }
 
-export function vehicleDetail(game: Game, r: RunFrame) {
+export function vehicleDetail(game: Game, r: RunFrame, editor = editing(game)) {
   const { network } = game.sim.transit
   const line = network.lines.get(r.line)!
   const pattern = network.patterns.get(r.line * r.direction)!
@@ -424,7 +429,7 @@ export function vehicleDetail(game: Game, r: RunFrame) {
     ${row('Passengers', num(r.load) + ' / ' + num(line.capacity))}
     ${occupancy(r, line)}
     <div class="buttons">${btn('tx/line/' + line.id, 'Line service')}${btn('tx/locate/' + next, 'Locate stop')}</div>
-    </section>${manifest(game, r.intent, 'run')}`
+    </section>${manifest(game, r.intent, 'run', editor)}`
 }
 
 export function transitItinerary(game: Game, car: Car) {

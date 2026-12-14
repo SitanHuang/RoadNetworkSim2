@@ -29,6 +29,10 @@ const pages = {
 }
 const active = new WeakMap<Selection, string>()
 
+export function roadTab(selection: Selection) {
+  return active.get(selection) ?? 'queues'
+}
+
 export function setRoadStats(view: View, tab: string) {
   if (tab !== 'demand') clearDemandMap(view)
   if (view.selection) active.set(view.selection, tab)
@@ -214,6 +218,6 @@ export function roadDetail(game: Game, road: Road, v: View) {
   const distance = length(road.points)
   if (!rows.length)
     return `<div class="row"><span>${metres(distance)}</span><span>Closed to traffic</span></div>`
-  const tab = (v.selection && active.get(v.selection)) ?? 'queues'
+  const tab = v.selection ? roadTab(v.selection) : 'queues'
   return `<div class="road-stats">${summary(rows, distance)}${tabs('roadstats', pages, tab)}${page(game, rows, tab, v)}</div>`
 }

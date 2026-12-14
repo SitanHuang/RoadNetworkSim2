@@ -25,7 +25,9 @@ Press **Space** to pause, **F** to fit the network and **V** to return to select
 
 In **Statistics**, click a road in **Queues by period**, then click a junction in the road report. Press **Backspace** once to return to the road and again to reopen **Statistics**. The **Back** button above each report names the previous panel. The map position, filters and place in the list are restored each time.
 
-To compare two places side by side, **Shift-click** a road or district name to open a floating report. To centre the map on a place while you read the same panel, right-click its name in the sidebar.
+To compare two districts, open **Districts** and **Shift-click** each name. You can also choose **Float** in the sidebar. Each window has its own reporting period and scroll position. Drag the title bar to move a window or the lower right corner to resize it. Use the crosshair to centre the map. Links in a floating report open another window, so you can keep a line open while inspecting its stops. Use the sidebar to make edits.
+
+Floating reports are also available for zones, roads, junctions, vehicles, pedestrians, residents, passengers and regional markets. Closing a report such as **Statistics** leaves its floating windows on the map. Switching cities closes them.
 
 ## Saves
 
@@ -34,9 +36,9 @@ Open **City files** to search by city or snapshot name. Each city has its own li
 - **Ctrl+S** saves a snapshot. Press **Ctrl+Shift+S** to give it a name first, such as “Before the east bypass”. Snapshots are kept until you remove them.
 - An autosave is attempted every 45 seconds outside City files and when the tab is hidden. **Checkpoints** keeps up to six of these saves at the selected interval in real time. Choose **Off** to stop keeping new checkpoints. The latest version is still saved.
 - Choose **Open** to resume another city. **Restore** makes an earlier version current and preserves the version it replaces. **Open as copy** starts a separate city with the saved traffic and statistics.
-- To test an edit without switching cities, open **Statistics → Compare plans → Choose saved plans**. Use the [same demand](comparison.md) on two saved layouts or compare a save with the current map.
+- To test an edit without switching cities, select the reference version and click **Compare plans…**. You can also open **Statistics → Compare plans → Choose saved plans**. Use the [same demand](comparison.md) on two saved layouts or compare a save with the current map.
 
-Browser saves may become inaccessible if you move the HTML file, change profiles or clear site data. **Export JSON** downloads the open city. To download an earlier save, select it and click **Export version as JSON**. The terrain, tracing image and trips in progress are included. Before travelling, use **Open file** to try the export offline in the browser you plan to use.
+Browser saves may become inaccessible if you move the HTML file, change profiles or clear site data. **Export JSON** downloads the open city. To download an earlier save, select it and click **Export version**. The terrain, tracing image and trips in progress are included. Before travelling, use **Open file** to try the export offline in the browser you plan to use.
 
 ## Development
 

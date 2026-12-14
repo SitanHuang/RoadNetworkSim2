@@ -1,3 +1,4 @@
+import { target } from './floating/target.ts'
 // The same keys are used by the editors and the dialog controls. Form names
 // used only by the comparison worker are kept under trial/.
 const fields: Record<string, string> = {
@@ -416,6 +417,10 @@ export function describeControl(control: HTMLElement) {
   const name = control.getAttribute('name')
   const key = field || control.id || (name ? 'trial/' + name : '')
   const text = action ? actionTip(action) : fieldTip(key)
+  if (action && target(action) && !control.title.includes('Shift-click')) {
+    const hint = control.title || text
+    control.title = (hint ? hint + ' · ' : '') + 'Shift-click to open a floating report.'
+  }
   if (!text) return
   if (!control.hasAttribute('title')) control.setAttribute('title', text)
   if (!control.hasAttribute('aria-description')) control.setAttribute('aria-description', text)

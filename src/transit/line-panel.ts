@@ -28,7 +28,7 @@ export function lineButton(line: Line) {
   )
 }
 
-export function lineHeader(game: Game, line: Line) {
+export function lineHeader(game: Game, line: Line, editor = editing(game)) {
   const { network } = game.sim.transit
   const issue = network.issues.get(line.id)
   const limits = network.railExceptions.get(line.id)
@@ -60,13 +60,13 @@ export function lineHeader(game: Game, line: Line) {
     (external.length ? section(external.join('')) : '') +
     (issue
       ? section(esc(issue))
-      : limits && editing(game).section !== 'edit'
+      : limits && editor.section !== 'edit'
         ? section(railControls(limits, true))
         : '') +
     tabs(
       'tx/section',
       { route: 'Route', riders: 'Riders', demand: 'Demand', runs: 'Runs', edit: 'Edit' },
-      editing(game).section ?? 'route',
+      editor.section ?? 'route',
     )
   )
 }
@@ -79,8 +79,8 @@ function load(sample: LineSample | undefined, key: number) {
   return `<span class="tx-load" title="${tip}">${esc(percent(share))}<i style="width:${Math.min(100, 100 * share)}%"></i></span>`
 }
 
-function report(game: Game, line: Line, frame: TransitFrame) {
-  const selection = editing(game).period
+function report(game: Game, line: Line, frame: TransitFrame, editor = editing(game)) {
+  const selection = editor.period
   const period = typeof selection === 'number' ? selection : undefined
   const survey = period
     ? periodSurvey(game.sim.transit.state, line.id, frame.time, period)
@@ -96,9 +96,9 @@ function report(game: Game, line: Line, frame: TransitFrame) {
   }
 }
 
-export function diagram(game: Game, line: Line, frame: TransitFrame) {
+export function diagram(game: Game, line: Line, frame: TransitFrame, editor = editing(game)) {
   const { network } = game.sim.transit
-  const { survey, controls } = report(game, line, frame)
+  const { survey, controls } = report(game, line, frame, editor)
   const sample = survey?.lines[line.id]
   const rows = line.stops
     .map((id, index) => {
@@ -156,8 +156,8 @@ function ranked(game: Game, title: string, data: Record<number, number>) {
   return rows.length ? block(title, table(['Service', 'Trips'], rows)) : ''
 }
 
-export function riders(game: Game, line: Line, frame: TransitFrame) {
-  return manifest(game, serviceIntent(game, frame, 'line', line.id), 'line')
+export function riders(game: Game, line: Line, frame: TransitFrame, editor = editing(game)) {
+  return manifest(game, serviceIntent(game, frame, 'line', line.id, editor), 'line', editor)
 }
 
 function accessTable(counts?: number[]) {
@@ -310,8 +310,8 @@ function runningTime(game: Game, line: Line, frame: TransitFrame) {
   )
 }
 
-export function demand(game: Game, line: Line, frame: TransitFrame) {
-  const { period, controls, survey } = report(game, line, frame)
+export function demand(game: Game, line: Line, frame: TransitFrame, editor = editing(game)) {
+  const { period, controls, survey } = report(game, line, frame, editor)
   const pending = frame.approaching[line.id]
   const lifetime = frame.counts[line.id] ?? counts()
   const recent = period ? frame.activity[line.id]?.[period] : undefined
