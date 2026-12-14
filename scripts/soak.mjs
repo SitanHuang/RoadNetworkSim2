@@ -1,7 +1,10 @@
-// Run a day in Linton or pass the duration in hours, for example
-// node --experimental-strip-types scripts/soak.mjs 0.25
+// The default run covers a day in Linton. For Chicago, pass the duration
+// in hours followed by noon, rush or match.
+// node --experimental-strip-types scripts/soak.mjs 0.25 rush
 import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
 import { isDeepStrictEqual } from 'node:util'
+import { checkpoint as openCheckpoint } from '../src/city/checkpoint.ts'
 import { Game } from '../src/city/game.ts'
 import { linton } from '../src/city/linton.ts'
 import { dt } from '../src/core/simulation.ts'
@@ -77,7 +80,19 @@ function checkReplay(game, restored) {
   }
 }
 
-const game = scenario()
+async function chicago(phase) {
+  const starts = ['noon', 'rush', 'match']
+  const load = (name) =>
+    readFile(new URL(`../src/presets/chicago-${name}.json.gz`, import.meta.url), 'base64')
+  const demand = await Promise.all(
+    starts.slice(0, starts.indexOf(phase) + 1).map((name) => load('demand-' + name)),
+  )
+  return openCheckpoint(await load(phase), demand)
+}
+
+const game = process.argv[3] ? await chicago(process.argv[3]) : scenario()
+const { completed, failed } = game.sim
+const priorLosses = { ...game.sim.losses.counts }
 const start = performance.now()
 let samples = 0,
   replays = 0,
@@ -105,13 +120,22 @@ for (let startTick = 0; startTick < steps; startTick += stepsPerHour) {
     }
   }
 }
+const failures = Object.entries(game.sim.losses.counts)
+  .map(([reason, count]) => [reason, count - priorLosses[reason]])
+  .filter(([, count]) => count)
+assert.equal(
+  failures.reduce((sum, [, count]) => sum + count, 0),
+  game.sim.failed - failed,
+)
 console.log({
+  city: game.city.name,
   simulatedSeconds: steps * dt,
   elapsedSeconds: Math.round(performance.now() - start) / 1000,
   vehicleSamples: samples,
   peakVehicles: peak,
-  arrivals: game.sim.completed,
-  failedTrips: game.sim.failed,
+  arrivals: game.sim.completed - completed,
+  failedTrips: game.sim.failed - failed,
+  byReason: Object.fromEntries(failures),
   pendingTrips: game.sim.pending.length,
   replays,
 })

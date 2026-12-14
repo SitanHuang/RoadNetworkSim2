@@ -148,6 +148,7 @@ Browser tests are optional development tools. Set `PLAYWRIGHT_MODULE` to an inst
 | `node --experimental-strip-types scripts/chicago-match.mjs [save.json]` | Replay stadium departures, verify the entry history against the live queue and optionally save the original plan at 22:30 |
 | `node --experimental-strip-types scripts/inspect-walk.mjs` | Pedestrian inspection and tracking |
 | `node --experimental-strip-types scripts/soak.mjs` | A day of lane occupancy checks and an independent 72 s replay from each hourly save |
+| `node --experimental-strip-types scripts/soak.mjs 0.25 rush` | The same checks for 15 minutes from Chicago’s rush hour checkpoint. Use `noon` or `match` for the other starting times. Arrivals and failures by cause are counted from the selected checkpoint. |
 | `node scripts/recovery.mjs` | Unreadable saves, blocked storage and repeated saves over an accelerated hour |
 | `node --experimental-strip-types scripts/benchmark.mjs 108 600 2.1 /tmp/grid.json` | Synthetic city, step duration distribution, search costs, population and heap use |
 | `node --experimental-strip-types scripts/chicago-day.mjs 24 7331` | [Chicago traffic and passenger counts](chicago-day.md) at 15-minute intervals |
