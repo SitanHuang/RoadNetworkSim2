@@ -464,10 +464,21 @@ export class TransitSystem {
   watching?: number
   private lastPassenger?: Rider
 
-  watch(id?: number) {
-    if (id === this.watching) return
+  private comparisons = new Map<number, Rider | undefined>()
+
+  watch(id?: number, comparisons: number[] = []) {
+    if (
+      id === this.watching &&
+      comparisons.length === this.comparisons.size &&
+      comparisons.every((key) => this.comparisons.has(key))
+    )
+      return
+    const previous = (key: number) =>
+      key === this.watching ? this.lastPassenger : this.comparisons.get(key)
+    const last = id === undefined ? undefined : previous(id)
+    this.comparisons = new Map(comparisons.map((key) => [key, previous(key)]))
     this.watching = id
-    this.lastPassenger = undefined
+    this.lastPassenger = last
     this.cached = undefined
   }
 
@@ -479,6 +490,13 @@ export class TransitSystem {
       : undefined
     this.lastPassenger = watched?.rider
     this.cached = transitFrame(this.network, this.state, this.occupied, watched)
+    if (this.comparisons.size) {
+      this.cached.comparisons = Array.from(this.comparisons, ([id, last]) => {
+        const current = watched?.id === id ? watched : passenger(this.state, id, last)
+        this.comparisons.set(id, current.rider)
+        return current
+      })
+    }
     return this.cached
   }
 }

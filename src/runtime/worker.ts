@@ -13,6 +13,7 @@ import { FrameWriter } from './frames.ts'
 type Settings = {
   residentPins?: number[]
   transitWatch?: number
+  passengers?: number[]
   conditions: { rain: number; frequency: number }
   name: string
   scale: number
@@ -92,7 +93,7 @@ self.onmessage = ({ data }: MessageEvent<Request>) => {
     case 'settings': {
       const { policy, events, name, scale } = data.settings
       game.sim.residents.pins = data.settings.residentPins ?? []
-      game.sim.transit.watch(data.settings.transitWatch)
+      game.sim.transit.watch(data.settings.transitWatch, data.settings.passengers)
       game.sim.conditions = data.settings.conditions
       const changed =
         game.policy.economy !== policy.economy ||

@@ -15,6 +15,7 @@ export class Clock {
   private sentRevision = 0
   private district?: number
   private comparisons: number[] = []
+  private passengers: number[] = []
   private watching?: number
   private settings = ''
   private pending = new Map<number, Pending>()
@@ -63,7 +64,11 @@ export class Clock {
     this.edited = true
   }
 
-  watchComparisons(ids: number[]) {
+  watchComparisons(ids: number[], passengers: number[]) {
+    if (passengers.join() !== this.passengers.join()) {
+      this.passengers = passengers
+      this.edited = true
+    }
     if (ids.length === this.comparisons.length && ids.every((id, i) => id === this.comparisons[i]))
       return
     this.comparisons = ids
@@ -97,6 +102,7 @@ export class Clock {
     const settings = {
       residentPins: g.sim.residents.pins,
       transitWatch,
+      passengers: this.passengers,
       conditions: g.sim.conditions,
       name: g.city.name,
       policy: g.policy,

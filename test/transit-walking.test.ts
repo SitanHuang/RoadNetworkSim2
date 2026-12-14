@@ -151,3 +151,27 @@ test('a relocated starting platform does not take its approaching pedestrians al
   assert.equal(sim.frame().watched?.phase, 'lost')
   assert.equal(sim.state.totals.lost, 1)
 })
+
+test('a floating passenger keeps travelling when the sidebar changes passengers', () => {
+  const { sim, trip } = connection()
+  sim.assign([trip], { state: 0, draw: () => 0 })
+  sim.step(10, [])
+  const [a, b] = sim.frame().walkerIds
+  assert.notEqual(a, b)
+  sim.watch(a, [b])
+  assert.equal(sim.frame().watched?.id, a)
+  assert.equal(sim.frame().comparisons?.[0].id, b)
+  sim.watch(undefined, [a, b])
+  for (let t = 11; t <= 900; t++) {
+    sim.step(t, [])
+    const frame = sim.frame()
+    assert.equal(frame.watched, undefined)
+    assert.deepEqual(
+      frame.comparisons?.map((p) => p.rider?.id),
+      [a, b],
+    )
+  }
+  assert.ok(sim.frame().comparisons?.every((p) => p.phase === 'arrived'))
+  sim.watch()
+  assert.equal(sim.frame().comparisons, undefined)
+})

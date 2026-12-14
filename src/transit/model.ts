@@ -273,6 +273,7 @@ export interface TransitFrame {
   walkers: Float32Array
   walkerIds: Uint32Array
   watched?: PassengerView
+  comparisons?: PassengerView[]
   runs: RunFrame[]
   totals: TransitTotals
   counts: Record<number, Counts>
