@@ -11,6 +11,25 @@ function bearing(road: Road, node: number) {
   return Math.atan2(b.y - a.y, b.x - a.x)
 }
 
+export function continuation(current: Road, node: number, options: Road[], seen: Set<number>) {
+  const angle = bearing(current, node)
+  let next: Road | undefined,
+    best = 0.75
+  for (const road of options) {
+    if (seen.has(road.id)) continue
+    if (current.oneWay && road.oneWay && (current.a === node) === (road.a === node)) continue
+    const straight = -Math.cos(bearing(road, node) - angle)
+    const same = !!road.name && road.name === current.name
+    const bend = options.length === 2 && (same || road.kind === 'highway')
+    const score = straight + (same ? 0.1 : 0)
+    if (score > best || (bend && straight >= -0.01)) {
+      next = road
+      best = score
+    }
+  }
+  return next
+}
+
 // The physical alignment remains editable through closures and turn bans.
 // Walk each end separately so a fork cannot add both branches.
 export function roadChain(city: City, anchor: Road): Chain {
@@ -29,22 +48,7 @@ export function roadChain(city: City, anchor: Road): Chain {
       nodes: number[] = []
     let current = anchor
     while (node !== stop) {
-      const angle = bearing(current, node)
-      let next: Road | undefined,
-        best = 0.75
-      const options = arms.get(node)!
-      for (const road of options) {
-        if (seen.has(road.id)) continue
-        if (current.oneWay && road.oneWay && (current.a === node) === (road.a === node)) continue
-        const straight = -Math.cos(bearing(road, node) - angle)
-        const same = !!road.name && road.name === current.name
-        const bend = options.length === 2 && (same || road.kind === 'highway')
-        const score = straight + (same ? 0.1 : 0)
-        if (score > best || (bend && straight >= -0.01)) {
-          next = road
-          best = score
-        }
-      }
+      const next = continuation(current, node, arms.get(node)!, seen)
       if (!next) break
       seen.add(next.id)
       ids.push(next.id)

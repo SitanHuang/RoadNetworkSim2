@@ -92,7 +92,10 @@ const fields: Record<string, string> = {
   length:
     'Length in metres for the next straight segment from the chosen start. Enter at least 6 m.',
   bearing: 'Clockwise degrees from east. East is 0°, south is 90° and north is −90°.',
-  roadName: 'Apply this name to new sections. Leave it blank to use automatic naming when enabled.',
+  roadName:
+    'Leave blank to continue the name along the same road class and alignment. A typed name takes priority.',
+  freshName:
+    'Skip the connected name once. A new name is generated if automatic naming is on. Further extensions can continue it.',
   name: 'Rename the selected object. A manually edited name survives language changes.',
   use: 'The land use determines the purpose, timing and direction of trips.',
   zoneDensity:

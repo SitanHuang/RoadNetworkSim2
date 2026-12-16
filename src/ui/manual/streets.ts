@@ -42,6 +42,7 @@ export const streets: Record<string, [string, string]> = {
     <p>Each part needs at least 6 m. Roundabout links cannot be split here. A new junction is added without a cross street. Turn rules at the ends stay in place. The main axis can change if a wider approach takes priority. Traffic history starts again on both parts. Street frontage is divided between them and driveways are placed again. Sections shorter than 32 m cannot serve driveways.</p>
     <p>Drivers displaced by a lane removal wait off the road for a gap at their position. Their trip clocks keep running. After ten minutes at a standstill, the trip is counted as unserved unless an incident is blocking the road. Check <b>Waiting after road edit</b> in the network panel.</p>
     <h3>Existing roads</h3>
+    <p>Leave <b>Name</b> blank to continue a road of the same class along its alignment. The drawing start is checked first, then the far end. A turn onto a different axis or a change of class starts a new name if automatic naming is on. Tick <b>New name for next section</b> to start a separate road once, or type a name to use it until you clear the field. Existing sections keep their names.</p>
     <p>Press <kbd>V</kbd> to drag a junction or inspect a section. <b>Use name on … sections</b> follows the straightest continuation of the same class. <kbd>Ctrl+Z</kbd> restores the layout while the clock and trips continue.</p>`,
   ],
   interchanges: [

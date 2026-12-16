@@ -108,6 +108,7 @@ export class View {
     return !!road.tunnel === this.underground
   }
   roadName = ''
+  freshName = false
   use: Use = 'housing'
   density = 0
   zoneStyle = 'district'
@@ -262,6 +263,7 @@ export class View {
     this.section = undefined
     this.catchment = undefined
     this.intent = 'off'
+    this.freshName = false
     this.points = []
     this.comparison = undefined
     this.routeStart = this.routeEnd = this.approach = this.dragging = undefined

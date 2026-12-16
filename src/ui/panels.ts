@@ -154,7 +154,8 @@ export function panel(game: Game, v: View) {
     ${numeric('bearing', 'Angle (°)', 0, -360, 360)}
     <div class="buttons">${btn('extend', 'Add by length and angle')}</div>
     </section>
-    <section>${input('roadName', 'Name', v.roadName, 'placeholder="Optional" maxlength="80"')}
+    <section>${input('roadName', 'Name', v.roadName, 'placeholder="Auto" maxlength="80"')}
+    ${v.roadName ? '' : input('freshName', 'New name for next section', v.freshName)}
     ${roadFields(v, v)}<p>Overpasses and tunnels connect only at their ends. Press H to inspect tunnel traffic.</p>
     ${input('auto', 'Automatic frontage', game.policy.auto)}</section>
     <section><p><kbd>Shift</kbd> Lock angle &nbsp; <kbd>Alt</kbd> Freehand<br><kbd>C</kbd> Change curve &nbsp; <kbd>B</kbd> Overpass &nbsp; <kbd>N</kbd> Tunnel</p></section>`

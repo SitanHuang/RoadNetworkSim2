@@ -28,7 +28,7 @@ import { setDensity, type Density } from '../city/density.ts'
 import { develops } from '../city/development.ts'
 import { densityHint } from './density.ts'
 import { develop, district, zoneStreetSide } from '../city/growth.ts'
-import { nameNew } from '../city/names.ts'
+import { nameDrawn } from '../city/names.ts'
 import { corridorIds } from '../city/game.ts'
 import type { Game } from '../city/game.ts'
 import type { Tool, Selection, View } from './view.ts'
@@ -47,7 +47,6 @@ function setStructure(
 
 export class Editor {
   trail = new InspectionHistory()
-  chainName = ''
   game: Game
   v: View
   render: () => void
@@ -147,7 +146,6 @@ export class Editor {
   private road(p: Point) {
     const { v, game } = this
     if (!v.points.length) {
-      this.chainName = ''
       v.points = [p]
       if (v.shape === 'arc') {
         const n = v.hover
@@ -175,10 +173,11 @@ export class Editor {
         tunnel: v.tunnel,
       })
       bridge = segments.some((r) => r.bridge)
-      this.chainName = nameNew(c, segments, this.chainName)
+      nameDrawn(c, segments, v.freshName)
       if (game.policy.auto) develop(c, segments)
       end = segments.at(-1)!.points.at(-1)!
     })
+    v.freshName = false
     if (bridge && !v.bridge) notify('Overpass added across water.')
     const prev = line.at(-2)!
     v.tangent = Math.atan2(end.y - prev.y, end.x - prev.x)
@@ -428,7 +427,7 @@ export class Editor {
         Object.assign(v, { kind, speed, lanes, oneWay })
       } else if (key === 'angle') v.angle = Number(value)
       else if (key === 'bridge' || key === 'tunnel') setStructure(v, key, !!value)
-      else if (['roadName', 'speed', 'lanes', 'oneWay', 'pedestrians'].includes(key))
+      else if (['roadName', 'freshName', 'speed', 'lanes', 'oneWay', 'pedestrians'].includes(key))
         Object.assign(v, { [key]: value })
       else return
     } else if (v.tool === 'zone') {

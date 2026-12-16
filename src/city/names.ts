@@ -1,3 +1,4 @@
+import { continuation } from './road-corridors.ts'
 import type { City, Road, Zone } from '../core/model.ts'
 
 export type Naming = 'en' | 'zh' | 'off'
@@ -73,15 +74,11 @@ export function nameDistrict(city: City, zone: Zone) {
   zone.generated = { group: zone.id, label: zone.name }
 }
 
-export function nameNew(city: City, roads: Road[], continuation = '') {
+export function nameNew(city: City, roads: Road[]) {
   const first = roads[0]
   if (!active(city) || first.name) return first.name
-  const existing =
-    continuation && city.roads.find((r) => r.name === continuation && r.kind === first.kind)
-  const group = (existing && existing.generated?.group) || first.id
-  const name = existing
-    ? existing.name
-    : label(city, first, group, new Set(city.roads.map((r) => r.name)))
+  const group = first.id
+  const name = label(city, first, group, new Set(city.roads.map((r) => r.name)))
   for (const road of roads) {
     road.name = name
     road.generated = { group, label: name }
@@ -142,9 +139,33 @@ export function nameExtension(city: City, pieces: Road[]) {
     }
   }
   if (!match) return nameNew(city, pieces)
+  return inheritName(match, pieces)
+}
+
+function inheritName(match: Road, pieces: Road[]) {
   for (const piece of pieces) {
     piece.name = match.name
     if (match.generated?.label === match.name) piece.generated = { ...match.generated }
   }
   return match.name
+}
+
+// Only the two ends of a stroke can supply its name. Internal intersections
+// split the geometry but leave every new piece in the same name group.
+export function nameDrawn(city: City, pieces: Road[], fresh = false) {
+  const first = pieces[0],
+    last = pieces.at(-1)!
+  if (first.name || fresh) return nameNew(city, pieces)
+  const drawn = new Set(pieces.map((r) => r.id))
+  for (const [piece, node] of [
+    [first, first.a],
+    [last, last.b],
+  ] as const) {
+    const arms = city.roads.filter(
+      (r) => r.kind === piece.kind && !r.roundabout && (r.a === node || r.b === node),
+    )
+    const source = continuation(piece, node, arms, drawn)
+    if (source?.name.trim()) return inheritName(source, pieces)
+  }
+  return nameNew(city, pieces)
 }
