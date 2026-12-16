@@ -93,6 +93,7 @@ export class FrameWriter {
             access: game.access,
             connections: game.connections,
             balance: game.policy.balance,
+            households: game.households,
             expectations: game.expectations,
             development: game.development,
             settlement: game.settlement,
@@ -242,6 +243,7 @@ export function applyFrame(game: Game, frame: Frame) {
   if (frame.land) game.land.restore(frame.land)
   if (growth) {
     game.settlement = growth.settlement
+    game.households = growth.households
     game.expectations = growth.expectations
     game.development = growth.development
     game.policy.balance = growth.balance

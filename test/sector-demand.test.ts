@@ -35,6 +35,8 @@ function town() {
 
 test('reachable vacancies and disconnected capacity give different advice without counting the same gap twice', () => {
   const game = town()
+  // Isolate site access from competition for mobile investment.
+  game.policy.economy = false
   const shop = game.city.zones[2]
   game.access.set(shop.id, 1)
   const full = marketStudy(game).rows.retail
@@ -102,6 +104,8 @@ test('expectations lag orders, survive saves and reach the display without sampl
   applyFrame(display, structuredClone(writer.write(game)))
   for (const copy of [display, saved]) {
     assert.deepEqual(copy.expectations, game.expectations)
+    assert.deepEqual(copy.households, game.households)
+    assert.deepEqual(copy.development.at(-1), game.development.at(-1))
     for (const key of sectors)
       assert.equal(copy.development.at(-1)!.gap![key], game.development.at(-1)!.gap![key])
   }
@@ -197,7 +201,7 @@ test('a small local factory cannot supply the output of an isolated industrial d
   game.measureLand()
   const { goods } = marketStudy(game)
   assert.ok(goods.local > 0 && goods.local <= 1.2)
-  assert.ok(goods.unfilled > 390)
+  assert.ok(goods.unfilled > 0.98 * goods.orders)
 })
 
 test('a closed project must have enough excess demand to reopen before it takes tenants', () => {

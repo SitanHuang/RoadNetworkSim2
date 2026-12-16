@@ -108,7 +108,11 @@ export function growthTarget(
     zone.use === 'housing' ? (balance.housingRatio ?? balance.ratio) : 1 / balance.ratio
   const reachable = capacity * reach
   const supported = planned ? capacity : reachable * Math.min(1, 1.25 * demand)
-  const contracts = policy.economy === false ? 1 : (business(zone)?.demand ?? 1)
+  // Market demand already includes awarded orders in the sector total.
+  const contracts =
+    policy.economy === false || balance.housingRatio !== undefined
+      ? 1
+      : (business(zone)?.demand ?? 1)
   const allocated = planned
     ? supported
     : Math.min(capacity, supported * contracts * (policy.competition === false ? 1 : bid))

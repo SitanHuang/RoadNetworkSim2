@@ -1,3 +1,5 @@
+import { openingBase, type MarketBase } from '../economy/investment.ts'
+import { advanceHouseholds, type HouseholdState } from '../economy/households.ts'
 import {
   marketStudy,
   adjustExpectations,
@@ -32,7 +34,14 @@ export function corridorIds(city: City, id: number) {
   return new Set(road.roundabout ? [id] : roadChain(city, road).ids)
 }
 
-export type DevelopmentSample = { gap?: Quantities; time: number; residents: number; jobs: number }
+export type DevelopmentSample = {
+  migration?: number
+  formed?: number
+  gap?: Quantities
+  time: number
+  residents: number
+  jobs: number
+}
 
 function observation(city: City, time: number): DevelopmentSample {
   const { residents, jobs } = growthBalance(city)
@@ -44,6 +53,8 @@ export class Game {
   deferConstruction = false
   proposal?: Proposal
   land = new LandBook()
+  marketBase: MarketBase
+  households?: HouseholdState
   expectations?: Quantities
   development: DevelopmentSample[]
   city: City
@@ -88,6 +99,7 @@ export class Game {
     if (city.boundary) reconcileTerminals(city)
     this.sim = new Simulation(city, start)
     if (saved) this.sim.restore(saved)
+    this.marketBase = openingBase(city)
     this.development = [observation(city, this.sim.time)]
     this.refreshAccess()
   }
@@ -115,9 +127,16 @@ export class Game {
         this.land.readings,
         developmentBalance(this, study),
       )
-      if (study)
-        this.expectations = adjustExpectations(study, developmentSeconds * this.policy.pace)
-      else if (this.policy.pace && this.policy.mode !== 'fixed') this.expectations = undefined
+      if (study) {
+        const elapsed = developmentSeconds * this.policy.pace
+        this.expectations = adjustExpectations(study, elapsed)
+        this.households = advanceHouseholds(
+          study.homes,
+          study.labour.residents,
+          growthBalance(this.city).residents,
+          elapsed,
+        )
+      } else if (this.policy.pace && this.policy.mode !== 'fixed') this.expectations = undefined
     }
     if (sample) {
       const output = outputReading(this.city.zones, (id) => this.sim.districtTrips.districtFor(id))
@@ -139,8 +158,11 @@ export class Game {
       this.refreshAccess()
       this.updateDevelopment(300)
       const reading = observation(this.city, this.sim.time)
-      if (this.expectations && respondsToDemand(this.policy))
+      if (this.expectations && respondsToDemand(this.policy)) {
         reading.gap = capacityGaps(this.city, this.expectations)
+        reading.migration = this.households!.migration
+        reading.formed = this.households!.formed
+      }
       this.development.push(reading)
       if (this.development.length > 289) this.development.shift()
       updateExternalDemand(this.city)
@@ -284,6 +306,8 @@ export class Game {
       settlement: this.settlement,
       land: this.land.save(),
       roadHistory: includeRoads ? exportRoadHistory(this) : undefined,
+      marketBase: this.marketBase,
+      households: this.households,
       expectations: this.expectations,
       development: this.development,
       city: this.city,
@@ -306,6 +330,8 @@ export class Game {
     game.baseline = data.baseline
     game.baselineTrips = data.baselineTrips
     game.underlay = data.underlay
+    if (data.marketBase) game.marketBase = data.marketBase
+    game.households = data.households
     game.expectations = data.expectations
     game.development = data.development ?? [observation(game.city, game.sim.time)]
     importRoadHistory(game, data.roadHistory)

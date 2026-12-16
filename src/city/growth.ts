@@ -23,6 +23,8 @@ export type Policy = {
   settlement?: import('../settlement/plan.ts').Control
   economy?: boolean
   localMarkets?: boolean
+  housingCost?: number
+  investmentScale?: number
   mode: 'access' | 'planned' | 'fixed' | 'budget'
   pace: number
   market?: Market
