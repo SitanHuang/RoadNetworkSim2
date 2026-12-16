@@ -150,8 +150,14 @@ export class ServiceOperations {
         if (r.leg) this.state.totals.transfers++
         return false
       })
-    if (stats.boarded !== boarded || stats.denied !== denied)
+    if (stats.boarded !== boarded || stats.denied !== denied) {
+      const mode = bin.byMode?.[line.mode]
+      if (mode) {
+        mode.boarded += stats.boarded - boarded
+        mode.denied += stats.denied - denied
+      }
       this.state.activity[line.id].samples.push([time, boarded, denied, wait])
+    }
     if (run.riders.length > first)
       recordBoardings(this.state.boardings!, time, line.id, stop, run.riders, first)
     stats.peak = Math.max(stats.peak, run.riders.length)

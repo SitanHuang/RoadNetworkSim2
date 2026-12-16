@@ -173,7 +173,17 @@ export interface TransitTotals {
   roadLost: number
   roadElapsed: number
 }
-export type Sample = { time: number; boarded: number; waiting: number; denied: number }
+type ServiceCounts = { boarded: number; waiting: number; denied: number }
+export type Sample = ServiceCounts & {
+  time: number
+  /** Older saves have only the network total for this interval. */
+  byMode?: Record<Mode, ServiceCounts>
+}
+
+export function serviceSample(time: number) {
+  const empty = () => ({ boarded: 0, waiting: 0, denied: 0 })
+  return { time, ...empty(), byMode: { bus: empty(), metro: empty(), rail: empty() } }
+}
 
 export interface TransitState {
   interruptedResidents?: number[]

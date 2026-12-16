@@ -74,6 +74,7 @@ test('travellers wait for the next train when the first departure is full', () =
   advance(sim, 0, 99)
   assert.equal(sim.state.totals.completed, 1)
   assert.equal(sim.state.counts[20].denied, 1)
+  assert.deepEqual(sim.frame().history[0].byMode?.metro, { boarded: 1, denied: 1, waiting: 2 })
   assert.equal(sim.frame().queues[10], 1)
   advance(sim, 100, 220)
   assert.equal(sim.state.totals.completed, 2)
@@ -100,6 +101,11 @@ test('close stops allow a walking transfer with real waiting and egress', () => 
   advance(resumed, 171, 600)
   assert.deepEqual(resumed.state, sim.state)
   assert.equal(sim.state.totals.transfers, 1)
+  for (const mode of ['metro', 'rail'] as const)
+    assert.equal(
+      sim.frame().history.reduce((n, sample) => n + sample.byMode![mode].boarded, 0),
+      1,
+    )
   assert.equal(sim.state.totals.completed, 1)
   assert.equal(sim.state.counts[20].boarded, 1)
   assert.equal(sim.state.counts[21].boarded, 1)

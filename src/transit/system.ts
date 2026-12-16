@@ -10,7 +10,7 @@ import { chooseConnection } from '../region/assignment.ts'
 import type { Demand, Trip, Random } from '../core/demand.ts'
 import type { JourneyLog } from '../core/district-trips.ts'
 import type { Graph } from '../core/routes.ts'
-import { counts, initialState, loseRider } from './model.ts'
+import { counts, initialState, loseRider, serviceSample } from './model.ts'
 import type { TransitState, TransitFrame, Rider, Journey } from './model.ts'
 import { TransitNetwork } from './network.ts'
 import { ServiceOperations } from './operations.ts'
@@ -387,13 +387,15 @@ export class TransitSystem {
     }
     const start = Math.floor(time / 300) * 300
     if (state.history.at(-1)?.time !== start) {
-      let waiting = 0
+      const sample = serviceSample(start)
       for (const queue of Object.values(state.queues))
         for (const rider of queue) {
           if (rider.ready > time) break
-          waiting++
+          sample.waiting++
+          const line = this.network.lines.get(rider.legs[rider.leg].line)!
+          sample.byMode[line.mode].waiting++
         }
-      state.history.push({ time: start, boarded: 0, waiting, denied: 0 })
+      state.history.push(sample)
       if (state.history.length > 36) state.history.shift()
       this.cached = undefined
     }
