@@ -44,6 +44,7 @@ import {
 import { incidentList } from './ui/incidents.ts'
 import { intentDetail } from './ui/intent.ts'
 import { terrainAction } from './terrain/ui.ts'
+import type { Mode } from './transit/model.ts'
 import { transitAction, transitChange, updateTransit } from './transit/ui.ts'
 import { junctionAction, junctionChange } from './junctions/ui.ts'
 import { updateLaneReport } from './junctions/lane-report.ts'
@@ -80,6 +81,7 @@ const floating = new FloatingWindows(dialog, v, render, (ids, passengers) =>
   runtime.watchComparisons(ids, passengers),
 )
 const cityFiles = new CityFiles(() => game, snapshot, load, show)
+let serviceMode: Mode | undefined
 let trend = 30,
   series: Series = 'speed',
   journeyScope: JourneyScope = 'all',
@@ -266,7 +268,14 @@ function update(refreshStats = true) {
     dialog.open &&
     !dialog.querySelector('.plots:hover,tr[data-road]:hover,.entry-history:hover')
   )
-    el('modal').innerHTML = analytics(game, windowSize, series, journeyMode, journeyScope)
+    el('modal').innerHTML = analytics(
+      game,
+      windowSize,
+      series,
+      journeyMode,
+      journeyScope,
+      serviceMode,
+    )
 }
 
 function show(key: string, html: string) {
@@ -412,13 +421,13 @@ function reportBookmark(): Report {
   const { resident, neighborhood } = el('modal').dataset
   const previousTiming = timing
   const previousCorridor = corridor
-  const filters = { windowSize, series, journeyMode, journeyScope }
+  const filters = { windowSize, series, journeyMode, journeyScope, serviceMode }
   function open() {
     previousReport = parent
     timingDrafts = drafts
     if (key === 'stats') {
-      ;({ windowSize, series, journeyMode, journeyScope } = filters)
-      show(key, analytics(game, windowSize, series, journeyMode, journeyScope))
+      ;({ windowSize, series, journeyMode, journeyScope, serviceMode } = filters)
+      show(key, analytics(game, windowSize, series, journeyMode, journeyScope, serviceMode))
     } else if (key === 'corridor-view') {
       corridor = previousCorridor
       show(key, corridor!.html())
@@ -578,6 +587,10 @@ async function action(command: string) {
 
     case 'journey-scope':
       journeyScope = arg as JourneyScope
+      update()
+      break
+    case 'service-mode':
+      serviceMode = arg === 'all' ? undefined : (arg as Mode)
       update()
       break
     case 'journey-mode':
@@ -915,7 +928,7 @@ async function action(command: string) {
       break
     case 'stats':
       if (arg === 'trend') windowSize = trend
-      show(key, analytics(game, windowSize, series, journeyMode, journeyScope))
+      show(key, analytics(game, windowSize, series, journeyMode, journeyScope, serviceMode))
       break
     case 'cal':
       calendarAction(game, command)

@@ -1,3 +1,4 @@
+import { mapMode, modeStops } from './filter.ts'
 import { residentLink } from '../ui/residents/link.ts'
 import { periods } from './activity.ts'
 import type { Game } from '../city/game.ts'
@@ -48,7 +49,9 @@ function nearestService(game: Game, v: View, point: Point) {
       best = gap
     }
   }
+  const mode = mapMode(editing(game))
   for (const pattern of network.patterns.values()) {
+    if (mode && pattern.line.mode !== mode) continue
     if (pattern.line.mode === 'bus') {
       for (const path of pattern.paths)
         for (const id of path) consider(game.sim.graph.edges.get(id)!.road.points, pattern.line.id)
@@ -71,9 +74,13 @@ export function transitInspect(game: Game, v: View, p: Point) {
   }
   const { network } = game.sim.transit
   const frame = game.sim.transit.frame()
+  const editor = editing(game)
+  const mode = active ? mapMode(editor) : undefined
+  const visibleStops = modeStops(network, mode)
   let stop: number | undefined, run: number | undefined
   let best = (active ? 10 : 6) / v.zoom
   for (const s of network.stops.values()) {
+    if (visibleStops && !visibleStops.has(s.id)) continue
     if (
       !active &&
       !s.platform &&
@@ -86,8 +93,8 @@ export function transitInspect(game: Game, v: View, p: Point) {
       best = gap
     }
   }
-  const buses = v.vehicles && active ? busCars(game, frame.runs) : undefined
-  const editor = editing(game)
+  const buses =
+    v.vehicles && active && (!mode || mode === 'bus') ? busCars(game, frame.runs) : undefined
   const focus = active
     ? (frame.runs.find((r) => r.id === editor.run)?.line ?? editor.line)
     : undefined
@@ -95,7 +102,7 @@ export function transitInspect(game: Game, v: View, p: Point) {
     for (const r of frame.runs) {
       if (focus && r.line !== focus) continue
       const pattern = network.patterns.get(r.line * r.direction)
-      if (!pattern) continue
+      if (!pattern || (mode && pattern.line.mode !== mode)) continue
       if (pattern.line.mode === 'bus') {
         if (!active) continue
         const car = buses?.get(r.id)
@@ -127,6 +134,7 @@ export function transitInspect(game: Game, v: View, p: Point) {
     v.tool = 'transit'
   }
   editor.placing = editor.draft = editor.endpoint = undefined
+  if (!mode && (line || run)) editor.mode = undefined
   editor.run = run
   editor.stop = run ? undefined : stop
   editor.section = undefined

@@ -84,3 +84,9 @@ test('isolated lines do not produce a square array of empty controls', () => {
   assert.ok(html.length < 70000)
   assert.doesNotMatch(html, /tx\/stop\//)
 })
+
+test('the transfer filter selects the arriving line and keeps connections to other modes', () => {
+  const html = matrix(new Game(fixture()), 'rail')
+  assert.match(html, /Local → Green/)
+  assert.doesNotMatch(html, /Green → Local/)
+})

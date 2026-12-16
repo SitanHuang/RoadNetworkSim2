@@ -1,3 +1,4 @@
+import { mapMode, modeStops } from './filter.ts'
 import type { BoardingWindow } from './boarding.ts'
 import type { Period } from './activity.ts'
 import type { Game } from '../city/game.ts'
@@ -15,6 +16,7 @@ import { alignment, platformHit, roadside } from './rail.ts'
 import type { Mode, Stop } from './model.ts'
 
 export interface Editor {
+  mode?: Mode
   page: 'lines' | 'stops' | 'journeys' | 'matrix'
   section?: 'route' | 'riders' | 'demand' | 'runs' | 'edit'
   line?: number
@@ -64,7 +66,9 @@ export function snapStop(game: Game, v: View, p: Point) {
     const first = draft.stops[0]
     if (distance(first, p) < best) return { existing: first, point: first }
   }
+  const visible = modeStops(game.sim.transit.network, mapMode(editor))
   for (const stop of game.sim.transit.network.stops.values()) {
+    if (visible && !visible.has(stop.id)) continue
     if (stop.id === editor.stop && editor.placing === 'move') continue
     const gap =
       v.zoom > 0.24 && platformHit(stop, p, game.sim.transit.network.serves.get(stop.id))
@@ -108,6 +112,7 @@ function saveLine(game: Game, editor: Editor, draft: Draft) {
     editor.line = commit(city)
   })
   editor.page = 'lines'
+  if (editor.mode) editor.mode = draft.mode
   editor.draft = undefined
 }
 
@@ -223,6 +228,9 @@ export function transitAction(game: Game, v: View, command: string) {
       editor.section = arg as Editor['section']
       editor.endpoint = undefined
       break
+    case 'mode':
+      editor.mode = arg === 'all' ? undefined : (arg as Mode)
+      break
     case 'tab':
       editor.page = arg as Editor['page']
       editor.stop = editor.line = editor.draft = editor.placing = undefined
@@ -234,11 +242,16 @@ export function transitAction(game: Game, v: View, command: string) {
       v.center(network.stops.get(id)!)
       break
     case 'line':
+      if (editor.mode) editor.mode = network.lines.get(id)!.mode
       editor.line = id
       editor.stop = editor.placing = undefined
       editor.page = 'lines'
       break
     case 'run':
+      if (editor.mode) {
+        const run = game.sim.transit.frame().runs.find((r) => r.id === id)
+        editor.mode = run && network.lines.get(run.line)?.mode
+      }
       editor.run = id
       editor.line = editor.stop = editor.placing = editor.draft = undefined
       editor.page = 'lines'

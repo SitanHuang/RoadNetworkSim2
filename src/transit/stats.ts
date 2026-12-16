@@ -1,3 +1,5 @@
+import { modeTabs, services } from './filter.ts'
+import type { Mode } from './model.ts'
 import type { Game } from '../city/game.ts'
 import type { Trip } from '../core/demand.ts'
 import { esc, metric, num, row } from '../ui/html.ts'
@@ -42,10 +44,16 @@ export function journeySummary(game: Game) {
 const minutes = (seconds: number, n: number) => (n ? (seconds / 60 / n).toFixed(1) + ' min' : '—')
 const seconds = (value: number) => (value < 10 ? value.toFixed(1) : num(value)) + ' s'
 
-function reliability(game: Game, windowSize: number) {
+function reliability(game: Game, windowSize: number, mode?: Mode) {
   const { network, state } = game.sim.transit
-  const lines = [...network.lines.values()]
-  if (!lines.length) return ''
+  if (!network.lines.size) return ''
+  const lines = services(network, mode)
+  const controls =
+    '<h3>Service reliability · ' +
+    duration(windowSize * 60) +
+    ' · both directions</h3>' +
+    modeTabs('service-mode', mode)
+  if (!lines.length) return '<section>' + controls + '<p>No lines for this mode.</p></section>'
   const frame = game.sim.transit.frame()
   const timing = periodTiming(state, frame.time, windowSize)
   const period = lines.map(({ id, name }) => {
@@ -79,7 +87,7 @@ function reliability(game: Game, windowSize: number) {
       mode === 'bus' ? num(c.held) + ' s' : '—',
     ]
   })
-  return `<section><h3>Service reliability · ${duration(windowSize * 60)} · both directions</h3>
+  return `<section>${controls}
     ${table(['Line', 'Recorded', 'Boardings', 'Denied', 'Mean wait', 'Timed calls', 'Mean error', 'Short gaps'], period)}
     <p>Boardings include transfers. Each missed boarding at a full vehicle counts as one denial. Mean wait covers those who boarded. Recorded is the observation time for boardings and denials.</p>
     <p>Timed calls count intermediate departures. Mean error is the average number of seconds early or late against the timetable at dispatch. Short gaps are less than half the scheduled interval at the same stop in the same direction. Gaps over four intervals are excluded.</p>
@@ -120,7 +128,7 @@ function officeReturns(game: Game) {
     </section>`
 }
 
-export function transitStats(game: Game, windowSize = 60) {
+export function transitStats(game: Game, windowSize = 60, mode?: Mode) {
   const { network } = game.sim.transit
   const walk = game.sim.walk.totals
   const { totals: t } = game.sim.transit.frame()
@@ -151,5 +159,5 @@ export function transitStats(game: Game, windowSize = 60) {
     </div></div>`
         : ''
     }
-    </section>${reliability(game, windowSize)}${officeReturns(game)}`
+    </section>${reliability(game, windowSize, mode)}${officeReturns(game)}`
 }

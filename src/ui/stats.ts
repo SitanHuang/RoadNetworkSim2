@@ -1,6 +1,7 @@
 import { entryReport } from './roads/entry-report.ts'
 import { queueReport } from './roads/queue-report.ts'
 import { cityReport } from './mobility/overview.ts'
+import type { Mode } from '../transit/model.ts'
 import { transitStats } from '../transit/stats.ts'
 import { reasons } from '../core/losses.ts'
 import type { Reason } from '../core/losses.ts'
@@ -328,6 +329,7 @@ export function analytics(
   key: Series,
   mode: JourneyMode = 'all',
   scope: JourneyScope = 'all',
+  serviceMode?: Mode,
 ) {
   const h = game.sim.history,
     samples = h.samples.slice(-windowSize),
@@ -385,5 +387,5 @@ export function analytics(
     <div><h3>Trip accounting</h3>${row('Arrived · all time', num(game.sim.completed))}${row('Failed · all time', num(game.sim.failed))}
     ${row('Waiting for space now', num(game.sim.pending.length + game.sim.displaced.length))}${row('Route changes in period', num(samples.reduce((a, b) => a + b.rerouted, 0)))}
     <p>Queued vehicles travel below 5 km/h. Delay includes time waiting to enter and time lost below the speed limit. Delay and P90 trip time above are based on all recorded road arrivals in the period. Each point on the graph covers one minute. Speed is weighted by vehicle count.</p></div>
-  </div></section>${unresolved(game)}${transitStats(game, windowSize)}`
+  </div></section>${unresolved(game)}${transitStats(game, windowSize, serviceMode)}`
 }

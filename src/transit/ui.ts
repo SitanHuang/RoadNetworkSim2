@@ -1,3 +1,5 @@
+import { modeTabs, modeStops, services, stopQueues } from './filter.ts'
+import { modes } from './model.ts'
 import { accessPanel, refreshStudy } from './access-panel.ts'
 import { serviceIntent } from './connections.ts'
 import type { Game } from '../city/game.ts'
@@ -38,23 +40,41 @@ function stopButton(stop: Stop) {
 
 function overview(game: Game, frame: TransitFrame) {
   const { network } = game.sim.transit
-  if (!network.lines.size) return ''
-  const aboard = frame.runs.reduce((n, r) => n + r.load, 0)
+  const { mode } = editing(game)
+  const lines = services(network, mode)
+  if (!lines.length)
+    return mode
+      ? section(
+          'No ' +
+            modes[mode].toLowerCase() +
+            ' lines. Select a vehicle type under New line to add one.',
+        )
+      : ''
+  const runs = mode
+    ? frame.runs.filter((run) => network.lines.get(run.line)?.mode === mode)
+    : frame.runs
+  const aboard = runs.reduce((n, r) => n + r.load, 0)
+  const waiting = lines.reduce((n, line) => n + (frame.waiting[line.id] ?? 0), 0)
   return (
-    serviceReport(game, frame, lineButton) +
+    serviceReport(game, frame, lineButton, lines) +
     block(
-      'Live operation',
+      mode ? modes[mode] + ' · now' : 'Live operation',
       values([
-        ['Vehicles', num(frame.runs.length)],
+        ['Lines', num(lines.length)],
+        ['Vehicles', num(runs.length)],
         ['On board', num(aboard)],
-        ['Waiting', num(total(frame.queues))],
-        ['Walking or parking', num(frame.walking)],
-        ['Driving to stops', num(frame.driving - frame.drivingHome)],
-        ['Driving from stops', num(frame.drivingHome)],
-        ['P+R incl. reserved', num(total(frame.parking))],
-      ]),
+        ['Waiting', num(waiting)],
+      ]) +
+        (mode
+          ? ''
+          : values([
+              ['Walking or parking', num(frame.walking)],
+              ['Driving to stops', num(frame.driving - frame.drivingHome)],
+              ['Driving from stops', num(frame.drivingHome)],
+              ['P+R incl. reserved', num(total(frame.parking))],
+            ])),
     ) +
-    chart(frame)
+    chart(frame, mode)
   )
 }
 
@@ -215,7 +235,7 @@ function journeys(game: Game, frame: TransitFrame) {
 }
 
 function live(game: Game) {
-  const { line, stop, page, draft, run } = editing(game)
+  const { line, stop, page, draft, run, mode } = editing(game)
   const frame = game.sim.transit.frame()
   const { network } = game.sim.transit
   if (draft) return ''
@@ -231,19 +251,26 @@ function live(game: Game) {
   if (page === 'matrix') return ''
   if (page === 'journeys') return journeys(game, frame)
   if (page === 'stops') {
-    const rows = Array.from(network.stops.values(), (s) => [
-      stopButton(s),
-      num(frame.queues[s.id] ?? 0),
-      s.parking ? num(frame.parking[s.id] ?? 0) + ' / ' + num(s.parking) : '—',
-    ])
-    return rows.length ? table(['Stop', 'Waiting now', 'P+R used / total'], rows) : ''
+    const visible = modeStops(network, mode)
+    const queues = stopQueues(network, frame, mode)
+    const rows = [...network.stops.values()]
+      .filter((s) => !visible || visible.has(s.id))
+      .map((s) => [
+        stopButton(s),
+        num(queues[s.id] ?? 0),
+        s.parking ? num(frame.parking[s.id] ?? 0) + ' / ' + num(s.parking) : '—',
+      ])
+    return rows.length
+      ? table(['Stop', 'Waiting now', 'P+R used / total'], rows)
+      : section('No stops for this selection.')
   }
   return overview(game, frame)
 }
 
 export function transitPanel(game: Game, v: View) {
   if (v.stationWalk) return accessPanel(game, v.stationWalk)
-  const { page, draft, warning, line, section: tab } = editing(game)
+  const { page, draft, warning, line, section: tab, mode, placing, stop, run } = editing(game)
+  const filter = !draft && !placing && !line && !stop && !run && page !== 'journeys'
   const service = line && !draft ? game.sim.transit.network.lines.get(line) : undefined
   return (
     head('Public transport') +
@@ -255,11 +282,12 @@ export function transitPanel(game: Game, v: View) {
           { lines: 'Lines', stops: 'Stops', matrix: 'Transfers', journeys: 'Journeys' },
           page,
         )) +
+    (filter ? '<div class="transit-map">' + modeTabs('tx/mode', mode) + '</div>' : '') +
     (warning ? `<section class="bad">${esc(warning)}</section>` : '') +
     (service
       ? lineHeader(game, service) + (tab === 'edit' ? controls(game) : '')
       : page === 'matrix' && !draft
-        ? matrix(game)
+        ? matrix(game, mode)
         : controls(game)) +
     `<div id="tx-live">${live(game)}</div>`
   )

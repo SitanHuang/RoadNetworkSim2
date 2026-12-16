@@ -37,6 +37,10 @@ export const transit: Pages = {
   transit: [
     'Bus, metro and regional rail',
     `<p><b>Transit (U) → Lines</b> sets the vehicle type. <b>Stops</b> sets the station type. The <b>Rail</b> button means regional rail. Use <b>Metro</b> for subway or elevated services like those in Chicago. There is no separate tunnel construction or vertical clearance check.</p>
+    <h3>Map and service filters</h3>
+    <p>In <b>Lines</b>, <b>Stops</b> or <b>Transfers</b>, select <b>Metro</b>, <b>Regional rail</b> or <b>Bus</b> to isolate those services on the map. Use <b>All modes</b> to restore the full network. While placing stops or drawing a line, all stops are available for connections.</p>
+    <p>At a shared stop, only passengers waiting for the selected mode are counted in the queue. Parking counts include all modes. Open a stop or <b>Journeys</b> for the full network. In <b>Transfers</b>, the filter applies to the line you arrive on, so connections to other modes remain visible in the columns.</p>
+    <p>A passenger who changes from bus to metro counts once under Bus and once under Metro. The total wait is divided by the number of boardings to give the mean wait. The five-minute chart includes only intervals recorded by mode when a filter is active. Older intervals remain available under <b>All modes</b>. In <b>Statistics → Service reliability</b>, a separate filter applies to reliability and line totals. Citywide passenger journeys still include every mode.</p>
     ${modesTable()}
     <p><small>¹ Bus schedules assume at most 50 km/h between junctions. Actual travel depends on the street, traffic and signals. These are new line defaults. Saved cities can have different service settings.</small></p>
     <h3>Metro versus regional rail</h3>

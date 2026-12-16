@@ -1,3 +1,4 @@
+import { mapMode, modeStops, stopQueues } from './filter.ts'
 import type { Game } from '../city/game.ts'
 import type { Car } from '../core/driving.ts'
 import type { Point } from '../core/model.ts'
@@ -171,6 +172,9 @@ export function drawTransit(ctx: CanvasRenderingContext2D, game: Game, v: View, 
     frame = game.sim.transit.frame()
   const editor = editing(game),
     draft = active ? editor.draft : undefined
+  const mode = active ? mapMode(editor) : undefined
+  const visibleStops = modeStops(network, mode)
+  const queues = stopQueues(network, frame, mode)
   const selectedRun = active && editor.run ? frame.runs.find((r) => r.id === editor.run) : undefined
   const passenger =
     active && frame.watched?.id === game.sim.transit.watching ? frame.watched?.rider : undefined
@@ -239,6 +243,7 @@ export function drawTransit(ctx: CanvasRenderingContext2D, game: Game, v: View, 
   }
 
   for (const line of network.lines.values()) {
+    if (mode && line.mode !== mode) continue
     if (!active && (line.mode === 'bus' || !line.enabled)) continue
     if (draft?.existing === line.id) continue
     const selected = active && (editor.line === line.id || selectedRun?.line === line.id)
@@ -358,7 +363,9 @@ export function drawTransit(ctx: CanvasRenderingContext2D, game: Game, v: View, 
   const focus = active ? (selectedRun?.line ?? editor.line) : undefined
   const station = (stop: Stop, draftIndex?: number) => {
     if (!inside(stop, stop.platform ? 64 + (platform(stop).length * z) / 2 : 64)) return
-    const lines = network.serves.get(stop.id) ?? []
+    if (visibleStops && !visibleStops.has(stop.id)) return
+    const served = network.serves.get(stop.id) ?? []
+    const lines = mode ? served.filter((p) => p.line.mode === mode) : served
     if (!active && !stop.platform && !lines.some((p) => p.line.mode !== 'bus')) return
     const hub = lines.some((p) => p.line.id !== lines[0].line.id)
     const selected = chosen === stop || snap?.existing === stop
@@ -370,7 +377,7 @@ export function drawTransit(ctx: CanvasRenderingContext2D, game: Game, v: View, 
     if (stop.platform && z > 0.24) {
       ctx.save()
       ctx.translate(x(stop), y(stop))
-      building(ctx, stop, z, tint, headings.get(stop) ?? stopAngle(stop, lines))
+      building(ctx, stop, z, tint, headings.get(stop) ?? stopAngle(stop, served))
       ctx.restore()
       if (stop.entrance) {
         path([stop, stop.entrance], tint, 1.5, true)
@@ -382,7 +389,7 @@ export function drawTransit(ctx: CanvasRenderingContext2D, game: Game, v: View, 
     if (hub) circle(stop, 1.8, '#162832', '#162832', 0.5)
     ctx.globalAlpha = 1
     if (!active) return
-    const queue = frame.queues[stop.id] ?? 0
+    const queue = queues[stop.id] ?? 0
     const prefix = draftIndex !== undefined ? draftIndex + 1 + ' · ' : ''
     const name = stop.name.length > 23 ? stop.name.slice(0, 22) + '…' : stop.name
     const text = prefix + name + (stop.parking ? '  P' : '') + (queue ? '  [' + queue + ']' : '')
@@ -407,9 +414,10 @@ export function drawTransit(ctx: CanvasRenderingContext2D, game: Game, v: View, 
   if (snap && !snap.existing)
     circle(snap.point, draft?.guide === undefined ? 5 : 3, '#fff', '#164968', 2)
   if (v.vehicles) {
-    const cars = active ? busCars(game, frame.runs) : undefined
+    const cars = active && (!mode || mode === 'bus') ? busCars(game, frame.runs) : undefined
     for (const run of frame.runs) {
       const line = network.lines.get(run.line)
+      if (mode && line?.mode !== mode) continue
       if (focus && run.line !== focus) continue
       if (!line || draft?.existing === line.id || (!active && line.mode === 'bus')) continue
       const pattern = network.patterns.get(line.id * run.direction)

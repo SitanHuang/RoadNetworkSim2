@@ -3,7 +3,7 @@ import { btn } from '../ui/html.ts'
 import { colour } from './colour.ts'
 import { block, ell, paragraph, section } from './components.ts'
 import { interchanges } from './connections.ts'
-import type { Line, Stop } from './model.ts'
+import type { Line, Mode, Stop } from './model.ts'
 import type { TransitNetwork } from './network.ts'
 
 type Transfer = { from: Stop; to: Stop; line: Line; seconds: number }
@@ -53,14 +53,20 @@ function badge(line: Line, n: number) {
   return `<span class="tx-number" style="--tint:${colour(line)}">${n}</span>`
 }
 
-function lineGrid(lines: Line[], columns: Map<number, number>, rows: Map<number, Transfer>[]) {
+function lineGrid(
+  lines: Line[],
+  arrivals: Line[],
+  columns: Map<number, number>,
+  rows: Map<number, Transfer>[],
+) {
   const top = lines.map((line, i) =>
     btn('tx/line/' + line.id, badge(line, i + 1), 'flat', line.name),
   )
-  const body = lines.map((line, i) => {
+  const body = arrivals.map((line, i) => {
+    const column = columns.get(line.id)!
     const label = btn(
       'tx/line/' + line.id,
-      badge(line, i + 1) + ell(line.name),
+      badge(line, column) + ell(line.name),
       'flat tx-axis',
       line.name,
     )
@@ -87,7 +93,7 @@ function lineGrid(lines: Line[], columns: Map<number, number>, rows: Map<number,
       )
       return `<div style="grid-column:${columns.get(other.id)! + 1}">${button}</div>`
     })
-    return `<div class="tx-routes">${label}<span style="grid-column:${i + 2}">—</span>${cells.join('')}</div>`
+    return `<div class="tx-routes">${label}<span style="grid-column:${column + 1}">—</span>${cells.join('')}</div>`
   })
   return `<div class="tx-matrix" style="--lines:${lines.length}">
     <div class="tx-routes tx-top"><span class="tx-axis">From ↓ / To →</span>${top.join('')}</div>${body.join('')}
@@ -112,20 +118,25 @@ function stationsList(lines: Line[], columns: Map<number, number>, stations: Hub
   return block('Interchanges · ' + list.length, list.join(''))
 }
 
-export function matrix(game: Game): string {
+export function matrix(game: Game, mode?: Mode): string {
   const { network } = game.sim.transit
   const lines = [...network.lines.values()].filter((l) => network.patterns.has(l.id))
   if (lines.length < 2)
     return section(paragraph('Connect at least two lines in service to see transfer times.'))
   const columns = new Map(lines.map((line, i) => [line.id, i + 1]))
-  const { rows, stations } = routes(network, lines)
+  const arrivals = lines.filter((line) => !mode || line.mode === mode)
+  if (!arrivals.length) return section('No lines of this mode in service.')
+  const { rows, stations } = routes(network, arrivals)
   const help = section(
+    mode
+      ? paragraph('Rows show the selected mode. Columns include connections to every mode.')
+      : '',
     '<div class="tx-key"><span class="tx-same"></span>Same stop<span class="tx-walk"></span>Walk between stops</div>',
     paragraph(
       'Times include the walk and a 45 s change, excluding the wait. Select a time to open the stop where you get off.',
     ),
   )
-  const table = block('Transfer time · seconds', lineGrid(lines, columns, rows) + help)
+  const table = block('Transfer time · seconds', lineGrid(lines, arrivals, columns, rows) + help)
   const list = stations.length
     ? stationsList(lines, columns, stations)
     : section(

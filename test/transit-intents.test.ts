@@ -6,6 +6,7 @@ import { corridor } from './fixture.ts'
 import { View } from '../src/ui/view.ts'
 import { service } from '../src/transit/model.ts'
 import { transitAction, transitChange, transitClick, transitPanel } from '../src/transit/ui.ts'
+import { transitStats } from '../src/transit/stats.ts'
 import { transitInspect, transitItinerary } from '../src/transit/inspect.ts'
 import { platform, trainCars } from '../src/transit/rail.ts'
 import { editing, snapStop } from '../src/transit/editor.ts'
@@ -342,4 +343,75 @@ test('the worker sends new boarding batches once and replaces a stale display af
   assert.deepEqual(display.sim.transit.state.boardings, sim.state.boardings)
   applyFrame(display, structuredClone(new FrameWriter().write(game)))
   assert.deepEqual(display.sim.transit.state.boardings, sim.state.boardings)
+})
+
+test('line filters match the map, shared stop queues and recorded service activity', () => {
+  const { game, metro, stops } = flight()
+  const v = new View()
+  v.tool = 'transit'
+  v.zoom = 1
+  const rail = game.city.transit!.lines[1]
+  const frame = game.sim.transit.frame()
+  frame.lineQueues![metro.id] = { [stops[1].id]: 17 }
+  frame.lineQueues![rail.id] = { [stops[1].id]: 21 }
+  frame.queues[stops[1].id] = 38
+  frame.waiting[metro.id] = 17
+  frame.waiting[rail.id] = 21
+  transitAction(game, v, 'tx/mode/metro')
+  const html = transitPanel(game, v)
+  assert.match(html, /Red/)
+  const stats = transitStats(game, 60, 'metro')
+  assert.match(stats, />Red</)
+  assert.doesNotMatch(stats, /Air Train/)
+  assert.doesNotMatch(html, /Air Train/)
+  assert.equal(transitInspect(game, v, { x: 7000, y: 0 }), false)
+  transitClick(game, v, stops[2])
+  assert.equal(editing(game).stop, undefined)
+  transitAction(game, v, 'tx/tab/stops')
+  const rows = transitPanel(game, v)
+  assert.match(rows, /Central/)
+  assert.match(rows, />17</)
+  assert.doesNotMatch(rows, /Airport|>38</)
+  transitAction(game, v, 'tx/tab/lines')
+  transitAction(game, v, 'tx/period/60')
+  transitAction(game, v, 'tx/mode/rail')
+  assert.equal(editing(game).period, 60)
+  assert.doesNotMatch(transitPanel(game, v), />Red</)
+  assert.ok(transitInspect(game, v, { x: 7000, y: 0 }))
+  assert.equal(editing(game).line, rail.id)
+  transitAction(game, v, 'tx/tab/lines')
+  transitAction(game, v, 'tx/mode/bus')
+  assert.match(transitPanel(game, v), /no bus lines/i)
+  transitAction(game, v, 'tx/mode/all')
+  assert.match(transitPanel(game, v), /Red/)
+})
+
+test('the mode chart leaves older network-only samples out of each mode', async () => {
+  const { chart } = await import('../src/transit/chart.ts')
+  const { serviceSample } = await import('../src/transit/model.ts')
+  const frame = flight().game.sim.transit.frame()
+  const sample = serviceSample(300)
+  sample.boarded = 23
+  sample.byMode.metro.boarded = 7
+  sample.byMode.rail.boarded = 16
+  frame.history = [{ time: 0, boarded: 11, waiting: 1, denied: 1 }, sample]
+  assert.match(chart(frame), /11 boardings/)
+  assert.match(chart(frame, 'metro'), /7 boardings/)
+  assert.doesNotMatch(chart(frame, 'metro'), /11 boardings|23 boardings/)
+})
+
+test('service totals weight mean wait by boardings and follow the current mode', () => {
+  const { game, metro } = flight()
+  const rail = game.city.transit!.lines[1]
+  const v = new View()
+  v.tool = 'transit'
+  const frame = game.sim.transit.frame()
+  frame.activity[metro.id][60] = { seconds: 3600, boarded: 3, wait: 180, denied: 1 }
+  frame.activity[rail.id][60] = { seconds: 3600, boarded: 1, wait: 300, denied: 2 }
+  transitAction(game, v, 'tx/period/60')
+  assert.match(transitPanel(game, v), /Total<\/b><\/td><td>4<\/td><td>3<\/td><td>2.0 min/)
+  transitAction(game, v, 'tx/mode/metro')
+  const filtered = transitPanel(game, v)
+  assert.match(filtered, />1.0 min</)
+  assert.doesNotMatch(filtered, />2.0 min</)
 })

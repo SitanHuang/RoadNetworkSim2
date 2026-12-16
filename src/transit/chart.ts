@@ -1,8 +1,16 @@
 import { clock } from '../ui/html.ts'
 import { block } from './components.ts'
-import type { TransitFrame } from './model.ts'
+import { modes, type Mode, type TransitFrame } from './model.ts'
 
-export function chart({ history }: TransitFrame) {
+export function chart(frame: TransitFrame, mode?: Mode) {
+  const history = mode
+    ? frame.history.flatMap(({ time, byMode }) => (byMode ? [{ time, ...byMode[mode] }] : []))
+    : frame.history
+  if (mode && !history.length)
+    return block(
+      modes[mode] + ' · 5 min intervals',
+      '<section>Mode counts start with the next recorded interval.</section>',
+    )
   if (!history.length) return ''
   const maximum = Math.max(10, ...history.flatMap((b) => [b.boarded, b.waiting, b.denied]))
   const scale = Math.ceil(maximum / 10) * 10
@@ -40,7 +48,7 @@ export function chart({ history }: TransitFrame) {
     )
     .join('')
   return block(
-    'All lines · 5 min intervals',
+    (mode ? modes[mode] : 'All lines') + ' · 5 min intervals',
     `<div class="plots">
     <svg class="tx-plot" style="font:10.5px var(--mono);fill:#3c4448;display:block;filter:var(--drawing,none)" viewBox="0 0 302 104" width="100%" role="img" aria-label="Boardings, passengers waiting at the start of the interval and denied boardings">
       ${grid}${bars}<g pointer-events="none">${line}</g>${axis}
