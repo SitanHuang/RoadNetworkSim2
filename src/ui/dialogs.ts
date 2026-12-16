@@ -1,6 +1,7 @@
 import { themes } from './appearance.ts'
 import { appearance } from './settings.ts'
 import { streetPolicy } from './settlement.ts'
+import { referenceBurden } from '../economy/households.ts'
 import { marketSettings } from './market.ts'
 import { mobilitySettings } from './mobility/controls.ts'
 import type { Game } from '../city/game.ts'
@@ -56,6 +57,24 @@ export function citySettings(game: Game, v: View) {
     ${policy.mode === 'access' || policy.mode === 'budget' ? input('competition', 'Compete for locations', policy.competition !== false) : ''}
     ${policy.mode === 'access' || policy.mode === 'budget' ? input('localMarkets', 'Local market demand', policy.localMarkets !== false) : ''}
     ${policy.mode === 'access' || policy.mode === 'budget' ? input('economy', 'Regional competition', policy.economy !== false) : ''}
+    ${
+      (policy.mode === 'access' || policy.mode === 'budget') && policy.localMarkets !== false
+        ? input(
+            'housingCost',
+            'Housing cost · % of income',
+            policy.housingCost ?? referenceBurden,
+            'min="10" max="70" step="1"',
+          ) +
+          (policy.economy !== false
+            ? input(
+                'investmentScale',
+                'Regional investment · %',
+                policy.investmentScale ?? 100,
+                'min="0" max="300" step="1"',
+              )
+            : '')
+        : ''
+    }
     ${marketSettings(game)}
     ${input('scale', 'Trip multiplier', game.scale, 'min="0" max="8" step=".1"')}
     ${input('holdDemand', 'Hold demand time', policy.demandMinute !== undefined)}

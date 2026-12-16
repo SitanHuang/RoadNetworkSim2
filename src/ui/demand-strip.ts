@@ -27,6 +27,8 @@ export function demandDisplay(game: Game) {
     policy.economy,
     policy.competition,
     policy.localMarkets,
+    policy.housingCost,
+    policy.investmentScale,
     policy.market,
   ].join('/')
   const previous = cache.get(game)

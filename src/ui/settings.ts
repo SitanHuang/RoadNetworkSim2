@@ -54,6 +54,7 @@ export function applySetting(game: Game, v: View, key: string, value: string | n
   }
   if (key === 'rain' || key === 'frequency') game.sim.conditions[key] = Number(value)
   if (key === 'market') game.policy.market = value as typeof game.policy.market
+  if (key === 'housingCost' || key === 'investmentScale') game.policy[key] = Number(value)
   if (key === 'localMarkets') game.policy.localMarkets = !!value
   if (key === 'economy') game.policy.economy = !!value
   if (key === 'settlement') game.policy.settlement = value as typeof game.policy.settlement

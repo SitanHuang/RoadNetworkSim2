@@ -187,6 +187,8 @@ function update(refreshStats = true) {
       v.growthMetric,
       v.demandSector,
       game.policy.localMarkets,
+      game.policy.housingCost,
+      game.policy.investmentScale,
       game.policy.competition,
       game.development.at(-1)!.time,
       game.land.at,
@@ -1086,10 +1088,25 @@ async function change(target: HTMLInputElement) {
     applySetting(game, v, key, value)
     if (v.layer === 'growth') v.dirty = true
     const preview = document.getElementById('market-preview')
-    if (preview && ['market', 'pace', 'densify', 'boundary', 'competition'].includes(key))
+    if (
+      preview &&
+      [
+        'market',
+        'pace',
+        'densify',
+        'boundary',
+        'competition',
+        'economy',
+        'localMarkets',
+        'housingCost',
+        'investmentScale',
+      ].includes(key)
+    )
       preview.innerHTML = marketPreview(game)
     if (
       key === 'settlement' ||
+      key === 'localMarkets' ||
+      key === 'economy' ||
       key === 'mode' ||
       key === 'holdDemand' ||
       key === 'mobility/enabled'

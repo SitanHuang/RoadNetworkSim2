@@ -38,18 +38,53 @@ function history(game: Game, use: SectorUse) {
   return trend('Gap · ' + unit(use), samples, 'var(--accent)')
 }
 
-function drivers(study: MarketStudy, use: SectorUse) {
+function householdReport(game: Game, study: MarketStudy) {
+  const { homes } = study
+  const readings = game.development.slice(-288)
+  const samples = readings.slice(readings.findLastIndex((s) => s.migration === undefined) + 1)
+  const net = samples.reduce((sum, s) => sum + s.migration!, 0)
+  const formed = samples.reduce((sum, s) => sum + s.formed!, 0)
+  return `<section><h3>Housing and employment</h3>
+    ${row('Households', num(homes.count))}
+    ${row('Housing cost / income', homes.burden.toFixed(1) + '%')}
+    ${row('Local jobs filled', num(study.labour.jobs))}
+    ${row('Other employment estimate', num(study.otherJobs))}
+    ${row('Outside jobs within reach', num(study.outside))}
+    ${
+      samples.length && respondsToDemand(game.policy)
+        ? `<h3 class="journey">Changes · last ${samples.length === 288 ? '24 h' : samples.length * 5 + ' min'}</h3>
+      ${row('Net migration · residents', signed(net))}
+      ${row('Households formed locally', signed(formed))}
+      <p>Local formation is the net change in households among existing residents. Both figures exclude direct edits.</p>`
+        : ''
+    }
+    </section>`
+}
+
+function drivers(game: Game, study: MarketStudy, use: SectorUse) {
   const r = study.rows[use]
   const { goods } = study
   const housing = use === 'housing'
   return `<section><h3>Current demand · ${unit(use)}</h3>
     ${housing ? '' : row('Households', num(r.households))}
     ${row(housing ? 'Supported by local jobs' : 'Local businesses', num(r.firms))}
+    ${row(housing ? 'Other employment' : 'Other local buyers', num(r.fixed))}
+    ${housing ? '' : row('Investment demand', num(r.investment))}
     ${row(housing ? 'Supported by outside jobs' : 'Regional orders', num(r.regional))}
     ${row('Starting allowance', num(r.startup))}
     ${row('Current total', num(r.desired))}
-    ${housing ? '<h3 class="journey">Employment</h3>' + row('Resident workers', num(study.labour.workers)) + row('Local jobs filled', num(study.labour.jobs)) + row('Outside jobs within reach', num(study.outside)) : ''}
     </section>
+    ${
+      housing
+        ? householdReport(game, study)
+        : r.pool > 0
+          ? `<section><h3>Regional investment · jobs</h3>
+      ${row('Available across the region', num(r.pool))}
+      ${row('Local share', ((100 * r.investment) / r.pool).toFixed(1) + '%')}
+      ${row('Outside share', (100 * (1 - r.investment / r.pool)).toFixed(1) + '%')}
+      <p>${!r.capacity || game.policy.economy === false ? 'The reference location gets half the pool.' : 'Access, productivity and land costs affect how much investment the city attracts.'}</p></section>`
+          : ''
+    }
     ${
       use === 'industry' || use === 'retail'
         ? `<section><h3>Goods · worker-days per day</h3>
@@ -108,6 +143,6 @@ export function demandPanel(game: Game, use: SectorUse) {
       <div class="buttons">${btn('land-map/access', 'Access')}${btn('land-map/vacancy', 'Vacancy')}${btn('city', 'City settings')}</div>
     </section>
     ${active ? `<section>${history(game, use)}<p>After one development day, expected demand reflects about 63% of a sustained change. The gap is recorded every five minutes for up to 24 hours.</p></section>` : ''}
-    ${sites(game, use)}
-    ${drivers(study, use)}`
+    ${drivers(game, study, use)}
+    ${sites(game, use)}`
 }

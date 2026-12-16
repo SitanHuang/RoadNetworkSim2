@@ -29,6 +29,10 @@ const fields: Record<string, string> = {
     'Travel cost at which a full-size destination gives 80% access. A wider market supports longer commutes. Route costs stay the same.',
   settlement:
     'Autonomous towns build streets and zones. Guided growth stays inside districts. Manual leaves the street layout to you.',
+  housingCost:
+    'Housing costs as a share of income at normal vacancy. Higher costs discourage moves into the city and encourage residents to share homes.',
+  investmentScale:
+    'Size of the pool of mobile investment relative to the reference scenario. The local share depends on access, productivity and land value.',
   localMarkets:
     'Limit occupancy and construction by demand for housing, shopping, office services and goods. See Growth → Demand.',
   economy: 'Local firms compete for outside sales. Select Growth → Orders to see the results.',

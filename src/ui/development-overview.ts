@@ -64,6 +64,8 @@ function current(game: Game) {
     game.policy.competition,
     game.policy.economy,
     game.policy.localMarkets,
+    game.policy.housingCost,
+    game.policy.investmentScale,
     game.development.at(-1)!.time,
     mode,
     market,
