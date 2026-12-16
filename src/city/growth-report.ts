@@ -1,14 +1,9 @@
+import { developmentBalance } from '../economy/markets.ts'
 import { densityPlan } from './density.ts'
 import type { Game } from './game.ts'
 import type { Zone } from '../core/model.ts'
 import { area } from '../core/geometry.ts'
-import {
-  marketAccess,
-  growthBalance,
-  growthTarget,
-  projectedChange,
-  phaseSeconds,
-} from './development.ts'
+import { marketAccess, growthTarget, projectedChange, phaseSeconds } from './development.ts'
 
 export type GrowthMetric = 'forecast' | 'construction' | 'access' | 'density'
 
@@ -22,7 +17,7 @@ type District = {
 }
 
 export function developmentReport(game: Game) {
-  const balance = growthBalance(game.city)
+  const balance = developmentBalance(game)
   const residents = { count: balance.residents, capacity: 0, change: 0, target: 0 }
   const jobs = { count: balance.jobs, capacity: 0, change: 0, target: 0 }
   const districts: District[] = []
@@ -71,6 +66,7 @@ export function growthBand(district: District, metric: GrowthMetric) {
     case 'ceiling':
       return 2
     case 'access':
+    case 'market':
     case 'competition':
     case 'balance':
     case 'occupancy':

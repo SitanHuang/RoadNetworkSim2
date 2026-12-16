@@ -19,7 +19,7 @@ type Survey = {
   readings: [number, LandReading][]
   history: Sample[]
 }
-const surveyVersion = 2
+const surveyVersion = 3
 const interval = 900
 const bucket = (time: number) => Math.floor(time / interval)
 
@@ -87,7 +87,7 @@ export class LandBook {
   }
 
   restore(snapshot: Survey) {
-    // Older surveys have land values but no freight paths for regional bids.
+    // Older surveys lack inbound travel costs from suppliers and gateways.
     if (snapshot.version !== surveyVersion) this.invalidate()
     else {
       this.at = snapshot.at

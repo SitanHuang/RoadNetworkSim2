@@ -2,7 +2,14 @@ import { slice } from '../core/network.ts'
 import { roadLevel } from '../core/model.ts'
 import { type Density, densities, densityPlan, frontagePlan, initialCapacity } from './density.ts'
 import type { City, Kind, Point, Road, Use, Zone } from '../core/model.ts'
-import { type Market, advanceZone, develops, growthBalance, workerShare } from './development.ts'
+import {
+  type Balance,
+  type Market,
+  advanceZone,
+  develops,
+  growthBalance,
+  workerShare,
+} from './development.ts'
 import { nameDistrict } from './names.ts'
 import { uses } from '../core/model.ts'
 import { area, at, center, distance, inside, length, project } from '../core/geometry.ts'
@@ -15,6 +22,7 @@ export { growthBalance, growthTarget } from './development.ts'
 export type Policy = {
   settlement?: import('../settlement/plan.ts').Control
   economy?: boolean
+  localMarkets?: boolean
   mode: 'access' | 'planned' | 'fixed' | 'budget'
   pace: number
   market?: Market
@@ -73,13 +81,13 @@ export function grow(
   seconds: number,
   access: Map<number, number>,
   readings?: ReadonlyMap<number, { bid: number }>,
+  balance: Balance = growthBalance(city),
 ) {
   if (policy.mode === 'fixed') return
   if (policy.mode === 'budget') {
     const { income, maintenance } = finances(city)
     policy.balance += ((income - maintenance) * seconds) / DAY
   }
-  const balance = growthBalance(city)
   for (const zone of city.zones)
     advanceZone(
       zone,

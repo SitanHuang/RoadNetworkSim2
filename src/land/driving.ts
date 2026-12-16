@@ -144,9 +144,33 @@ export function driving(city: City, sim: Simulation) {
     for (const [id, transfer] of transfers) gateways.push({ id, seconds: transfer.handling })
   }
   const trucks = travel(gateways, true, bits.truck)
+  // Incoming deliveries need a forward search on one-way streets. Share
+  // each search across all consumers in this survey.
+  const loadingPoints = new Map<number, number[]>()
+  const suppliers = city.zones.flatMap((z) => {
+    if (z.use !== 'industry' || z.hub || z.occupied <= 0) return []
+    const doors = gates(z, 'truck')
+    loadingPoints.set(
+      z.id,
+      doors.map((d) => d.id),
+    )
+    return doors
+  })
+  const domestic = suppliers.length ? travel(suppliers, false, bits.truck) : undefined
+  const imports = gateways.length ? travel(gateways, false, bits.truck) : undefined
   const exports = (z: Zone) =>
     gates(z, 'truck').filter((e) => trucks.terminal!.has(slots.get(e.id)!))
   return {
+    loadingPoints,
+    deliveries(z: Zone) {
+      if (z.use !== 'retail' && z.use !== 'office' && z.use !== 'housing') return
+      const doors = gates(z, 'truck')
+      const local = domestic?.(doors) ?? Infinity
+      const best =
+        domestic && Number.isFinite(local) ? doors.find((d) => domestic([d]) === local) : undefined
+      const loadingPoint = best ? domestic!.terminal!.get(slots.get(best.id)!) : undefined
+      return { local, loadingPoint, imported: imports?.(doors) ?? Infinity }
+    },
     exportRoute(z: Zone) {
       if (z.use !== 'industry' || z.hub || !gateways.length) return {}
       const entries = exports(z)

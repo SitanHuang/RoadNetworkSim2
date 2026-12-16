@@ -5,6 +5,7 @@ import { area } from '../core/geometry.ts'
 import type { Policy } from './growth.ts'
 
 export const workerShare = 0.55
+export const initialJobs = 100
 export const phaseSeconds = 86400
 const occupancyTime = 2 * phaseSeconds
 const minimumFill = 0.8
@@ -47,16 +48,21 @@ export function growthBalance(city: City) {
   // The same small starting allowance on both sides lets the first blocks
   // develop before a town has a substantial labour market.
   const workers = workerShare * residents
-  const ratio = (jobs + 100) / (workers + 100)
+  const ratio = (jobs + initialJobs) / (workers + initialJobs)
   return { residents, jobs, workers, ratio }
 }
 
-type Balance = ReturnType<typeof growthBalance>
+export type Balance = ReturnType<typeof growthBalance> & {
+  housingRatio?: number
+  reopening?: Map<number, number>
+  absorption?: Partial<Record<Use, number>>
+}
 type ConstructionStatus =
   | 'locked'
   | 'abandoned'
   | 'restoring'
   | 'competition'
+  | 'market'
   | 'disabled'
   | 'held'
   | 'paused'
@@ -98,7 +104,8 @@ export function growthTarget(
   if (!floor || (!planned && access === undefined)) return
   const reach = planned ? 1 : marketAccess(access ?? 0, policy.market)
   const { capacity, occupied } = zone
-  const demand = zone.use === 'housing' ? balance.ratio : 1 / balance.ratio
+  const demand =
+    zone.use === 'housing' ? (balance.housingRatio ?? balance.ratio) : 1 / balance.ratio
   const reachable = capacity * reach
   const supported = planned ? capacity : reachable * Math.min(1, 1.25 * demand)
   const contracts = policy.economy === false ? 1 : (business(zone)?.demand ?? 1)
@@ -106,7 +113,12 @@ export function growthTarget(
     ? supported
     : Math.min(capacity, supported * contracts * (policy.competition === false ? 1 : bid))
   const debt = policy.mode === 'budget' && policy.balance < 0
-  const target = debt ? Math.min(allocated, occupied) : allocated
+  const absorbed = planned
+    ? allocated
+    : zone.abandoned && balance.reopening && policy.competition !== false
+      ? Math.min(allocated, balance.reopening.get(zone.id) ?? 0)
+      : allocated * (balance.absorption?.[zone.use] ?? 1)
+  const target = debt ? Math.min(absorbed, occupied) : absorbed
   const tier =
     density && density !== 'hold'
       ? densities.indexOf(density)
@@ -124,12 +136,15 @@ export function growthTarget(
       target: occupied,
       accessLoss: 0,
       balanceLoss: 0,
+      marketLoss: 0,
       budgetLoss: 0,
       locationLoss: 0,
       limit: capacity,
       status: 'held' as const,
     }
   let status = constructionStatus(zone, policy, reach, target, limit)
+  if (status === 'balance' && allocated >= minimumFill * capacity && absorbed < allocated)
+    status = 'market'
   if (status === 'balance' && supported >= minimumFill * capacity) status = 'competition'
   if (
     zone.abandoned &&
@@ -144,7 +159,8 @@ export function growthTarget(
     accessLoss: capacity - reachable,
     balanceLoss: reachable - supported,
     locationLoss: supported - allocated,
-    budgetLoss: allocated - target,
+    marketLoss: allocated - absorbed,
+    budgetLoss: absorbed - target,
     limit,
     status,
   }

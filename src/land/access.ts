@@ -7,6 +7,10 @@ import { driving } from './driving.ts'
 import { surroundings } from './surroundings.ts'
 
 export interface LandAccess {
+  loadingPoints?: number[]
+  loadingPoint?: number
+  supplierAccess?: number
+  importAccess?: number
   gateway?: number
   freightOrigin?: number
   freightTarget?: number
@@ -107,6 +111,16 @@ export function landAccess(city: City, sim: Simulation, quick = false): Map<numb
     footfall: local.footfall[i],
     carDependence: 0,
   }))
+  for (const [i, z] of zones.entries()) {
+    const gates = roads.loadingPoints.get(z.id)
+    if (gates) values[i].loadingPoints = gates
+    const delivery = roads.deliveries(z)
+    if (delivery) {
+      if (delivery.loadingPoint) values[i].loadingPoint = delivery.loadingPoint
+      values[i].supplierAccess = decay(delivery.local)
+      values[i].importAccess = decay(delivery.imported)
+    }
+  }
   const walking = city.walk?.enabled && (city.walk.share ?? 1) > 0
   for (const [i, sample] of selected) {
     const inbound = sample.residents > 0

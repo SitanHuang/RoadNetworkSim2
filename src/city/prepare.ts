@@ -1,6 +1,7 @@
+import { developmentBalance } from '../economy/markets.ts'
 import { densityPlan } from './density.ts'
 import { Random } from '../core/demand.ts'
-import { type Market, growthBalance, growthTarget, phaseSeconds } from './development.ts'
+import { type Market, growthTarget, phaseSeconds } from './development.ts'
 import type { City } from '../core/model.ts'
 import { dt } from '../core/simulation.ts'
 import { recordRoadStats } from './road-history.ts'
@@ -25,7 +26,7 @@ export function prepare(
   if (ongoingProjects) {
     // A separate stream keeps opening construction dates independent of trip generation.
     const phases = new Random(1211)
-    const labour = growthBalance(city)
+    const labour = developmentBalance(game)
     for (const zone of city.zones) {
       const progress = Math.floor(phases.draw() * phaseSeconds)
       const plan = growthTarget(
