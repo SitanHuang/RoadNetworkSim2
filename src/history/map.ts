@@ -177,26 +177,30 @@ export function mapFrame(
   current?: City,
   c: Palette = colors.light,
   focus?: number[],
+  showTransit = true,
 ) {
   const streets = roads(city, box)
-  const rail = routes(city, box)
+  const rail = showTransit ? routes(city, box) : undefined
   let changes = ''
   if (current) {
     const latest = roads(current, box)
-    const now = routes(current, box)
-    changes =
-      `<g stroke="${c.new}">${drawRoads(latest, streets)}</g><g stroke="${c.old}" stroke-dasharray="4 6">${drawRoads(streets, latest)}</g>` +
-      drawRoutes(now, c.new, c.surface, 'new', rail) +
-      drawRoutes(rail, c.old, c.surface, 'old', now)
+    changes = `<g stroke="${c.new}">${drawRoads(latest, streets)}</g><g stroke="${c.old}" stroke-dasharray="4 6">${drawRoads(streets, latest)}</g>`
+    if (rail) {
+      const now = routes(current, box)
+      changes +=
+        drawRoutes(now, c.new, c.surface, 'new', rail) +
+        drawRoutes(rail, c.old, c.surface, 'old', now)
+    }
   }
-  const spotlight = focus ? drawRoutes(routes(city, box, focus), c.rail, c.surface) : ''
+  const lines = rail ? drawRoutes(rail, current || focus ? c.muted : c.rail, c.surface) : ''
+  const spotlight = rail && focus ? drawRoutes(routes(city, box, focus), c.rail, c.surface) : ''
   return (
     water(city, box, c) +
     blocks(city, box, c, current) +
-    `<g fill="none" stroke-linecap="round" stroke-linejoin="round"><g stroke="${current ? c.muted : c.road}">${drawRoads(streets)}</g>${drawRoutes(rail, current || focus ? c.muted : c.rail, c.surface)}${spotlight}${changes}</g>`
+    `<g fill="none" stroke-linecap="round" stroke-linejoin="round"><g stroke="${current ? c.muted : c.road}">${drawRoads(streets)}</g>${lines}${spotlight}${changes}</g>`
   )
 }
-export async function animatedMap(frames: Archive) {
+export async function animatedMap(frames: Archive, showTransit = true) {
   const box = combined(frames.map((f) => f.extent))
   const n = frames.length
   const layers: string[] = []
@@ -209,7 +213,7 @@ export async function animatedMap(frames: Archive) {
     const text = `${label} · Day ${Math.floor(time / 86400) + 1} · ${date} · ${Math.round(residents)} residents · ${Math.round(jobs)} jobs`
     const values = Array.from({ length: n }, (_, j) => (i === j ? 'visible' : 'hidden'))
     layers.push(
-      `<g visibility="${values[0]}"><animate attributeName="visibility" calcMode="discrete" values="${values.join(';')}" dur="${n * 0.9}s" repeatCount="indefinite"/><svg width="1200" height="600" overflow="hidden">${mapFrame(city, box, undefined, colors.light, frame.opened)}</svg><text x="18" y="628" font-family="sans-serif" font-size="18" fill="#26323a">${text}</text></g>`,
+      `<g visibility="${values[0]}"><animate attributeName="visibility" calcMode="discrete" values="${values.join(';')}" dur="${n * 0.9}s" repeatCount="indefinite"/><svg width="1200" height="600" overflow="hidden">${mapFrame(city, box, undefined, colors.light, frame.opened, showTransit)}</svg><text x="18" y="628" font-family="sans-serif" font-size="18" fill="#26323a">${text}</text></g>`,
     )
   }
   return `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="644" viewBox="0 0 1200 644"><rect width="1200" height="644" fill="#fafaf8"/>${layers.join('')}</svg>`

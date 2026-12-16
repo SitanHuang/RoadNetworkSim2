@@ -40,7 +40,8 @@ export async function openHistory(
     </div>
     <div style="display:flex;align-items:center;gap:12px;margin:6px 0;flex-wrap:wrap">
       <span id="history-key" style="display:flex;gap:12px;flex-wrap:wrap" title="In comparison, color intensity represents the change in residents or jobs relative to zone capacity."></span>
-      <label style="margin-left:auto" title="Overlay road, rail and occupancy changes between this plan and the latest"><input type="checkbox" id="history-overlay"> Compare with latest</label>
+      <label style="margin-left:auto" title="Include metro and regional rail lines and stations in the map and animated export"><input type="checkbox" id="history-transit" checked> Show transit</label>
+      <label title="Overlay changes between this plan and the latest"><input type="checkbox" id="history-overlay"> Compare with latest</label>
       <span style="color:var(--mute)">Wheel to zoom · Drag to pan</span>
       <button id="history-fit" title="Double-click the map to fit all plans">Fit</button>
     </div>
@@ -64,6 +65,7 @@ export async function openHistory(
   const button = (id: string) => find(id) as HTMLButtonElement
   const slider = find('index') as HTMLInputElement
   const overlay = find('overlay') as HTMLInputElement
+  const transit = find('transit') as HTMLInputElement
   const palette = () =>
     document.documentElement.dataset.theme === 'dark' ? colors.dark : colors.light
   let c = palette()
@@ -81,15 +83,34 @@ export async function openHistory(
       : legend(c.housing, 'Housing') +
         legend(c.industry, 'Industry') +
         legend(c.other, 'Other uses') +
-        legend(c.rail, 'Rail')
+        (transit.checked ? legend(c.rail, 'Rail') : '')
   }
   key()
   const map = pane.querySelector<SVGSVGElement>('svg[role=img]')!
   map.style.background = c.surface
   let current = today
-  let focus = frames[last].opened
+  let frame = frames[last]
   function draw() {
-    map.innerHTML = mapFrame(current, box, overlay.checked ? today : undefined, c, focus)
+    map.innerHTML = mapFrame(
+      current,
+      box,
+      overlay.checked ? today : undefined,
+      c,
+      frame.opened,
+      transit.checked,
+    )
+    const note =
+      transit.checked && frame.opening
+        ? frame.opening + ' · highlighted in purple'
+        : last === 0
+          ? 'This is the first layout. Change a road or let the town grow, then return to see both plans.'
+          : overlay.checked
+            ? 'Blue and orange mark changes to ' +
+              (transit.checked ? 'roads and rail.' : 'roads.') +
+              ' The totals compare the selected plan with the latest.'
+            : 'Plans are recorded on save and when rail services open or extend. Stronger shading means higher occupancy.'
+    find('note').textContent = note
+    find('note').title = note
   }
   const observer = new MutationObserver(() => {
     if (!active() || c === palette()) return
@@ -136,23 +157,13 @@ export async function openHistory(
     button('prev').disabled = index === 0
     button('next').disabled = index === last
     button('branch').disabled = true
-    const frame = frames[index]
-    const city = index === last ? today : (await openPlan(frame)).city
+    const city = index === last ? today : (await openPlan(frames[index])).city
     if (!active() || request !== serial) return
     totals = index === last ? finalTotals : visibleTotals(city, box)
     summarize()
     current = city
-    focus = frame.opened
+    frame = frames[index]
     draw()
-    const note = frame.opening
-      ? frame.opening + ' · highlighted in purple'
-      : last === 0
-        ? 'This is the first layout. Change a road or let the town grow, then return to see both plans.'
-        : overlay.checked
-          ? 'Blue and orange mark changes to roads and rail. The totals compare the selected plan with the latest.'
-          : 'Plans are recorded on save and when rail services open or extend. Stronger shading means higher occupancy.'
-    find('note').textContent = note
-    find('note').title = note
     find('date').textContent =
       `Day ${1 + Math.floor(frame.time / 86400)} · ${clock(frame.time)} · Plan ${frame.number}`
     find('counter').textContent = index + 1 + ' / ' + frames.length
@@ -179,6 +190,11 @@ export async function openHistory(
   button('next').onclick = () => seek(slider.valueAsNumber + 1)
   button('prev').onclick = () => seek(slider.valueAsNumber - 1)
   slider.oninput = () => seek(slider.valueAsNumber)
+  transit.onchange = () => {
+    opening.hidden = !transit.checked
+    key()
+    draw()
+  }
   overlay.onchange = () => {
     key()
     seek(overlay.checked && slider.valueAsNumber === last ? last - 1 : slider.valueAsNumber)
@@ -211,7 +227,11 @@ export async function openHistory(
     target.disabled = true
     target.textContent = 'Preparing animation…'
     try {
-      download(today.name + '-history.svg', await animatedMap(frames), 'image/svg+xml')
+      download(
+        today.name + '-history.svg',
+        await animatedMap(frames, transit.checked),
+        'image/svg+xml',
+      )
     } catch (error) {
       report(error)
     } finally {

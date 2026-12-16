@@ -208,3 +208,17 @@ test('Terrain water appears on the plan and in exported animations', async () =>
   const film = await animatedMap(await new Book().capture(new Game(city)))
   assert.match(film, /data-water/)
 })
+
+test('hiding transit omits stations, opening highlights and rail changes from replay and export', async () => {
+  const city = linton()
+  const line = metro(city)
+  const next = structuredClone(city)
+  next.transit!.lines[0].stops.push(10003)
+  const box = viewport([city, next])
+  const hidden = mapFrame(city, box, next, undefined, [line.id], false)
+  const streets = { ...city, transit: undefined }
+  assert.equal(hidden, mapFrame(streets, box, { ...next, transit: undefined }))
+  const frames = await new Book().capture(new Game(city))
+  assert.match(await animatedMap(frames), /#863573/)
+  assert.doesNotMatch(await animatedMap(frames, false), /#863573/)
+})

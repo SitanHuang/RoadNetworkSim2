@@ -79,7 +79,7 @@ export const pages: Pages = {
   cityhistory: [
     'City history and inherited cities',
     `<p>Click the city name and choose <b>Inherited cities</b>. Try a river town, railway city, coastal settlement or motor suburbs. Type a layout number and click Preview to recreate a street plan, or choose Another layout. After starting, the morning commute runs for 30 simulated minutes. The earlier history is the premise for the layout.</p>
-  <h3>City history</h3><p>Open <b>City files → City history</b> for a replay of your own plans. Changed layouts are captured at saves and autosaves. Older plans may be spaced further apart. Use Compare with latest to see road, rail and occupancy changes. Zoom with the wheel and drag to follow one neighbourhood. Fit returns to the whole city. Rail openings and extensions are also recorded when the number of stops increases. Export the animation as an SVG file for a browser.</p>
+  <h3>City history</h3><p>Open <b>City files → City history</b> for a replay of your own plans. Changed layouts are captured at saves and autosaves. Older plans may be spaced further apart. Use Compare with latest to see road, rail and occupancy changes. Clear <b>Show transit</b> to hide metro and regional rail lines and stations in replay, comparison and the animated export. Zoom with the wheel and drag to follow one neighbourhood. Fit returns to the whole city. Rail openings and extensions are also recorded when the number of stops increases. Export the animation as an SVG file for a browser.</p>
   <h3>Branches</h3><p>Branching saves the current game and opens the selected plan at its former city time with fresh traffic. Use a normal saved snapshot to keep vehicles, passenger routines and statistics intact.</p>`,
   ],
   enterprise: [
