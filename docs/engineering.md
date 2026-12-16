@@ -53,6 +53,8 @@ See the [performance measurements](performance.md) and the [optional CUDA backen
 
 ## Live road edits
 
+When a road is drawn, the local tangents at the two ends are checked in drawing order. The [corridor rule](../src/city/road-corridors.ts) is used to choose the straightest compatible section of the same class. For an unnamed extension the cosine of the deflection must exceed 0.75. The wider bend allowance for editing an existing expressway does not apply when assigning a new name. Only the new sections are named. Generated names share a group across extensions so that a language change keeps them together.
+
 After a road edit, directed edges and junction rules are rebuilt. Grade profiles can be reused when the terrain, road level and centreline are unchanged. Directional travel times also depend on the speed limit. For [lot placement](../src/core/frontage.ts), the [affected cells](../src/core/layout-changes.ts) include both the old and new footprints of edited roads and zones. A street frontage takes precedence over a free-standing zone. Within either group, the lowest zone ID wins a tie, so an unrelated edit cannot change the result through spatial index traversal order.
 
 The first simulation frame after an edit includes a new accessibility survey. If a report is opened before that frame arrives, the survey is computed locally. Station transfer and parking paths are computed on first use.
@@ -86,6 +88,8 @@ In **By scale**, a [sample of moving vehicles](../src/ui/map/movement.ts) is dra
 The time selected under **Demand time** is stored in `policy.demandMinute` as minutes from midnight. When present, it is used for the daily profiles of new local and gateway trips. Changing the demand time leaves the city clock and existing departure timestamps unchanged. Travel times can still change as queues grow or clear. Calendar allocations, event waves, service timetables, growth and hourly road restrictions follow simulation time. In paired comparisons the value is captured when the reference plan is pinned.
 
 [Zone history](../src/core/district-trips.ts) is collected in the worker. The entries for each nonempty minute are sorted pairs of a numeric key and a count. The key combines the signed endpoint ID, the mode and the direction. Keep mode positions stable in saved data. Both the completed minutes and pending counts are saved. On an ordinary frame only new minute records are sent. A full refresh after an edit replaces the visible history. For a selected zone or gateway, [active journeys](../src/city/active-journeys.ts) are counted in the worker so that the passenger lists can remain there. Changing the selection while paused requests a frame with no simulation steps.
+
+[Transit activity](../src/transit/model.ts) is retained for 36 five-minute intervals. Waiting passengers are counted by their next line at the start of the interval. Boardings and denied boardings are added to the mode of the vehicle at each stop. A transfer can therefore contribute to two modes. Older saves lack these counts by mode, so their combined intervals are included only in the network chart. Per-line reporting periods are calculated separately from [cumulative observations](../src/transit/activity.ts).
 
 [Road entry](../src/core/entry-history.ts) is measured at each admission pass. Outcomes are grouped by journey origin and requested direction in the minute of the decision. [Queue changes](../src/core/entry-queues.ts) are stored as signed differences within each closed minute. A queue of constant length needs one record per minute. Each difference contributes its value times the seconds left in the minute to the waiting total. Changes at the same time are applied together before measuring a peak. The open minute is saved with its original two-second readings so it can be resumed between passes. Closed minutes are sent to the display with the other history updates.
 
@@ -125,6 +129,7 @@ Browser tests are optional development tools. Set `PLAYWRIGHT_MODULE` to an inst
 
 | Command | Evidence |
 | --- | --- |
+| `node scripts/continuity-play.mjs` | Extend a street and start a new name, then check each mode in Northmoor and hide transit in City history. |
 | `node scripts/departure-play.mjs` | Change the release pattern at Soldier Field, run past the final whistle and check the link to the latest queue measurements. |
 | `node scripts/entry-play.mjs save.json` | Check the 22:30 save from `chicago-match.mjs` in an offline browser. Follow an origin to a requested road and back in both themes. |
 | `node scripts/mobility-play.mjs` | Offline car availability, parking controls, maps, snapshots and travel statistics in both themes. |
