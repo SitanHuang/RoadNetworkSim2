@@ -84,6 +84,8 @@ In **Access and jobs** and **Access with budget**, the target for each zone depe
 | Residential                    | `C × A × min(1, 1.25 R)`   |
 | Office, commercial, industrial | `C × A × min(1, 1.25 / R)` |
 
+With local market demand enabled, reachable outside jobs are added to the numerator of `R` for housing only.
+
 The 0.55 resident worker share is also used for [gateway flows](../src/city/boundary.ts). For comparison, the [Chicago Metropolitan Agency for Planning](https://www.cmap.illinois.gov/wp-content/uploads/dlm_uploads/Lake-View.pdf) reports 1,395,899 employed residents out of 2,711,226 Chicago residents in the 2020–24 American Community Survey, or 51.5%. Local jobs and employed residents can differ because people commute across the city boundary. The allowance and the 1.25 multiplier are game settings. Labour supply is estimated for the city as a whole, without matching individuals to jobs.
 
 In a housing zone with room for 1,000 residents, 90% access and a citywide ratio of 0.60, the target before competition is 675 residents. In **Constraints**, 100 places are attributed to access and another 225 to the shortage of jobs. The [location multiplier](land.md#competition) then adjusts the target according to the relative suitability of sites of the same use. When the city is in debt under **Access with budget**, the target cannot exceed current occupancy. The remaining reduction is attributed to debt.
@@ -92,11 +94,48 @@ A sustained vacancy can lead to [closure and restoration](land.md#vacancy-and-co
 
 **Planned growth** fills existing capacity regardless of access or jobs. **Hold occupancy** freezes both occupancy and construction. Under either setting, automatic frontage can still be created when roads are drawn.
 
+## Sector demand
+
+[Market demand](../src/economy/markets.ts) is calculated for housing, shops, offices and industry every five city minutes. In both access modes, **City → Local market demand** is on by default, including for saves without a setting. With it off, the estimates are available for inspection and the earlier access and employment rules apply. Planned growth and fixed occupancy also bypass the market limit.
+
+The distinction between demand for space, available buildings and access follows the [UrbanSim parcel models](https://www.urbansim.com/parcel-level). Here, household formation and migration are represented by changes in the number of residents. There is no household roster, housing price or explicit relocation queue. The separation between household purchases and business inputs follows the [BEA requirements tables](https://www.bea.gov/help/faq/32). The coefficients below are game settings. They have not been estimated for any of the starter cities.
+
+### Quantities
+
+Let `H` denote residents, `C`, `O` and `I` occupied retail, office and industrial jobs, and `J = C + O + I`. Let `S = min(100, H + J)` be a starting allowance for small towns. The amounts in the table are the current estimates before the adjustment for time. For each workplace use, regional orders awarded to each firm are divided by its productivity and added to that use's estimate when regional competition is active.
+
+| Use | Current local demand | Unit |
+| --- | --- | --- |
+| Housing | `(J + outside jobs + S) / 0.55` | residents |
+| Shops | `(0.15 H + 0.25 S) × (0.8 + 0.2 F) + 0.025 (O + I)` | jobs |
+| Offices | `0.32 H + 0.18 (C + I) + 0.55 S` | jobs |
+| Industry | `0.08 H + 0.18 C + 0.04 O + 0.20 S` | jobs |
+
+Outside jobs are estimated from the work options recorded by the access survey. For each commuter market the largest reachable offer across homes counts once. Outbound volume is capped by seats for an air connection and multiplied by `exp(−cost / 1200)` for cost in seconds. An unlinked road gateway contributes five times its peak outbound volume before this discount if it wins a work search. A market that never appears in the survey contributes zero. These are estimates of opportunities. No individual commuter is assigned a job by this calculation.
+
+### Goods and imports
+
+In [goods supply](../src/economy/goods.ts), daily orders are measured in worker-days of output at reference productivity. Households and businesses order `0.08 H + 0.18 C + 0.04 O`. Every fifteen minutes, forward truck searches from factories and from gateways and freight terminals are used to estimate inbound access. A delivery can travel in the opposite direction from an export and so reverse export paths cannot be reused on one-way streets.
+
+Each customer is assigned to the least costly reachable loading point. Orders there are weighted by `exp(−travel seconds / 1200)`. Each factory's output after filled regional orders is divided among its loading points in proportion to their orders. Orders beyond local output are not reassigned to a second factory. [Imports](https://www.bea.gov/help/faq/453) can cover up to 80% of the remaining orders at each customer, with the same time discount from a gateway or terminal. The fraction filled locally or by imports is `F`, set to one when there are no orders.
+
+Industry demand includes orders currently supplied by imports, so it describes the potential for local production. The supply calculation affects shopping demand without dispatching individual vehicles. Existing export truck trips are counted separately.
+
+### Expectations and construction
+
+Demand for space changes gradually, as in the [stock adjustment models of housing supply](https://www.bostonfed.org/-/media/Documents/Workingpapers/PDF/wp96_12.pdf#page=11). For each use, expected demand initially equals current demand. Over `t` development seconds, the fraction of the difference closed is `1 − exp(−t / 86400)`. Each update uses the previous expectation for occupancy and construction and records the revised expectation for the next update. At 8×, one development day takes three city hours.
+
+Occupants under a district hold are reserved first. Other open sites share the remaining demand in proportion to their targets after access, labour supply and location competition. These targets can be reduced by a shortage of customers but cannot be raised above the site limits. Closed sites compete for the remainder in descending order of attainable occupancy fraction. Each requires at least half of its capacity to begin restoration. The budget limit applies last.
+
+The displayed gap is expected demand less built capacity. Positive values indicate a shortage. Negative values indicate surplus space, which may still be occupied. **Demand limited by access** compares demand that would fit in existing, unreserved capacity with the same capacity weighted by access. This excludes the shortage already counted in the gap and vacancies frozen by a district hold. The suitability map and land pressure scores describe site characteristics independently of the citywide demand limit.
+
+The four expectations and up to 289 five-minute observations are kept in saves and sent with growth updates to the display. Historical gaps are rounded to whole places. The chart shows the latest uninterrupted series once two readings are available. Pausing development preserves expectations. Old saves begin recording after loading, without a reconstructed past.
+
 ## Development pace
 
 The time used for development is city time multiplied by **Development pace**. With a constant target, the fraction of the occupancy gap closed after `t` hours of development is `1 − exp(−t / 48)` for an increase and `1 − exp(−t / 192)` for a decrease. At the default pace of 8×, about 63% of an increase takes place in six city hours. Traffic, timetables, taxes and road maintenance follow the city clock. At zero pace, occupancy and construction are paused.
 
-**Next hour** is the projected change in occupancy over the next twelve updates. The current access score, location multiplier, citywide labour balance and budget are held constant for this projection. A phase of construction due within the hour can raise the target before the end of the projection.
+**Next hour** is the projected change in occupancy over the next twelve updates. The current access score, location multiplier, citywide labour balance, share of sector demand and budget are held constant for this projection. A phase of construction due within the hour can raise the target before the end of the projection.
 
 ## Density plans
 
