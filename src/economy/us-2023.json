@@ -1,0 +1,34 @@
+{
+  "population": 337087,
+  "jobs": {
+    "retail": 28005,
+    "office": 34952,
+    "industry": 33781
+  },
+  "direct": {
+    "retail": {
+      "households": 0.067986584,
+      "exports": 0.000125077,
+      "retail": 0.011940851,
+      "office": 0.04177929,
+      "industry": 0.033591066,
+      "other": 0.006277404
+    },
+    "office": {
+      "households": 0.015020686,
+      "exports": 0.004159415,
+      "retail": 0.072938147,
+      "office": 0.333724616,
+      "industry": 0.129939724,
+      "other": 0.030823401
+    },
+    "industry": {
+      "households": 0.018997966,
+      "exports": 0.008978888,
+      "retail": 0.034946203,
+      "office": 0.051049191,
+      "industry": 0.238599314,
+      "other": 0.040130005
+    }
+  }
+}
