@@ -84,7 +84,7 @@ In **Access and jobs** and **Access with budget**, the target for each zone depe
 | Residential                    | `C × A × min(1, 1.25 R)`   |
 | Office, commercial, industrial | `C × A × min(1, 1.25 / R)` |
 
-With local market demand enabled, reachable outside jobs are added to the numerator of `R` for housing only.
+With local market demand enabled, reachable outside jobs and estimated employment in omitted sectors are added to the numerator of `R` for housing only.
 
 The 0.55 resident worker share is also used for [gateway flows](../src/city/boundary.ts). For comparison, the [Chicago Metropolitan Agency for Planning](https://www.cmap.illinois.gov/wp-content/uploads/dlm_uploads/Lake-View.pdf) reports 1,395,899 employed residents out of 2,711,226 Chicago residents in the 2020–24 American Community Survey, or 51.5%. Local jobs and employed residents can differ because people commute across the city boundary. The allowance and the 1.25 multiplier are game settings. Labour supply is estimated for the city as a whole, without matching individuals to jobs.
 
@@ -98,28 +98,21 @@ A sustained vacancy can lead to [closure and restoration](land.md#vacancy-and-co
 
 [Market demand](../src/economy/markets.ts) is calculated for housing, shops, offices and industry every five city minutes. In both access modes, **City → Local market demand** is on by default, including for saves without a setting. With it off, the estimates are available for inspection and the earlier access and employment rules apply. Planned growth and fixed occupancy also bypass the market limit.
 
-The distinction between demand for space, available buildings and access follows the [UrbanSim parcel models](https://www.urbansim.com/parcel-level). Here, household formation and migration are represented by changes in the number of residents. There is no household roster, housing price or explicit relocation queue. The separation between household purchases and business inputs follows the [BEA requirements tables](https://www.bea.gov/help/faq/32). The coefficients below are game settings. They have not been estimated for any of the starter cities.
+The distinction between demand for space, available buildings and access follows the [UrbanSim parcel models](https://www.urbansim.com/parcel-level). [Employment and household demand](markets.md) describes the 2023 US employment and input-output accounts, the calibration procedure, the migration and investment assumptions and the long-run tests. The same reference is used on every map.
 
 ### Quantities
 
-Let `H` denote residents, `C`, `O` and `I` occupied retail, office and industrial jobs, and `J = C + O + I`. Let `S = min(100, H + J)` be a starting allowance for small towns. The amounts in the table are the current estimates before the adjustment for time. For each workplace use, regional orders awarded to each firm are divided by its productivity and added to that use's estimate when regional competition is active.
-
-| Use | Current local demand | Unit |
-| --- | --- | --- |
-| Housing | `(J + outside jobs + S) / 0.55` | residents |
-| Shops | `(0.15 H + 0.25 S) × (0.8 + 0.2 F) + 0.025 (O + I)` | jobs |
-| Offices | `0.32 H + 0.18 (C + I) + 0.55 S` | jobs |
-| Industry | `0.08 H + 0.18 C + 0.04 O + 0.20 S` | jobs |
+Regional contracts are converted to jobs by dividing each firm’s award by its productivity. These jobs are added to household demand, business inputs, fixed demand from other buyers and investment won locally. Housing demand depends on employment, travel access and the cost of housing. A starting allowance of up to 100 jobs is phased in with the first 100 residents and jobs combined. This allowance supports housing and is split across employers in proportion to national employment in the three uses.
 
 Outside jobs are estimated from the work options recorded by the access survey. For each commuter market the largest reachable offer across homes counts once. Outbound volume is capped by seats for an air connection and multiplied by `exp(−cost / 1200)` for cost in seconds. An unlinked road gateway contributes five times its peak outbound volume before this discount if it wins a work search. A market that never appears in the survey contributes zero. These are estimates of opportunities. No individual commuter is assigned a job by this calculation.
 
 ### Goods and imports
 
-In [goods supply](../src/economy/goods.ts), daily orders are measured in worker-days of output at reference productivity. Households and businesses order `0.08 H + 0.18 C + 0.04 O`. Every fifteen minutes, forward truck searches from factories and from gateways and freight terminals are used to estimate inbound access. A delivery can travel in the opposite direction from an export and so reverse export paths cannot be reused on one-way streets.
+In [goods supply](../src/economy/goods.ts), orders from households, shops and offices are measured in worker-days of output at reference productivity. Every fifteen minutes, forward truck searches from factories and from gateways and freight terminals are used to estimate inbound access. Reverse export paths cannot be reused on one-way streets.
 
-Each customer is assigned to the least costly reachable loading point. Orders there are weighted by `exp(−travel seconds / 1200)`. Each factory's output after filled regional orders is divided among its loading points in proportion to their orders. Orders beyond local output are not reassigned to a second factory. [Imports](https://www.bea.gov/help/faq/453) can cover up to 80% of the remaining orders at each customer, with the same time discount from a gateway or terminal. The fraction filled locally or by imports is `F`, set to one when there are no orders.
+Each customer is assigned to the least costly reachable loading point. Orders there are weighted by `exp(−travel seconds / 1200)`. After regional orders are filled, factory output is shared proportionally among local customers, industrial inputs and other commitments. Each factory's share for local customers is divided among its loading points in proportion to their orders. A second factory is not sought if the first falls short.
 
-Industry demand includes orders currently supplied by imports, so it describes the potential for local production. The supply calculation affects shopping demand without dispatching individual vehicles. Existing export truck trips are counted separately.
+The game treats goods from outside the city as imports. These can cover the remaining orders at each customer, discounted by travel time from a gateway or terminal. This differs from the international imports excluded during calibration. Industry demand includes these orders as potential local production. If a fraction `u` of orders remains unfilled, household demand for retail is multiplied by `1 − 0.2 u`. The 20% sensitivity and travel discount are scenario settings. Existing export trips are simulated separately. No vehicles are dispatched by this supply calculation.
 
 ### Expectations and construction
 
