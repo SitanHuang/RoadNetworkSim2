@@ -11,7 +11,13 @@ function bearing(road: Road, node: number) {
   return Math.atan2(b.y - a.y, b.x - a.x)
 }
 
-export function continuation(current: Road, node: number, options: Road[], seen: Set<number>) {
+export function continuation(
+  current: Road,
+  node: number,
+  options: Road[],
+  seen: Set<number>,
+  purpose: 'name' | 'corridor',
+) {
   const angle = bearing(current, node)
   let next: Road | undefined,
     best = 0.75
@@ -20,7 +26,9 @@ export function continuation(current: Road, node: number, options: Road[], seen:
     if (current.oneWay && road.oneWay && (current.a === node) === (road.a === node)) continue
     const straight = -Math.cos(bearing(road, node) - angle)
     const same = !!road.name && road.name === current.name
-    const bend = options.length === 2 && (same || road.kind === 'highway')
+    // An existing expressway can be edited around a corner. A new road
+    // on a different axis should still receive its own name.
+    const bend = purpose === 'corridor' && options.length === 2 && (same || road.kind === 'highway')
     const score = straight + (same ? 0.1 : 0)
     if (score > best || (bend && straight >= -0.01)) {
       next = road
@@ -48,7 +56,7 @@ export function roadChain(city: City, anchor: Road): Chain {
       nodes: number[] = []
     let current = anchor
     while (node !== stop) {
-      const next = continuation(current, node, arms.get(node)!, seen)
+      const next = continuation(current, node, arms.get(node)!, seen, 'corridor')
       if (!next) break
       seen.add(next.id)
       ids.push(next.id)

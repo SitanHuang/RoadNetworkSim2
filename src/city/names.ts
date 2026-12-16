@@ -164,7 +164,7 @@ export function nameDrawn(city: City, pieces: Road[], fresh = false) {
     const arms = city.roads.filter(
       (r) => r.kind === piece.kind && !r.roundabout && (r.a === node || r.b === node),
     )
-    const source = continuation(piece, node, arms, drawn)
+    const source = continuation(piece, node, arms, drawn, 'name')
     if (source?.name.trim()) return inheritName(source, pieces)
   }
   return nameNew(city, pieces)

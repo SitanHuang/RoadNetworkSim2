@@ -95,7 +95,7 @@ const fields: Record<string, string> = {
   roadName:
     'Leave blank to continue the name along the same road class and alignment. A typed name takes priority.',
   freshName:
-    'Skip the connected name once. A new name is generated if automatic naming is on. Further extensions can continue it.',
+    'For the next section, use a new name if automatic naming is on or leave it unnamed if it is off.',
   name: 'Rename the selected object. A manually edited name survives language changes.',
   use: 'The land use determines the purpose, timing and direction of trips.',
   zoneDensity:

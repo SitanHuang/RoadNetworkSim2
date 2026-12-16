@@ -163,3 +163,13 @@ test('the drawing start wins a conflict, with explicit and one-shot overrides', 
   assert.match(fresh.name, /\p{Script=Han}/u)
   assert.equal(continuation.name, fresh.name)
 })
+
+test('a perpendicular expressway at a two-arm junction starts a new name', () => {
+  const city = emptyCity()
+  city.naming = 'en'
+  const corner = { x: 200, y: 0 }
+  addRoad(city, [{ x: 0, y: 0 }, corner], 'highway', { name: 'East Expressway' })
+  const exit = addRoad(city, [corner, { x: 200, y: 200 }], 'highway')
+  nameDrawn(city, exit)
+  assert.notEqual(exit[0].name, 'East Expressway')
+})
