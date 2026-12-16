@@ -1510,6 +1510,9 @@ input[type='color'] {
   width: 100%;
   display: block;
 }
+[data-theme='dark'] section .growth-trend svg[viewBox] {
+  filter: none;
+}
 .growth-trend text {
   text-anchor: end;
   fill: var(--label);
@@ -1621,4 +1624,96 @@ input[type='color'] {
   display: block;
   height: 100%;
   background: var(--accent);
+}
+
+#sector-strip:not(:empty) {
+  flex: none;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  border-top: 1px solid var(--rule);
+}
+.sector-key {
+  grid-column: 1 / -1;
+  display: flex;
+  padding: 3px 9px;
+  gap: 12px;
+  background: var(--pale);
+  color: var(--label);
+  font-size: 11px;
+}
+.sector-key b {
+  margin-right: auto;
+}
+.sector-key span:first-of-type {
+  color: var(--accent);
+}
+.sector-key span:last-child {
+  color: var(--alert);
+}
+#sector-strip button {
+  display: grid;
+  gap: 2px;
+  justify-items: stretch;
+  padding: 4px 8px 6px;
+  border: none;
+  border-radius: 0;
+  font-size: 11px;
+  background: var(--surface);
+  color: var(--label);
+}
+#sector-strip button + button {
+  border-left: 1px solid var(--line);
+}
+#sector-strip button:hover {
+  background: var(--hover);
+}
+#sector-strip button b {
+  font: 12px var(--mono);
+  color: var(--ink);
+}
+#sector-strip i {
+  position: relative;
+  background: var(--faint);
+  height: 4px;
+  margin-top: 1px;
+}
+#sector-strip i::after {
+  position: absolute;
+  content: '';
+  top: -2px;
+  bottom: -2px;
+  left: 50%;
+  width: 1px;
+  background: var(--mute);
+}
+#sector-strip em {
+  position: absolute;
+  height: 100%;
+  right: 50%;
+  background: var(--accent);
+}
+#sector-strip .shortage em {
+  left: 50%;
+  background: var(--alert);
+}
+#sector-strip[data-sector='housing'] [data-action='sector-demand/housing'],
+#sector-strip[data-sector='retail'] [data-action='sector-demand/retail'],
+#sector-strip[data-sector='office'] [data-action='sector-demand/office'],
+#sector-strip[data-sector='industry'] [data-action='sector-demand/industry'],
+.sector-list .sector-active td {
+  background: var(--tool-selection);
+  color: var(--tool-text);
+}
+.sector-list td,
+.sector-list th {
+  padding: 3px 5px;
+}
+.sector-list .flat {
+  color: var(--accent);
+  padding: 0;
+  min-height: 17px;
+}
+.sector-list .sector-active .flat {
+  color: inherit;
+  font-weight: 600;
 }

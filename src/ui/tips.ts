@@ -29,6 +29,8 @@ const fields: Record<string, string> = {
     'Travel cost at which a full-size destination gives 80% access. A wider market supports longer commutes. Route costs stay the same.',
   settlement:
     'Autonomous towns build streets and zones. Guided growth stays inside districts. Manual leaves the street layout to you.',
+  localMarkets:
+    'Limit occupancy and construction by demand for housing, shopping, office services and goods. See Growth → Demand.',
   economy: 'Local firms compete for outside sales. Select Growth → Orders to see the results.',
   pace: 'Development hours per city hour. At 8×, an eligible project takes three hours. Zero pauses occupancy and construction.',
   densify:

@@ -124,6 +124,7 @@ function helpTopic(editor: Editor) {
       return { node: 'junctions', road: 'traffic', car: 'vehicles', zone: 'town', walker: 'walk' }[
         selection.type
       ]
+    if (editor.v.demandSector) return 'growth'
     if (layer === 'growth') return isLandMetric(editor.v.growthMetric) ? 'land' : 'growth'
     if (layer === 'zones') return 'town'
     if (layer !== 'network') return 'stats'

@@ -44,6 +44,7 @@ export class View {
   y = 0
   dirty = true
   layer: keyof typeof layers = 'network'
+  demandSector?: import('../economy/markets.ts').SectorUse
   growthMetric:
     import('../city/growth-report.ts').GrowthMetric | import('./land/maps.ts').LandMetric =
     'forecast'
@@ -257,6 +258,7 @@ export class View {
   reset() {
     this.stopMotion()
     this.district = this.boundary = undefined
+    this.demandSector = undefined
     this.stationWalk = undefined
     this.roadEdit = undefined
     this.laneEdit = undefined

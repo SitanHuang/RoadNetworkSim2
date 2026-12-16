@@ -62,6 +62,8 @@ function current(game: Game) {
     game.land.at,
     game.land.market,
     game.policy.competition,
+    game.policy.economy,
+    game.policy.localMarkets,
     game.development.at(-1)!.time,
     mode,
     market,
@@ -111,6 +113,7 @@ function value(d: ZoneReport, metric: GrowthMetric) {
     abandoned: 'Abandoned',
     restoring: 'Reopening',
     competition: 'Competition',
+    market: 'Market',
     paused: 'Paused',
     held: 'District hold',
   }[d.plan.status]
@@ -158,7 +161,7 @@ function series(samples: DevelopmentSample[], key: 'residents' | 'jobs') {
 }
 
 export function developmentOverview(game: Game, metric: GrowthMetric | LandMetric) {
-  const header = `<div class="head"><h1>Development</h1>${btn('city', 'City settings', 'ref')}</div>
+  const header = `<div class="head"><h1>Development</h1>${btn('sector-demand/housing', 'Demand', 'ref')}${btn('city', 'City settings', 'ref')}</div>
     <section>${tabs('growth-metric', labels, metric)}${landControls(metric)}<p>${isLandMetric(metric) ? landMaps[metric][1] : details[metric]}</p></section>${expansionPanel(game)}`
   if (isLandMetric(metric))
     return '<div class="growth-overview">' + header + landOverview(game, metric) + '</div>'

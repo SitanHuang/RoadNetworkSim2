@@ -54,6 +54,7 @@ export function citySettings(game: Game, v: View) {
     ${streetPolicy(game)}
     ${input('densify', 'Allow denser development', !!policy.densify)}
     ${policy.mode === 'access' || policy.mode === 'budget' ? input('competition', 'Compete for locations', policy.competition !== false) : ''}
+    ${policy.mode === 'access' || policy.mode === 'budget' ? input('localMarkets', 'Local market demand', policy.localMarkets !== false) : ''}
     ${policy.mode === 'access' || policy.mode === 'budget' ? input('economy', 'Regional competition', policy.economy !== false) : ''}
     ${marketSettings(game)}
     ${input('scale', 'Trip multiplier', game.scale, 'min="0" max="8" step=".1"')}

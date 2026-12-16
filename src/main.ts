@@ -7,6 +7,8 @@ import { setTimeline } from './ui/map/timeline.ts'
 import { demandAction, clearDemandMap } from './ui/roads/demand.ts'
 import { trackEntry } from './ui/roads/entry-report.ts'
 import { marketPreview } from './ui/market.ts'
+import { demandDisplay } from './ui/demand-strip.ts'
+import { demandPanel } from './ui/sector-demand.ts'
 import { developmentOverview } from './ui/development-overview.ts'
 import { mobilityOverview } from './ui/mobility/overview.ts'
 import { accessAction } from './ui/catchment.ts'
@@ -183,6 +185,9 @@ function update(refreshStats = true) {
     const stamp = [
       game.revision,
       v.growthMetric,
+      v.demandSector,
+      game.policy.localMarkets,
+      game.policy.competition,
       game.development.at(-1)!.time,
       game.land.at,
       game.land.market,
@@ -199,10 +204,16 @@ function update(refreshStats = true) {
       (root.dataset.sample !== String(stamp) &&
         !root.querySelector('button:active, svg:hover,select:focus-visible'))
     ) {
-      root.innerHTML = developmentOverview(game, v.growthMetric)
+      root.innerHTML = v.demandSector
+        ? demandPanel(game, v.demandSector)
+        : developmentOverview(game, v.growthMetric)
       root.dataset.sample = String(stamp)
     }
   } else if (home && v.timeline === undefined) updateOverview(el('panel'), game, trend)
+  const markets = el('sector-strip')
+  updateReport(markets, v.timeline === undefined ? (demandDisplay(game)?.strip ?? '') : '')
+  const sector = v.demandSector ?? ''
+  if (markets.dataset.sector !== sector) markets.dataset.sector = sector
   el('summary').innerHTML = home || v.timeline !== undefined ? '' : strip(game)
   if (
     v.selection &&
@@ -370,6 +381,7 @@ function syncRoadPeriod() {
 
 function layer(key: typeof v.layer) {
   v.catchment = undefined
+  v.demandSector = undefined
   v.stationWalk = undefined
   if (key !== 'speed' && key !== 'flow') v.timeline = undefined
   v.layer = key
@@ -514,6 +526,17 @@ async function action(command: string) {
       v.underground = false
       editor.inspect({ type: 'zone', id }, true)
       break
+    case 'sector-demand':
+      if (!v.demandSector) remember()
+      editor.open('inspect')
+      v.layer = 'growth'
+      v.underground = false
+      v.timeline = undefined
+      v.demandSector = arg as NonNullable<typeof v.demandSector>
+      v.growthMetric = v.demandSector
+      render()
+      el('panel').scrollTop = 0
+      break
     case 'land-map':
     case 'mobility-map':
       remember()
@@ -526,6 +549,7 @@ async function action(command: string) {
       el('panel').scrollTop = 0
       break
     case 'growth-metric':
+      v.demandSector = undefined
       v.growthMetric = arg as typeof v.growthMetric
       v.dirty = true
       render()

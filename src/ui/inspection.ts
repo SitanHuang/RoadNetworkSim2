@@ -22,6 +22,7 @@ const remembered = [
   'byDirection',
   'trafficMetric',
   'growthMetric',
+  'demandSector',
   'mobilityMetric',
   'mobilityDirection',
   'mobilityMeasure',

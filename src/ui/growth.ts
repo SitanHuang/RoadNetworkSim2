@@ -1,7 +1,9 @@
+import { developmentBalance } from '../economy/markets.ts'
 import { densityPlan } from '../city/density.ts'
-import { growthBalance, growthTarget, phaseSeconds, projectedChange } from '../city/development.ts'
+import { growthTarget, phaseSeconds, projectedChange } from '../city/development.ts'
 import type { Game } from '../city/game.ts'
 import type { Zone } from '../core/model.ts'
+import { demandDisplay } from './demand-strip.ts'
 import { num, row } from './html.ts'
 
 export function signed(n: number) {
@@ -11,7 +13,7 @@ export function signed(n: number) {
 
 export function growthPanel(game: Game, zone: Zone) {
   const { policy } = game
-  const labour = growthBalance(game.city)
+  const labour = developmentBalance(game, demandDisplay(game)?.study)
   const reach = game.access.get(zone.id)
   const zoning = densityPlan(game.city, zone)
   const bid = game.land.readings.get(zone.id)?.bid
@@ -27,6 +29,7 @@ export function growthPanel(game: Game, zone: Zone) {
     abandoned: 'Vacant · needs 50% demand',
     restoring: progress + '% reopened',
     competition: 'Competing locations',
+    market: 'Weak sector demand',
     locked: 'Locked',
     disabled: policy.mode === 'planned' ? 'Planned growth' : 'Off',
     paused: 'Paused',
@@ -42,6 +45,7 @@ export function growthPanel(game: Game, zone: Zone) {
     ['Access', plan.accessLoss],
     [jobs, plan.balanceLoss],
     ['Location', plan.locationLoss],
+    ['Market', plan.marketLoss],
     ['Debt', plan.budgetLoss],
   ] as const
   const limits = losses
